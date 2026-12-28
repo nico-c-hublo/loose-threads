@@ -14,21 +14,23 @@ const OPENING = { title: 'CAD with Claude', question: 'Can it?', where: 'It can.
 type Request = { do: string; session: string; folder: string; cwd: string; transcript: string; since?: number; said?: string; card?: string; title?: string; what?: object }
 type World = {
   requests: Request[]; prompts: string[]; status: (string | undefined)[]; tail?: string; asked: string[][]
-  card: object | null; past: object; outside?: true; haiku: object | null; answer: string; failure?: string
+  card: object | null; past: object; outside?: true; haiku: object | null; answer: string; failure?: string; node: string
 }
 
 function setUp(on: On): World {
   const world: World = {
-    requests: [], prompts: [], status: [], asked: [], card: CARD, haiku: SAID, answer: '',
+    requests: [], prompts: [], status: [], asked: [], card: CARD, haiku: SAID, answer: '', node: 'v26.10.0',
     past: { title: '', prompts: ['Can Claude do CAD?'], reply: 'It can.', cards: [] },
   }
+  const ran = (stdout: string, failure?: string) =>
+    ({ value: { exitCode: failure === undefined ? 0 : 1, stdout, stderr: failure ?? '', isStdoutTruncated: false, isStderrTruncated: false } })
   on('process.run', (_, e) => {
+    if (e.argv.includes('--version')) return ran(`${world.node}\n`)
     const request: Request = JSON.parse(e.init?.stdin ?? '')
     world.requests.push(request)
     if (request.do === 'keep') world.card = { ...CARD, id: request.card ?? 'new', title: request.title ?? CARD.title }
     const stdout = JSON.stringify({ lang: 'en', today: 'Monday 2026-12-28', card: world.card, ...(request.do === 'read' ? world.past : {}), ...(world.outside ? { outside: true } : {}) })
-    const failed = world.failure !== undefined
-    return { value: { exitCode: failed ? 1 : 0, stdout: failed ? '' : stdout, stderr: world.failure ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return world.failure === undefined ? ran(stdout) : ran('', world.failure)
   })
   on('model.complete', (_, e) => {
     world.prompts.push(e.prompt)
@@ -183,4 +185,13 @@ test('a notebook that fails says why', async ($, on) => {
   const world = setUp(on)
   world.failure = 'node:internal\nError: /home/u/config.json: Unexpected token\n    at x'
   expect((await $.command.run(thread())).text).toBe('Loose threads: Error: /home/u/config.json: Unexpected token')
+})
+
+test('a notebook that fails under an old Node says which one it needs', async ($, on) => {
+  const world = setUp(on)
+  world.failure = 'node:internal\nTypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts"\n    at x'
+  world.node = 'v20.20.2'
+  expect((await $.command.run(thread())).text).toBe(
+    'Loose threads: the notebook did not answer. Node 20.20.2 is too old: it needs 26 or later',
+  )
 })

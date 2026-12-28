@@ -28,13 +28,24 @@ export async function thisSession($: $): Promise<Session> {
   }
 }
 
+// The bridge runs on the session's Node, which a project can set to an older one than package.json asks for.
+const OLDEST_NODE = 26
+async function nodeTooOld($: $): Promise<string> {
+  const { stdout } = await $.process.run(['node', '--version'], { cwd: $.plugin.root, timeoutMs: 5_000 })
+  const version = stdout.trim().replace(/^v/, '')
+  return Number.parseInt(version) < OLDEST_NODE ? `. Node ${version} is too old: it needs ${OLDEST_NODE} or later` : ''
+}
+
 async function ask<T>($: $, session: Session, request: object): Promise<Answer & T> {
   const run = await $.process.run(['node', `${$.plugin.root}/src/bridge.js`], {
     cwd: $.plugin.root,
     stdin: JSON.stringify({ ...session, ...request }),
     timeoutMs: 10_000,
   })
-  if (run.exitCode !== 0) throw new Error(run.stderr.match(/^\w*Error: .*/m)?.[0] ?? 'the notebook did not answer')
+  if (run.exitCode !== 0) {
+    const reason = run.stderr.match(/^\w*Error: .*/m)?.[0] ?? 'the notebook did not answer'
+    throw new Error(reason + (await nodeTooOld($)))
+  }
   return JSON.parse(run.stdout)
 }
 

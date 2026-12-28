@@ -5,7 +5,7 @@ were, what Claude asked and what's left to do; one key picks the thread up again
 
     node /path/to/loose-threads/bin/loose-threads.js
 
-Needs Node 22 or later, [Rex](https://www.superlogical.com/rex) and Claude Code. No other dependency.
+Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code. No other dependency.
 
 | Key | |
 |---|---|
