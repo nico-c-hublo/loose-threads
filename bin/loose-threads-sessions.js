@@ -2,6 +2,7 @@
 // Lists the Claude Code sessions of this folder's notebook, to write cards from them.
 //   loose-threads-sessions                 one line per session, latest first
 //   loose-threads-sessions ID [ID...]      what was asked in those, and Claude's last replies
+import "./check-node.js";
 import { openInstance, shorten } from "../src/instance.js";
 import { openStore } from "../src/store.js";
 import { listTranscripts } from "../src/transcripts.js";

@@ -2,6 +2,7 @@
 // in a folder of this notebook are ever listed or opened.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
+import { isMissing } from "./files.js";
 
 const textOf = (c) => (typeof c === "string" ? c : (c ?? []).filter((x) => x?.type === "text").map((x) => x.text).join("\n"))
   .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
@@ -33,14 +34,13 @@ export function readTranscript(file) {
   return { ...s, title: custom || auto, date: new Date(when || statSync(file).mtimeMs).toLocaleDateString("sv") };
 }
 
+// Nothing in a folder that isn't there, or in a file that stands among the folders.
+const listed = (dir) => { try { return readdirSync(dir); } catch (e) { if (isMissing(e)) return []; throw e; } };
+
 export function listTranscripts(instance) {
   const root = join(instance.claudeDir, "projects"), out = [];
-  let folders = [];
-  try { folders = readdirSync(root); } catch { /* no session yet */ }
-  for (const d of folders) {
-    let files = [];
-    try { files = readdirSync(join(root, d)).filter((f) => f.endsWith(".jsonl")); } catch { continue; }
-    for (const f of files) {
+  for (const d of listed(root)) {
+    for (const f of listed(join(root, d)).filter((f) => f.endsWith(".jsonl"))) {
       const s = readTranscript(join(root, d, f));
       if (s.cwd && s.prompts.length && instance.owns(s.cwd)) out.push(s);
     }

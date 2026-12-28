@@ -52,7 +52,8 @@ this file holds the others.
 
 - The panel's tests are `test/*.spec.ts`, the mod's are `tests/*.test.tsx`: `claude plugin test` picks up
   every `*.test.ts` in the repository, and the panel's fail there.
-- Test against real files and real git repositories, in a temporary folder. Only Claude Code is simulated.
+- Test against real files and real git repositories, in a temporary folder. Only Claude Code and
+  Rex are simulated.
 - A test's name states the behaviour: "changing the status touches that line only".
 - A change of behaviour comes with its test. A refactoring leaves what the tests check as it was.
 

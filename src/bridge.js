@@ -2,6 +2,7 @@
 // has no Node; going through here, it follows the same separation and card format as the panel.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { isMissing } from "./files.js";
 import { openInstance, shorten } from "./instance.js";
 import { openStore, today } from "./store.js";
 import { readTranscript } from "./transcripts.js";
@@ -30,7 +31,10 @@ function handle(store) {
   if (ask.do === "update") { store.update(ask.card, ask.what); return { card: shown(of(ask.card)) }; }
 
   // Claude Code finds a session by the folder it started in, which its transcript knows best.
-  const past = (() => { try { return readTranscript(ask.transcript); } catch { return { title: "", prompts: [], replies: [], cwd: null }; } })();
+  const past = (() => {
+    try { return readTranscript(ask.transcript); }
+    catch (e) { if (isMissing(e)) return { title: "", prompts: [], replies: [], cwd: null }; throw e; } // nothing said yet
+  })();
   if (ask.do === "read") {
     const recent = [...cards].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
     return { card: shown(linked) ?? null, title: past.title, prompts: past.prompts, reply: past.replies.at(-1) ?? "", cards: recent.map(shown) };

@@ -51,7 +51,7 @@ async function choose($: $, lang: string, past: Past, title: string, opening: Op
   const fresh = W.fresh(suggested)
   const same = opening?.same
   const options = [...(same ? [W.join(same.title)] : []), fresh, W.notNow]
-  const answer = await $.ui.ask(W.ask, { header: W.header, options }).catch(() => W.notNow)
+  const answer = await $.ui.ask(W.ask, { header: W.header, options }).catch(() => W.notNow) // closed without an answer
   if (answer === W.notNow || !answer.trim()) return null
   if (same && answer === W.join(same.title)) return { title: same.title, card: same }
   return { title: answer === fresh ? suggested : answer.trim(), card: undefined }
@@ -65,7 +65,7 @@ async function keepSession($: $, title: string): Promise<string> {
   if (card) return W.kept(card.title, card.path)
   if (!past.prompts.length && !title) return W.nothing
 
-  const opening = past.prompts.length ? await fromConversation($, today, past).catch(() => null) : null
+  const opening = past.prompts.length ? await fromConversation($, today, past).catch(() => null) : null // without Haiku, the card is only less filled
   const chosen = await choose($, lang, past, title, opening)
   if (!chosen) return W.notKept
   const { title: _, same: __, ...what } = opening ?? { title: '', same: null }
@@ -122,7 +122,10 @@ export const register: Register = (on) => {
     $.clock.after(0, () => {
       updates = updates
         .then(() => updateCard($, session, asked, answer, since))
-        .catch((error) => $.ui.status(words('en').failed(reason(error))))
+        .catch((error) => {
+          said = [...asked, ...said]
+          $.ui.status(words('en').failed(reason(error)))
+        })
     })
     return result
   }).catch(($, e, next) => next(e))

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync, realpathSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -62,6 +62,12 @@ test("changing the status touches that line only", () => {
   put("b", "no front matter\n"); store.setStatus("b", "done");
   assert.equal(parse(get("b"), "b").status, "done");
   assert.ok(get("b").endsWith("no front matter\n"));
+});
+
+test("a card that goes away while the list is read is left out", () => {
+  put("here", CARD); symlinkSync(join(DIR, "nowhere"), join(DIR, "away.md"));
+  assert.deepEqual(store.load().filter((t) => ["here", "away"].includes(t.id)).map((t) => t.id), ["here"]);
+  rmSync(join(DIR, "away.md"));
 });
 
 test("an idea never replaces a card, and survives odd titles", () => {

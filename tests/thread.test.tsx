@@ -127,6 +127,19 @@ test('a card that could not be updated says so, and is caught up at the next rep
   expect(world.status.at(-1)).toBeUndefined()
 })
 
+test('what was said before a request that failed counts at the next reply', async ($, on) => {
+  const world = setUp(on), clock = mock.clock(on)
+  world.failure = 'Error: git worktree: ETIMEDOUT'
+  await $.prompt.submit(typed('Lost question'))
+  await $.turn.complete(ended('Done.'))
+  await clock.settle()
+  expect(world.status.at(-1)).toBe('Loose threads: Error: git worktree: ETIMEDOUT')
+  delete world.failure
+  await $.turn.complete(ended('More.'))
+  await clock.settle()
+  expect(world.prompts.at(-1)).toContain('Lost question')
+})
+
 test('each reply is told apart from the one before, for the branches made in between', async ($, on) => {
   const world = setUp(on), clock = mock.clock(on, { now: 1_000 })
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })

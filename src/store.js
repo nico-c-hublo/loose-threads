@@ -2,6 +2,7 @@
 // concerned, so what was written by hand stays as it was.
 import { readFileSync, readdirSync, writeFileSync, renameSync, statSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { isMissing, isOutOfReach } from "./files.js";
 import { expand, shorten } from "./instance.js";
 
 export const STATUSES = ["idea", "active", "paused", "done"];
@@ -56,7 +57,7 @@ export function parse(text, id) {
     const kv = /^([\w-]+):\s*(.*?)\s*$/.exec(line);
     if (!kv) continue;
     let v = kv[2];
-    if (v.startsWith('"')) { try { v = JSON.parse(v); } catch { /* kept as written */ } }
+    if (v.startsWith('"')) { try { v = JSON.parse(v); } catch { /* not JSON: kept as written */ } }
     front[kv[1]] = v;
   }
   const t = { id, title: front.title || id, status: STATUSES.includes(front.status) ? front.status : "active",
@@ -132,6 +133,14 @@ function withSession(text, s) {
   return at ? y.slice(0, at.index + at[0].length) + line + "\n" + y.slice(at.index + at[0].length) : setSection(y, "sessions", [line]);
 }
 
+// How many days Claude Code keeps a transcript. Settings that can't be read only cost the date a session
+// goes away: the cards are shown all the same, and `trouble` says why.
+function readKeepDays(claudeDir) {
+  const file = join(claudeDir, "settings.json");
+  try { return { keepDays: JSON.parse(readFileSync(file, "utf8")).cleanupPeriodDays ?? 30, trouble: null }; }
+  catch (e) { return { keepDays: 30, trouble: isMissing(e) ? null : `${shorten(file)}: ${e.message}` }; }
+}
+
 export function openStore(instance) {
   const { dir, claudeDir, machine, owns } = instance;
   mkdirSync(dir, { recursive: true });
@@ -150,13 +159,18 @@ export function openStore(instance) {
       try { writeFileSync(pathOf(id), text, { flag: "wx" }); return id; } catch (e) { if (e.code !== "EEXIST") throw e; }
     }
   }
-  const keepDays = (() => { try { return JSON.parse(readFileSync(join(claudeDir, "settings.json"), "utf8")).cleanupPeriodDays ?? 30; } catch { return 30; } })();
+  const { keepDays, trouble } = readKeepDays(claudeDir);
+  // null for a card that went away since the folder was listed.
+  function read(file) {
+    const path = join(dir, file);
+    try { return { ...parse(readFileSync(path, "utf8"), file.slice(0, -3)), path }; } catch (e) { if (isMissing(e)) return null; throw e; }
+  }
 
   return {
+    trouble,
     // A card about a folder that belongs to another notebook isn't shown here.
     load: () => readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("."))
-      .map((f) => ({ ...parse(readFileSync(join(dir, f), "utf8"), f.slice(0, -3)), path: join(dir, f) }))
-      .filter((t) => !t.dir || owns(expand(t.dir))),
+      .map(read).filter((t) => t && (!t.dir || owns(expand(t.dir)))),
     setStatus: (id, status) => change(id, (x) => setFront(x, "status", status)),
     addSession: (id, s) => change(id, (x) => withSession(x, s)),
     addIdea: (title) => create(title, "idea"),
@@ -176,7 +190,10 @@ export function openStore(instance) {
         const file = join(claudeDir, "projects", s.cwd.replace(/[^a-zA-Z0-9]/g, "-"), `${s.id}.jsonl`);
         const end = new Date(statSync(file).mtimeMs + keepDays * 864e5);
         return { ok: true, until: end - Date.now() < 14 * 864e5 ? end : null };
-      } catch { return { ok: false, why: s.machine && s.machine !== machine ? "elsewhere" : "gone" }; }
+      } catch (e) {
+        if (!isOutOfReach(e)) throw e;
+        return { ok: false, why: s.machine && s.machine !== machine ? "elsewhere" : "gone" };
+      }
     },
   };
 }

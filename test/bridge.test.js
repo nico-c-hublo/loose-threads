@@ -47,6 +47,12 @@ test("a session joins a card that exists; an idea is then under way", () => {
   assert.equal(after.where, "Started.");
 });
 
+test("a session without a transcript yet can be kept; one that can't be read is an error", () => {
+  const s = session(7, cad, ["perso", ".claude-perso"]), missing = { ...s, transcript: s.transcript.replace(".jsonl", "-new.jsonl") };
+  assert.deepEqual(bridge({ do: "read", ...missing }).prompts, []);
+  assert.throws(() => bridge({ do: "read", ...s, transcript: join(s.transcript, "..") }), /EISDIR/);
+});
+
 test("each side writes in its own notebook", () => {
   const { card } = bridge({ do: "keep", ...session(3, work, [".claude"]), title: "Work", what: {} });
   assert.ok(readdirSync(WORK).includes(`${card.id}.md`));

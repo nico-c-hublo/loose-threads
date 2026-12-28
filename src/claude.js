@@ -12,7 +12,8 @@ const rex = (args, stdin) => new Promise((resolve) => {
   const p = spawn("rex", args, { stdio: ["pipe", "pipe", "pipe"], timeout: 15000 });
   let out = "", err = "";
   p.stdout.on("data", (d) => { out += d; }); p.stderr.on("data", (d) => { err += d; });
-  p.stdin.on("error", () => {}); p.stdin.end(stdin ?? "");
+  p.stdin.on("error", () => {}); // rex stopped before reading it: "close" tells how it ended
+  p.stdin.end(stdin ?? "");
   p.on("error", (e) => resolve({ ok: false, out, err: e.message }));
   p.on("close", (code) => resolve({ ok: code === 0, out, err: err.trim() }));
 });
@@ -41,15 +42,22 @@ export function createLauncher({ instance, store, S, say }) {
     const block = /block:[0-9a-f-]{36}/.exec(r.out)?.[0];
     if (!r.ok || !block) return say(r.err || S.noTab, "failed");
     open.set(id, block);
-    if (!s && thread.status === "idea") store.setStatus(thread.id, "active");
-    if (!s) store.addSession(thread.id, { id, date: today(), machine: instance.machine, title: thread.title, cwd });
-    if (!prompt) return say(S.opened(thread.title), "ok");
+    // The tab is open whatever happens to the card: go on, and leave what went wrong on the screen.
+    let unlinked = null;
+    const done = (text) => say(unlinked ?? text, unlinked ? "failed" : "ok");
+    if (!s) {
+      try {
+        if (thread.status === "idea") store.setStatus(thread.id, "active");
+        store.addSession(thread.id, { id, date: today(), machine: instance.machine, title: thread.title, cwd });
+      } catch (e) { say(unlinked = S.notLinked(thread.title, e.message), "failed"); }
+    }
+    if (!prompt) return done(S.opened(thread.title));
     for (let i = 0; i < 40; i++) {
       await wait(500);
       if (!/^❯/m.test((await rex(["capture", "-b", block, "--trim"])).out)) continue;
       await wait(700);
       const sent = await rex(["send", "-b", block], prompt);
-      return say(sent.ok ? S.typed : sent.err, sent.ok ? "ok" : "failed");
+      return sent.ok ? done(S.typed) : say(sent.err, "failed");
     }
     say(S.notReady, "failed");
   }
