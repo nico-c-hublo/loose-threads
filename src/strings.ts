@@ -1,4 +1,7 @@
 // What the interface says. Cards are written in whatever language you like; only their headings are fixed.
+export type Lang = "en" | "fr";
+export const langOf = (json: unknown): Lang => (json === "fr" ? "fr" : "en");
+
 const en = {
   locale: "en-GB",
   groups: { waiting: "Waiting for your answer", active: "In progress", idea: "Ideas", paused: "Paused", done: "Done" },
@@ -8,7 +11,7 @@ const en = {
   where: "Where I was", asks: "Claude asks", todo: "To do", blocked: "Blocked by", question: "Question", known: "What we know", sessions: "Sessions",
   empty: "Nothing here yet. Press n to note an idea.", back: "Back", hint: "What do you remember? One word is enough",
   noMatch: "Nothing about this here.", noteIt: (q) => `Note the idea “${q}”`,
-  why: { outside: "Belongs to another notebook", elsewhere: (m) => `Resume it on ${m}`, gone: "No transcript" }, until: (d) => `Deleted around ${d}`,
+  why: { outside: "Belongs to another notebook", elsewhere: (m) => `Resume it on ${m}`, deleted: "No transcript" }, until: (d) => `Deleted around ${d}`,
   drift: (branch, { gone, unknown, now, at }) => (gone ? "This folder is gone." : unknown ? `Can't tell which branch this folder is on: ${unknown}` : `This folder is on ${now || "no branch"}, not ${branch}.${at ? ` ${branch} is in ${at}.` : ""}`),
   resume: "Resume", start: "Start", restart: "Start again", reply: "Reply", status: "Status", edit: "Edit", open: "Card", choose: "Choose",
   find: "Search", idea: "Idea", quit: "Quit", close: "Close", note: "Note", prepare: "Prepare", cancel: "Cancel", ideaField: "Idea", replyField: "Reply",
@@ -27,7 +30,7 @@ const fr = {
   where: "Où j'en étais", asks: "Claude demande", todo: "À faire", blocked: "Ce qui bloque", question: "Question de départ", known: "Ce qu'on sait", sessions: "Sessions",
   empty: "Rien ici pour l'instant. n pour noter une idée.", back: "Retour", hint: "De quoi te souviens-tu ? Un mot suffit",
   noMatch: "Rien à ce sujet ici.", noteIt: (q) => `Noter l'idée « ${q} »`,
-  why: { outside: "Appartient à un autre carnet", elsewhere: (m) => `À rouvrir sur ${m}`, gone: "Transcription absente" }, until: (d) => `S'efface vers le ${d}`,
+  why: { outside: "Appartient à un autre carnet", elsewhere: (m) => `À rouvrir sur ${m}`, deleted: "Transcription absente" }, until: (d) => `S'efface vers le ${d}`,
   drift: (branch, { gone, unknown, now, at }) => (gone ? "Ce dossier n'existe plus." : unknown ? `Impossible de savoir sur quelle branche est ce dossier : ${unknown}` : `Ce dossier est sur ${now || "aucune branche"}, pas sur ${branch}.${at ? ` ${branch} est dans ${at}.` : ""}`),
   resume: "Reprendre", start: "Démarrer", restart: "Repartir", reply: "Répondre", status: "Statut", edit: "Éditer", open: "Fiche", choose: "Choisir",
   find: "Chercher", idea: "Idée", quit: "Quitter", close: "Fermer", note: "Noter", prepare: "Préparer", cancel: "Annuler", ideaField: "Idée", replyField: "Réponse",
@@ -37,5 +40,5 @@ const fr = {
   failed: (why) => `Ça n'a pas marché : ${why}`, notLinked: (t, why) => `Onglet ouvert, mais la fiche « ${t} » n'a pas été mise à jour : ${why}`,
   settings: (why) => `Les réglages de Claude Code sont illisibles : ${why}`,
 };
-export const strings = (lang) => (lang === "fr" ? fr : en);
+export const strings = (lang: Lang) => (lang === "fr" ? fr : en);
 export const whyText = (S, r, s) => (r.why === "elsewhere" ? S.why.elsewhere(s.machine) : S.why[r.why] ?? "");

@@ -7,7 +7,7 @@ import { STATUSES, standingOf } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { render, inGroup } from "./view.ts";
 import { edit, paste, atEnd } from "./field.ts";
-import { openInstance } from "./instance.ts";
+import { openNotebook } from "./notebook.ts";
 import { openStore } from "./store.ts";
 import { createLauncher } from "./claude.ts";
 import { strings } from "./strings.ts";
@@ -16,19 +16,19 @@ import { branchCheck } from "./branch.ts";
 export const newUi = () => ({ sel: null, card: false, searching: false, query: "", queryAt: null, input: null, message: null, top: 0, cardTop: 0, follow: true });
 
 export async function runApp({ out = process.stdout, input = process.stdin } = {}) {
-  const instance = openInstance(), store = openStore(instance), S = strings(instance.lang), ui = newUi();
+  const notebook = openNotebook(), store = openStore(notebook), S = strings(notebook.lang), ui = newUi();
   let threads = store.load(), T, view, tabStatus = "";
-  const drifted = branchCheck(instance.owns);
+  const drifted = branchCheck(notebook.owns);
   const current = () => threads.find((t) => t.id === ui.sel);
   const say = (text, tone = "accent") => { ui.message = { text, tone }; draw(); };
   // An error that gets out of here would stop Node, and leave the terminal in the panel's hands.
   const fail = (e) => say(S.failed(e.message), "failed");
   const guarded = (f) => (...args) => { try { f(...args); } catch (e) { fail(e); } };
-  const { openClaude, openEditor } = createLauncher({ instance, store, S, say });
+  const { openClaude, openEditor } = createLauncher({ notebook, store, S, say });
 
   function draw() {
     if (!T) return;
-    try { view = render({ ui, threads, T, S, root: instance.root, resumable: store.resumable, drifted, cols: out.columns || 80, rows: out.rows || 24 }); }
+    try { view = render({ ui, threads, T, S, root: notebook.root, resumable: store.resumable, drifted, cols: out.columns || 80, rows: out.rows || 24 }); }
     catch (e) { return stop(e); } // nothing can be shown any more, not even this
     out.write(paint(view.screen));
     // What Rex shows on the tab (Program Status Protocol), sent when it changes.
@@ -141,7 +141,7 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
   }));
   out.on("resize", () => { ui.follow = true; draw(); });
   // A card changed elsewhere (an editor, Claude) shows at once.
-  watch(instance.dir, (_, file) => { if (!file || file.endsWith(".md")) { clearTimeout(changed); changed = setTimeout(reload, 120); } }).on("error", fail);
+  watch(notebook.dir, (_, file) => { if (!file || file.endsWith(".md")) { clearTimeout(changed); changed = setTimeout(reload, 120); } }).on("error", fail);
   setInterval(reload, 6e5).unref(); // "2 days ago" moves on
   out.write(MOUSE_ON + PASTE_ON);
   draw();

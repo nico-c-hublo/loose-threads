@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openInstance } = await import("../src/instance.ts");
+const { openNotebook } = await import("../src/notebook.ts");
 const { listTranscripts } = await import("../src/transcripts.ts");
 const { transcriptOf } = await import("../src/claude-files.ts");
 const own = join(HOME, "work"), other = join(HOME, "personal");
@@ -24,12 +24,12 @@ test("a transcript gives the real questions and Claude's last word on each", () 
     said("user", [{ type: "text", text: "<system-reminder>noise</system-reminder>Second?" }]), said("assistant", [{ type: "text", text: "Shall I?" }]),
     { type: "ai-title", aiTitle: "Auto" }, { type: "custom-title", customTitle: "Mine" }, '{"type":"user","mess',
   ]);
-  const [s] = listTranscripts(openInstance(own, {}));
+  const [s] = listTranscripts(openNotebook(own, {}));
   assert.deepEqual([s.prompts, s.replies, s.title, s.date, s.cwd], [["First?", "Second?"], ["Answer one.", "Shall I?"], "Mine", "2026-12-20", own]);
 });
 
 test("sessions of another notebook, and empty ones, are left out", () => {
   put("b", other, [said("user", "Private", { cwd: other })]);
   put("c", own, [said("assistant", [{ type: "text", text: "nobody asked" }])]);
-  assert.deepEqual(listTranscripts(openInstance(own, {})).map((s) => s.id), ["a"]);
+  assert.deepEqual(listTranscripts(openNotebook(own, {})).map((s) => s.id), ["a"]);
 });

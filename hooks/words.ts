@@ -9,7 +9,7 @@ const en = {
   notNow: 'Not now',
   kept: (t: string, path: string) => `This session is on the card “${t}”, updated after each reply. ${path}`,
   notKept: 'This session is on no card.',
-  outside: "This session runs in one notebook's folder with the other's Claude: it stays off both.",
+  mismatched: "This session runs in one notebook's folder with the other's Claude: it stays off both.",
   nothing: 'Nothing to keep yet. Give a title: /thread <title>',
 }
 
@@ -24,7 +24,7 @@ const fr: typeof en = {
   notNow: 'Pas maintenant',
   kept: (t, path) => `Cette session est sur la fiche « ${t} », mise à jour après chaque réponse. ${path}`,
   notKept: "Cette session n'est sur aucune fiche.",
-  outside: "Cette session tourne dans le dossier d'un carnet avec le Claude de l'autre : elle ne va dans aucun des deux.",
+  mismatched: "Cette session tourne dans le dossier d'un carnet avec le Claude de l'autre : elle ne va dans aucun des deux.",
   nothing: "Rien à garder pour l'instant. Donne un titre : /thread <titre>",
 }
 

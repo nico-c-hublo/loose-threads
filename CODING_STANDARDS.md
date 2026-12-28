@@ -8,7 +8,7 @@ this file holds the others.
 - Check data where it comes in. JSON, card files and the output of git or Rex start as `unknown` or plain
   text, and a small function turns each into a type. Past that function, trust the type.
 - Describe a state as a union, one member per case, each with only what that case has:
-  `{ ok: true; until: Date | null } | { ok: false; why: "outside" | "elsewhere" | "gone" }`.
+  `{ ok: true; until: Date | null } | { ok: false; why: "outside" | "elsewhere" | "deleted" }`.
 - `null` means there is none. `undefined` means not given: updating a card leaves alone a field that
   isn't given, and empties one that is given empty.
 - A path as written on a card (`~/app`) and an absolute path are two types. `expand` and `shorten` go from

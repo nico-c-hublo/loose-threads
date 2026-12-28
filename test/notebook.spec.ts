@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openInstance, ownerOf } = await import("../src/instance.ts");
+const { openNotebook, ownerOf } = await import("../src/notebook.ts");
 const { openStore } = await import("../src/store.ts");
 const { tabArgs } = await import("../src/claude.ts");
 const { transcriptOf } = await import("../src/claude-files.ts");
@@ -13,13 +13,13 @@ const at = (...p) => { const d = join(HOME, ...p); mkdirSync(d, { recursive: tru
 const perso = at("perso"), cad = at("perso", "cad"), work = at("work", "app");
 at("perso", ".loose-threads"); at("perso-old");
 writeFileSync(join(perso, ".loose-threads", "config.json"), JSON.stringify({ claudeConfigDir: "~/perso/.claude-perso", lang: "fr", machine: "Mac" }));
-const none = {}, inside = openInstance(cad, none), outside = openInstance(work, none);
+const none = {}, inside = openNotebook(cad, none), outside = openNotebook(work, none);
 const ID = "3b5452ce-1e8d-42d8-bc86-12d79a32fadd";
 
 test("launched inside, the folder's own notebook; anywhere else, the default one", () => {
   assert.deepEqual([inside.root, inside.dir, inside.claudeDir, inside.lang], [perso, join(perso, ".loose-threads", "threads"), join(perso, ".claude-perso"), "fr"]);
   assert.deepEqual([outside.root, outside.dir, outside.claudeDir, outside.lang], [null, join(HOME, ".config", "loose-threads", "threads"), join(HOME, ".claude"), "en"]);
-  assert.equal(openInstance(HOME, none).root, null);
+  assert.equal(openNotebook(HOME, none).root, null);
 });
 
 test("every path belongs to exactly one of the two", () => {
@@ -38,8 +38,8 @@ test("a folder nested in another has its own notebook", () => {
 
 test("a Claude configuration left over from the other side is ignored", () => {
   const env = { CLAUDE_CONFIG_DIR: join(perso, ".claude-perso") };
-  assert.equal(openInstance(work, env).claudeDir, join(HOME, ".claude"));
-  assert.equal(openInstance(work, { CLAUDE_CONFIG_DIR: join(HOME, "work", ".claude-work") }).claudeDir, join(HOME, "work", ".claude-work"));
+  assert.equal(openNotebook(work, env).claudeDir, join(HOME, ".claude"));
+  assert.equal(openNotebook(work, { CLAUDE_CONFIG_DIR: join(HOME, "work", ".claude-work") }).claudeDir, join(HOME, "work", ".claude-work"));
 });
 
 test("Claude is opened with the notebook's own configuration", () => {
@@ -67,12 +67,14 @@ test("a transcript about to be deleted is announced, a missing one explained", (
   const store = openStore(outside), file = transcriptOf(outside.claudeDir, work, ID);
   const old = new Date(Date.now() - 25 * 864e5); utimesSync(file, old, old);
   assert.ok(store.resumable({ id: ID, cwd: work }).until instanceof Date);
-  const gone = ID.replace("3b", "4c");
-  assert.equal(store.resumable({ id: gone, cwd: work, machine: "elsewhere" }).why, "elsewhere");
-  assert.equal(store.resumable({ id: gone, cwd: work, machine: outside.machine }).why, "gone");
+  const deleted = ID.replace("3b", "4c");
+  assert.equal(store.resumable({ id: deleted, cwd: work, machine: "elsewhere" }).why, "elsewhere");
+  assert.equal(store.resumable({ id: deleted, cwd: work, machine: outside.machine }).why, "deleted");
 });
 
 test("a broken configuration is reported, not ignored", () => {
   const bad = at("bad"); at("bad", ".loose-threads"); writeFileSync(join(bad, ".loose-threads", "config.json"), "{");
-  assert.throws(() => openInstance(bad, none), /config\.json/);
+  assert.throws(() => openNotebook(bad, none), /config\.json/);
+  writeFileSync(join(bad, ".loose-threads", "config.json"), '{ "claudeConfigDir": ["~/bad/.claude"] }');
+  assert.throws(() => openNotebook(bad, none), /config\.json: "claudeConfigDir" must be a text/);
 });

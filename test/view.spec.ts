@@ -10,7 +10,7 @@ import { width } from "../src/tui/text.ts";
 const long = "a text long enough to wrap several times, avec-un-mot-vraiment-interminable-qui-ne-tient-pas-sur-un-petit-écran";
 const threads = ["idea", "active", "paused", "done"].flatMap((s) => [0, 1, 2].map((i) => parse(
   `---\ntitle: "Thread ${s} ${i} ${i ? long : ""}"\nstatus: ${s}\ndate: 2025-12-1${i}\ndir: ~/${long}\n---\n## Where I was\n${long}\n## Claude asks\n${i === 1 ? long : ""}\n## To do\n- [ ] ${long}\n- [x] done\n## Blocked by\n${long}\n## What we know\n- ${long}\n## Other\n${long}\n## Sessions\n- 2026-12-18 · Mac · ${long} · \`3b5452ce-1e8d-42d8-bc86-12d79a32fadd\` · ~/x\n- hand-written date · \`4b5452ce-1e8d-42d8-bc86-12d79a32fadd\``, `${s}${i}`)));
-const answers = [() => ({ ok: true, until: null }), () => ({ ok: true, until: new Date() }), () => ({ ok: false, why: "outside" }), () => ({ ok: false, why: "elsewhere" }), () => ({ ok: false, why: "gone" })];
+const answers = [() => ({ ok: true, until: null }), () => ({ ok: true, until: new Date() }), () => ({ ok: false, why: "outside" }), () => ({ ok: false, why: "elsewhere" }), () => ({ ok: false, why: "deleted" })];
 const draw = (ui, over) => render({ ui: { ...newUi(), ...structuredClone(ui) }, threads, T: makeTheme(), S: strings("en"), resumable: answers[0], cols: 118, rows: 34, ...over });
 
 test("every screen is exactly as large as the terminal, whatever its size", () => {

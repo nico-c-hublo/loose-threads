@@ -1,17 +1,14 @@
 // The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
 import type { EngineInterface } from 'claude-code'
-import type { CardForMod } from '../src/card.ts'
+import type { Change } from '../src/card.ts'
+import { readAnswer, readPast } from '../src/protocol.ts'
+import type { RunningSession, Wanted } from '../src/protocol.ts'
 
 export type $ = EngineInterface
-export type Session = { session: string; folder: string; cwd: string; transcript: string }
-export type Card = CardForMod
-export type Change = { where?: string; asks?: string; blocked?: string; done?: string[]; add?: string[] }
-export type Past = { title: string; prompts: string[]; reply: string; cards: Card[] }
-type Answer = { lang: string; today: string; card: Card | null; outside?: true }
 
 // Read inside the hook: after a /clear, the same process goes on as another session.
-export async function thisSession($: $): Promise<Session> {
+export async function thisSession($: $): Promise<RunningSession> {
   return {
     session: await $.session.id(),
     folder: await $.session.root(),
@@ -28,10 +25,10 @@ async function nodeTooOld($: $): Promise<string> {
   return Number.parseInt(version) < OLDEST_NODE ? `. Node ${version} is too old: it needs ${OLDEST_NODE} or later` : ''
 }
 
-async function ask<T>($: $, session: Session, request: object): Promise<Answer & T> {
+async function request($: $, session: RunningSession, wanted: Wanted): Promise<unknown> {
   const run = await $.process.run(['node', `${$.plugin.root}/src/bridge.ts`], {
     cwd: $.plugin.root,
-    stdin: JSON.stringify({ ...session, ...request }),
+    stdin: JSON.stringify({ ...session, ...wanted }),
     timeoutMs: 10_000,
   })
   if (run.exitCode !== 0) {
@@ -41,22 +38,22 @@ async function ask<T>($: $, session: Session, request: object): Promise<Answer &
   return JSON.parse(run.stdout)
 }
 
-export function findCard($: $, s: Session) {
-  return ask($, s, { do: 'find' })
+export async function findCard($: $, session: RunningSession) {
+  return readAnswer(await request($, session, { do: 'find' }))
 }
 // The card, once the branch that the work got since the time `since` is noted on it.
-export function cardAfterReply($: $, s: Session, said: string, since: number) {
-  return ask($, s, { do: 'replied', said, since })
+export async function cardAfterReply($: $, session: RunningSession, said: string, since: number) {
+  return readAnswer(await request($, session, { do: 'replied', said, since }))
 }
-export function readConversation($: $, s: Session) {
-  return ask<Past>($, s, { do: 'read' })
+export async function readConversation($: $, session: RunningSession) {
+  return readPast(await request($, session, { do: 'read' }))
 }
-export function changeCard($: $, s: Session, card: string, what: Change) {
-  return ask($, s, { do: 'update', card, what })
+export async function changeCard($: $, session: RunningSession, card: string, what: Change) {
+  return readAnswer(await request($, session, { do: 'update', card, what }))
 }
-export function joinCard($: $, s: Session, card: string) {
-  return ask($, s, { do: 'keep', card })
+export async function joinCard($: $, session: RunningSession, card: string) {
+  return readAnswer(await request($, session, { do: 'keep', card }))
 }
-export function createCard($: $, s: Session, title: string, what: Change & { question?: string }) {
-  return ask($, s, { do: 'keep', title, what })
+export async function createCard($: $, session: RunningSession, title: string, what: Change & { question?: string | undefined }) {
+  return readAnswer(await request($, session, { do: 'keep', title, what }))
 }

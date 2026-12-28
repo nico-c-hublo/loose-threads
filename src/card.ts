@@ -5,6 +5,7 @@
 declare const form: unique symbol;
 export type WrittenPath = string & { readonly [form]: "written" };
 export type AbsolutePath = string & { readonly [form]: "absolute" };
+export const isWritten = (path: unknown): path is WrittenPath => typeof path === "string" && path !== "";
 
 export type Status = "idea" | "active" | "paused" | "done";
 // In the order the panel lists them. `tone` is a color of its theme, `next` what the `s` key changes it to.
@@ -50,5 +51,11 @@ export type Card = {
   notes: Note[]; // the sections that aren't any of the above
 };
 
-// What the mod gets of a card.
-export type CardForMod = Pick<Card, "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "todo"> & { path: WrittenPath };
+// What a session changes on its card. What isn't given stays as it is, and what is given empty goes.
+export type Change = {
+  where?: string | undefined;
+  asks?: string | undefined;
+  blocked?: string | undefined;
+  done?: string[]; // the tasks to tick, as they are on the card
+  add?: string[]; // new tasks
+};

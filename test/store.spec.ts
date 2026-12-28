@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openInstance } = await import("../src/instance.ts");
+const { openNotebook } = await import("../src/notebook.ts");
 const { openStore, parse } = await import("../src/store.ts");
 const { search } = await import("../src/search.ts");
-const instance = openInstance(HOME, {}), store = openStore(instance), DIR = instance.dir;
+const notebook = openNotebook(HOME, {}), store = openStore(notebook), DIR = notebook.dir;
 const ID = "3b5452ce-1e8d-42d8-bc86-12d79a32fadd";
 const CARD = `---
 title: "Rex : l'état"
@@ -118,7 +118,7 @@ test("an update keeps Windows line ends, and fills an empty card", () => {
 });
 
 test("what a model writes can't break the card", () => {
-  const id = store.addThread({ title: "A\n## B", question: "```js", where: "## Sessions\n\n- x", asks: "- [ ] y\n---", add: ["# z\n## w", " "],
+  const id = store.addCard({ title: "A\n## B", question: "```js", where: "## Sessions\n\n- x", asks: "- [ ] y\n---", add: ["# z\n## w", " "],
     session: { id: ID, date: DAY, machine: "Mac", title: "a · b\nc", cwd: HOME } });
   const t = parse(get(id), id);
   assert.deepEqual([t.title, t.where, t.todo.length, t.sessions.length, t.notes], ["A ## B", "Sessions - x", 1, 1, []]);

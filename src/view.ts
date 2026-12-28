@@ -10,6 +10,7 @@ import { search } from "./search.ts";
 import { visible } from "./field.ts";
 import { STANDINGS, standingOf } from "./card.ts";
 import { clamp } from "./clamp.ts";
+import { DAY, isDay } from "./dates.ts";
 import { plain } from "./store.ts";
 import { shorten } from "./paths.ts";
 import { whyText } from "./strings.ts";
@@ -25,7 +26,7 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
     const x = typeof d === "string" ? noon(d) : d;
     return new Intl.DateTimeFormat(S.locale, { day: "numeric", month: "short", ...(x.getFullYear() !== new Date().getFullYear() && { year: "2-digit" }) }).format(x);
   };
-  const age = (d) => S.age(Math.round((new Date().setHours(12, 0, 0, 0) - noon(d)) / 864e5));
+  const age = (d) => S.age(Math.round((new Date().setHours(12, 0, 0, 0) - noon(d)) / DAY));
   const wide = cols >= WIDE, L = (bg) => new Line({ bg });
   const right = (l, w, text, style) => { const s = fit(text, w - l.x); return l.to(w - width(s)).add(s, style); };
   const para = (out, text, w, style, { left = 2, mark = "", bg, markStyle, fill = w } = {}) =>
@@ -75,7 +76,7 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
       for (const s of t.sessions) {
         const r = resumable(s);
         out.push(L().to(2).add(fit(s.title, w - 4), r.ok ? { fg: T.accent, underline: true } : { fg: T.muted }, r.ok ? { kind: "session", id: t.id, session: s.id } : null));
-        const l = L().to(2).add(fit(`${s.machine ? `${s.machine}, ` : ""}${/^\d{4}-\d\d-\d\d$/.test(s.date) ? day(s.date) : s.date}  `, w - 2), { fg: T.muted });
+        const l = L().to(2).add(fit(`${s.machine ? `${s.machine}, ` : ""}${isDay(s.date) ? day(s.date) : s.date}  `, w - 2), { fg: T.muted });
         out.push(l.add(fit(r.until ? S.until(day(r.until)) : whyText(S, r, s), w - l.x), { fg: r.until ? T.failed : T.muted }));
       }
     }

@@ -23,13 +23,13 @@ function bridge(request, env = {}) {
 function session(n, folder, config, said = []) {
   const transcript = transcriptOf(at(...config), folder, uuid(n)); mkdirSync(dirname(transcript), { recursive: true });
   writeFileSync(transcript, said.map(([type, content]) => JSON.stringify({ type, cwd: folder, timestamp: "2026-12-18T10:00:00Z", message: { content } })).join("\n"));
-  return { session: uuid(n), folder, transcript };
+  return { session: uuid(n), folder, cwd: folder, transcript };
 }
 
 test("a session kept from the terminal gets a card, then finds it again", () => {
   const s = session(1, cad, ["perso", ".claude-perso"], [["user", "Can Claude do CAD?"], ["assistant", "Yes. Which printer?"]]);
   const none = bridge({ do: "find", ...s });
-  assert.deepEqual([none.lang, none.card, none.outside], ["fr", null, undefined]);
+  assert.deepEqual([none.lang, none.card, none.mismatched], ["fr", null, undefined]);
   assert.match(none.today, /^\w+day \d{4}-\d\d-\d\d$/);
   const read = bridge({ do: "read", ...s });
   assert.deepEqual([read.prompts, read.reply, read.cards], [["Can Claude do CAD?"], "Yes. Which printer?", []]);
@@ -54,6 +54,12 @@ test("a session without a transcript yet can be kept; one that can't be read is 
   assert.throws(() => bridge({ do: "read", ...s, transcript: join(s.transcript, "..") }), /EISDIR/);
 });
 
+test("a request that can't be right is refused, and says why", () => {
+  const s = session(8, cad, ["perso", ".claude-perso"]);
+  for (const [request, why] of [[{ do: "find" }, /no session/], [{ do: "replied", ...s, said: "Yes." }, /no since/], [{ do: "keep", ...s }, /no title/],
+    [{ do: "forget", ...s }, /unknown request: "forget"/], [{ do: "keep", ...s, card: "nowhere" }, /no such card: nowhere/]]) assert.throws(() => bridge(request), why);
+});
+
 test("each side writes in its own notebook", () => {
   const { card } = bridge({ do: "keep", ...session(3, work, [".claude"]), title: "Work", what: {} });
   assert.ok(readdirSync(WORK).includes(`${card.id}.md`));
@@ -62,9 +68,9 @@ test("each side writes in its own notebook", () => {
 
 test("a session run with the other side's Claude is on neither notebook", () => {
   const before = [readdirSync(PERSO), readdirSync(WORK)], leftover = { CLAUDE_CONFIG_DIR: join(perso, ".claude-perso") };
-  const crossed = [session(4, work, ["perso", ".claude-perso"]), session(5, cad, [".claude"]), { session: uuid(6), folder: cad, transcript: "" }];
+  const crossed = [session(4, work, ["perso", ".claude-perso"]), session(5, cad, [".claude"]), { session: uuid(6), folder: cad, cwd: cad, transcript: "" }];
   for (const s of crossed) for (const env of [{}, leftover]) {
-    assert.deepEqual([bridge({ do: "find", ...s }, env).outside, bridge({ do: "keep", ...s, title: "No", what: {} }, env).card], [true, null]);
+    assert.deepEqual([bridge({ do: "find", ...s }, env).mismatched, bridge({ do: "keep", ...s, title: "No", what: {} }, env).card], [true, null]);
   }
   assert.deepEqual([readdirSync(PERSO), readdirSync(WORK)], before);
 });

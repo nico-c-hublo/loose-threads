@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
+import type { CardForMod, Past, RunningSession } from '../src/protocol.ts'
 import { cardAfterReply, changeCard, createCard, findCard, joinCard, readConversation, thisSession } from './notebook'
-import type { $, Card, Past, Session } from './notebook'
+import type { $ } from './notebook'
 import { afterExchange, fromConversation } from './summary'
 import type { Opening } from './summary'
 import { words } from './words'
@@ -19,17 +20,17 @@ let updates: Promise<unknown> = Promise.resolve()
 
 // The usual state is a few dim words; the status line, which Claude Code draws as a warning, is kept
 // for a card that could not be updated.
-async function show($: $, lang: string, card: Card | null) {
+async function show($: $, lang: string, card: CardForMod | null) {
   $.ui.status(undefined)
   await update($, onCard, () => (card ? words(lang).onCard(card.title) : null))
 }
 
-async function showCard($: $, session: Session) {
+async function showCard($: $, session: RunningSession) {
   const { lang, card } = await findCard($, session)
   await show($, lang, card)
 }
 
-async function updateCard($: $, session: Session, asked: string[], answer: string, since: number) {
+async function updateCard($: $, session: RunningSession, asked: string[], answer: string, since: number) {
   const { lang, today, card } = await cardAfterReply($, session, answer, since)
   await show($, lang, card)
   if (!card) return
@@ -59,9 +60,10 @@ async function choose($: $, lang: string, past: Past, title: string, opening: Op
 
 async function keepSession($: $, title: string): Promise<string> {
   const session = await thisSession($)
-  const { lang, today, card, outside, ...past } = await readConversation($, session)
-  const W = words(lang)
-  if (outside) return W.outside
+  const conversation = await readConversation($, session)
+  const W = words(conversation.lang)
+  if (conversation.mismatched) return W.mismatched
+  const { lang, today, card, ...past } = conversation
   if (card) return W.kept(card.title, card.path)
   if (!past.prompts.length && !title) return W.nothing
 

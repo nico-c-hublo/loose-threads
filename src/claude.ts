@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fit } from "./tui/text.ts";
 import { expand } from "./paths.ts";
-import { today } from "./store.ts";
+import { today } from "./dates.ts";
 import { whyText } from "./strings.ts";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,10 +23,10 @@ const label = (title) => fit(title.replace(/^[-\s]+/, "") || "Loose threads", 28
 // so tools that set the environment per folder (mise, direnv) do their work there too. The Claude
 // configuration is named only when it isn't the usual one: naming ~/.claude isn't the same as
 // leaving it out, Claude Code would look for its login elsewhere.
-export const tabArgs = (instance, title, cwd, command) => ["window", "new", label(title), "--json", "--interactive", "-c", cwd,
-  ...(instance.claudeIsUsual ? [] : ["--env", `CLAUDE_CONFIG_DIR=${instance.claudeDir}`]), "--", ...command];
+export const tabArgs = (notebook, title, cwd, command) => ["window", "new", label(title), "--json", "--interactive", "-c", cwd,
+  ...(notebook.claudeIsUsual ? [] : ["--env", `CLAUDE_CONFIG_DIR=${notebook.claudeDir}`]), "--", ...command];
 
-export function createLauncher({ instance, store, S, say }) {
+export function createLauncher({ notebook, store, S, say }) {
   const open = new Map(); // session id -> the block showing it, for the tabs opened from here
 
   // Resumes the thread's latest session that can be, or starts one from the card and links it to it.
@@ -36,9 +36,9 @@ export function createLauncher({ instance, store, S, say }) {
     const s = session ?? thread.sessions.find((x) => store.resumable(x).ok);
     if (s && !text && open.has(s.id) && (await rex(["focus", open.get(s.id)])).ok) return say(S.already(thread.title), "ok");
     say(S.opening);
-    const cwd = s?.cwd ?? [thread.dir && expand(thread.dir), thread.sessions[0]?.cwd].find((d) => d && instance.owns(d)) ?? instance.cwd;
+    const cwd = s?.cwd ?? [thread.dir && expand(thread.dir), thread.sessions[0]?.cwd].find((d) => d && notebook.owns(d)) ?? notebook.cwd;
     const id = s?.id ?? randomUUID(), prompt = text || (s ? "" : thread.status === "idea" ? thread.title : S.pickUp(store.pathOf(thread.id)));
-    const r = await rex(tabArgs(instance, thread.title, cwd, ["claude", s ? "--resume" : "--session-id", id]));
+    const r = await rex(tabArgs(notebook, thread.title, cwd, ["claude", s ? "--resume" : "--session-id", id]));
     const block = /block:[0-9a-f-]{36}/.exec(r.out)?.[0];
     if (!r.ok || !block) return say(r.err || S.noTab, "failed");
     open.set(id, block);
@@ -48,7 +48,7 @@ export function createLauncher({ instance, store, S, say }) {
     if (!s) {
       try {
         if (thread.status === "idea") store.setStatus(thread.id, "active");
-        store.addSession(thread.id, { id, date: today(), machine: instance.machine, title: thread.title, cwd });
+        store.addSession(thread.id, { id, date: today(), machine: notebook.machine, title: thread.title, cwd });
       } catch (e) { say(unlinked = S.notLinked(thread.title, e.message), "failed"); }
     }
     if (!prompt) return done(S.opened(thread.title));
@@ -65,7 +65,7 @@ export function createLauncher({ instance, store, S, say }) {
   async function openEditor(thread) {
     const path = store.pathOf(thread.id);
     if (!process.env.REX_BLOCK) return say(path);
-    const r = await rex(tabArgs(instance, S.card(thread.title), instance.dir, [...(process.env.EDITOR || "vi").split(" "), path]));
+    const r = await rex(tabArgs(notebook, S.card(thread.title), notebook.dir, [...(process.env.EDITOR || "vi").split(" "), path]));
     say(r.ok ? S.edited : r.err, r.ok ? "ok" : "failed");
   }
   return { openClaude, openEditor };

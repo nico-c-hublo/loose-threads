@@ -1,49 +1,63 @@
 // Reading Claude Code's transcripts, for filling a notebook from past sessions. Only those that ran
 // in a folder of this notebook are ever listed or opened.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import type { AbsolutePath } from "./card.ts";
 import { folderFor, projectsOf } from "./claude-files.ts";
+import { dayOf } from "./dates.ts";
 import { isMissing } from "./errors.ts";
+import { fieldsOf, isText, listOf } from "./json.ts";
+import type { Notebook } from "./notebook.ts";
+import { expand } from "./paths.ts";
 
-const textOf = (c) => (typeof c === "string" ? c : (c ?? []).filter((x) => x?.type === "text").map((x) => x.text).join("\n"))
-  .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
+// `prompts` is what the person said, `replies` Claude's last words each time.
+export type Transcript = { id: string; cwd: AbsolutePath | null; date: string; title: string; prompts: string[]; replies: string[] };
 
-// { id, cwd, date, title, prompts, replies }: what the person asked, and Claude's last words each time.
-export function readTranscript(file) {
-  const folder = basename(join(file, "..")), s = { id: basename(file, ".jsonl"), cwd: null, title: "", prompts: [], replies: [] };
-  let custom = "", auto = "", last = "", when = 0;
+function textOf(content: unknown): string {
+  const texts = isText(content) ? [content] : listOf(content).flatMap((block) => {
+    const { type, text } = fieldsOf(block);
+    return type === "text" && isText(text) ? [text] : [];
+  });
+  return texts.join("\n").replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
+}
+
+export function readTranscript(file: string): Transcript {
+  const folder = basename(dirname(file)), prompts: string[] = [], replies: string[] = [];
+  let cwd: AbsolutePath | null = null, custom = "", auto = "", last = "", when = 0;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const said = line.includes('"type":"user"') || line.includes('"type":"assistant"');
     if (!said && !line.includes('-title"')) continue;
-    let j;
-    try { j = JSON.parse(line); } catch { continue; } // a line still being written
-    if (j.type === "custom-title") custom = j.customTitle ?? custom;
-    if (j.type === "ai-title") auto = j.aiTitle ?? auto;
-    if (j.isSidechain || j.isMeta || !j.message) continue;
+    let json: unknown;
+    try { json = JSON.parse(line); } catch { continue; } // a line still being written
+    const { type, customTitle, aiTitle, isSidechain, isMeta, message, cwd: ranIn, timestamp } = fieldsOf(json);
+    if (type === "custom-title" && isText(customTitle)) custom = customTitle;
+    if (type === "ai-title" && isText(aiTitle)) auto = aiTitle;
+    if (isSidechain || isMeta || !message) continue;
     // Claude Code finds a session by the folder it started in, the one its directory is named after.
-    if (j.cwd && (!s.cwd || (folderFor(s.cwd) !== folder && folderFor(j.cwd) === folder))) s.cwd = j.cwd;
-    when = Math.max(when, Date.parse(j.timestamp) || 0);
-    const text = textOf(j.message.content);
-    if (j.type === "assistant") { if (text) last = text; }
+    const at = isText(ranIn) && ranIn ? expand(ranIn) : null;
+    if (at && (!cwd || (folderFor(cwd) !== folder && folderFor(at) === folder))) cwd = at;
+    when = Math.max(when, (isText(timestamp) && Date.parse(timestamp)) || 0);
+    const text = textOf(fieldsOf(message)["content"]);
+    if (type === "assistant") { if (text) last = text; }
     else if (text && !text.startsWith("<") && !text.startsWith("[Request interrupted") && !text.startsWith("This session is being continued")) {
-      if (last) s.replies.push(last);
-      last = ""; s.prompts.push(text);
+      if (last) replies.push(last);
+      last = ""; prompts.push(text);
     }
   }
-  if (last) s.replies.push(last);
-  return { ...s, title: custom || auto, date: new Date(when || statSync(file).mtimeMs).toLocaleDateString("sv") };
+  if (last) replies.push(last);
+  return { id: basename(file, ".jsonl"), cwd, date: dayOf(new Date(when || statSync(file).mtimeMs)), title: custom || auto, prompts, replies };
 }
 
 // Nothing in a folder that isn't there, or in a file that stands among the folders.
-const listed = (dir) => { try { return readdirSync(dir); } catch (e) { if (isMissing(e)) return []; throw e; } };
+function namesIn(dir: string): string[] {
+  try { return readdirSync(dir); } catch (error) { if (isMissing(error)) return []; throw error; }
+}
 
-export function listTranscripts(instance) {
-  const root = projectsOf(instance.claudeDir), out = [];
-  for (const d of listed(root)) {
-    for (const f of listed(join(root, d)).filter((f) => f.endsWith(".jsonl"))) {
-      const s = readTranscript(join(root, d, f));
-      if (s.cwd && s.prompts.length && instance.owns(s.cwd)) out.push(s);
-    }
-  }
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+// Those where something was said, latest first.
+export function listTranscripts({ claudeDir, owns }: Notebook): (Transcript & { cwd: AbsolutePath })[] {
+  const root = projectsOf(claudeDir);
+  return namesIn(root)
+    .flatMap((folder) => namesIn(join(root, folder)).filter((name) => name.endsWith(".jsonl")).map((name) => readTranscript(join(root, folder, name))))
+    .flatMap(({ cwd, ...rest }) => (cwd && rest.prompts.length && owns(cwd) ? [{ cwd, ...rest }] : []))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

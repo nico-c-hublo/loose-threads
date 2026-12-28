@@ -14,7 +14,7 @@ const OPENING = { title: 'CAD with Claude', question: 'Can it?', where: 'It can.
 type Request = { do: string; session: string; folder: string; cwd: string; transcript: string; since?: number; said?: string; card?: string; title?: string; what?: object }
 type World = {
   requests: Request[]; prompts: string[]; status: (string | undefined)[]; tail?: string; asked: string[][]
-  card: object | null; past: object; outside?: true; haiku: object | null; answer: string; failure?: string; node: string
+  card: object | null; past: object; mismatched?: true; haiku: object | null; answer: string; failure?: string; node: string
 }
 
 function setUp(on: On): World {
@@ -29,7 +29,7 @@ function setUp(on: On): World {
     const request: Request = JSON.parse(e.init?.stdin ?? '')
     world.requests.push(request)
     if (request.do === 'keep') world.card = { ...CARD, id: request.card ?? 'new', title: request.title ?? CARD.title }
-    const stdout = JSON.stringify({ lang: 'en', today: 'Monday 2026-12-28', card: world.card, ...(request.do === 'read' ? world.past : {}), ...(world.outside ? { outside: true } : {}) })
+    const stdout = JSON.stringify({ lang: 'en', today: 'Monday 2026-12-28', card: world.card, ...(request.do === 'read' ? world.past : {}), ...(world.mismatched ? { mismatched: true } : {}) })
     return world.failure === undefined ? ran(stdout) : ran('', world.failure)
   })
   on('model.complete', (_, e) => {
@@ -175,13 +175,13 @@ test('/thread proposes the card that is already about this, and joins it', async
   expect(last(world, 'update')).toBeDefined()
 })
 
-test('/thread writes nothing when refused, outside the notebook, or already done', async ($, on) => {
+test('/thread writes nothing when refused, mismatched, or already done', async ($, on) => {
   const world = setUp(on)
   Object.assign(world, { card: null, haiku: OPENING, answer: 'Not now' })
   expect((await $.command.run(thread())).text).toBe('This session is on no card.')
-  world.outside = true
+  world.mismatched = true
   expect((await $.command.run(thread('Title'))).text).toContain('stays off both')
-  Object.assign(world, { outside: undefined, card: CARD })
+  Object.assign(world, { mismatched: undefined, card: CARD })
   expect((await $.command.run(thread())).text).toContain('“CAD”')
   expect(last(world, 'keep')).toBeUndefined()
 })

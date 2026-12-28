@@ -1,5 +1,7 @@
 // What Haiku makes of an exchange, on the session's own Claude plan.
-import type { $, Card, Change, Past } from './notebook'
+import type { Change } from '../src/card.ts'
+import type { CardForMod, Past } from '../src/protocol.ts'
+import type { $ } from './notebook'
 
 const RULES =
   'Write it as the developer\'s own notes: never "the developer" or "the agent". Give every date in full (2026-12-31), never ' +
@@ -72,7 +74,7 @@ const change = (said: Record<string, unknown>): Change => ({
   add: strings(said.add),
 })
 
-export async function afterExchange($: $, today: string, card: Card, asked: string[], answer: string): Promise<Change> {
+export async function afterExchange($: $, today: string, card: CardForMod, asked: string[], answer: string): Promise<Change> {
   const said = await haiku($, UPDATE, UPDATED, [
     `Today: ${today}`,
     `\nThe card "${card.title}"`,
@@ -88,7 +90,7 @@ export async function afterExchange($: $, today: string, card: Card, asked: stri
   return { ...change(said), done }
 }
 
-export type Opening = Change & { title: string; question?: string; same: Card | null }
+export type Opening = Change & { title: string; question?: string; same: CardForMod | null }
 
 export async function fromConversation($: $, today: string, past: Past): Promise<Opening> {
   const [first = '', ...rest] = past.prompts
