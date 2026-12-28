@@ -110,11 +110,11 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 
 ## Code
 
-`src/instance.js` decides which notebook this is, `src/store.js` reads and writes the cards,
-`src/claude.js` opens the tabs, `src/view.js` draws, `src/app.js` handles the keys, `src/field.js` edits
-the text fields, `src/strings.js` holds both languages, `src/transcripts.js` reads past sessions,
-`src/branch.js` compares a card's branch with its folder's, `src/git.js` asks git, `src/files.js` tells a
+`src/instance.ts` decides which notebook this is, `src/store.ts` reads and writes the cards,
+`src/claude.ts` opens the tabs, `src/view.ts` draws, `src/app.ts` handles the keys, `src/field.ts` edits
+the text fields, `src/strings.ts` holds both languages, `src/transcripts.ts` reads past sessions,
+`src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git, `src/files.ts` tells a
 missing file from an error. `hooks/` is the mod, which reaches the cards
-through `src/bridge.js`; `src/worktree.js` tells which branch a session works on. `src/tui/` comes from
+through `src/bridge.ts`; `src/worktree.ts` tells which branch a session works on. `src/tui/` comes from
 `rex-pr-radar`. Tests:
 `pnpm test` (`test/` for the notebook, `tests/` for the mod).

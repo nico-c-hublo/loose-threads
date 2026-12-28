@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openInstance } = await import("../src/instance.js");
-const { listTranscripts } = await import("../src/transcripts.js");
+const { openInstance } = await import("../src/instance.ts");
+const { listTranscripts } = await import("../src/transcripts.ts");
 const own = join(HOME, "work"), other = join(HOME, "personal");
 for (const d of [own, join(other, ".loose-threads")]) mkdirSync(d, { recursive: true });
 const said = (type, content, over = {}) => ({ type, cwd: own, timestamp: "2026-12-20T12:00:00Z", message: { content }, ...over });

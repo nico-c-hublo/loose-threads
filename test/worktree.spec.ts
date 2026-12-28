@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-"))), at = (...p) => join(HOME, ...p);
 after(() => rmSync(HOME, { recursive: true, force: true }));
-const { workOf } = await import("../src/worktree.js");
+const { workOf } = await import("../src/worktree.ts");
 // Neither the user's configuration nor their hooks have a say in these repositories.
 const env = { ...process.env, HOME, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 const LONG_AGO = "2020-01-01T10:00:00Z", past = Date.parse("2021-01-01"), future = Date.now() + 3600e3;
@@ -62,7 +62,7 @@ test("a card follows the branch its session makes, and keeps it when the worktre
   const projects = at(".claude", "projects", desk.replace(/[^a-zA-Z0-9]/g, "-")); mkdirSync(projects, { recursive: true });
   const transcript = join(projects, `${id}.jsonl`); writeFileSync(transcript, "");
   const bridge = (request) => {
-    const r = spawnSync("node", [fileURLToPath(new URL("../src/bridge.js", import.meta.url))], { encoding: "utf8",
+    const r = spawnSync("node", [fileURLToPath(new URL("../src/bridge.ts", import.meta.url))], { encoding: "utf8",
       input: JSON.stringify({ session: id, folder: desk, cwd: desk, transcript, ...request }), env: { ...env, CLAUDE_CONFIG_DIR: "" } });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout).card;

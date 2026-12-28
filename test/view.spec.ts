@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parse } from "../src/store.js";
-import { render } from "../src/view.js";
-import { newUi } from "../src/app.js";
-import { strings } from "../src/strings.js";
-import { makeTheme } from "../src/tui/theme.js";
-import { width } from "../src/tui/text.js";
+import { parse } from "../src/store.ts";
+import { render } from "../src/view.ts";
+import { newUi } from "../src/app.ts";
+import { strings } from "../src/strings.ts";
+import { makeTheme } from "../src/tui/theme.ts";
+import { width } from "../src/tui/text.ts";
 
 const long = "a text long enough to wrap several times, avec-un-mot-vraiment-interminable-qui-ne-tient-pas-sur-un-petit-écran";
 const threads = ["idea", "active", "paused", "done"].flatMap((s) => [0, 1, 2].map((i) => parse(

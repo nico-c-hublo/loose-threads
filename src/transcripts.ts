@@ -2,7 +2,7 @@
 // in a folder of this notebook are ever listed or opened.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { isMissing } from "./files.js";
+import { isMissing } from "./files.ts";
 
 const textOf = (c) => (typeof c === "string" ? c : (c ?? []).filter((x) => x?.type === "text").map((x) => x.text).join("\n"))
   .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();

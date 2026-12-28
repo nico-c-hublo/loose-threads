@@ -1,0 +1,152 @@
+{
+  "plugins": [
+    "typescript",
+    "import"
+  ],
+  "options": {
+    "typeAware": true
+  },
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    ".claude-plugin/types"
+  ],
+  "rules": {
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "no-empty": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": true,
+        "ts-ignore": true,
+        "ts-nocheck": true
+      }
+    ],
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "typescript/consistent-type-definitions": [
+      "error",
+      "type"
+    ],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          {
+            "from": "package",
+            "package": "node:test",
+            "name": [
+              "test"
+            ]
+          }
+        ]
+      }
+    ],
+    "typescript/no-misused-promises": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "no-control-regex": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/tui/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../*"
+                ],
+                "message": "src/tui imports nothing from the rest of src."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "hooks/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:*"
+                ],
+                "message": "The mod has no Node."
+              },
+              {
+                "group": [
+                  "../src/*",
+                  "!../src/card.ts",
+                  "!../src/protocol.ts",
+                  "!../src/strings"
+                ],
+                "message": "The mod reaches the rest of src through the bridge."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/card.ts",
+        "src/protocol.ts",
+        "src/strings/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:*"
+                ],
+                "message": "The mod imports this module, and has no Node."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "test/**",
+        "tests/**"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "off"
+      }
+    },
+    {
+      "files": [
+        "types/**"
+      ],
+      "rules": {
+        "typescript/consistent-type-definitions": "off"
+      }
+    }
+  ]
+}

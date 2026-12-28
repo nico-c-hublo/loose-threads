@@ -1,4 +1,4 @@
-import { plain } from "./store.js";
+import { plain } from "./store.ts";
 
 const fields = (t) => [t.title, t.where, t.asks, ...t.todo, ...t.known, t.question, t.blocked, ...t.done,
   ...t.notes.flatMap((n) => [n.title, ...n.lines]), ...t.sessions.map((s) => s.title), t.dir].filter((x) => x?.trim());

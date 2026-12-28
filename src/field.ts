@@ -4,7 +4,7 @@
 //   edit(field, key) -> the field after that key, or null when the key isn't for a field
 //   paste(field, text) -> the field with that text in it, on one line
 //   visible(field, room) -> { before, under, after }: what fits in `room` columns around the cursor
-import { graphemes, width } from "./tui/text.js";
+import { graphemes, width } from "./tui/text.ts";
 
 const WORD = /[\p{L}\p{N}_]/u;
 const ACTIONS = {

@@ -2,8 +2,8 @@
 // concerned, so what was written by hand stays as it was.
 import { readFileSync, readdirSync, writeFileSync, renameSync, statSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { isMissing, isOutOfReach } from "./files.js";
-import { expand, shorten } from "./instance.js";
+import { isMissing, isOutOfReach } from "./files.ts";
+import { expand, shorten } from "./instance.ts";
 
 export const STATUSES = ["idea", "active", "paused", "done"];
 const UUID = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/;

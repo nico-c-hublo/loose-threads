@@ -1,4 +1,4 @@
-// The notebook, through src/bridge.js: a hooks module has no Node, and the panel's own code decides
+// The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
 import type { EngineInterface } from 'claude-code'
 
@@ -37,7 +37,7 @@ async function nodeTooOld($: $): Promise<string> {
 }
 
 async function ask<T>($: $, session: Session, request: object): Promise<Answer & T> {
-  const run = await $.process.run(['node', `${$.plugin.root}/src/bridge.js`], {
+  const run = await $.process.run(['node', `${$.plugin.root}/src/bridge.ts`], {
     cwd: $.plugin.root,
     stdin: JSON.stringify({ ...session, ...request }),
     timeoutMs: 10_000,

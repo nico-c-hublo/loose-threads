@@ -2,10 +2,10 @@
 // pressing Enter there stays the person's call.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { fit } from "./tui/text.js";
-import { expand } from "./instance.js";
-import { today } from "./store.js";
-import { whyText } from "./strings.js";
+import { fit } from "./tui/text.ts";
+import { expand } from "./instance.ts";
+import { today } from "./store.ts";
+import { whyText } from "./strings.ts";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rex = (args, stdin) => new Promise((resolve) => {

@@ -4,12 +4,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { drift, branchCheck } from "../src/branch.js";
-import { parse } from "../src/store.js";
-import { render } from "../src/view.js";
-import { newUi } from "../src/app.js";
-import { strings } from "../src/strings.js";
-import { makeTheme } from "../src/tui/theme.js";
+import { drift, branchCheck } from "../src/branch.ts";
+import { parse } from "../src/store.ts";
+import { render } from "../src/view.ts";
+import { newUi } from "../src/app.ts";
+import { strings } from "../src/strings.ts";
+import { makeTheme } from "../src/tui/theme.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "loose-branch-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));

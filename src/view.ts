@@ -3,14 +3,14 @@
 //   narrow (a split, a phone): one column saying where each thread stands and what Claude asks,
 //   the card taking the whole screen when opened
 //   searching (/): the matching threads take the place of the list, in both
-import { Line } from "./tui/canvas.js";
-import { width, fit, wrap } from "./tui/text.js";
-import { mix } from "./tui/theme.js";
-import { search } from "./search.js";
-import { visible } from "./field.js";
-import { plain } from "./store.js";
-import { shorten } from "./instance.js";
-import { whyText } from "./strings.js";
+import { Line } from "./tui/canvas.ts";
+import { width, fit, wrap } from "./tui/text.ts";
+import { mix } from "./tui/theme.ts";
+import { search } from "./search.ts";
+import { visible } from "./field.ts";
+import { plain } from "./store.ts";
+import { shorten } from "./instance.ts";
+import { whyText } from "./strings.ts";
 
 export const WIDE = 92;
 const GROUPS = ["waiting", "active", "idea", "paused", "done"];

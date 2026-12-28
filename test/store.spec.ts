@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openInstance } = await import("../src/instance.js");
-const { openStore, parse } = await import("../src/store.js");
-const { search } = await import("../src/search.js");
+const { openInstance } = await import("../src/instance.ts");
+const { openStore, parse } = await import("../src/store.ts");
+const { search } = await import("../src/search.ts");
 const instance = openInstance(HOME, {}), store = openStore(instance), DIR = instance.dir;
 const ID = "3b5452ce-1e8d-42d8-bc86-12d79a32fadd";
 const CARD = `---

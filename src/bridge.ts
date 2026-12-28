@@ -2,11 +2,11 @@
 // has no Node; going through here, it follows the same separation and card format as the panel.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isMissing } from "./files.js";
-import { openInstance, shorten } from "./instance.js";
-import { openStore, today } from "./store.js";
-import { readTranscript } from "./transcripts.js";
-import { workOf } from "./worktree.js";
+import { isMissing } from "./files.ts";
+import { openInstance, shorten } from "./instance.ts";
+import { openStore, today } from "./store.ts";
+import { readTranscript } from "./transcripts.ts";
+import { workOf } from "./worktree.ts";
 
 const ask = JSON.parse(readFileSync(0, "utf8"));
 const instance = openInstance(ask.folder), { lang } = instance;

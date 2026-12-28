@@ -4,9 +4,9 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { edit, paste, visible, atEnd } from "../src/field.js";
-import { parseInput } from "../src/tui/input.js";
-import { width, wrap } from "../src/tui/text.js";
+import { edit, paste, visible, atEnd } from "../src/field.ts";
+import { parseInput } from "../src/tui/input.ts";
+import { width, wrap } from "../src/tui/text.ts";
 
 // "ab|cd" -> a field with its cursor at the bar, and back.
 const field = (s) => ({ text: s.replace("|", ""), at: [...new Intl.Segmenter().segment(s.split("|")[0])].length });

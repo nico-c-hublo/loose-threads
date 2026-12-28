@@ -1,14 +1,14 @@
 import { watch } from "node:fs";
-import { paint, hitAt } from "./tui/canvas.js";
-import { readTheme, makeTheme } from "./tui/theme.js";
-import { parseInput, MOUSE_ON, MOUSE_OFF, PASTE_ON, PASTE_OFF } from "./tui/input.js";
-import { render, groupOf, inGroup } from "./view.js";
-import { edit, paste, atEnd } from "./field.js";
-import { openInstance } from "./instance.js";
-import { openStore } from "./store.js";
-import { createLauncher } from "./claude.js";
-import { strings } from "./strings.js";
-import { branchCheck } from "./branch.js";
+import { paint, hitAt } from "./tui/canvas.ts";
+import { readTheme, makeTheme } from "./tui/theme.ts";
+import { parseInput, MOUSE_ON, MOUSE_OFF, PASTE_ON, PASTE_OFF } from "./tui/input.ts";
+import { render, groupOf, inGroup } from "./view.ts";
+import { edit, paste, atEnd } from "./field.ts";
+import { openInstance } from "./instance.ts";
+import { openStore } from "./store.ts";
+import { createLauncher } from "./claude.ts";
+import { strings } from "./strings.ts";
+import { branchCheck } from "./branch.ts";
 
 const ESC = "\x1b", ST = "\x1b\\";
 const NEXT = { idea: "active", active: "paused", paused: "done", done: "active" };

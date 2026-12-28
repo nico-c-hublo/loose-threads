@@ -1,4 +1,4 @@
-import { width } from "./text.js";
+import { width } from "./text.ts";
 
 // The panel's drawing surface: lines of styled text that remember where their clickable parts are,
 // so a mouse position can be turned back into what's under it.

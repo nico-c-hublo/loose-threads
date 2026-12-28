@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-"))), BRIDGE = fileURLToPath(new URL("../src/bridge.js", import.meta.url));
+const HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-"))), BRIDGE = fileURLToPath(new URL("../src/bridge.ts", import.meta.url));
 const at = (...p) => { const d = join(HOME, ...p); mkdirSync(d, { recursive: true }); return d; };
 const perso = at("perso"), cad = at("perso", "cad"), work = at("work"), encode = (d) => d.replace(/[^a-zA-Z0-9]/g, "-");
 const PERSO = at("perso", ".loose-threads", "threads"), WORK = join(HOME, ".config", "loose-threads", "threads");

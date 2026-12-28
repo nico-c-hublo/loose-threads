@@ -2,8 +2,8 @@
 // for other work: this says when the two no longer go together. Read-only, and silent when there is no
 // branch to compare with.
 import { existsSync } from "node:fs";
-import { git } from "./git.js";
-import { expand, shorten } from "./instance.js";
+import { git } from "./git.ts";
+import { expand, shorten } from "./instance.ts";
 
 // null when there is nothing to say. `gone`: no such folder. Otherwise `now` is the branch the folder
 // is on ("" when on none), and `at` the worktree that holds the card's branch, if this notebook owns one.

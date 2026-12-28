@@ -2,8 +2,8 @@
 // standing in one proves little: after a reply, only a branch made since the last one counts.
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "./git.js";
-import { expand } from "./instance.js";
+import { git } from "./git.ts";
+import { expand } from "./instance.ts";
 
 const SHARED = /^(main|master|trunk|develop|dev|staging|production)$/; // nobody's own work
 const repository = (dir) => git(expand(dir), "rev-parse", "--path-format=absolute", "--git-common-dir");

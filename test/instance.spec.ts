@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openInstance, ownerOf } = await import("../src/instance.js");
-const { openStore } = await import("../src/store.js");
-const { tabArgs } = await import("../src/claude.js");
+const { openInstance, ownerOf } = await import("../src/instance.ts");
+const { openStore } = await import("../src/store.ts");
+const { tabArgs } = await import("../src/claude.ts");
 const at = (...p) => { const d = join(HOME, ...p); mkdirSync(d, { recursive: true }); return d; };
 const perso = at("perso"), cad = at("perso", "cad"), work = at("work", "app");
 at("perso", ".loose-threads"); at("perso-old");

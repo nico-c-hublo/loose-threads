@@ -6,7 +6,7 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { isMissing, isOutOfReach } from "./files.js";
+import { isMissing, isOutOfReach } from "./files.ts";
 
 export const MARKER = ".loose-threads";
 export const expand = (p, from = "/") => resolve(from, String(p).replace(/^~(?=\/|$)/, homedir()));

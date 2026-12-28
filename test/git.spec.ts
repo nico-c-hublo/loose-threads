@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { branchCheck } from "../src/branch.js";
-import { workOf } from "../src/worktree.js";
+import { branchCheck } from "../src/branch.ts";
+import { workOf } from "../src/worktree.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "lt-git-"))), PATH = process.env.PATH;
 after(() => { process.env.PATH = PATH; rmSync(tmp, { recursive: true, force: true }); });

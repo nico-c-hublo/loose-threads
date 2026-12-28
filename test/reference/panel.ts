@@ -2,12 +2,10 @@
 // and clicks. Prints what it wrote to the terminal at each one: [[name, output], ...].
 // Nothing here waits, so no timer and no change of a file comes in between.
 import { EventEmitter } from "node:events";
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { putCards, sides } from "./notebooks.js";
+import { runApp } from "../../src/app.ts";
+import { putCards, sides } from "./notebooks.ts";
 
-const app = new URL("../../src/app", import.meta.url).href, found = existsSync(new URL(`${app}.ts`)) ? `${app}.ts` : `${app}.js`;
-const { runApp } = await import(found);
 const side = sides(homedir())[process.argv[2]];
 const SIZES = [[140, 45], [100, 30], [92, 24], [80, 24], [60, 40], [40, 15], [20, 8]];
 const LIGHT = "\x1b]10;rgb:2020/2020/2020\x1b\\\x1b]11;rgb:ffff/ffff/f0f0\x1b\\\x1b]4;4;rgb:0000/3030/c0c0\x1b\\";

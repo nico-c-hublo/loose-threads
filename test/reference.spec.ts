@@ -5,21 +5,20 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { putNotebooks, sides, uuid } from "./reference/notebooks.js";
+import { putNotebooks, sides, uuid } from "./reference/notebooks.ts";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url)), root = realpathSync(mkdtempSync(join(tmpdir(), "lt-reference-")));
 after(() => rmSync(root, { recursive: true, force: true }));
-const source = (name) => (existsSync(here(`../src/${name}.ts`)) ? here(`../src/${name}.ts`) : here(`../src/${name}.js`));
 const mode = process.env.REFERENCE ?? "compare", expected = here("reference/expected.txt");
 
 function run(home, cwd, program, args = [], input = "") {
   const env = { PATH: process.env.PATH, HOME: home, TZ: "Europe/Paris", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   return new Promise((resolve, reject) => {
-    const child = execFile(process.execPath, ["--import", here("reference/clock.js"), program, ...args], { cwd, env, maxBuffer: 2 ** 28 },
+    const child = execFile(process.execPath, ["--import", here("reference/clock.ts"), program, ...args], { cwd, env, maxBuffer: 2 ** 28 },
       (error, stdout) => (error ? reject(error) : resolve(stdout)));
     child.stdin.end(input);
   });
@@ -29,7 +28,7 @@ function newHome(name) { const home = join(root, name); mkdirSync(home); putNote
 
 async function panel(lang) {
   const home = newHome(`panel-${lang}`), side = sides(home)[lang];
-  return [...JSON.parse(await run(home, side.folder, here("reference/panel.js"), [lang])), [`${lang} cards left by the panel`, written(side.threads)]];
+  return [...JSON.parse(await run(home, side.folder, here("reference/panel.ts"), [lang])), [`${lang} cards left by the panel`, written(side.threads)]];
 }
 
 async function bridge(lang) {
@@ -45,7 +44,7 @@ async function bridge(lang) {
     { do: "update", ...session(1), card: "slow-ci", what: { asks: "Another one?", done: ["Measure each step"] } }, { do: "update", ...session(1), card: "bare", what: { where: "Here." } },
     { do: "find", ...session(6, other) }, { do: "read", ...session(6) },
   ];
-  for (const [i, request] of requests.entries()) results.push([`${lang} bridge ${String(i).padStart(2, "0")} ${request.do}`, await run(home, app, source("bridge"), [], JSON.stringify(request))]);
+  for (const [i, request] of requests.entries()) results.push([`${lang} bridge ${String(i).padStart(2, "0")} ${request.do}`, await run(home, app, here("../src/bridge.ts"), [], JSON.stringify(request))]);
   for (const args of [[], [uuid(1), uuid(6).slice(0, 35), "nope"]]) results.push([`${lang} sessions ${args.length}`, await run(home, app, here("../bin/loose-threads-sessions.js"), args)]);
   return [...results, [`${lang} cards left by the bridge`, written(side.threads)]];
 }
