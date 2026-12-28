@@ -57,6 +57,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     status: active           (idea, active, paused or done)
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
+    branch: fix/slow-ci      (if its work is on one)
     ---
 
     ## Question              what started it
@@ -69,6 +70,10 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
 
 A card is about a thread, not a session: several sessions can share one. Keep the headings in English;
 write the rest in any language.
+
+With `branch`, `dir` is the worktree the work is in. Worktrees get reused: when `dir` is on another
+branch, or is gone, the card says so, and names the worktree that holds the branch. Nothing is changed for
+you, and `⏎` still resumes a session in the folder it ran in.
 
 Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise. The card stays,
 and tells you when a session is about to go.
@@ -105,6 +110,7 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 
 `src/instance.js` decides which notebook this is, `src/store.js` reads and writes the cards,
 `src/claude.js` opens the tabs, `src/view.js` draws, `src/app.js` handles the keys, `src/strings.js` holds
-both languages, `src/transcripts.js` reads past sessions. `hooks/` is the mod, which reaches the cards through `src/bridge.js`;
+both languages, `src/transcripts.js` reads past sessions, `src/branch.js` compares a card's branch with
+its folder's. `hooks/` is the mod, which reaches the cards through `src/bridge.js`;
 `src/worktree.js` tells which branch a session works on. `src/tui/` comes from `rex-pr-radar`. Tests:
 `npm test` (`test/` for the notebook, `tests/` for the mod).

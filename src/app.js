@@ -7,6 +7,7 @@ import { openInstance } from "./instance.js";
 import { openStore } from "./store.js";
 import { createLauncher } from "./claude.js";
 import { strings } from "./strings.js";
+import { branchCheck } from "./branch.js";
 
 const ESC = "\x1b", ST = "\x1b\\";
 const NEXT = { idea: "active", active: "paused", paused: "done", done: "active" };
@@ -15,13 +16,14 @@ export const newUi = () => ({ sel: null, card: false, searching: false, query: "
 export async function runApp({ out = process.stdout, input = process.stdin } = {}) {
   const instance = openInstance(), store = openStore(instance), S = strings(instance.lang), ui = newUi();
   let threads = store.load(), T, view, tabStatus = "";
+  const drifted = branchCheck(instance.owns);
   const current = () => threads.find((t) => t.id === ui.sel);
   const say = (text, tone = "accent") => { ui.message = { text, tone }; draw(); };
   const { openClaude, openEditor } = createLauncher({ instance, store, S, say });
 
   function draw() {
     if (!T) return;
-    view = render({ ui, threads, T, S, root: instance.root, resumable: store.resumable, cols: out.columns || 80, rows: out.rows || 24 });
+    view = render({ ui, threads, T, S, root: instance.root, resumable: store.resumable, drifted, cols: out.columns || 80, rows: out.rows || 24 });
     out.write(paint(view.screen));
     // What Rex shows on the tab (Program Status Protocol), sent when it changes.
     const n = inGroup(threads, "waiting").length, msg = Buffer.from(S.waiting(n)).toString("base64");

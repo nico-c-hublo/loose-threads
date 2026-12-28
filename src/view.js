@@ -22,7 +22,7 @@ const byGroup = (threads) => GROUPS.map((g) => [g, inGroup(threads, g)]).filter(
 const noon = (d) => new Date(`${d}T12:00`);
 const clamp = (v, max) => Math.max(0, Math.min(v, Math.max(0, max)));
 
-export function render({ ui, threads, T, S, root = null, resumable, cols, rows }) {
+export function render({ ui, threads, T, S, root = null, resumable, drifted = () => null, cols, rows }) {
   const day = (d) => {
     const x = typeof d === "string" ? noon(d) : d;
     return new Intl.DateTimeFormat(S.locale, { day: "numeric", month: "short", ...(x.getFullYear() !== new Date().getFullYear() && { year: "2-digit" }) }).format(x);
@@ -54,6 +54,9 @@ export function render({ ui, threads, T, S, root = null, resumable, cols, rows }
     out.push(L()); para(out, t.title, w, { fg: T.fg, bold: true });
     out.push(L().to(2).add(fit(`${SIGN[g]} ${S.names[g]}`, w - 2), { fg: T[TONE[g]] }).add(fit(`  ${day(t.date)}, ${age(t.date)}`, w - 4 - width(S.names[g])), { fg: T.muted }));
     if (t.dir) out.push(L().to(2).add(fit(t.dir, w - 2), { fg: T.muted }));
+    if (t.branch) out.push(L().to(2).add(fit(t.branch, w - 2), { fg: T.muted }));
+    const moved = drifted(t);
+    if (moved) para(out, S.drift(t.branch, moved), w, { fg: T.failed }, { mark: "⚠ " });
     if (t.where) { head(S.where); para(out, t.where, w, { fg: T.fg }); }
     if (t.asks) {
       const bg = mix(T.bg, T.pending, T.light ? 0.14 : 0.12);
@@ -108,6 +111,8 @@ export function render({ ui, threads, T, S, root = null, resumable, cols, rows }
         if (t.where) para(c, t.where, w - 1, { fg: short ? T.muted : T.fg }, { bg, fill: w });
         if (t.asks && g !== "done") para(c, t.asks, w - 1, { fg: T.pending }, { bg, fill: w, mark: "? ", markStyle: { fg: T.pending, bold: true } });
         else if (t.todo[0]) para(c, t.todo[0], w - 1, { fg: T.accent }, { bg, fill: w, mark: "→ " });
+        const moved = on && drifted(t);
+        if (moved) para(c, S.drift(t.branch, moved), w - 1, { fg: T.failed }, { bg, fill: w, mark: "⚠ " });
         if (on) c.push(L(bg).to(w), buttons(L(bg).to(2), w, t).to(w));
         order.push(t.id); at[t.id] = [lines.length - (i ? 0 : 2), lines.length + c.length];
         lines.push(...own(c, t.id, w));

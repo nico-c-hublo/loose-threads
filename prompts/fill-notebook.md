@@ -42,6 +42,7 @@ title: "Slow CI on main"
 status: active
 date: 2026-12-18
 dir: ~/code/app
+branch: fix/slow-ci
 ---
 
 ## Question
@@ -78,7 +79,9 @@ What I was waiting for.
 ```
 
 - `status`: `active` when something is left to do, `paused` when I put it aside, `done` when it's settled.
-- `date`: the date of the latest session. `dir`: the project's folder, if there is one.
+- `date`: the date of the latest session. `dir`: the project's folder, if there is one. When the work has
+  its own branch, `branch` names it and `dir` is the worktree that holds it today, not the folder above the
+  worktrees (check with `git worktree list`). No worktree holds it: the latest session's folder.
 - `Sessions`: latest first, as date · machine · title · full session id · folder, copied from what
   `SESSIONS` prints. The machine is on its first line.
 - Only what the sessions say. They may be out of date: don't present something as true today unless you
