@@ -4,6 +4,7 @@
   "description": "A notebook of the things you explore with Claude Code: one Markdown card per thread, in a Rex tab, to pick any of them up again.",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "engines": { "node": ">=22" },
   "bin": { "loose-threads": "bin/loose-threads.js", "loose-threads-sessions": "bin/loose-threads-sessions.js" },
   "scripts": { "start": "node bin/loose-threads.js", "test": "node --test test/*.test.js && claude plugin test ." }

@@ -116,4 +116,4 @@ the text fields, `src/strings.js` holds both languages, `src/transcripts.js` rea
 `src/branch.js` compares a card's branch with its folder's. `hooks/` is the mod, which reaches the cards
 through `src/bridge.js`; `src/worktree.js` tells which branch a session works on. `src/tui/` comes from
 `rex-pr-radar`. Tests:
-`npm test` (`test/` for the notebook, `tests/` for the mod).
+`pnpm test` (`test/` for the notebook, `tests/` for the mod).
