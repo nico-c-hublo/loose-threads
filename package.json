@@ -1,0 +1,10 @@
+{
+  "name": "loose-threads",
+  "version": "0.1.0",
+  "description": "A notebook of the things you explore with Claude Code: one Markdown card per thread, in a Rex tab, to pick any of them up again.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "loose-threads": "bin/loose-threads.js", "loose-threads-sessions": "bin/loose-threads-sessions.js" },
+  "scripts": { "start": "node bin/loose-threads.js", "test": "node --test" }
+}

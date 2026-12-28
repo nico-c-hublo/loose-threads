@@ -1,0 +1,130 @@
+import { watch } from "node:fs";
+import { paint, hitAt } from "./tui/canvas.js";
+import { readTheme, makeTheme } from "./tui/theme.js";
+import { parseInput, MOUSE_ON, MOUSE_OFF } from "./tui/input.js";
+import { render, groupOf, inGroup } from "./view.js";
+import { openInstance } from "./instance.js";
+import { openStore } from "./store.js";
+import { createLauncher } from "./claude.js";
+import { strings } from "./strings.js";
+
+const ESC = "\x1b", ST = "\x1b\\";
+const NEXT = { idea: "active", active: "paused", paused: "done", done: "active" };
+export const newUi = () => ({ sel: null, card: false, searching: false, query: "", input: null, message: null, top: 0, cardTop: 0, follow: true });
+
+export async function runApp({ out = process.stdout, input = process.stdin } = {}) {
+  const instance = openInstance(), store = openStore(instance), S = strings(instance.lang), ui = newUi();
+  let threads = store.load(), T, view, tabStatus = "";
+  const current = () => threads.find((t) => t.id === ui.sel);
+  const say = (text, tone = "accent") => { ui.message = { text, tone }; draw(); };
+  const { openClaude, openEditor } = createLauncher({ instance, store, S, say });
+
+  function draw() {
+    if (!T) return;
+    view = render({ ui, threads, T, S, root: instance.root, resumable: store.resumable, cols: out.columns || 80, rows: out.rows || 24 });
+    out.write(paint(view.screen));
+    // What Rex shows on the tab (Program Status Protocol), sent when it changes.
+    const n = inGroup(threads, "waiting").length, msg = Buffer.from(S.waiting(n)).toString("base64");
+    const status = `${ESC}]7501;state=idle:app=loose-threads:msg=${msg}${ST}`;
+    if (status !== tabStatus) out.write(tabStatus = status);
+  }
+  const reload = () => { threads = store.load(); draw(); };
+  const select = (id) => { if (id !== ui.sel) ui.cardTop = 0; ui.sel = id; ui.follow = true; };
+  const move = (d) => { const o = view.order; if (o.length) select(o[Math.max(0, Math.min(o.length - 1, Math.max(0, o.indexOf(ui.sel)) + d))]); };
+  const leave = () => { Object.assign(ui, { searching: false, query: "", top: 0, follow: true }); if (ui.sel === "+") ui.sel = null; };
+  function note(text) {
+    const id = store.addIdea(text.trim());
+    leave(); threads = store.load(); select(id); ui.message = { text: S.noted, tone: "ok" };
+  }
+
+  const act = {
+    resume: (t) => { if (t) openClaude(t); },
+    reply: (t) => { if (t?.asks) ui.input = { kind: "reply", text: "", id: t.id }; },
+    status: (t) => {
+      if (!t) return;
+      store.setStatus(t.id, NEXT[t.status]); threads = store.load(); ui.follow = true;
+      ui.message = { text: `${t.title} : ${S.names[groupOf(current())].toLowerCase()}`, tone: "ok" };
+    },
+    edit: (t) => { if (t) openEditor(t); },
+    idea: () => { ui.input = { kind: "idea", text: "" }; },
+    find: () => { Object.assign(ui, { searching: true, query: "", top: 0, follow: true }); },
+    leave, quit: () => quit(),
+    open: () => { if (!current()) return; if (view.wide) leave(); else { ui.card = true; ui.cardTop = 0; } },
+    back: () => { ui.card = false; ui.follow = true; },
+    enter: () => (ui.sel === "+" ? note(ui.query) : act.resume(current())),
+    cancel: () => { ui.input = null; },
+    submit: () => {
+      const { kind, text, id } = ui.input;
+      ui.input = null;
+      if (!text.trim()) return;
+      if (kind === "idea") return note(text);
+      const t = threads.find((x) => x.id === id);
+      if (t) openClaude(t, { text: text.trim() });
+    },
+  };
+
+  const printable = (k) => [...k].length === 1 && k >= " " && k !== "\x7f";
+  const erase = (s) => [...s].slice(0, -1).join("");
+  function onKey(k) {
+    if (k === "\x03") return quit();
+    if (ui.input) {
+      if (k === "\r") act.submit(); else if (k === "escape") act.cancel();
+      else if (k === "\x7f") ui.input.text = erase(ui.input.text);
+      else if (printable(k)) ui.input.text += k;
+      return draw();
+    }
+    ui.message = null;
+    const page = (out.rows || 24) - 5, sheet = view.wide && !ui.searching ? "cardTop" : view.opened ? "cardTop" : "top";
+    if (k === "pagedown") ui[sheet] += page; else if (k === "pageup") ui[sheet] -= page;
+    else if (view.opened && (k === "left" || k === "escape")) act.back();
+    else if (view.opened && (k === "up" || k === "down")) ui.cardTop += k === "up" ? -2 : 2;
+    else if (k === "up") move(-1); else if (k === "down") move(1);
+    else if (ui.searching && !view.opened) {
+      if (k === "\r") act.enter(); else if (k === "right") act.open(); else if (k === "escape") leave();
+      else if (k === "\x7f") { ui.query = erase(ui.query); ui.sel = null; }
+      else if (printable(k)) { ui.query += k; ui.sel = null; ui.top = 0; }
+    } else {
+      const keys = { "\r": "resume", e: "reply", s: "status", o: "edit", n: "idea", "/": "find", right: "open", q: "quit" };
+      if (k === "j") move(1); else if (k === "k") move(-1);
+      else if (keys[k] && !(view.opened && (k === "/" || k === "n"))) { act[keys[k]](current()); if (k === "q") return; }
+    }
+    draw();
+  }
+  function onMouse(e) {
+    if (e.action === "wheel") { ui[view.opened || (view.wide && e.x > view.listWidth) ? "cardTop" : "top"] += 3 * e.wheel; return draw(); }
+    if (e.action !== "press" || e.button !== "left") return;
+    const h = hitAt(view.screen, e.x, e.y);
+    if (!h) return;
+    ui.message = null;
+    if (h.id && h.id !== ui.sel) select(h.id);
+    const t = current();
+    if (h.kind === "act") { act[h.act](t); if (h.act === "quit") return; }
+    else if (h.kind === "session") openClaude(t, { session: t.sessions.find((s) => s.id === h.session) });
+    draw();
+  }
+
+  function quit() {
+    out.write(`${MOUSE_OFF}${ESC}]7501;state=clear${ST}${ESC}[?25h${ESC}[?1049l`);
+    if (input.isTTY) input.setRawMode(false);
+    process.exit(0);
+  }
+  out.write(`${ESC}[?1049h${ESC}[?25l${ESC}]2;Loose threads${ST}`);
+  if (input.isTTY) input.setRawMode(true);
+  input.setEncoding("utf8"); input.resume();
+  for (const s of ["SIGTERM", "SIGHUP"]) process.on(s, quit);
+  T = makeTheme(await readTheme(input, out));
+  let pending = "", escape, changed;
+  input.on("data", (d) => {
+    clearTimeout(escape);
+    const { events, rest } = parseInput(pending + d);
+    pending = rest;
+    for (const e of events) e.type === "mouse" ? onMouse(e) : onKey(e.key);
+    if (pending === ESC) escape = setTimeout(() => { pending = ""; onKey("escape"); }, 60); // the Escape key alone
+  });
+  out.on("resize", () => { ui.follow = true; draw(); });
+  // A card changed elsewhere (an editor, Claude) shows at once.
+  watch(instance.dir, (_, file) => { if (!file || file.endsWith(".md")) { clearTimeout(changed); changed = setTimeout(reload, 120); } });
+  setInterval(reload, 6e5).unref(); // "2 days ago" moves on
+  out.write(MOUSE_ON);
+  draw();
+}
