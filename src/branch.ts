@@ -2,31 +2,39 @@
 // for other work: this says when the two no longer go together. Read-only, and silent when there is no
 // branch to compare with.
 import { existsSync } from "node:fs";
-import { git } from "./git.ts";
-import { expand, shorten } from "./instance.ts";
+import type { AbsolutePath, Card, WrittenPath } from "./card.ts";
+import { messageOf } from "./errors.ts";
+import { git, worktrees } from "./git.ts";
+import { expand, shorten } from "./paths.ts";
 
-// null when there is nothing to say. `gone`: no such folder. Otherwise `now` is the branch the folder
-// is on ("" when on none), and `at` the worktree that holds the card's branch, if this notebook owns one.
-export function drift(dir, branch, owns = () => true) {
+// `now` is the branch the folder is on, "" when on none, and `at` the worktree that holds the card's
+// branch, if this notebook owns one.
+export type Drift = { gone: true } | { now: string; at: WrittenPath | null };
+
+// null when there is nothing to say.
+export function drift(dir: WrittenPath | null, branch: string | null, owns: (path: AbsolutePath) => boolean = () => true): Drift | null {
   if (!dir || !branch) return null;
   const path = expand(dir);
   if (!existsSync(path)) return { gone: true };
   const now = git(path, "branch", "--show-current");
   if (now === null || now === branch) return null;
-  const holder = (git(path, "worktree", "list", "--porcelain") ?? "").split("\n\n").find((w) => w.split("\n").includes(`branch refs/heads/${branch}`));
-  const at = /^worktree (.+)$/m.exec(holder ?? "")?.[1];
+  const at = worktrees(path).find((w) => w.branch === branch)?.dir;
   return { now, at: at && owns(at) ? shorten(at) : null };
 }
 
-// The screen asks at each redraw: what git said is kept a few seconds. When git fails, the card says why,
+// The screen asks at each redraw: what git said is kept for `keep` ms. When git fails, the card says why,
 // as `unknown`: nothing else on the screen depends on it.
-export function branchCheck(owns, keep = 5000) {
-  const seen = new Map();
-  const look = (dir, branch) => { try { return drift(dir, branch, owns); } catch (e) { return { unknown: e.message }; } };
-  return ({ dir, branch }) => {
-    const key = `${dir}\n${branch}`;
-    let hit = seen.get(key);
-    if (!hit || Date.now() - hit.when > keep) seen.set(key, hit = { when: Date.now(), said: look(dir, branch) });
-    return hit.said;
+export type Checked = Drift | { unknown: string } | null;
+export function branchCheck(owns: (path: AbsolutePath) => boolean, keep = 5000): (card: Pick<Card, "dir" | "branch">) => Checked {
+  const seen = new Map<string, { when: number; said: Checked }>();
+  const look = ({ dir, branch }: Pick<Card, "dir" | "branch">): Checked => {
+    try { return drift(dir, branch, owns); } catch (error) { return { unknown: messageOf(error) }; }
+  };
+  return (card) => {
+    const key = `${card.dir}\n${card.branch}`, last = seen.get(key);
+    if (last && Date.now() - last.when <= keep) return last.said;
+    const said = look(card);
+    seen.set(key, { when: Date.now(), said });
+    return said;
   };
 }

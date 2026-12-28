@@ -3,16 +3,16 @@
 
 const seg = new Intl.Segmenter();
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|\p{Emoji_Presentation}|\p{Extended_Pictographic}️/u;
-const cell = (g) => (WIDE.test(g) ? 2 : /^\p{Mark}+$/u.test(g) ? 0 : 1);
+const cell = (grapheme: string) => (WIDE.test(grapheme) ? 2 : /^\p{Mark}+$/u.test(grapheme) ? 0 : 1);
 
 // The characters as they're seen: an emoji made of several, or a letter and its accent, is one.
-export const graphemes = (text) => Array.from(seg.segment(text), (s) => s.segment);
+export const graphemes = (text: string): string[] => Array.from(seg.segment(text), (s) => s.segment);
 
 // How many columns a string takes.
-export const width = (text) => { let w = 0; for (const { segment } of seg.segment(text)) w += cell(segment); return w; };
+export const width = (text: string): number => { let w = 0; for (const { segment } of seg.segment(text)) w += cell(segment); return w; };
 
 // Cuts to `max` columns, with an ellipsis when something was cut.
-export function fit(text, max) {
+export function fit(text: string, max: number): string {
   if (max <= 0) return "";
   if (width(text) <= max) return text;
   let out = "", w = 0;
@@ -25,8 +25,8 @@ export function fit(text, max) {
 }
 
 // Wraps at spaces to lines of at most `max` columns; a word longer than that goes on over several.
-export function wrap(text, max) {
-  const lines = [];
+export function wrap(text: string, max: number): string[] {
+  const lines: string[] = [];
   if (max <= 0) return lines;
   let line = "", w = 0;
   const next = () => { if (line) lines.push(line); line = ""; w = 0; };

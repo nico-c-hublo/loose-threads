@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, realpathSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
 const { openInstance, ownerOf } = await import("../src/instance.ts");
 const { openStore } = await import("../src/store.ts");
 const { tabArgs } = await import("../src/claude.ts");
+const { transcriptOf } = await import("../src/claude-files.ts");
 const at = (...p) => { const d = join(HOME, ...p); mkdirSync(d, { recursive: true }); return d; };
 const perso = at("perso"), cad = at("perso", "cad"), work = at("work", "app");
 at("perso", ".loose-threads"); at("perso-old");
@@ -53,8 +54,8 @@ test("neither shows the other's cards nor resumes its sessions, even with the tr
     writeFileSync(join(me.dir, "other.md"), `---\ntitle: other\ndir: ${other}\n---\n`);
     assert.deepEqual(store.load().map((t) => t.title), ["own"]);
     for (const cwd of [own, other]) {
-      const d = join(me.claudeDir, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
-      mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${ID}.jsonl`), "");
+      const file = transcriptOf(me.claudeDir, cwd, ID);
+      mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, "");
     }
     assert.equal(store.resumable({ id: ID, cwd: own }).ok, true);
     assert.deepEqual(store.resumable({ id: ID, cwd: other }), { ok: false, why: "outside" });
@@ -63,7 +64,7 @@ test("neither shows the other's cards nor resumes its sessions, even with the tr
 });
 
 test("a transcript about to be deleted is announced, a missing one explained", () => {
-  const store = openStore(outside), file = join(outside.claudeDir, "projects", work.replace(/[^a-zA-Z0-9]/g, "-"), `${ID}.jsonl`);
+  const store = openStore(outside), file = transcriptOf(outside.claudeDir, work, ID);
   const old = new Date(Date.now() - 25 * 864e5); utimesSync(file, old, old);
   assert.ok(store.resumable({ id: ID, cwd: work }).until instanceof Date);
   const gone = ID.replace("3b", "4c");

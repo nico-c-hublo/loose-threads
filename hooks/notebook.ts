@@ -1,19 +1,11 @@
 // The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
 import type { EngineInterface } from 'claude-code'
+import type { CardForMod } from '../src/card.ts'
 
 export type $ = EngineInterface
 export type Session = { session: string; folder: string; cwd: string; transcript: string }
-export type Card = {
-  id: string
-  title: string
-  path: string
-  question: string
-  where: string
-  asks: string
-  blocked: string
-  todo: string[]
-}
+export type Card = CardForMod
 export type Change = { where?: string; asks?: string; blocked?: string; done?: string[]; add?: string[] }
 export type Past = { title: string; prompts: string[]; reply: string; cards: Card[] }
 type Answer = { lang: string; today: string; card: Card | null; outside?: true }

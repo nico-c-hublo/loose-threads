@@ -8,20 +8,17 @@ import { width, fit, wrap } from "./tui/text.ts";
 import { mix } from "./tui/theme.ts";
 import { search } from "./search.ts";
 import { visible } from "./field.ts";
+import { STANDINGS, standingOf } from "./card.ts";
+import { clamp } from "./clamp.ts";
 import { plain } from "./store.ts";
-import { shorten } from "./instance.ts";
+import { shorten } from "./paths.ts";
 import { whyText } from "./strings.ts";
 
 export const WIDE = 92;
-const GROUPS = ["waiting", "active", "idea", "paused", "done"];
-const TONE = { waiting: "pending", active: "accent", idea: "violet", paused: "muted", done: "ok" };
-const SIGN = { waiting: "●", active: "▶", idea: "✦", paused: "‖", done: "✓" };
-export const groupOf = (t) => (t.status === "active" && t.asks ? "waiting" : t.status);
-export const inGroup = (threads, g) => threads.filter((t) => groupOf(t) === g).sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
-const byGroup = (threads) => GROUPS.map((g) => [g, inGroup(threads, g)]).filter(([, ts]) => ts.length);
+export const inGroup = (threads, g) => threads.filter((t) => standingOf(t) === g).sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+const byGroup = (threads) => Object.keys(STANDINGS).map((g) => [g, inGroup(threads, g)]).filter(([, ts]) => ts.length);
 
 const noon = (d) => new Date(`${d}T12:00`);
-const clamp = (v, max) => Math.max(0, Math.min(v, Math.max(0, max)));
 
 export function render({ ui, threads, T, S, root = null, resumable, drifted = () => null, cols, rows }) {
   const day = (d) => {
@@ -51,9 +48,9 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
   function card(t, w) {
     const out = [], head = (x) => out.push(L(), L().to(2).add(x, { fg: T.muted, bold: true }));
     if (!t) return [L(), L().to(2).add(S.empty, { fg: T.muted })];
-    const g = groupOf(t);
+    const g = standingOf(t);
     out.push(L()); para(out, t.title, w, { fg: T.fg, bold: true });
-    out.push(L().to(2).add(fit(`${SIGN[g]} ${S.names[g]}`, w - 2), { fg: T[TONE[g]] }).add(fit(`  ${day(t.date)}, ${age(t.date)}`, w - 4 - width(S.names[g])), { fg: T.muted }));
+    out.push(L().to(2).add(fit(`${STANDINGS[g].sign} ${S.names[g]}`, w - 2), { fg: T[STANDINGS[g].tone] }).add(fit(`  ${day(t.date)}, ${age(t.date)}`, w - 4 - width(S.names[g])), { fg: T.muted }));
     if (t.dir) out.push(L().to(2).add(fit(t.dir, w - 2), { fg: T.muted }));
     if (t.branch) out.push(L().to(2).add(fit(t.branch, w - 2), { fg: T.muted }));
     const moved = drifted(t);
@@ -89,7 +86,7 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
   function columns(w) {
     const lines = [], at = {}, order = [];
     for (const [g, ts] of byGroup(threads)) {
-      lines.push(L(), L().to(1).add(fit(S.groups[g], w - 5), { fg: T[TONE[g]], bold: true }).add(` ${ts.length}`, { fg: T.muted }));
+      lines.push(L(), L().to(1).add(fit(S.groups[g], w - 5), { fg: T[STANDINGS[g].tone], bold: true }).add(` ${ts.length}`, { fg: T.muted }));
       ts.forEach((t, i) => {
         const on = t.id === ui.sel, when = day(t.date), l = L(on ? T.selected : null);
         l.add(on ? " ▸ " : "   ", { fg: T.accent }).add(fit(t.title, w - 5 - width(when)), { fg: g === "done" ? T.muted : T.fg, bold: on });
@@ -105,7 +102,7 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
   function feed(w) {
     const lines = [], at = {}, order = [];
     for (const [g, ts] of byGroup(threads)) {
-      lines.push(L(), L().to(1).add(fit(S.groups[g], w - 5), { fg: T[TONE[g]], bold: true }).add(` ${ts.length}`, { fg: T.muted }));
+      lines.push(L(), L().to(1).add(fit(S.groups[g], w - 5), { fg: T[STANDINGS[g].tone], bold: true }).add(` ${ts.length}`, { fg: T.muted }));
       ts.forEach((t, i) => {
         const on = t.id === ui.sel, bg = on ? T.selected : T.surface, short = g === "done" || g === "idea", c = [];
         c.push(right(L(bg).add(on ? "▌" : " ", { fg: T.accent }).add(" ").add(fit(t.title, w - 5 - width(age(t.date))), { fg: T.fg, bold: true }), w - 1, age(t.date), { fg: T.muted }).to(w));
@@ -129,12 +126,12 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
     return l;
   }
   function results(w) {
-    const lines = [], at = {}, found = search(threads, ui.query), order = [...found.map((r) => r.t.id), ...(ui.query.trim() ? ["+"] : [])];
+    const lines = [], at = {}, found = search(threads, ui.query), order = [...found.map((r) => r.card.id), ...(ui.query.trim() ? ["+"] : [])];
     if (!order.includes(ui.sel)) ui.sel = order[0] ?? null;
     const push = (id, ls) => { at[id] = [lines.length, lines.length + ls.length]; lines.push(...own(ls, id, w)); };
-    for (const { t, excerpt, words } of found) {
-      const on = t.id === ui.sel, bg = on ? T.selected : null, g = groupOf(t), when = day(t.date);
-      const l = highlight(L(bg).add(` ${SIGN[g]} `, { fg: T[TONE[g]] }), fit(t.title, w - 5 - width(when)), words, { fg: T.fg, bold: true });
+    for (const { card: t, excerpt, words } of found) {
+      const on = t.id === ui.sel, bg = on ? T.selected : null, g = standingOf(t), when = day(t.date);
+      const l = highlight(L(bg).add(` ${STANDINGS[g].sign} `, { fg: T[STANDINGS[g].tone] }), fit(t.title, w - 5 - width(when)), words, { fg: T.fg, bold: true });
       const ls = [right(l, w - 1, when, { fg: T.muted }).to(w)];
       if (excerpt) for (const x of on ? wrap(excerpt, w - 4) : [fit(excerpt, w - 4)]) ls.push(highlight(L(bg).to(3), x, words, { fg: T.muted }).to(w));
       push(t.id, ls);

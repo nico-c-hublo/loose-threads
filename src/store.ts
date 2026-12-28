@@ -2,10 +2,11 @@
 // concerned, so what was written by hand stays as it was.
 import { readFileSync, readdirSync, writeFileSync, renameSync, statSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { isMissing, isOutOfReach } from "./files.ts";
-import { expand, shorten } from "./instance.ts";
+import { isStatus } from "./card.ts";
+import { transcriptOf } from "./claude-files.ts";
+import { codeOf, isMissing, isOutOfReach } from "./errors.ts";
+import { expand, shorten } from "./paths.ts";
 
-export const STATUSES = ["idea", "active", "paused", "done"];
 const UUID = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/;
 export const today = () => new Date().toLocaleDateString("sv"); // local date, YYYY-MM-DD
 // Lower case without accents, one output character per input character, so positions still match.
@@ -60,9 +61,9 @@ export function parse(text, id) {
     if (v.startsWith('"')) { try { v = JSON.parse(v); } catch { /* not JSON: kept as written */ } }
     front[kv[1]] = v;
   }
-  const t = { id, title: front.title || id, status: STATUSES.includes(front.status) ? front.status : "active",
-    date: /^\d{4}-\d\d-\d\d$/.test(front.date) ? front.date : today(), dir: front.dir || "",
-    branch: front.branch || "",
+  const t = { id, title: front.title || id, status: isStatus(front.status) ? front.status : "active",
+    date: /^\d{4}-\d\d-\d\d$/.test(front.date) ? front.date : today(), dir: front.dir || null,
+    branch: front.branch || null,
     where: "", asks: "", blocked: "", question: "", todo: [], done: [], known: [], sessions: [], notes: [] };
   for (const s of splitSections(m ? text.slice(m[0].length) : text)) {
     const key = SECTIONS[plain(s.title)];
@@ -156,18 +157,17 @@ export function openStore(instance) {
     const text = edit(`---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\ndate: ${today()}\n---\n`);
     for (let n = 1; ; n++) {
       const id = n === 1 ? base : `${base}-${n}`;
-      try { writeFileSync(pathOf(id), text, { flag: "wx" }); return id; } catch (e) { if (e.code !== "EEXIST") throw e; }
+      try { writeFileSync(pathOf(id), text, { flag: "wx" }); return id; } catch (e) { if (codeOf(e) !== "EEXIST") throw e; }
     }
   }
   const { keepDays, trouble } = readKeepDays(claudeDir);
   // null for a card that went away since the folder was listed.
   function read(file) {
-    const path = join(dir, file);
-    try { return { ...parse(readFileSync(path, "utf8"), file.slice(0, -3)), path }; } catch (e) { if (isMissing(e)) return null; throw e; }
+    try { return parse(readFileSync(join(dir, file), "utf8"), file.slice(0, -3)); } catch (e) { if (isMissing(e)) return null; throw e; }
   }
 
   return {
-    trouble,
+    trouble, pathOf,
     // A card about a folder that belongs to another notebook isn't shown here.
     load: () => readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("."))
       .map(read).filter((t) => t && (!t.dir || owns(expand(t.dir)))),
@@ -187,8 +187,7 @@ export function openStore(instance) {
     resumable(s) {
       if (!s.cwd || !owns(s.cwd)) return { ok: false, why: "outside" };
       try {
-        const file = join(claudeDir, "projects", s.cwd.replace(/[^a-zA-Z0-9]/g, "-"), `${s.id}.jsonl`);
-        const end = new Date(statSync(file).mtimeMs + keepDays * 864e5);
+        const end = new Date(statSync(transcriptOf(claudeDir, s.cwd, s.id)).mtimeMs + keepDays * 864e5);
         return { ok: true, until: end - Date.now() < 14 * 864e5 ? end : null };
       } catch (e) {
         if (!isOutOfReach(e)) throw e;

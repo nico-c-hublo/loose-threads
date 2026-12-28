@@ -1,7 +1,8 @@
 // Lists the Claude Code sessions of this folder's notebook, to write cards from them.
 //   loose-threads-sessions                 one line per session, latest first
 //   loose-threads-sessions ID [ID...]      what was asked in those, and Claude's last replies
-import { openInstance, shorten } from "./instance.ts";
+import { openInstance } from "./instance.ts";
+import { shorten } from "./paths.ts";
 import { openStore } from "./store.ts";
 import { listTranscripts } from "./transcripts.ts";
 

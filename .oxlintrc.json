@@ -62,6 +62,14 @@
   "overrides": [
     {
       "files": [
+        "src/paths.ts"
+      ],
+      "rules": {
+        "typescript/consistent-type-assertions": "off"
+      }
+    },
+    {
+      "files": [
         "src/tui/**"
       ],
       "rules": {

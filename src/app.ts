@@ -1,8 +1,11 @@
 import { watch } from "node:fs";
 import { paint, hitAt } from "./tui/canvas.ts";
+import { ESC, ST } from "./tui/codes.ts";
 import { readTheme, makeTheme } from "./tui/theme.ts";
 import { parseInput, MOUSE_ON, MOUSE_OFF, PASTE_ON, PASTE_OFF } from "./tui/input.ts";
-import { render, groupOf, inGroup } from "./view.ts";
+import { STATUSES, standingOf } from "./card.ts";
+import { clamp } from "./clamp.ts";
+import { render, inGroup } from "./view.ts";
 import { edit, paste, atEnd } from "./field.ts";
 import { openInstance } from "./instance.ts";
 import { openStore } from "./store.ts";
@@ -10,8 +13,6 @@ import { createLauncher } from "./claude.ts";
 import { strings } from "./strings.ts";
 import { branchCheck } from "./branch.ts";
 
-const ESC = "\x1b", ST = "\x1b\\";
-const NEXT = { idea: "active", active: "paused", paused: "done", done: "active" };
 export const newUi = () => ({ sel: null, card: false, searching: false, query: "", queryAt: null, input: null, message: null, top: 0, cardTop: 0, follow: true });
 
 export async function runApp({ out = process.stdout, input = process.stdin } = {}) {
@@ -37,7 +38,7 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
   }
   const reload = guarded(() => { threads = store.load(); draw(); });
   const select = (id) => { if (id !== ui.sel) ui.cardTop = 0; ui.sel = id; ui.follow = true; };
-  const move = (d) => { const o = view.order; if (o.length) select(o[Math.max(0, Math.min(o.length - 1, Math.max(0, o.indexOf(ui.sel)) + d))]); };
+  const move = (d) => { const o = view.order; if (o.length) select(o[clamp(Math.max(0, o.indexOf(ui.sel)) + d, o.length - 1)]); };
   const leave = () => { Object.assign(ui, { searching: false, query: "", queryAt: null, top: 0, follow: true }); if (ui.sel === "+") ui.sel = null; };
   function note(text) {
     const id = store.addIdea(text.trim());
@@ -49,8 +50,8 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
     reply: (t) => { if (t?.asks) ui.input = { kind: "reply", text: "", id: t.id }; },
     status: (t) => {
       if (!t) return;
-      store.setStatus(t.id, NEXT[t.status]); threads = store.load(); ui.follow = true;
-      ui.message = { text: `${t.title} : ${S.names[groupOf(current())].toLowerCase()}`, tone: "ok" };
+      store.setStatus(t.id, STATUSES[t.status].next); threads = store.load(); ui.follow = true;
+      ui.message = { text: `${t.title} : ${S.names[standingOf(current())].toLowerCase()}`, tone: "ok" };
     },
     edit: (t) => { if (t) openEditor(t).catch(fail); },
     idea: () => { ui.input = { kind: "idea", text: "" }; },

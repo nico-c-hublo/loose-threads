@@ -2,11 +2,11 @@
 // in a folder of this notebook are ever listed or opened.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { isMissing } from "./files.ts";
+import { folderFor, projectsOf } from "./claude-files.ts";
+import { isMissing } from "./errors.ts";
 
 const textOf = (c) => (typeof c === "string" ? c : (c ?? []).filter((x) => x?.type === "text").map((x) => x.text).join("\n"))
   .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
-const encode = (cwd) => cwd.replace(/[^a-zA-Z0-9]/g, "-");
 
 // { id, cwd, date, title, prompts, replies }: what the person asked, and Claude's last words each time.
 export function readTranscript(file) {
@@ -21,7 +21,7 @@ export function readTranscript(file) {
     if (j.type === "ai-title") auto = j.aiTitle ?? auto;
     if (j.isSidechain || j.isMeta || !j.message) continue;
     // Claude Code finds a session by the folder it started in, the one its directory is named after.
-    if (j.cwd && (!s.cwd || (encode(s.cwd) !== folder && encode(j.cwd) === folder))) s.cwd = j.cwd;
+    if (j.cwd && (!s.cwd || (folderFor(s.cwd) !== folder && folderFor(j.cwd) === folder))) s.cwd = j.cwd;
     when = Math.max(when, Date.parse(j.timestamp) || 0);
     const text = textOf(j.message.content);
     if (j.type === "assistant") { if (text) last = text; }
@@ -38,7 +38,7 @@ export function readTranscript(file) {
 const listed = (dir) => { try { return readdirSync(dir); } catch (e) { if (isMissing(e)) return []; throw e; } };
 
 export function listTranscripts(instance) {
-  const root = join(instance.claudeDir, "projects"), out = [];
+  const root = projectsOf(instance.claudeDir), out = [];
   for (const d of listed(root)) {
     for (const f of listed(join(root, d)).filter((f) => f.endsWith(".jsonl"))) {
       const s = readTranscript(join(root, d, f));

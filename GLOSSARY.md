@@ -44,6 +44,10 @@ _Avoid_: question, request
 Said of an active thread that has an ask. It isn't a status: a paused thread with an ask is paused.
 _Avoid_: pending, blocked
 
+**Standing**:
+Where the panel lists a thread: under its status, or under waiting.
+_Avoid_: group
+
 **Blocked by**:
 What keeps the thread from moving and that neither the person nor Claude can settle in the conversation.
 _Avoid_: waiting

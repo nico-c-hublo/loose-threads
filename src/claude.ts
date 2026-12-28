@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fit } from "./tui/text.ts";
-import { expand } from "./instance.ts";
+import { expand } from "./paths.ts";
 import { today } from "./store.ts";
 import { whyText } from "./strings.ts";
 
@@ -37,7 +37,7 @@ export function createLauncher({ instance, store, S, say }) {
     if (s && !text && open.has(s.id) && (await rex(["focus", open.get(s.id)])).ok) return say(S.already(thread.title), "ok");
     say(S.opening);
     const cwd = s?.cwd ?? [thread.dir && expand(thread.dir), thread.sessions[0]?.cwd].find((d) => d && instance.owns(d)) ?? instance.cwd;
-    const id = s?.id ?? randomUUID(), prompt = text || (s ? "" : thread.status === "idea" ? thread.title : S.pickUp(thread.path));
+    const id = s?.id ?? randomUUID(), prompt = text || (s ? "" : thread.status === "idea" ? thread.title : S.pickUp(store.pathOf(thread.id)));
     const r = await rex(tabArgs(instance, thread.title, cwd, ["claude", s ? "--resume" : "--session-id", id]));
     const block = /block:[0-9a-f-]{36}/.exec(r.out)?.[0];
     if (!r.ok || !block) return say(r.err || S.noTab, "failed");
@@ -63,8 +63,9 @@ export function createLauncher({ instance, store, S, say }) {
   }
 
   async function openEditor(thread) {
-    if (!process.env.REX_BLOCK) return say(thread.path);
-    const r = await rex(tabArgs(instance, S.card(thread.title), instance.dir, [...(process.env.EDITOR || "vi").split(" "), thread.path]));
+    const path = store.pathOf(thread.id);
+    if (!process.env.REX_BLOCK) return say(path);
+    const r = await rex(tabArgs(instance, S.card(thread.title), instance.dir, [...(process.env.EDITOR || "vi").split(" "), path]));
     say(r.ok ? S.edited : r.err, r.ok ? "ok" : "failed");
   }
   return { openClaude, openEditor };

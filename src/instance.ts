@@ -6,11 +6,11 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { isMissing, isOutOfReach } from "./files.ts";
+import { projectsOf } from "./claude-files.ts";
+import { isMissing, isOutOfReach } from "./errors.ts";
+import { expand } from "./paths.ts";
 
 export const MARKER = ".loose-threads";
-export const expand = (p, from = "/") => resolve(from, String(p).replace(/^~(?=\/|$)/, homedir()));
-export const shorten = (p) => (p === homedir() || p.startsWith(homedir() + sep) ? `~${p.slice(homedir().length)}` : p);
 
 // A folder we can't look into holds no notebook that we could open.
 const isDir = (p) => { try { return statSync(p).isDirectory(); } catch (e) { if (isOutOfReach(e)) return false; throw e; } };
@@ -36,9 +36,9 @@ export function openInstance(cwd = process.cwd(), env = process.env) {
   const owns = (path) => ownerOf(path) === root;
   // CLAUDE_CONFIG_DIR may be left over from the other side of the fence: it counts only if it's ours.
   const usual = join(homedir(), ".claude"), inherited = env.CLAUDE_CONFIG_DIR && expand(env.CLAUDE_CONFIG_DIR);
-  const claudeDir = config.claudeConfigDir ? expand(config.claudeConfigDir, root ?? homedir()) : inherited && owns(inherited) ? inherited : usual;
+  const claudeDir = config.claudeConfigDir ? expand(String(config.claudeConfigDir), root ?? homedir()) : inherited && owns(inherited) ? inherited : usual;
   // A session whose transcript is kept elsewhere can't be resumed from this notebook: it isn't one of its own.
-  const keeps = (transcript) => Boolean(transcript) && real(resolve(transcript)).startsWith(real(join(claudeDir, "projects")) + sep);
+  const keeps = (transcript) => Boolean(transcript) && real(resolve(transcript)).startsWith(real(projectsOf(claudeDir)) + sep);
   return { root, home, cwd: real(resolve(cwd)), dir: join(home, "threads"), claudeDir, claudeIsUsual: claudeDir === usual, owns, keeps,
     lang: config.lang === "fr" ? "fr" : "en", machine: config.machine || hostname().split(".")[0] };
 }

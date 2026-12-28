@@ -2,8 +2,9 @@
 // has no Node; going through here, it follows the same separation and card format as the panel.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isMissing } from "./files.ts";
-import { openInstance, shorten } from "./instance.ts";
+import { isMissing } from "./errors.ts";
+import { openInstance } from "./instance.ts";
+import { shorten } from "./paths.ts";
 import { openStore, today } from "./store.ts";
 import { readTranscript } from "./transcripts.ts";
 import { workOf } from "./worktree.ts";
@@ -15,7 +16,7 @@ const answer = (x) => process.stdout.write(JSON.stringify({ lang, today: `${week
 
 function handle(store) {
   const cards = store.load(), of = (id) => store.load().find((t) => t.id === id);
-  const shown = (t) => t && { id: t.id, title: t.title, status: t.status, path: shorten(t.path), question: t.question,
+  const shown = (t) => t && { id: t.id, title: t.title, status: t.status, path: shorten(store.pathOf(t.id)), question: t.question,
     where: t.where, asks: t.asks, blocked: t.blocked, todo: t.todo };
   const linked = cards.find((t) => t.sessions.some((s) => s.id === ask.session));
 

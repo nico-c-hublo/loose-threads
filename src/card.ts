@@ -1,0 +1,54 @@
+// What a card holds, and where its thread stands. The mod uses this module too, and has no Node.
+
+// A path as written on a card (`~/app`), and as the system takes it (`/Users/me/app`): two types, so that
+// neither passes for the other. src/paths.ts goes from one to the other.
+declare const form: unique symbol;
+export type WrittenPath = string & { readonly [form]: "written" };
+export type AbsolutePath = string & { readonly [form]: "absolute" };
+
+export type Status = "idea" | "active" | "paused" | "done";
+// In the order the panel lists them. `tone` is a color of its theme, `next` what the `s` key changes it to.
+export const STATUSES = {
+  active: { sign: "▶", tone: "accent", next: "paused" },
+  idea: { sign: "✦", tone: "violet", next: "active" },
+  paused: { sign: "‖", tone: "muted", next: "done" },
+  done: { sign: "✓", tone: "ok", next: "active" },
+} as const satisfies Record<Status, { sign: string; tone: string; next: Status }>;
+export const isStatus = (text: unknown): text is Status => typeof text === "string" && Object.hasOwn(STATUSES, text);
+
+// Waiting isn't a status, but such threads are listed apart, and first.
+export const STANDINGS = { waiting: { sign: "●", tone: "pending" }, ...STATUSES } as const;
+export type Standing = keyof typeof STANDINGS;
+export const standingOf = ({ status, asks }: Pick<Card, "status" | "asks">): Standing => (status === "active" && asks ? "waiting" : status);
+
+export type Session = {
+  id: string;
+  date: string; // as written: by hand, it can be anything
+  machine: string;
+  title: string;
+  cwd: AbsolutePath | null;
+};
+
+export type Note = { title: string; lines: string[] };
+
+// A section that isn't on the card is empty.
+export type Card = {
+  id: string; // the name of its file, without .md
+  title: string;
+  status: Status;
+  date: string; // YYYY-MM-DD
+  dir: WrittenPath | null;
+  branch: string | null;
+  question: string;
+  where: string;
+  asks: string;
+  blocked: string;
+  todo: string[];
+  done: string[];
+  known: string[];
+  sessions: Session[]; // latest first
+  notes: Note[]; // the sections that aren't any of the above
+};
+
+// What the mod gets of a card.
+export type CardForMod = Pick<Card, "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "todo"> & { path: WrittenPath };

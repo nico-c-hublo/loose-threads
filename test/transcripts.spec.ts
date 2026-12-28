@@ -2,17 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
 const { openInstance } = await import("../src/instance.ts");
 const { listTranscripts } = await import("../src/transcripts.ts");
+const { transcriptOf } = await import("../src/claude-files.ts");
 const own = join(HOME, "work"), other = join(HOME, "personal");
 for (const d of [own, join(other, ".loose-threads")]) mkdirSync(d, { recursive: true });
 const said = (type, content, over = {}) => ({ type, cwd: own, timestamp: "2026-12-20T12:00:00Z", message: { content }, ...over });
 function put(id, cwd, lines) {
-  const d = join(HOME, ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
-  mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${id}.jsonl`), lines.map((l) => (typeof l === "string" ? l : JSON.stringify(l))).join("\n"));
+  const file = transcriptOf(join(HOME, ".claude"), cwd, id);
+  mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, lines.map((l) => (typeof l === "string" ? l : JSON.stringify(l))).join("\n"));
 }
 
 test("a transcript gives the real questions and Claude's last word on each", () => {

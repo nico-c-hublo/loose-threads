@@ -88,8 +88,8 @@ test("a session is linked first in the list, or in a new section", () => {
 
 test("search ignores accents and case, and wants every word", () => {
   const ts = [parse('---\ntitle: "Énigme"\n---\n## What we know\n- Clé USB', "a"), parse('---\ntitle: "Clé"\n---', "b")];
-  assert.deepEqual(search(ts, "enigme usb").map((r) => r.t.id), ["a"]);
-  assert.deepEqual(search(ts, "CLE").map((r) => r.t.id), ["b", "a"]);
+  assert.deepEqual(search(ts, "enigme usb").map((r) => r.card.id), ["a"]);
+  assert.deepEqual(search(ts, "CLE").map((r) => r.card.id), ["b", "a"]);
   assert.equal(search(ts, "nothing").length, 0);
 });
 

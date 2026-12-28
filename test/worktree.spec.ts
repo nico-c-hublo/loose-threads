@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-"))), at = (...p) => join(HOME, ...p);
 after(() => rmSync(HOME, { recursive: true, force: true }));
 const { workOf } = await import("../src/worktree.ts");
+const { transcriptOf } = await import("../src/claude-files.ts");
 // Neither the user's configuration nor their hooks have a say in these repositories.
 const env = { ...process.env, HOME, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 const LONG_AGO = "2020-01-01T10:00:00Z", past = Date.parse("2021-01-01"), future = Date.now() + 3600e3;
@@ -59,8 +60,7 @@ test("another repository than the card's, or another notebook's folder, is left 
 
 test("a card follows the branch its session makes, and keeps it when the worktree is reused", () => {
   const THREADS = at(".config", "loose-threads", "threads"), id = "3b5452ce-1e8d-42d8-bc86-12d79a32fadd", desk = repo("desk");
-  const projects = at(".claude", "projects", desk.replace(/[^a-zA-Z0-9]/g, "-")); mkdirSync(projects, { recursive: true });
-  const transcript = join(projects, `${id}.jsonl`); writeFileSync(transcript, "");
+  const transcript = transcriptOf(at(".claude"), desk, id); mkdirSync(dirname(transcript), { recursive: true }); writeFileSync(transcript, "");
   const bridge = (request) => {
     const r = spawnSync("node", [fileURLToPath(new URL("../src/bridge.ts", import.meta.url))], { encoding: "utf8",
       input: JSON.stringify({ session: id, folder: desk, cwd: desk, transcript, ...request }), env: { ...env, CLAUDE_CONFIG_DIR: "" } });

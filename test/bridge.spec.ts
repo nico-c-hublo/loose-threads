@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { transcriptOf } from "../src/claude-files.ts";
 
 const HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-"))), BRIDGE = fileURLToPath(new URL("../src/bridge.ts", import.meta.url));
 const at = (...p) => { const d = join(HOME, ...p); mkdirSync(d, { recursive: true }); return d; };
-const perso = at("perso"), cad = at("perso", "cad"), work = at("work"), encode = (d) => d.replace(/[^a-zA-Z0-9]/g, "-");
+const perso = at("perso"), cad = at("perso", "cad"), work = at("work");
 const PERSO = at("perso", ".loose-threads", "threads"), WORK = join(HOME, ".config", "loose-threads", "threads");
 writeFileSync(join(perso, ".loose-threads", "config.json"), JSON.stringify({ claudeConfigDir: "~/perso/.claude-perso", lang: "fr", machine: "Mac" }));
 const uuid = (n) => `3b5452ce-1e8d-42d8-bc86-${String(n).padStart(12, "0")}`;
@@ -20,7 +21,7 @@ function bridge(request, env = {}) {
 }
 // A session of `folder`, with its transcript where the Claude configuration `config` keeps it.
 function session(n, folder, config, said = []) {
-  const dir = at(...config, "projects", encode(folder)), transcript = join(dir, `${uuid(n)}.jsonl`);
+  const transcript = transcriptOf(at(...config), folder, uuid(n)); mkdirSync(dirname(transcript), { recursive: true });
   writeFileSync(transcript, said.map(([type, content]) => JSON.stringify({ type, cwd: folder, timestamp: "2026-12-18T10:00:00Z", message: { content } })).join("\n"));
   return { session: uuid(n), folder, transcript };
 }

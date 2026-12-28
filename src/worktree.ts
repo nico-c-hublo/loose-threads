@@ -2,35 +2,38 @@
 // standing in one proves little: after a reply, only a branch made since the last one counts.
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "./git.ts";
-import { expand } from "./instance.ts";
+import type { AbsolutePath, WrittenPath } from "./card.ts";
+import { git, worktrees } from "./git.ts";
+import { expand } from "./paths.ts";
+
+export type Work = { dir: AbsolutePath; branch: string };
 
 const SHARED = /^(main|master|trunk|develop|dev|staging|production)$/; // nobody's own work
-const repository = (dir) => git(expand(dir), "rev-parse", "--path-format=absolute", "--git-common-dir");
+const repository = (dir: AbsolutePath) => git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir");
 
 // When the branch was created or last renamed, or its worktree added, in seconds; 0 when git doesn't say.
 // The second counts because a bare repository keeps no log of its branches.
-function madeAt(dir, branch) {
-  const own = git(dir, "rev-parse", "--absolute-git-dir"), added = own && statSync(join(own, "gitdir"), { throwIfNoEntry: false }); // only a worktree has one
+function madeAt({ dir, branch }: Work): number {
+  const own = git(dir, "rev-parse", "--absolute-git-dir"), added = own ? statSync(join(own, "gitdir"), { throwIfNoEntry: false }) : undefined; // only a worktree has one
   const log = (git(dir, "reflog", "show", "--date=unix", "--format=%gd %gs", branch, "--") ?? "").split("\n");
   return Math.max(added ? Math.floor(added.mtimeMs / 1000) : 0, ...log.map((l) => Number(/@\{(\d+)\} branch: (?:created|renamed)/i.exec(l)?.[1] ?? 0)));
 }
 // A name such as `test` says nothing in a sentence; fix/login or fix-login does.
-const names = (text, branch) => /[/_-]|\d/.test(branch) && text.split(/[\s`'"“”«»()[\],;:]+/).some((w) => w.replace(/[.!?*]+$/, "") === branch);
+const names = (text: string, branch: string) => /[/_-]|\d/.test(branch) && text.split(/[\s`'"“”«»()[\],;:]+/).some((w) => w.replace(/[.!?*]+$/, "") === branch);
 
-// { dir, branch } of the worktree the session stands in, or of the only one that `said` names: work often
-// goes on in a worktree from the folder above it. With `since` (ms), only branches made from then on.
-// null when there is none, or when it is in another repository than the card's `dir`.
-export function workOf(cwd, { said = "", since = null, dir = "", owns = () => true } = {}) {
+// The worktree the session stands in, or the only one that `said` names: work often goes on in a worktree
+// from the folder above it. With `since` (ms), only branches made from then on. null when there is none,
+// or when it is in another repository than `dir`, the card's.
+type Hints = { said?: string; since?: number | null; dir?: WrittenPath | null; owns?: (path: AbsolutePath) => boolean };
+export function workOf(cwd: AbsolutePath, { said = "", since = null, dir = null, owns = () => true }: Hints = {}): Work | null {
   const top = git(cwd, "rev-parse", "--show-toplevel");
   const usual = (git(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") ?? "").replace(/^origin\//, "");
-  const own = (git(cwd, "worktree", "list", "--porcelain") ?? "").split("\n\n")
-    .map((w) => ({ dir: /^worktree (.+)$/m.exec(w)?.[1], branch: /^branch refs\/heads\/(.+)$/m.exec(w)?.[1] }))
-    .filter((w) => w.dir && w.branch && w.branch !== usual && !SHARED.test(w.branch) && owns(w.dir))
-    .filter((w) => since === null || madeAt(w.dir, w.branch) >= Math.floor(since / 1000));
-  const named = own.filter((w) => names(said, w.branch));
-  const found = own.find((w) => w.dir === top) ?? (named.length === 1 ? named[0] : null);
+  const own = worktrees(cwd)
+    .flatMap(({ dir: at, branch }) => (branch && branch !== usual && !SHARED.test(branch) && owns(at) ? [{ dir: at, branch }] : []))
+    .filter((work) => since === null || madeAt(work) >= Math.floor(since / 1000));
+  const named = own.filter((work) => names(said, work.branch));
+  const found = own.find((work) => work.dir === top) ?? (named.length === 1 ? named[0] : null);
   if (!found) return null;
-  const about = dir && repository(dir);
+  const about = dir && repository(expand(dir));
   return !about || about === repository(found.dir) ? found : null;
 }
