@@ -80,7 +80,7 @@ function setFront(text, key, value) {
   const m = FRONT.exec(text), line = `${key}: ${value}`;
   if (!m) return `---\n${line}\n---\n\n${text}`;
   const re = new RegExp(`^${key}:.*$`, "m"), inner = re.test(m[1]) ? m[1].replace(re, () => line) : `${m[1]}\n${line}`;
-  const at = m[0].indexOf(m[1]);
+  const at = m[0].indexOf("\n") + 1; // after the first ---: looking for m[1] fails when it is empty
   return text.slice(0, at) + inner + text.slice(at + m[1].length);
 }
 

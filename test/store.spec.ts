@@ -64,6 +64,11 @@ test("changing the status touches that line only", () => {
   assert.ok(get("b").endsWith("no front matter\n"));
 });
 
+test("a card whose front matter is empty gets its status there", () => {
+  put("bare", "---\n\n---\n\nText.\n"); store.setStatus("bare", "paused");
+  assert.equal(get("bare"), "---\n\nstatus: paused\n---\n\nText.\n");
+});
+
 test("a card that goes away while the list is read is left out", () => {
   put("here", CARD); symlinkSync(join(DIR, "nowhere"), join(DIR, "away.md"));
   assert.deepEqual(store.load().filter((t) => ["here", "away"].includes(t.id)).map((t) => t.id), ["here"]);
