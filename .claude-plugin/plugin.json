@@ -1,0 +1,7 @@
+{
+  "name": "loose-threads",
+  "version": "0.1.0",
+  "description": "Keeps the card of the thread you're on up to date after each reply; /thread puts the current session on a card.",
+  "types": "./types/index.d.ts",
+  "author": { "name": "nico-c-hublo" }
+}

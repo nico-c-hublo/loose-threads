@@ -86,3 +86,29 @@ test("search ignores accents and case, and wants every word", () => {
   assert.deepEqual(search(ts, "CLE").map((r) => r.t.id), ["b", "a"]);
   assert.equal(search(ts, "nothing").length, 0);
 });
+
+const DAY = new Date().toLocaleDateString("sv");
+test("an update changes what it names and nothing else", () => {
+  put("u", CARD); store.update("u", { where: "Further.", asks: "Which one?", done: ["One goes on"], add: ["Three", "two", "Three"] });
+  assert.equal(get("u"), CARD.replace("date: 2026-12-18", `date: ${DAY}`).replace("On two\nlines.", "Further.")
+    .replace("## To do", "## Claude asks\n\nWhich one?\n\n## To do").replace("- [ ] One", "- [x] One").replace("- [x] Two", "- [x] Two\n- [ ] Three"));
+  store.update("u", { asks: "" });
+  assert.ok(!get("u").includes("Claude asks"));
+  const before = get("u"); store.update("u", {});
+  assert.equal(get("u"), before);
+});
+
+test("an update keeps Windows line ends, and fills an empty card", () => {
+  put("w", CARD.replaceAll("\n", "\r\n")); store.update("w", { where: "Further.", blocked: "A part", add: ["Three"] });
+  assert.ok(!/[^\r]\n/.test(get("w")));
+  assert.deepEqual([parse(get("w"), "w").where, parse(get("w"), "w").blocked], ["Further.", "A part"]);
+  const id = store.addIdea("Bare"); store.update(id, { add: ["Task"], where: "Here.", asks: "Why?" });
+  assert.deepEqual(get(id).match(/^## .*/gm), ["## Where I was", "## Claude asks", "## To do"]);
+});
+
+test("what a model writes can't break the card", () => {
+  const id = store.addThread({ title: "A\n## B", question: "```js", where: "## Sessions\n\n- x", asks: "- [ ] y\n---", add: ["# z\n## w", " "],
+    session: { id: ID, date: DAY, machine: "Mac", title: "a · b\nc", cwd: HOME } });
+  const t = parse(get(id), id);
+  assert.deepEqual([t.title, t.where, t.todo.length, t.sessions.length, t.notes], ["A ## B", "Sessions - x", 1, 1, []]);
+});

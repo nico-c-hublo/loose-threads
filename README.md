@@ -73,6 +73,28 @@ write the rest in any language.
 Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise. The card stays,
 and tells you when a session is about to go.
 
+## Kept up to date by Claude Code
+
+This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
+up to date: where you were, what Claude asks, what blocks, the tasks done and the new ones. The rest is yours
+and stays as you wrote it. The name of the card shows in the line under the prompt.
+
+    claude plugin marketplace add /path/to/loose-threads
+    claude plugin install loose-threads@loose-threads
+
+Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
+
+- A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
+  the one that is already about this; `/thread <title>` asks nothing. A session you don't put on a card is
+  never written down, and costs no model call.
+- It notes `branch` and `dir` when the work has a branch: the one the session is on when you type `/thread`,
+  then any that is created or renamed between two replies. A worktree that has moved on to other work
+  changes nothing on the card.
+- Haiku writes the update, on the session's own Claude plan, from the card, your last messages and the
+  reply. Keys and passwords it recognises are masked first.
+- It takes two or three seconds. Leave Claude sooner than that after a reply, and that reply isn't on the card.
+- The notebooks stay separate: a session that runs in one's folder with the other's Claude is on neither.
+
 ## Filling it from past sessions
 
 `bin/loose-threads-sessions.js` lists the Claude Code sessions of the current folder's notebook, and shows
@@ -83,4 +105,6 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 
 `src/instance.js` decides which notebook this is, `src/store.js` reads and writes the cards,
 `src/claude.js` opens the tabs, `src/view.js` draws, `src/app.js` handles the keys, `src/strings.js` holds
-both languages, `src/transcripts.js` reads past sessions. `src/tui/` comes from `rex-pr-radar`. Tests: `npm test`.
+both languages, `src/transcripts.js` reads past sessions. `hooks/` is the mod, which reaches the cards through `src/bridge.js`;
+`src/worktree.js` tells which branch a session works on. `src/tui/` comes from `rex-pr-radar`. Tests:
+`npm test` (`test/` for the notebook, `tests/` for the mod).

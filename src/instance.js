@@ -34,6 +34,8 @@ export function openInstance(cwd = process.cwd(), env = process.env) {
   // CLAUDE_CONFIG_DIR may be left over from the other side of the fence: it counts only if it's ours.
   const usual = join(homedir(), ".claude"), inherited = env.CLAUDE_CONFIG_DIR && expand(env.CLAUDE_CONFIG_DIR);
   const claudeDir = config.claudeConfigDir ? expand(config.claudeConfigDir, root ?? homedir()) : inherited && owns(inherited) ? inherited : usual;
-  return { root, home, cwd: real(resolve(cwd)), dir: join(home, "threads"), claudeDir, claudeIsUsual: claudeDir === usual, owns,
+  // A session whose transcript is kept elsewhere can't be resumed from this notebook: it isn't one of its own.
+  const keeps = (transcript) => Boolean(transcript) && real(resolve(transcript)).startsWith(real(join(claudeDir, "projects")) + sep);
+  return { root, home, cwd: real(resolve(cwd)), dir: join(home, "threads"), claudeDir, claudeIsUsual: claudeDir === usual, owns, keeps,
     lang: config.lang === "fr" ? "fr" : "en", machine: config.machine || hostname().split(".")[0] };
 }

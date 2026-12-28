@@ -11,28 +11,36 @@ export const today = () => new Date().toLocaleDateString("sv"); // local date, Y
 export const plain = (s) => [...s].map((c) => c.normalize("NFD")[0].toLowerCase()).join("");
 
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
-const SECTIONS = { question: "question", "where i was": "where", "claude asks": "asks", "to do": "todo", "blocked by": "blocked",
-  "what we know": "known", sessions: "sessions" };
+const HEADINGS = { question: "Question", where: "Where I was", asks: "Claude asks", todo: "To do", blocked: "Blocked by",
+  known: "What we know", links: "Links", sessions: "Sessions" }; // in the order they are written
+const ORDER = Object.keys(HEADINGS);
+const SECTIONS = Object.fromEntries(ORDER.filter((k) => k !== "links").map((k) => [plain(HEADINGS[k]), k])); // links are shown as notes
+const rank = (title) => ORDER.findIndex((k) => plain(HEADINGS[k]) === plain(title));
 
+// `at` is the line of the heading, -1 for what comes before the first one.
 function splitSections(body) {
-  const out = [{ title: "", lines: [] }];
+  const out = [{ title: "", at: -1, lines: [] }];
   let fenced = false;
-  for (const line of body.split(/\r?\n/)) {
+  for (const [at, line] of body.split(/\r?\n/).entries()) {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     const m = !fenced && /^## +(.+?)\s*$/.exec(line);
-    if (m) out.push({ title: m[1], lines: [] }); else out.at(-1).lines.push(line);
+    if (m) out.push({ title: m[1], at, lines: [] }); else out.at(-1).lines.push(line);
   }
   return out;
 }
 const paragraph = (lines) => lines.map((l) => l.trim()).filter(Boolean).join(" ");
-function items(lines) {
+// A list's items, each with the lines it starts and ends on.
+function itemsAt(lines) {
   const out = [];
-  for (const l of lines) {
-    const m = /^\s*[-*] +(.*)$/.exec(l);
-    if (m) out.push(m[1].trim()); else if (l.trim()) out.length ? (out[out.length - 1] += ` ${l.trim()}`) : out.push(l.trim());
+  for (const [i, l] of lines.entries()) {
+    const m = /^\s*[-*] +(.*)$/.exec(l), text = (m ? m[1] : l).trim();
+    if (m || (text && !out.length)) out.push({ text, first: i, last: i });
+    else if (text) Object.assign(out.at(-1), { text: `${out.at(-1).text} ${text}`, last: i });
   }
   return out;
 }
+const items = (lines) => itemsAt(lines).map((i) => i.text);
+const isDone = (item) => /^\[x\]/i.test(item), task = (item) => item.replace(/^\[[ x]\]\s*/i, "");
 // "2026-12-26 · Mac · Title · `uuid` · ~/projects/thing"
 function session(item) {
   const id = UUID.exec(item)?.[0], parts = item.split(" · ").map((p) => p.trim());
@@ -53,10 +61,11 @@ export function parse(text, id) {
   }
   const t = { id, title: front.title || id, status: STATUSES.includes(front.status) ? front.status : "active",
     date: /^\d{4}-\d\d-\d\d$/.test(front.date) ? front.date : today(), dir: front.dir || "",
+    branch: front.branch || "",
     where: "", asks: "", blocked: "", question: "", todo: [], done: [], known: [], sessions: [], notes: [] };
   for (const s of splitSections(m ? text.slice(m[0].length) : text)) {
     const key = SECTIONS[plain(s.title)];
-    if (key === "todo") for (const i of items(s.lines)) (/^\[x\]/i.test(i) ? t.done : t.todo).push(i.replace(/^\[[ x]\]\s*/i, ""));
+    if (key === "todo") for (const i of items(s.lines)) (isDone(i) ? t.done : t.todo).push(task(i));
     else if (key === "known") t.known = items(s.lines);
     else if (key === "sessions") t.sessions = items(s.lines).map(session).filter(Boolean);
     else if (key) t[key] = paragraph(s.lines);
@@ -73,14 +82,73 @@ function setFront(text, key, value) {
   return text.slice(0, at) + inner + text.slice(at + m[1].length);
 }
 
+const eolOf = (text) => (text.includes("\r\n") ? "\r\n" : "\n");
+// One line that can't be read as a heading, a list or a fence, whoever wrote it.
+const oneLine = (s, max) => { const x = String(s ?? "").replace(/\s+/g, " ").trim().replace(/^(?:[#>*+-]+ +|`{3,}|~{3,})+/, ""); return x.length > max ? `${x.slice(0, max - 1).trimEnd()}…` : x; };
+
+// Replaces what a section says; nothing to say removes it, and a new one goes where it usually stands.
+function setSection(text, key, body) {
+  const lines = text.split(/\r?\n/), all = splitSections(text), old = all.find((s) => SECTIONS[plain(s.title)] === key);
+  if (old) lines.splice(old.at, old.lines.length + 1, ...(body.length ? [lines[old.at], "", ...body, ""] : []));
+  else if (body.length) {
+    const next = all.find((s) => s.at >= 0 && rank(s.title) > ORDER.indexOf(key));
+    while (!next && lines.at(-1) === "") lines.pop();
+    const at = next?.at ?? lines.length;
+    lines.splice(at, 0, ...(at && lines[at - 1].trim() ? [""] : []), `## ${HEADINGS[key]}`, "", ...body, "");
+  }
+  return lines.join(eolOf(text));
+}
+
+// Ticks the tasks named in `done` and adds those of `more` that aren't listed yet.
+function setTasks(text, done, more) {
+  const section = splitSections(text).find((s) => SECTIONS[plain(s.title)] === "todo"), listed = section ? itemsAt(section.lines) : [];
+  const known = new Set(listed.map((i) => plain(task(i.text)))), ticked = new Set(done.map(plain)), added = [];
+  for (const t of more) if (!known.has(plain(t))) { known.add(plain(t)); added.push(`- [ ] ${t}`); }
+  if (!listed.length) return added.length ? setSection(text, "todo", added) : text;
+  const lines = text.split(/\r?\n/), base = section.at + 1;
+  for (const i of listed) if (!isDone(i.text) && ticked.has(plain(task(i.text)))) lines[base + i.first] = lines[base + i.first].replace(/^(\s*[-*] +)?(\[ \]\s*)?/, (_, dash) => `${dash ?? "- "}[x] `);
+  lines.splice(base + listed.at(-1).last + 1, 0, ...added);
+  return lines.join(eolOf(text));
+}
+
+// What a session changed on its card. A field left out stays as it is.
+function withUpdate(text, { where, asks, blocked, done = [], add = [] }) {
+  const now = parse(text, ""), said = { where: oneLine(where, 600), asks: oneLine(asks, 400), blocked: oneLine(blocked, 300) };
+  let out = setFront(text, "date", today());
+  if (said.where && said.where !== now.where) out = setSection(out, "where", [said.where]);
+  if (asks !== undefined && said.asks !== now.asks) out = setSection(out, "asks", said.asks ? [said.asks] : []);
+  if (blocked !== undefined && said.blocked !== now.blocked) out = setSection(out, "blocked", said.blocked ? [said.blocked] : []);
+  return setTasks(out, done, add.map((t) => oneLine(t, 200)).filter(Boolean));
+}
+
+function withWork(text, dir, branch) {
+  const y = dir ? setFront(text, "dir", shorten(dir)) : text;
+  return branch ? setFront(y, "branch", branch) : y;
+}
+
+function withSession(text, s) {
+  const line = `- ${s.date} · ${s.machine} · ${oneLine(s.title, 120).replaceAll(" · ", " - ")} · \`${s.id}\` · ${shorten(s.cwd)}`;
+  const y = setFront(text, "date", s.date), at = /^## +Sessions[ \t]*(?:\r?\n)+/im.exec(y);
+  return at ? y.slice(0, at.index + at[0].length) + line + "\n" + y.slice(at.index + at[0].length) : setSection(y, "sessions", [line]);
+}
+
 export function openStore(instance) {
   const { dir, claudeDir, machine, owns } = instance;
   mkdirSync(dir, { recursive: true });
   const pathOf = (id) => join(dir, `${id}.md`);
   function change(id, edit) {
-    const path = pathOf(id), tmp = join(dir, `.${id}.${process.pid}.tmp`);
-    writeFileSync(tmp, edit(readFileSync(path, "utf8")));
+    const path = pathOf(id), tmp = join(dir, `.${id}.${process.pid}.tmp`), before = readFileSync(path, "utf8"), after = edit(before);
+    if (after === before) return;
+    writeFileSync(tmp, after);
     renameSync(tmp, path); // in one step: a reader never sees half a file
+  }
+  function create(title, status, edit = (x) => x) {
+    const base = plain(title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50).replace(/-$/, "") || "idea";
+    const text = edit(`---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\ndate: ${today()}\n---\n`);
+    for (let n = 1; ; n++) {
+      const id = n === 1 ? base : `${base}-${n}`;
+      try { writeFileSync(pathOf(id), text, { flag: "wx" }); return id; } catch (e) { if (e.code !== "EEXIST") throw e; }
+    }
   }
   const keepDays = (() => { try { return JSON.parse(readFileSync(join(claudeDir, "settings.json"), "utf8")).cleanupPeriodDays ?? 30; } catch { return 30; } })();
 
@@ -90,24 +158,16 @@ export function openStore(instance) {
       .map((f) => ({ ...parse(readFileSync(join(dir, f), "utf8"), f.slice(0, -3)), path: join(dir, f) }))
       .filter((t) => !t.dir || owns(expand(t.dir))),
     setStatus: (id, status) => change(id, (x) => setFront(x, "status", status)),
-    addSession(id, s) {
-      const line = `- ${s.date} · ${s.machine} · ${s.title} · \`${s.id}\` · ${shorten(s.cwd)}`;
-      change(id, (x) => {
-        const y = setFront(x, "date", s.date), at = /^## +Sessions[ \t]*(?:\r?\n)+/im.exec(y);
-        return at ? y.slice(0, at.index + at[0].length) + line + "\n" + y.slice(at.index + at[0].length)
-          : `${y.trimEnd()}\n\n## Sessions\n\n${line}\n`;
-      });
-    },
-    addIdea(title) {
-      const base = plain(title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50).replace(/-$/, "") || "idea";
-      for (let n = 1; ; n++) {
-        const id = n === 1 ? base : `${base}-${n}`;
-        try {
-          writeFileSync(pathOf(id), `---\ntitle: ${JSON.stringify(title)}\nstatus: idea\ndate: ${today()}\n---\n`, { flag: "wx" });
-          return id;
-        } catch (e) { if (e.code !== "EEXIST") throw e; }
-      }
-    },
+    addSession: (id, s) => change(id, (x) => withSession(x, s)),
+    addIdea: (title) => create(title, "idea"),
+    update: (id, what) => change(id, (x) => withUpdate(x, what)),
+    // The branch the work is on, and the worktree that holds it.
+    setWork: (id, { dir, branch }) => change(id, (x) => withWork(x, dir, branch)),
+    // A card for a thread already under way: `what` as for update, and the session it comes from.
+    addThread: ({ title, question, dir, branch, session: s, ...what }) => create(oneLine(title, 80) || "Session", "active", (x) => {
+      const y = withWork(x, dir, branch), asked = oneLine(question, 400);
+      return withSession(withUpdate(asked ? setSection(y, "question", [asked]) : y, what), s);
+    }),
     // Can this session be resumed here? { ok, why: "outside" | "elsewhere" | "gone" }, with `until`
     // when Claude Code will soon delete its transcript.
     resumable(s) {

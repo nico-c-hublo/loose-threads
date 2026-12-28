@@ -42,7 +42,7 @@ export function createLauncher({ instance, store, S, say }) {
     if (!r.ok || !block) return say(r.err || S.noTab, "failed");
     open.set(id, block);
     if (!s && thread.status === "idea") store.setStatus(thread.id, "active");
-    if (!s) store.addSession(thread.id, { id, date: today(), machine: instance.machine, title: thread.title.replaceAll(" · ", " - "), cwd });
+    if (!s) store.addSession(thread.id, { id, date: today(), machine: instance.machine, title: thread.title, cwd });
     if (!prompt) return say(S.opened(thread.title), "ok");
     for (let i = 0; i < 40; i++) {
       await wait(500);

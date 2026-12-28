@@ -6,5 +6,5 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "bin": { "loose-threads": "bin/loose-threads.js", "loose-threads-sessions": "bin/loose-threads-sessions.js" },
-  "scripts": { "start": "node bin/loose-threads.js", "test": "node --test" }
+  "scripts": { "start": "node bin/loose-threads.js", "test": "node --test test/*.test.js && claude plugin test ." }
 }
