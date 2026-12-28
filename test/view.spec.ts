@@ -33,6 +33,17 @@ test("the chosen thread is always in sight", () => {
   }
 });
 
+test("a date that doesn't exist, on a card or a session, is shown without stopping the panel", () => {
+  for (const date of ["2026-13-45", "2026-02-30"]) {
+    const card = parse(`---\ntitle: Dated\nstatus: active\ndate: ${date}\n---\n## Sessions\n- ${date} · Mac · S · \`3b5452ce-1e8d-42d8-bc86-12d79a32fadd\` · ~/x`, "dated");
+    for (const cols of [120, 46]) for (const ui of [{}, { opened: true }, { search: { text: "dated" } }]) {
+      const text = draw(ui, { cards: [card], cols }).screen.map((l) => l.plain).join("\n");
+      assert.match(text, /Dated/); assert.doesNotMatch(text, /NaN|Invalid/);
+      if (cols === 120 || ui.opened) assert.match(text, new RegExp(`Mac, ${date}`), "a session keeps its date as it is written");
+    }
+  }
+});
+
 test("the two languages say the same things", () => {
   const names = (table) => Object.entries(table).flatMap(([name, said]) => (typeof said === "object" ? names(said).map((inner) => `${name}.${inner}`) : name)).sort();
   assert.deepEqual(names(stringsFor("en")), names(stringsFor("fr")));

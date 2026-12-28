@@ -15,7 +15,7 @@ import type { Field } from "./field.ts";
 import { STANDINGS, standingOf, standingsInOrder } from "./card.ts";
 import type { AbsolutePath, Card, Session, Standing } from "./card.ts";
 import { clamp } from "./clamp.ts";
-import { DAY, isDay } from "./dates.ts";
+import { DAY, isDay, noon } from "./dates.ts";
 import { plain } from "./store.ts";
 import type { Resumable } from "./store.ts";
 import { shorten } from "./paths.ts";
@@ -77,8 +77,6 @@ const latestFirst = (a: Card, b: Card): number => b.date.localeCompare(a.date) |
 const byStanding = (cards: Card[]): { standing: Standing; members: Card[] }[] =>
   standingsInOrder.map((standing) => ({ standing, members: cards.filter((card) => standingOf(card) === standing).sort(latestFirst) }))
     .filter(({ members }) => members.length);
-
-const noon = (day: string): Date => new Date(`${day}T12:00`);
 
 function driftText({ drift }: PanelStrings, branch: string, found: NonNullable<Checked>): string {
   if ("gone" in found) return drift.gone;
