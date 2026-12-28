@@ -1,199 +1,268 @@
-// The screen, drawn from the cards and the state of the interface.
-//   wide (92 columns and more): the threads by status, and the chosen one's card beside them
+// The screen, drawn from the cards and the state of the panel.
+//   wide (92 columns and more): the cards by standing, and the chosen one beside them
 //   narrow (a split, a phone): one column saying where each thread stands and what Claude asks,
 //   the card taking the whole screen when opened
-//   searching (/): the matching threads take the place of the list, in both
+//   searching (/): the matching cards take the place of the list, in both
 import { Line } from "./tui/canvas.ts";
+import type { Style } from "./tui/canvas.ts";
 import { width, fit, wrap } from "./tui/text.ts";
 import { mix } from "./tui/theme.ts";
+import type { Color, Theme } from "./tui/theme.ts";
+import type { Checked } from "./branch.ts";
 import { search } from "./search.ts";
 import { visible } from "./field.ts";
-import { STANDINGS, standingOf } from "./card.ts";
+import type { Field } from "./field.ts";
+import { STANDINGS, standingOf, standingsInOrder } from "./card.ts";
+import type { AbsolutePath, Card, Session, Standing } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { DAY, isDay } from "./dates.ts";
 import { plain } from "./store.ts";
+import type { Resumable } from "./store.ts";
 import { shorten } from "./paths.ts";
-import { whyText } from "./strings.ts";
+import type { PanelStrings } from "./strings/index.ts";
+import { NOTE_IT } from "./ui.ts";
+import type { Ui } from "./ui.ts";
 
-export const WIDE = 92;
-export const inGroup = (threads, g) => threads.filter((t) => standingOf(t) === g).sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
-const byGroup = (threads) => Object.keys(STANDINGS).map((g) => [g, inGroup(threads, g)]).filter(([, ts]) => ts.length);
+const WIDE = 92;
 
-const noon = (d) => new Date(`${d}T12:00`);
+// What a button does.
+export type Act = "resume" | "reply" | "status" | "edit" | "idea" | "find" | "open" | "back" | "enter" | "leave" | "submit" | "cancel" | "quit";
+// What can be clicked. `id` is what the click selects first: a card, or NOTE_IT.
+export type Hit = { kind: "entry"; id: string } | { kind: "session"; id: string; session: string } | { kind: "act"; act: Act; id: string | null };
+type PanelLine = Line<Hit>;
 
-export function render({ ui, threads, T, S, root = null, resumable, drifted = () => null, cols, rows }) {
-  const day = (d) => {
-    const x = typeof d === "string" ? noon(d) : d;
-    return new Intl.DateTimeFormat(S.locale, { day: "numeric", month: "short", ...(x.getFullYear() !== new Date().getFullYear() && { year: "2-digit" }) }).format(x);
+type Scene = {
+  ui: Ui;
+  cards: Card[];
+  theme: Theme;
+  strings: PanelStrings;
+  root?: AbsolutePath | null; // the folder of the notebook, when it isn't the default one
+  resumable: (session: Session) => Resumable;
+  drifted?: (card: Card) => Checked;
+  cols: number;
+  rows: number;
+};
+export type View = {
+  screen: PanelLine[];
+  order: string[]; // what the arrows go through
+  listWidth: number;
+  wide: boolean;
+  opened: boolean; // whether a card takes the whole screen
+  waiting: number;
+};
+
+const blank = (bg: Color | null = null): PanelLine => new Line({ bg });
+function right(line: PanelLine, end: number, text: string, style: Style): PanelLine {
+  const shown = fit(text, end - line.x);
+  return line.to(end - width(shown)).add(shown, style);
+}
+// Text over as many lines as it takes, with a `mark` before the first one, and the background up to `fill`.
+type Layout = { left?: number; mark?: string; markStyle?: Style; bg?: Color | null; fill?: number };
+function paragraph(text: string, room: number, style: Style, { left = 2, mark = "", markStyle = style, bg = null, fill = room }: Layout = {}): PanelLine[] {
+  return wrap(text, room - left - width(mark)).map((part, i) =>
+    blank(bg).to(left).add(i ? " ".repeat(width(mark)) : mark, markStyle).add(part, style).to(fill));
+}
+
+// A list: its lines, and which ones each entry takes, to scroll to it. The entries are in the order they show.
+type List = { lines: PanelLine[]; places: Map<string, { from: number; to: number }> };
+// `heading` comes into sight with the entry, without being part of it.
+function addEntry({ lines, places }: List, id: string, room: number, entry: PanelLine[], heading: PanelLine[] = []): void {
+  const from = lines.length;
+  for (const line of entry) line.hits.unshift({ kind: "entry", id, x0: 0, x1: room });
+  lines.push(...heading, ...entry);
+  places.set(id, { from, to: lines.length });
+}
+
+const latestFirst = (a: Card, b: Card): number => b.date.localeCompare(a.date) || a.title.localeCompare(b.title);
+const byStanding = (cards: Card[]): { standing: Standing; members: Card[] }[] =>
+  standingsInOrder.map((standing) => ({ standing, members: cards.filter((card) => standingOf(card) === standing).sort(latestFirst) }))
+    .filter(({ members }) => members.length);
+
+const noon = (day: string): Date => new Date(`${day}T12:00`);
+
+function driftText({ drift }: PanelStrings, branch: string, found: NonNullable<Checked>): string {
+  if ("gone" in found) return drift.gone;
+  if ("unknown" in found) return drift.unknown(found.unknown);
+  const now = drift.now(found.now, branch);
+  return found.at ? `${now} ${drift.at(branch, found.at)}` : now;
+}
+
+// Adds `text` with every one of `words` in it standing out.
+function highlight(line: PanelLine, text: string, words: string[], style: Style, strong: Style): PanelLine {
+  const letters = Array.from(text), searched = plain(text), marked = letters.map(() => false);
+  for (const word of words) for (let i = searched.indexOf(word); i >= 0; i = searched.indexOf(word, i + 1)) marked.fill(true, i, i + word.length);
+  for (let from = 0, to = 0; from < letters.length; from = to) {
+    while (to < letters.length && marked[to] === marked[from]) to++;
+    line.add(letters.slice(from, to).join(""), marked[from] ? strong : style);
+  }
+  return line;
+}
+
+export function render({ ui, cards, theme, strings, root = null, resumable, drifted = () => null, cols, rows }: Scene): View {
+  const wide = cols >= WIDE, groups = byStanding(cards);
+  const text: Style = { fg: theme.fg }, muted: Style = { fg: theme.muted }, accent: Style = { fg: theme.accent }, alarming: Style = { fg: theme.failed };
+  const day = (date: string | Date): string => {
+    const shown = typeof date === "string" ? noon(date) : date, year = shown.getFullYear() === new Date().getFullYear() ? undefined : "2-digit";
+    return new Intl.DateTimeFormat(strings.locale, { day: "numeric", month: "short", year }).format(shown);
   };
-  const age = (d) => S.age(Math.round((new Date().setHours(12, 0, 0, 0) - noon(d)) / DAY));
-  const wide = cols >= WIDE, L = (bg) => new Line({ bg });
-  const right = (l, w, text, style) => { const s = fit(text, w - l.x); return l.to(w - width(s)).add(s, style); };
-  const para = (out, text, w, style, { left = 2, mark = "", bg, markStyle, fill = w } = {}) =>
-    wrap(text, w - left - width(mark)).forEach((x, i) =>
-      out.push(L(bg).to(left).add(i ? " ".repeat(width(mark)) : mark, markStyle ?? style).add(x, style).to(fill)));
-  const button = (l, max, key, name, act, id, strong) => {
-    if (l.x + width(key) + width(name) + 3 > max) return l;
-    l.add(` ${key} ${name} `, strong ? { fg: T.bg, bg: T.accent, bold: true } : T.chip("accent"), { kind: "act", act, id });
-    return l.x < max ? l.add(" ") : l;
+  const age = (date: string): string => strings.age(Math.round((new Date().setHours(12, 0, 0, 0) - noon(date).getTime()) / DAY));
+  const current = (): Card | undefined => cards.find((card) => card.id === ui.selected);
+  const warning = (card: Card): string | null => {
+    const found = card.branch ? drifted(card) : null;
+    return card.branch && found ? driftText(strings, card.branch, found) : null;
   };
-  const verb = (t) => (t.sessions.some((s) => resumable(s).ok) ? S.resume : t.status === "idea" ? S.start : S.restart);
-  const buttons = (l, max, t) => {
-    button(l, max, "⏎", verb(t), "resume", t.id, true);
-    if (t.asks) button(l, max, "e", S.reply, "reply", t.id);
-    button(l, max, "s", S.status, "status", t.id);
-    return button(l, max, "o", S.edit, "edit", t.id);
-  };
-  const current = () => threads.find((t) => t.id === ui.sel);
 
-  function card(t, w) {
-    const out = [], head = (x) => out.push(L(), L().to(2).add(x, { fg: T.muted, bold: true }));
-    if (!t) return [L(), L().to(2).add(S.empty, { fg: T.muted })];
-    const g = standingOf(t);
-    out.push(L()); para(out, t.title, w, { fg: T.fg, bold: true });
-    out.push(L().to(2).add(fit(`${STANDINGS[g].sign} ${S.names[g]}`, w - 2), { fg: T[STANDINGS[g].tone] }).add(fit(`  ${day(t.date)}, ${age(t.date)}`, w - 4 - width(S.names[g])), { fg: T.muted }));
-    if (t.dir) out.push(L().to(2).add(fit(t.dir, w - 2), { fg: T.muted }));
-    if (t.branch) out.push(L().to(2).add(fit(t.branch, w - 2), { fg: T.muted }));
-    const moved = drifted(t);
-    if (moved) para(out, S.drift(t.branch, moved), w, { fg: T.failed }, { mark: "⚠ " });
-    if (t.where) { head(S.where); para(out, t.where, w, { fg: T.fg }); }
-    if (t.asks) {
-      const bg = mix(T.bg, T.pending, T.light ? 0.14 : 0.12);
-      out.push(L(), L(bg).to(w - 1)); para(out, S.asks, w - 1, { fg: T.pending, bold: true }, { bg });
-      para(out, t.asks, w - 1, { fg: T.fg }, { bg }); out.push(L(bg).to(w - 1));
+  const button = (line: PanelLine, max: number, key: string, name: string, act: Act, id: string | null = null, isMain = false): PanelLine => {
+    if (line.x + width(key) + width(name) + 3 > max) return line;
+    line.add(` ${key} ${name} `, isMain ? { fg: theme.bg, bg: theme.accent, bold: true } : theme.chip("accent"), { kind: "act", act, id });
+    return line.x < max ? line.add(" ") : line;
+  };
+  const verb = (card: Card): string =>
+    card.sessions.some((session) => resumable(session).ok) ? strings.resume : card.status === "idea" ? strings.start : strings.restart;
+  const buttons = (line: PanelLine, max: number, card: Card): PanelLine => {
+    button(line, max, "⏎", verb(card), "resume", card.id, true);
+    if (card.asks) button(line, max, "e", strings.reply, "reply", card.id);
+    button(line, max, "s", strings.status, "status", card.id);
+    return button(line, max, "o", strings.edit, "edit", card.id);
+  };
+
+  function sessionLines(card: Card, session: Session, room: number): PanelLine[] {
+    const found = resumable(session), until = found.ok ? found.until : null, ranOn = isDay(session.date) ? day(session.date) : session.date;
+    const title = blank().to(2).add(fit(session.title, room - 4), found.ok ? { ...accent, underline: true } : muted,
+      found.ok ? { kind: "session", id: card.id, session: session.id } : null);
+    const about = blank().to(2).add(fit(`${session.machine ? `${session.machine}, ` : ""}${ranOn}  `, room - 2), muted);
+    const note = until ? strings.until(day(until)) : found.ok ? "" : strings.why[found.why](session.machine);
+    return [title, about.add(fit(note, room - about.x), until ? alarming : muted)];
+  }
+  function cardLines(card: Card | undefined, room: number): PanelLine[] {
+    if (!card) return [blank(), blank().to(2).add(strings.empty, muted)];
+    const lines: PanelLine[] = [], standing = standingOf(card), name = strings.standing[standing], moved = warning(card);
+    const head = (title: string) => lines.push(blank(), blank().to(2).add(title, { ...muted, bold: true }));
+    const add = (said: string, style: Style, layout?: Layout) => lines.push(...paragraph(said, room, style, layout));
+    lines.push(blank());
+    add(card.title, { ...text, bold: true });
+    lines.push(blank().to(2).add(fit(`${STANDINGS[standing].sign} ${name}`, room - 2), { fg: theme[STANDINGS[standing].tone] })
+      .add(fit(`  ${day(card.date)}, ${age(card.date)}`, room - 4 - width(name)), muted));
+    for (const place of [card.dir, card.branch]) if (place) lines.push(blank().to(2).add(fit(place, room - 2), muted));
+    if (moved) add(moved, alarming, { mark: "⚠ " });
+    if (card.where) { head(strings.where); add(card.where, text); }
+    if (card.asks) {
+      const bg = mix(theme.bg, theme.pending, theme.light ? 0.14 : 0.12), edge = () => blank(bg).to(room - 1);
+      lines.push(blank(), edge(), ...paragraph(strings.asks, room - 1, { fg: theme.pending, bold: true }, { bg }), ...paragraph(card.asks, room - 1, text, { bg }), edge());
     }
-    if (t.todo.length || t.done.length) {
-      head(S.todo);
-      t.todo.forEach((x) => para(out, x, w, { fg: T.fg }, { mark: "□ ", markStyle: { fg: T.accent } }));
-      t.done.forEach((x) => para(out, x, w, { fg: T.muted }, { mark: "✓ ", markStyle: { fg: T.ok } }));
+    if (card.todo.length || card.done.length) {
+      head(strings.todo);
+      for (const task of card.todo) add(task, text, { mark: "□ ", markStyle: accent });
+      for (const task of card.done) add(task, muted, { mark: "✓ ", markStyle: { fg: theme.ok } });
     }
-    if (t.blocked) { head(S.blocked); para(out, t.blocked, w, { fg: T.failed }); }
-    if (t.question) { head(S.question); para(out, t.question, w, { fg: T.fg, italic: true }); }
-    if (t.known.length) { head(S.known); t.known.forEach((x) => para(out, x, w, { fg: T.fg }, { mark: "• ", markStyle: { fg: T.muted } })); }
-    for (const n of t.notes) { head(n.title); for (const x of n.lines) if (x.trim()) para(out, x, w, { fg: T.fg }); }
-    if (t.sessions.length) {
-      head(S.sessions);
-      for (const s of t.sessions) {
-        const r = resumable(s);
-        out.push(L().to(2).add(fit(s.title, w - 4), r.ok ? { fg: T.accent, underline: true } : { fg: T.muted }, r.ok ? { kind: "session", id: t.id, session: s.id } : null));
-        const l = L().to(2).add(fit(`${s.machine ? `${s.machine}, ` : ""}${isDay(s.date) ? day(s.date) : s.date}  `, w - 2), { fg: T.muted });
-        out.push(l.add(fit(r.until ? S.until(day(r.until)) : whyText(S, r, s), w - l.x), { fg: r.until ? T.failed : T.muted }));
+    if (card.blocked) { head(strings.blocked); add(card.blocked, alarming); }
+    if (card.question) { head(strings.question); add(card.question, { ...text, italic: true }); }
+    if (card.known.length) { head(strings.known); for (const fact of card.known) add(fact, text, { mark: "• ", markStyle: muted }); }
+    for (const note of card.notes) { head(note.title); for (const line of note.lines) if (line.trim()) add(line, text); }
+    if (card.sessions.length) { head(strings.sessions); for (const session of card.sessions) lines.push(...sessionLines(card, session, room)); }
+    return lines;
+  }
+
+  // The cards under the title of their standing, each as `draw` has it. `gap` leaves a line after it.
+  function listed(room: number, draw: (card: Card, standing: Standing) => { entry: PanelLine[]; gap: boolean }): List {
+    const list: List = { lines: [], places: new Map() };
+    for (const { standing, members } of groups) {
+      const title = blank().to(1).add(fit(strings.standings[standing], room - 5), { fg: theme[STANDINGS[standing].tone], bold: true }).add(` ${members.length}`, muted);
+      for (const [i, card] of members.entries()) {
+        const { entry, gap } = draw(card, standing);
+        addEntry(list, card.id, room, entry, i ? [] : [blank(), title]);
+        if (gap) list.lines.push(blank());
       }
     }
-    return out;
+    return list;
   }
-
-  // Each list returns its lines, and where each thread is among them, to scroll to it.
-  function columns(w) {
-    const lines = [], at = {}, order = [];
-    for (const [g, ts] of byGroup(threads)) {
-      lines.push(L(), L().to(1).add(fit(S.groups[g], w - 5), { fg: T[STANDINGS[g].tone], bold: true }).add(` ${ts.length}`, { fg: T.muted }));
-      ts.forEach((t, i) => {
-        const on = t.id === ui.sel, when = day(t.date), l = L(on ? T.selected : null);
-        l.add(on ? " ▸ " : "   ", { fg: T.accent }).add(fit(t.title, w - 5 - width(when)), { fg: g === "done" ? T.muted : T.fg, bold: on });
-        right(l, w - 1, when, { fg: T.muted }).to(w);
-        l.hits.push({ kind: "thread", id: t.id, x0: 0, x1: w });
-        order.push(t.id); at[t.id] = [lines.length - (i ? 0 : 2), lines.length + 1];
-        lines.push(l);
-      });
+  const columns = (room: number): List => listed(room, (card, standing) => {
+    const on = card.id === ui.selected, when = day(card.date);
+    const line = blank(on ? theme.selected : null).add(on ? " ▸ " : "   ", accent)
+      .add(fit(card.title, room - 5 - width(when)), { ...(standing === "done" ? muted : text), bold: on });
+    return { entry: [right(line, room - 1, when, muted).to(room)], gap: false };
+  });
+  const feed = (room: number): List => listed(room, (card, standing) => {
+    const on = card.id === ui.selected, short = standing === "done" || standing === "idea", bg = on ? theme.selected : theme.surface, when = age(card.date);
+    const title = blank(bg).add(on ? "▌" : " ", accent).add(" ").add(fit(card.title, room - 5 - width(when)), { ...text, bold: true });
+    const entry = [right(title, room - 1, when, muted).to(room)], moved = on ? warning(card) : null;
+    const add = (said: string, style: Style, layout?: Layout) => entry.push(...paragraph(said, room - 1, style, { bg, fill: room, ...layout }));
+    if (card.where) add(card.where, short ? muted : text);
+    if (card.asks && standing !== "done") add(card.asks, { fg: theme.pending }, { mark: "? ", markStyle: { fg: theme.pending, bold: true } });
+    else if (card.todo[0]) add(card.todo[0], accent, { mark: "→ " });
+    if (moved) add(moved, alarming, { mark: "⚠ " });
+    if (on) entry.push(blank(bg).to(room), buttons(blank(bg).to(2), room, card).to(room));
+    return { entry, gap: !short || on };
+  });
+  function results(room: number, searched: string): List {
+    const list: List = { lines: [], places: new Map() }, found = search(cards, searched), idea = searched.trim();
+    const ids = [...found.map(({ card }) => card.id), ...(idea ? [NOTE_IT] : [])], strong: Style = { fg: theme.pending, bold: true, underline: true };
+    if (ui.selected === null || !ids.includes(ui.selected)) ui.selected = ids[0] ?? null;
+    for (const { card, excerpt, words } of found) {
+      const on = card.id === ui.selected, bg = on ? theme.selected : null, { sign, tone } = STANDINGS[standingOf(card)], when = day(card.date);
+      const title = highlight(blank(bg).add(` ${sign} `, { fg: theme[tone] }), fit(card.title, room - 5 - width(when)), words, { ...text, bold: true }, strong);
+      const parts = !excerpt ? [] : on ? wrap(excerpt, room - 4) : [fit(excerpt, room - 4)];
+      addEntry(list, card.id, room, [right(title, room - 1, when, muted).to(room), ...parts.map((part) => highlight(blank(bg).to(3), part, words, muted, strong).to(room))]);
     }
-    return { lines, at, order };
-  }
-  const own = (lines, id, w) => lines.map((l) => { l.hits.unshift({ kind: "thread", id, x0: 0, x1: w }); return l; });
-  function feed(w) {
-    const lines = [], at = {}, order = [];
-    for (const [g, ts] of byGroup(threads)) {
-      lines.push(L(), L().to(1).add(fit(S.groups[g], w - 5), { fg: T[STANDINGS[g].tone], bold: true }).add(` ${ts.length}`, { fg: T.muted }));
-      ts.forEach((t, i) => {
-        const on = t.id === ui.sel, bg = on ? T.selected : T.surface, short = g === "done" || g === "idea", c = [];
-        c.push(right(L(bg).add(on ? "▌" : " ", { fg: T.accent }).add(" ").add(fit(t.title, w - 5 - width(age(t.date))), { fg: T.fg, bold: true }), w - 1, age(t.date), { fg: T.muted }).to(w));
-        if (t.where) para(c, t.where, w - 1, { fg: short ? T.muted : T.fg }, { bg, fill: w });
-        if (t.asks && g !== "done") para(c, t.asks, w - 1, { fg: T.pending }, { bg, fill: w, mark: "? ", markStyle: { fg: T.pending, bold: true } });
-        else if (t.todo[0]) para(c, t.todo[0], w - 1, { fg: T.accent }, { bg, fill: w, mark: "→ " });
-        const moved = on && drifted(t);
-        if (moved) para(c, S.drift(t.branch, moved), w - 1, { fg: T.failed }, { bg, fill: w, mark: "⚠ " });
-        if (on) c.push(L(bg).to(w), buttons(L(bg).to(2), w, t).to(w));
-        order.push(t.id); at[t.id] = [lines.length - (i ? 0 : 2), lines.length + c.length];
-        lines.push(...own(c, t.id, w));
-        if (!short || on) lines.push(L());
-      });
-    }
-    return { lines, at, order };
-  }
-  function highlight(l, text, words, style) {
-    const cs = [...text], p = plain(text), on = cs.map(() => false), strong = { fg: T.pending, bold: true, underline: true };
-    for (const m of words) for (let i = p.indexOf(m); i >= 0; i = p.indexOf(m, i + 1)) on.fill(true, i, i + m.length);
-    for (let i = 0; i < cs.length;) { let j = i; while (j < cs.length && on[j] === on[i]) j++; l.add(cs.slice(i, j).join(""), on[i] ? strong : style); i = j; }
-    return l;
-  }
-  function results(w) {
-    const lines = [], at = {}, found = search(threads, ui.query), order = [...found.map((r) => r.card.id), ...(ui.query.trim() ? ["+"] : [])];
-    if (!order.includes(ui.sel)) ui.sel = order[0] ?? null;
-    const push = (id, ls) => { at[id] = [lines.length, lines.length + ls.length]; lines.push(...own(ls, id, w)); };
-    for (const { card: t, excerpt, words } of found) {
-      const on = t.id === ui.sel, bg = on ? T.selected : null, g = standingOf(t), when = day(t.date);
-      const l = highlight(L(bg).add(` ${STANDINGS[g].sign} `, { fg: T[STANDINGS[g].tone] }), fit(t.title, w - 5 - width(when)), words, { fg: T.fg, bold: true });
-      const ls = [right(l, w - 1, when, { fg: T.muted }).to(w)];
-      if (excerpt) for (const x of on ? wrap(excerpt, w - 4) : [fit(excerpt, w - 4)]) ls.push(highlight(L(bg).to(3), x, words, { fg: T.muted }).to(w));
-      push(t.id, ls);
-    }
-    if (ui.query.trim()) {
-      const on = ui.sel === "+";
-      if (!found.length) lines.push(L().to(1).add(fit(S.noMatch, w - 1), { fg: T.muted }));
-      push("+", [L(on ? T.selected : null).add(" + ", { fg: T.violet, bold: true }).add(fit(S.noteIt(ui.query.trim()), w - 4), { fg: T.violet, bold: on }).to(w)]);
-    }
-    return { lines, at, order };
+    if (!idea) return list;
+    if (!found.length) list.lines.push(blank().to(1).add(fit(strings.noMatch, room - 1), muted));
+    const on = ui.selected === NOTE_IT, line = blank(on ? theme.selected : null).add(" + ", { fg: theme.violet, bold: true });
+    addEntry(list, NOTE_IT, room, [line.add(fit(strings.noteIt(idea), room - 4), { fg: theme.violet, bold: on }).to(room)]);
+    return list;
   }
 
   // ---- Put together ---------------------------------------------------------------------------
-  if (!ui.searching && !current()) ui.sel = byGroup(threads)[0]?.[1][0].id ?? null;
-  const opened = ui.card && !wide && current(), waiting = inGroup(threads, "waiting").length, top = [];
-  const field = (l, name, { text, at }, max, hint) => {
-    l.add(` ${name} `, { fg: T.accent, bold: true });
-    const room = max - l.x - 2, { before, under, after } = visible({ text, at }, room), style = { fg: T.fg, bold: true };
-    l.add(before, style);
-    if (under) l.add(under, { fg: T.bg, bg: T.accent, bold: true }).add(after, style); else l.add("▏", { fg: T.accent });
-    return (text || !hint ? l : l.add(fit(hint, room), { fg: T.muted })).to(max);
+  if (!ui.search && !current()) ui.selected = groups[0]?.members[0]?.id ?? null;
+  const opened = ui.opened && !wide && current() !== undefined, waiting = groups.find(({ standing }) => standing === "waiting")?.members.length ?? 0;
+  const field = (line: PanelLine, name: string, input: Field, hint = ""): PanelLine => {
+    line.add(` ${name} `, { ...accent, bold: true });
+    const room = cols - line.x - 2, { before, under, after } = visible(input, room), style: Style = { ...text, bold: true };
+    line.add(before, style);
+    if (under) line.add(under, { fg: theme.bg, bg: theme.accent, bold: true }).add(after, style); else line.add("▏", accent);
+    return (input.text ? line : line.add(fit(hint, room), muted)).to(cols);
   };
-  if (opened) top.push(L(T.surface).add(` ‹ ${S.back} `, { fg: T.accent, bold: true }, { kind: "act", act: "back" }).to(cols));
-  else if (ui.searching) top.push(field(L(T.surface), "❯", { text: ui.query, at: ui.queryAt }, cols, S.hint));
-  else {
-    const l = L(T.surface).add(fit(" Loose threads", cols - 2), { fg: T.fg, bold: true });
+  function header(): PanelLine {
+    const line = blank(theme.surface);
+    if (opened) return line.add(` ‹ ${strings.back} `, { ...accent, bold: true }, { kind: "act", act: "back", id: null }).to(cols);
+    if (ui.search) return field(line, "❯", ui.search, strings.hint);
+    line.add(fit(" Loose threads", cols - 2), { ...text, bold: true });
     // Which notebook this is, when it isn't the default one.
-    if (root) l.add(fit(`  ${shorten(root)}`, Math.max(0, cols - l.x - width(S.waiting(waiting)) - 3)), { fg: T.muted });
-    top.push(right(l, cols - 1, S.waiting(waiting), { fg: waiting ? T.pending : T.muted }).to(cols));
+    if (root) line.add(fit(`  ${shorten(root)}`, Math.max(0, cols - line.x - width(strings.waiting(waiting)) - 3)), muted);
+    return right(line, cols - 1, strings.waiting(waiting), waiting ? { fg: theme.pending } : muted).to(cols);
   }
+  const top = header();
 
-  const h = Math.max(1, rows - 2 - (ui.input || ui.message ? 1 : 0)), lw = wide ? Math.min(46, Math.round(cols * 0.38)) : cols;
-  const list = ui.searching ? results(lw) : wide ? columns(lw) : feed(cols);
-  if (ui.follow && list.at[ui.sel]) {
-    const [from, to] = list.at[ui.sel];
-    if (to > ui.top + h) ui.top = to - h;
-    if (from < ui.top) ui.top = from;
+  const height = Math.max(1, rows - 2 - (ui.input || ui.message ? 1 : 0)), listWidth = wide ? Math.min(46, Math.round(cols * 0.38)) : cols;
+  const list = ui.search ? results(listWidth, ui.search.text) : wide ? columns(listWidth) : feed(cols);
+  const place = ui.selected === null ? undefined : list.places.get(ui.selected);
+  if (ui.follow && place) {
+    if (place.to > ui.top + height) ui.top = place.to - height;
+    if (place.from < ui.top) ui.top = place.from;
   }
   ui.follow = false;
-  ui.top = clamp(ui.top, list.lines.length - h);
-  const sheet = wide || opened ? card(current(), wide ? Math.min(cols - lw - 1, 92) : cols) : [];
-  ui.cardTop = clamp(ui.cardTop, sheet.length - h);
-  const body = [];
-  for (let i = 0; i < h; i++) {
-    if (opened) body.push(sheet[ui.cardTop + i] ?? L());
-    else if (!wide) body.push(list.lines[ui.top + i] ?? L());
-    else body.push(L().put(list.lines[ui.top + i] ?? L(), 0).to(lw).add("│", { fg: T.faint }).put(sheet[ui.cardTop + i] ?? L(), lw + 1));
-  }
+  ui.top = clamp(ui.top, list.lines.length - height);
+  const beside = wide || opened ? cardLines(current(), wide ? Math.min(cols - listWidth - 1, 92) : cols) : [];
+  ui.cardTop = clamp(ui.cardTop, beside.length - height);
+  const body = Array.from({ length: height }, (_, i) => {
+    const ofList = list.lines[ui.top + i] ?? blank(), ofCard = beside[ui.cardTop + i] ?? blank();
+    if (!wide) return opened ? ofCard : ofList;
+    return blank().put(ofList, 0).to(listWidth).add("│", { fg: theme.faint }).put(ofCard, listWidth + 1);
+  });
 
-  const bottom = [], bar = L().to(1), t = current();
-  if (ui.input) bottom.push(field(L(T.selected), ui.input.kind === "idea" ? S.ideaField : S.replyField, ui.input, cols));
-  else if (ui.message) bottom.push(L(T.surface).to(1).add(fit(ui.message.text, cols - 2), { fg: T[ui.message.tone] ?? T.fg }).to(cols));
-  if (ui.input) { button(bar, cols, "⏎", ui.input.kind === "idea" ? S.note : S.prepare, "submit", null, true); button(bar, cols, "esc", S.cancel, "cancel"); }
-  else if (ui.searching && !opened) {
-    if (ui.sel === "+") button(bar, cols, "⏎", S.note, "enter", "+", true);
-    else if (t) { button(bar, cols, "⏎", verb(t), "enter", t.id, true); button(bar, cols, "→", wide ? S.choose : S.open, "open", t.id); }
-    button(bar, cols, "esc", S.close, "leave");
+  const bottom: PanelLine[] = [], bar = blank().to(1), card = current();
+  if (ui.input) bottom.push(field(blank(theme.selected), ui.input.kind === "idea" ? strings.ideaField : strings.replyField, ui.input));
+  else if (ui.message) bottom.push(blank(theme.surface).to(1).add(fit(ui.message.text, cols - 2), { fg: theme[ui.message.tone] }).to(cols));
+  if (ui.input) {
+    button(bar, cols, "⏎", ui.input.kind === "idea" ? strings.note : strings.prepare, "submit", null, true);
+    button(bar, cols, "esc", strings.cancel, "cancel");
+  } else if (ui.search && !opened) {
+    if (ui.selected === NOTE_IT) button(bar, cols, "⏎", strings.note, "enter", NOTE_IT, true);
+    else if (card) { button(bar, cols, "⏎", verb(card), "enter", card.id, true); button(bar, cols, "→", wide ? strings.choose : strings.open, "open", card.id); }
+    button(bar, cols, "esc", strings.close, "leave");
   } else {
-    if (t && (wide || opened)) buttons(bar, cols, t); else if (t) button(bar, cols, "→", S.open, "open", t.id);
-    if (!opened) { button(bar, cols, "/", S.find, "find"); button(bar, cols, "n", S.idea, "idea"); button(bar, cols, "q", S.quit, "quit"); }
+    if (card && (wide || opened)) buttons(bar, cols, card); else if (card) button(bar, cols, "→", strings.open, "open", card.id);
+    if (!opened) { button(bar, cols, "/", strings.find, "find"); button(bar, cols, "n", strings.idea, "idea"); button(bar, cols, "q", strings.quit, "quit"); }
   }
   bottom.push(bar);
-  return { screen: [...top, ...body, ...bottom].slice(0, rows), order: list.order, listWidth: lw, wide, opened: Boolean(opened) };
+  return { screen: [top, ...body, ...bottom].slice(0, rows), order: [...list.places.keys()], listWidth, wide, opened, waiting };
 }

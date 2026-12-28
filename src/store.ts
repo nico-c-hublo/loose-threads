@@ -216,7 +216,7 @@ export function openStore({ dir, claudeDir, machine, owns }: Notebook) {
         const placed = withWork(text, folder, branch), started = oneLine(question, 400);
         return withSession(withChange(started ? setSection(placed, "question", [started]) : placed, what), session);
       }),
-    resumable({ id, cwd, machine: ranOn }: Pick<Session, "id" | "cwd" | "machine">): Resumable {
+    resumable: ({ id, cwd, machine: ranOn }: Pick<Session, "id" | "cwd" | "machine">): Resumable => {
       if (!cwd || !owns(cwd)) return { ok: false, why: "outside" };
       try {
         const end = new Date(statSync(transcriptOf(claudeDir, cwd, id)).mtimeMs + keepDays * DAY);

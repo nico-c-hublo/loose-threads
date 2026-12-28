@@ -11,8 +11,8 @@ import { projectsOf } from "./claude-files.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { expand, inside } from "./paths.ts";
-import { langOf } from "./strings.ts";
-import type { Lang } from "./strings.ts";
+import { langOf } from "./strings/index.ts";
+import type { Lang } from "./strings/index.ts";
 
 const MARKER = ".loose-threads";
 

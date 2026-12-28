@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { drift, branchCheck } from "../src/branch.ts";
 import { parse } from "../src/store.ts";
 import { render } from "../src/view.ts";
-import { newUi } from "../src/app.ts";
-import { strings } from "../src/strings.ts";
+import { newUi } from "../src/ui.ts";
+import { stringsFor } from "../src/strings/index.ts";
 import { makeTheme } from "../src/tui/theme.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "loose-branch-")));
@@ -54,7 +54,7 @@ test("the card and the chosen thread of a narrow screen carry the warning", () =
   const t = parse(`---\ntitle: "T"\nstatus: active\ndate: 2025-12-10\ndir: ~/space\nbranch: feat/x\n---\n`, "t");
   assert.equal(t.branch, "feat/x");
   for (const cols of [120, 60]) {
-    const { screen } = render({ ui: { ...newUi(), sel: "t" }, threads: [t], T: makeTheme(), S: strings("en"),
+    const { screen } = render({ ui: { ...newUi(), selected: "t" }, cards: [t], theme: makeTheme(), strings: stringsFor("en").panel,
       resumable: () => ({ ok: true }), drifted: () => ({ now: "main", at: "~/work2" }), cols, rows: 30 });
     const text = screen.map((l) => l.plain).join(" ").replace(/[│▌\s]+/g, " ");
     assert.match(text, /This folder is on main, not feat\/x\. feat\/x is in ~\/work2\./, `${cols}`);

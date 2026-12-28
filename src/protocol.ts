@@ -3,8 +3,8 @@
 import { isStatus, isWritten } from "./card.ts";
 import type { Card, Change, WrittenPath } from "./card.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
-import { langOf } from "./strings.ts";
-import type { Lang } from "./strings.ts";
+import { langOf } from "./strings/index.ts";
+import type { Lang } from "./strings/index.ts";
 
 // The session that asks: `cwd` is where it stands now, `folder` where it started.
 export type RunningSession = { session: string; folder: string; cwd: string; transcript: string };

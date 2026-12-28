@@ -10,7 +10,7 @@ type Name = "fg" | "bg" | keyof typeof PALETTE;
 export type Colors = Record<Name, Color | null>;
 
 // The colors a text can be written in to say something.
-type Tone = "accent" | "ok" | "failed" | "pending" | "violet" | "muted";
+export type Tone = "accent" | "ok" | "failed" | "pending" | "violet" | "muted";
 export type Theme = Record<Tone | "fg" | "bg" | "faint" | "surface" | "selected", Color> & {
   light: boolean;
   chip: (tone: Tone) => { fg: Color; bg: Color };

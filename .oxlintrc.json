@@ -122,7 +122,6 @@
         "src/card.ts",
         "src/json.ts",
         "src/protocol.ts",
-        "src/strings.ts",
         "src/strings/**"
       ],
       "rules": {

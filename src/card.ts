@@ -20,6 +20,8 @@ export const isStatus = (text: unknown): text is Status => typeof text === "stri
 // Waiting isn't a status, but such threads are listed apart, and first.
 export const STANDINGS = { waiting: { sign: "●", tone: "pending" }, ...STATUSES } as const;
 export type Standing = keyof typeof STANDINGS;
+const isStanding = (text: string): text is Standing => Object.hasOwn(STANDINGS, text);
+export const standingsInOrder: Standing[] = Object.keys(STANDINGS).filter(isStanding);
 export const standingOf = ({ status, asks }: Pick<Card, "status" | "asks">): Standing => (status === "active" && asks ? "waiting" : status);
 
 export type Session = {
