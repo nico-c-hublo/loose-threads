@@ -19,6 +19,8 @@ Needs Node 22 or later, [Rex](https://www.superlogical.com/rex) and Claude Code.
 
 What's meant for Claude is typed into its prompt and never sent: that stays up to you.
 
+Text you paste goes into the field you're typing in, on one line. With no field open, it does nothing.
+
 ## Separate notebooks
 
 A folder that holds a `.loose-threads` directory has its own notebook. Launched inside it, you see its
@@ -109,8 +111,9 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 ## Code
 
 `src/instance.js` decides which notebook this is, `src/store.js` reads and writes the cards,
-`src/claude.js` opens the tabs, `src/view.js` draws, `src/app.js` handles the keys, `src/strings.js` holds
-both languages, `src/transcripts.js` reads past sessions, `src/branch.js` compares a card's branch with
-its folder's. `hooks/` is the mod, which reaches the cards through `src/bridge.js`;
-`src/worktree.js` tells which branch a session works on. `src/tui/` comes from `rex-pr-radar`. Tests:
+`src/claude.js` opens the tabs, `src/view.js` draws, `src/app.js` handles the keys, `src/field.js` edits
+the text fields, `src/strings.js` holds both languages, `src/transcripts.js` reads past sessions,
+`src/branch.js` compares a card's branch with its folder's. `hooks/` is the mod, which reaches the cards
+through `src/bridge.js`; `src/worktree.js` tells which branch a session works on. `src/tui/` comes from
+`rex-pr-radar`. Tests:
 `npm test` (`test/` for the notebook, `tests/` for the mod).

@@ -15,7 +15,7 @@ const draw = (ui, over) => render({ ui: { ...newUi(), ...structuredClone(ui) }, 
 
 test("every screen is exactly as large as the terminal, whatever its size", () => {
   const states = [{}, { card: true }, { searching: true }, { searching: true, query: "thread long" }, { searching: true, query: long },
-    { searching: true, query: "unheard of" }, { input: { kind: "idea", text: long } }, { message: { text: long, tone: "ok" } }, { top: 1e6, cardTop: 1e6, follow: false }];
+    { searching: true, query: "unheard of" }, { input: { kind: "idea", text: long } }, { input: { kind: "reply", text: long, at: 40 } }, { searching: true, query: "漢字".repeat(40), queryAt: 30 }, { message: { text: long, tone: "ok" } }, { top: 1e6, cardTop: 1e6, follow: false }];
   let n = 0;
   for (const lang of ["en", "fr"]) for (const ts of [threads, []]) for (const [cols, rows] of [[200, 50], [118, 34], [92, 24], [91, 24], [46, 30], [36, 14], [20, 6]])
     for (const s of states) for (const sel of [null, "active1", "done2"]) {

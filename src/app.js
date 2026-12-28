@@ -1,8 +1,9 @@
 import { watch } from "node:fs";
 import { paint, hitAt } from "./tui/canvas.js";
 import { readTheme, makeTheme } from "./tui/theme.js";
-import { parseInput, MOUSE_ON, MOUSE_OFF } from "./tui/input.js";
+import { parseInput, MOUSE_ON, MOUSE_OFF, PASTE_ON, PASTE_OFF } from "./tui/input.js";
 import { render, groupOf, inGroup } from "./view.js";
+import { edit, paste, atEnd } from "./field.js";
 import { openInstance } from "./instance.js";
 import { openStore } from "./store.js";
 import { createLauncher } from "./claude.js";
@@ -11,7 +12,7 @@ import { branchCheck } from "./branch.js";
 
 const ESC = "\x1b", ST = "\x1b\\";
 const NEXT = { idea: "active", active: "paused", paused: "done", done: "active" };
-export const newUi = () => ({ sel: null, card: false, searching: false, query: "", input: null, message: null, top: 0, cardTop: 0, follow: true });
+export const newUi = () => ({ sel: null, card: false, searching: false, query: "", queryAt: null, input: null, message: null, top: 0, cardTop: 0, follow: true });
 
 export async function runApp({ out = process.stdout, input = process.stdin } = {}) {
   const instance = openInstance(), store = openStore(instance), S = strings(instance.lang), ui = newUi();
@@ -33,7 +34,7 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
   const reload = () => { threads = store.load(); draw(); };
   const select = (id) => { if (id !== ui.sel) ui.cardTop = 0; ui.sel = id; ui.follow = true; };
   const move = (d) => { const o = view.order; if (o.length) select(o[Math.max(0, Math.min(o.length - 1, Math.max(0, o.indexOf(ui.sel)) + d))]); };
-  const leave = () => { Object.assign(ui, { searching: false, query: "", top: 0, follow: true }); if (ui.sel === "+") ui.sel = null; };
+  const leave = () => { Object.assign(ui, { searching: false, query: "", queryAt: null, top: 0, follow: true }); if (ui.sel === "+") ui.sel = null; };
   function note(text) {
     const id = store.addIdea(text.trim());
     leave(); threads = store.load(); select(id); ui.message = { text: S.noted, tone: "ok" };
@@ -49,7 +50,7 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
     },
     edit: (t) => { if (t) openEditor(t); },
     idea: () => { ui.input = { kind: "idea", text: "" }; },
-    find: () => { Object.assign(ui, { searching: true, query: "", top: 0, follow: true }); },
+    find: () => { Object.assign(ui, { searching: true, query: "", queryAt: null, top: 0, follow: true }); },
     leave, quit: () => quit(),
     open: () => { if (!current()) return; if (view.wide) leave(); else { ui.card = true; ui.cardTop = 0; } },
     back: () => { ui.card = false; ui.follow = true; },
@@ -65,14 +66,16 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
     },
   };
 
-  const printable = (k) => [...k].length === 1 && k >= " " && k !== "\x7f";
-  const erase = (s) => [...s].slice(0, -1).join("");
+  const query = () => ({ text: ui.query, at: ui.queryAt });
+  function look({ text, at }) {
+    if (text !== ui.query) { ui.sel = null; ui.top = 0; }
+    ui.query = text; ui.queryAt = at;
+  }
   function onKey(k) {
     if (k === "\x03") return quit();
     if (ui.input) {
       if (k === "\r") act.submit(); else if (k === "escape") act.cancel();
-      else if (k === "\x7f") ui.input.text = erase(ui.input.text);
-      else if (printable(k)) ui.input.text += k;
+      else Object.assign(ui.input, edit(ui.input, k));
       return draw();
     }
     ui.message = null;
@@ -82,14 +85,20 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
     else if (view.opened && (k === "up" || k === "down")) ui.cardTop += k === "up" ? -2 : 2;
     else if (k === "up") move(-1); else if (k === "down") move(1);
     else if (ui.searching && !view.opened) {
-      if (k === "\r") act.enter(); else if (k === "right") act.open(); else if (k === "escape") leave();
-      else if (k === "\x7f") { ui.query = erase(ui.query); ui.sel = null; }
-      else if (printable(k)) { ui.query += k; ui.sel = null; ui.top = 0; }
+      if (k === "\r") act.enter(); else if (k === "right" && atEnd(query())) act.open(); else if (k === "escape") leave();
+      else { const next = edit(query(), k); if (next) look(next); }
     } else {
       const keys = { "\r": "resume", e: "reply", s: "status", o: "edit", n: "idea", "/": "find", right: "open", q: "quit" };
       if (k === "j") move(1); else if (k === "k") move(-1);
       else if (keys[k] && !(view.opened && (k === "/" || k === "n"))) { act[keys[k]](current()); if (k === "q") return; }
     }
+    draw();
+  }
+  // Outside a field, pasted text is nothing: its letters aren't shortcuts.
+  function onPaste(text) {
+    if (ui.input) Object.assign(ui.input, paste(ui.input, text));
+    else if (ui.searching && !view.opened) look(paste(query(), text));
+    else return;
     draw();
   }
   function onMouse(e) {
@@ -106,7 +115,7 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
   }
 
   function quit() {
-    out.write(`${MOUSE_OFF}${ESC}]7501;state=clear${ST}${ESC}[?25h${ESC}[?1049l`);
+    out.write(`${MOUSE_OFF}${PASTE_OFF}${ESC}]7501;state=clear${ST}${ESC}[?25h${ESC}[?1049l`);
     if (input.isTTY) input.setRawMode(false);
     process.exit(0);
   }
@@ -120,13 +129,13 @@ export async function runApp({ out = process.stdout, input = process.stdin } = {
     clearTimeout(escape);
     const { events, rest } = parseInput(pending + d);
     pending = rest;
-    for (const e of events) e.type === "mouse" ? onMouse(e) : onKey(e.key);
+    for (const e of events) e.type === "mouse" ? onMouse(e) : e.type === "paste" ? onPaste(e.text) : onKey(e.key);
     if (pending === ESC) escape = setTimeout(() => { pending = ""; onKey("escape"); }, 60); // the Escape key alone
   });
   out.on("resize", () => { ui.follow = true; draw(); });
   // A card changed elsewhere (an editor, Claude) shows at once.
   watch(instance.dir, (_, file) => { if (!file || file.endsWith(".md")) { clearTimeout(changed); changed = setTimeout(reload, 120); } });
   setInterval(reload, 6e5).unref(); // "2 days ago" moves on
-  out.write(MOUSE_ON);
+  out.write(MOUSE_ON + PASTE_ON);
   draw();
 }

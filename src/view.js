@@ -7,6 +7,7 @@ import { Line } from "./tui/canvas.js";
 import { width, fit, wrap } from "./tui/text.js";
 import { mix } from "./tui/theme.js";
 import { search } from "./search.js";
+import { visible } from "./field.js";
 import { plain } from "./store.js";
 import { shorten } from "./instance.js";
 import { whyText } from "./strings.js";
@@ -149,15 +150,15 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
   // ---- Put together ---------------------------------------------------------------------------
   if (!ui.searching && !current()) ui.sel = byGroup(threads)[0]?.[1][0].id ?? null;
   const opened = ui.card && !wide && current(), waiting = inGroup(threads, "waiting").length, top = [];
-  const field = (l, name, text, max, hint) => {
+  const field = (l, name, { text, at }, max, hint) => {
     l.add(` ${name} `, { fg: T.accent, bold: true });
-    const room = max - l.x - 2, cs = [...text];
-    while (cs.length && width(cs.join("")) > room) cs.shift();
-    l.add(cs.join(""), { fg: T.fg, bold: true }).add("▏", { fg: T.accent });
+    const room = max - l.x - 2, { before, under, after } = visible({ text, at }, room), style = { fg: T.fg, bold: true };
+    l.add(before, style);
+    if (under) l.add(under, { fg: T.bg, bg: T.accent, bold: true }).add(after, style); else l.add("▏", { fg: T.accent });
     return (text || !hint ? l : l.add(fit(hint, room), { fg: T.muted })).to(max);
   };
   if (opened) top.push(L(T.surface).add(` ‹ ${S.back} `, { fg: T.accent, bold: true }, { kind: "act", act: "back" }).to(cols));
-  else if (ui.searching) top.push(field(L(T.surface), "❯", ui.query, cols, S.hint));
+  else if (ui.searching) top.push(field(L(T.surface), "❯", { text: ui.query, at: ui.queryAt }, cols, S.hint));
   else {
     const l = L(T.surface).add(fit(" Loose threads", cols - 2), { fg: T.fg, bold: true });
     // Which notebook this is, when it isn't the default one.
@@ -184,7 +185,7 @@ export function render({ ui, threads, T, S, root = null, resumable, drifted = ()
   }
 
   const bottom = [], bar = L().to(1), t = current();
-  if (ui.input) bottom.push(field(L(T.selected), ui.input.kind === "idea" ? S.ideaField : S.replyField, ui.input.text, cols));
+  if (ui.input) bottom.push(field(L(T.selected), ui.input.kind === "idea" ? S.ideaField : S.replyField, ui.input, cols));
   else if (ui.message) bottom.push(L(T.surface).to(1).add(fit(ui.message.text, cols - 2), { fg: T[ui.message.tone] ?? T.fg }).to(cols));
   if (ui.input) { button(bar, cols, "⏎", ui.input.kind === "idea" ? S.note : S.prepare, "submit", null, true); button(bar, cols, "esc", S.cancel, "cancel"); }
   else if (ui.searching && !opened) {
