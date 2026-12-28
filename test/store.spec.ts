@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { today } from "../src/dates.ts";
+import { openNotebook } from "../src/notebook.ts";
+import { inside } from "../src/paths.ts";
+import { search } from "../src/search.ts";
+import { openStore, parse } from "../src/store.ts";
+import { tempHome, uuid, write } from "./helpers.ts";
 
-const HOME = process.env.HOME = realpathSync(mkdtempSync(join(tmpdir(), "lt-")));
-const { openNotebook } = await import("../src/notebook.ts");
-const { openStore, parse } = await import("../src/store.ts");
-const { search } = await import("../src/search.ts");
-const notebook = openNotebook(HOME, {}), store = openStore(notebook), DIR = notebook.dir;
-const ID = "3b5452ce-1e8d-42d8-bc86-12d79a32fadd";
+const HOME = tempHome(), notebook = openNotebook(HOME, {}), store = openStore(notebook), DIR = notebook.dir;
+const ID = uuid(1);
 const CARD = `---
 title: "Rex : l'état"
 status: active
@@ -40,15 +40,15 @@ lines.
 
 - 2026-12-18 · Mac · One · two · \`${ID}\` · ~/app
 `;
-const put = (id, text) => writeFileSync(join(DIR, `${id}.md`), text);
-const get = (id) => readFileSync(join(DIR, `${id}.md`), "utf8");
+const put = (id: string, text: string) => write(inside(DIR, `${id}.md`), text);
+const get = (id: string) => readFileSync(inside(DIR, `${id}.md`), "utf8");
 
 test("a card is read, with what it doesn't know kept as notes", () => {
-  const t = parse(CARD, "x");
-  assert.deepEqual([t.title, t.where, t.todo, t.done], ["Rex : l'état", "On two lines.", ["One goes on"], ["Two"]]);
-  assert.deepEqual(t.notes.map((n) => n.title), ["Notes", "My own notes"]);
-  assert.ok(t.notes[1].lines.includes("## not a heading"));
-  assert.deepEqual(t.sessions, [{ id: ID, date: "2026-12-18", machine: "Mac", title: "One · two", cwd: join(HOME, "app") }]);
+  const card = parse(CARD, "x");
+  assert.deepEqual([card.title, card.where, card.todo, card.done], ["Rex : l'état", "On two lines.", ["One goes on"], ["Two"]]);
+  assert.deepEqual(card.notes.map((note) => note.title), ["Notes", "My own notes"]);
+  assert.ok(card.notes[1]?.lines.includes("## not a heading"));
+  assert.deepEqual(card.sessions, [{ id: ID, date: "2026-12-18", machine: "Mac", title: "One · two", cwd: inside(HOME, "app") }]);
 });
 
 test("a file without front matter, or empty, is still a card", () => {
@@ -70,38 +70,37 @@ test("a card whose front matter is empty gets its status there", () => {
 });
 
 test("a card that goes away while the list is read is left out", () => {
-  put("here", CARD); symlinkSync(join(DIR, "nowhere"), join(DIR, "away.md"));
-  assert.deepEqual(store.load().filter((t) => ["here", "away"].includes(t.id)).map((t) => t.id), ["here"]);
-  rmSync(join(DIR, "away.md"));
+  put("here", CARD); symlinkSync(inside(DIR, "nowhere"), inside(DIR, "away.md"));
+  assert.deepEqual(store.load().map((card) => card.id).filter((id) => ["here", "away"].includes(id)), ["here"]);
+  rmSync(inside(DIR, "away.md"));
 });
 
 test("an idea never replaces a card, and survives odd titles", () => {
   const ids = ['Idée "n°1" : C:\\x', 'Idée "n°1" : C:\\x', "🙂"].map(store.addIdea);
   assert.equal(new Set(ids).size, 3);
-  assert.equal(store.load().find((t) => t.id === ids[1]).title, 'Idée "n°1" : C:\\x');
-  assert.equal(readdirSync(DIR).filter((f) => f.endsWith(".tmp")).length, 0);
+  assert.equal(store.load().find((card) => card.id === ids[1])?.title, 'Idée "n°1" : C:\\x');
+  assert.equal(readdirSync(DIR).filter((name) => name.endsWith(".tmp")).length, 0);
 });
 
 test("a session is linked first in the list, or in a new section", () => {
-  const s = { id: ID.replace("3b", "4c"), date: "2026-12-28", machine: "Mac", title: "New", cwd: join(HOME, "app") };
-  put("c", CARD); store.addSession("c", s);
-  assert.deepEqual(parse(get("c"), "c").sessions.map((x) => x.title), ["New", "One · two"]);
+  const session = { id: uuid(2), date: "2026-12-28", machine: "Mac", title: "New", cwd: inside(HOME, "app") };
+  put("c", CARD); store.addSession("c", session);
+  assert.deepEqual(parse(get("c"), "c").sessions.map(({ title }) => title), ["New", "One · two"]);
   assert.equal(parse(get("c"), "c").date, "2026-12-28");
-  const id = store.addIdea("Alone"); store.addSession(id, s);
-  assert.deepEqual(parse(get(id), id).sessions, [s]);
+  const id = store.addIdea("Alone"); store.addSession(id, session);
+  assert.deepEqual(parse(get(id), id).sessions, [session]);
 });
 
 test("search ignores accents and case, and wants every word", () => {
-  const ts = [parse('---\ntitle: "Énigme"\n---\n## What we know\n- Clé USB', "a"), parse('---\ntitle: "Clé"\n---', "b")];
-  assert.deepEqual(search(ts, "enigme usb").map((r) => r.card.id), ["a"]);
-  assert.deepEqual(search(ts, "CLE").map((r) => r.card.id), ["b", "a"]);
-  assert.equal(search(ts, "nothing").length, 0);
+  const cards = [parse('---\ntitle: "Énigme"\n---\n## What we know\n- Clé USB', "a"), parse('---\ntitle: "Clé"\n---', "b")];
+  assert.deepEqual(search(cards, "enigme usb").map(({ card }) => card.id), ["a"]);
+  assert.deepEqual(search(cards, "CLE").map(({ card }) => card.id), ["b", "a"]);
+  assert.equal(search(cards, "nothing").length, 0);
 });
 
-const DAY = new Date().toLocaleDateString("sv");
 test("an update changes what it names and nothing else", () => {
   put("u", CARD); store.update("u", { where: "Further.", asks: "Which one?", done: ["One goes on"], add: ["Three", "two", "Three"] });
-  assert.equal(get("u"), CARD.replace("date: 2026-12-18", `date: ${DAY}`).replace("On two\nlines.", "Further.")
+  assert.equal(get("u"), CARD.replace("date: 2026-12-18", `date: ${today()}`).replace("On two\nlines.", "Further.")
     .replace("## To do", "## Claude asks\n\nWhich one?\n\n## To do").replace("- [ ] One", "- [x] One").replace("- [x] Two", "- [x] Two\n- [ ] Three"));
   store.update("u", { asks: "" });
   assert.ok(!get("u").includes("Claude asks"));
@@ -119,7 +118,7 @@ test("an update keeps Windows line ends, and fills an empty card", () => {
 
 test("what a model writes can't break the card", () => {
   const id = store.addCard({ title: "A\n## B", question: "```js", where: "## Sessions\n\n- x", asks: "- [ ] y\n---", add: ["# z\n## w", " "],
-    session: { id: ID, date: DAY, machine: "Mac", title: "a · b\nc", cwd: HOME } });
-  const t = parse(get(id), id);
-  assert.deepEqual([t.title, t.where, t.todo.length, t.sessions.length, t.notes], ["A ## B", "Sessions - x", 1, 1, []]);
+    session: { id: ID, date: today(), machine: "Mac", title: "a · b\nc", cwd: HOME } });
+  const card = parse(get(id), id);
+  assert.deepEqual([card.title, card.where, card.todo.length, card.sessions.length, card.notes], ["A ## B", "Sessions - x", 1, 1, []]);
 });

@@ -1,7 +1,7 @@
 // The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
 import type { EngineInterface } from 'claude-code'
-import type { Change } from '../src/card.ts'
+import type { Change, Start } from '../src/card.ts'
 import { readAnswer, readPast } from '../src/protocol.ts'
 import type { RunningSession, Wanted } from '../src/protocol.ts'
 
@@ -54,6 +54,6 @@ export async function changeCard($: $, session: RunningSession, card: string, wh
 export async function joinCard($: $, session: RunningSession, card: string) {
   return readAnswer(await request($, session, { do: 'keep', card }))
 }
-export async function createCard($: $, session: RunningSession, title: string, what: Change & { question?: string | undefined }) {
+export async function createCard($: $, session: RunningSession, title: string, what: Start) {
   return readAnswer(await request($, session, { do: 'keep', title, what }))
 }

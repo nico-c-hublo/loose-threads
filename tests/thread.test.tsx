@@ -1,64 +1,84 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { isWritten } from '../src/card.ts'
+import type { WrittenPath } from '../src/card.ts'
+import { readRequest } from '../src/protocol.ts'
+import type { Answer, CardForMod, Past, Request } from '../src/protocol.ts'
 
 // The mod against a notebook and a Haiku of the test's own: what it asks of each, and what it shows.
 // How a card is really written is tested with the notebook, in test/.
 
-const CARD = {
-  id: 'cad', title: 'CAD', status: 'active', path: '~/.config/loose-threads/threads/cad.md', question: 'Can Claude do CAD?',
+const written = (path: string): WrittenPath => { if (!isWritten(path)) throw new Error('an empty path'); return path }
+const CARD: CardForMod = {
+  id: 'cad', title: 'CAD', status: 'active', path: written('~/.config/loose-threads/threads/cad.md'), question: 'Can Claude do CAD?',
   where: 'It can.', asks: 'Which printer?', blocked: '', todo: ['Try a part', 'Buy filament'],
 }
+const PAST: Past = { title: '', prompts: ['Can Claude do CAD?'], reply: 'It can.', cards: [] }
 const SAID = { where: 'A part is drawn.', asks: '', blocked: '=', done: [1, 9], add: ['Print it'] }
 const OPENING = { title: 'CAD with Claude', question: 'Can it?', where: 'It can.', asks: '', blocked: '', add: [], same: 0 }
 
-type Request = { do: string; session: string; folder: string; cwd: string; transcript: string; since?: number; said?: string; card?: string; title?: string; what?: object }
+// What the notebook, Haiku and the person answer, and what each was asked or shown.
 type World = {
-  requests: Request[]; prompts: string[]; status: (string | undefined)[]; tail?: string; asked: string[][]
-  card: object | null; past: object; mismatched?: true; haiku: object | null; answer: string; failure?: string; node: string
+  card: CardForMod | null
+  past: Past
+  mismatched: boolean
+  failure: string | null // what the notebook says when it fails
+  node: string
+  haiku: object | null // null when it is out of reach
+  choice: string // what the person picks when asked
+  requests: Request[]
+  prompts: string[]
+  status: (string | undefined)[]
+  tail: string | undefined
+  options: string[][] // what the person could pick, each time
 }
 
-function setUp(on: On): World {
+function setUp(on: On, given: Partial<World> = {}): World {
   const world: World = {
-    requests: [], prompts: [], status: [], asked: [], card: CARD, haiku: SAID, answer: '', node: 'v26.10.0',
-    past: { title: '', prompts: ['Can Claude do CAD?'], reply: 'It can.', cards: [] },
+    card: CARD, past: PAST, mismatched: false, failure: null, node: 'v26.10.0', haiku: SAID, choice: '',
+    requests: [], prompts: [], status: [], tail: undefined, options: [], ...given,
   }
-  const ran = (stdout: string, failure?: string) =>
-    ({ value: { exitCode: failure === undefined ? 0 : 1, stdout, stderr: failure ?? '', isStdoutTruncated: false, isStderrTruncated: false } })
-  on('process.run', (_, e) => {
-    if (e.argv.includes('--version')) return ran(`${world.node}\n`)
-    const request: Request = JSON.parse(e.init?.stdin ?? '')
+  const ran = (stdout: string, failure: string | null = null) =>
+    ({ value: { exitCode: failure === null ? 0 : 1, stdout, stderr: failure ?? '', isStdoutTruncated: false, isStderrTruncated: false } })
+  function answerTo(request: Request): Answer {
+    const context = { lang: 'en', today: 'Monday 2026-12-28' } as const
+    if (world.mismatched) return { ...context, mismatched: true, card: null }
+    return { ...context, card: world.card, ...(request.do === 'read' ? world.past : {}) }
+  }
+  on('process.run', (_, event) => {
+    if (event.argv.includes('--version')) return ran(`${world.node}\n`)
+    const request = readRequest(JSON.parse(event.init?.stdin ?? ''))
     world.requests.push(request)
-    if (request.do === 'keep') world.card = { ...CARD, id: request.card ?? 'new', title: request.title ?? CARD.title }
-    const stdout = JSON.stringify({ lang: 'en', today: 'Monday 2026-12-28', card: world.card, ...(request.do === 'read' ? world.past : {}), ...(world.mismatched ? { mismatched: true } : {}) })
-    return world.failure === undefined ? ran(stdout) : ran('', world.failure)
+    if (request.do === 'keep') world.card = 'card' in request ? { ...CARD, id: request.card } : { ...CARD, id: 'new', title: request.title }
+    return world.failure === null ? ran(JSON.stringify(answerTo(request))) : ran('', world.failure)
   })
-  on('model.complete', (_, e) => {
-    world.prompts.push(e.prompt)
+  on('model.complete', (_, event) => {
+    world.prompts.push(event.prompt)
     const usage = { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
     return { value: world.haiku ? { isAnswered: true, text: JSON.stringify(world.haiku), usage } : { isAnswered: false, reason: 'aborted', usage } }
   })
-  on('session.redact', (_, e) => ({ value: e.text.replaceAll('sk-secret', '[REDACTED]') }))
+  on('session.redact', (_, event) => ({ value: event.text.replaceAll('sk-secret', '[REDACTED]') }))
   on('session.id', () => ({ value: 's1' }))
   on('session.root', () => ({ value: '/work' }))
   on('session.cwd', () => ({ value: '/work/tree' }))
   on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude/projects/-work/s1.jsonl' } }))
-  on('ui.status', (_, e) => (world.status.push(e.text), { value: undefined }))
-  on('ui.render', { component: 'PromptHint' }, ($, e) => {
-    world.tail = e.props.tail
-    const { Text } = $.ui.resolve(e)
-    return <Text>{e.props.hint}</Text>
+  on('ui.status', (_, event) => (world.status.push(event.text), { value: undefined }))
+  on('ui.render', { component: 'PromptHint' }, ($, event) => {
+    world.tail = event.props.tail
+    const { Text } = $.ui.resolve(event)
+    return <Text>{event.props.hint}</Text>
   })
   on('ui.log', () => ({ value: undefined }))
-  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
-    const [question] = e.questions
-    world.asked.push(question!.options.map((o) => o.label))
-    return { result: { questions: e.questions, answers: { [question!.question]: world.answer } } }
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, event) => {
+    const [question] = event.questions
+    world.options.push(question!.options.map((option) => option.label))
+    return { result: { questions: event.questions, answers: { [question!.question]: world.choice } } }
   })
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
-  on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('command.register', (_, event) => ({ value: { command: event.name } }))
+  on('session.start', (_, event) => ({ cwd: event.cwd }))
+  on('session.end', (_, event) => ({ sessionId: event.sessionId }))
+  on('prompt.submit', (_, event) => ({ text: event.text }))
+  on('turn.complete', (_, event) => ({ text: event.answer }))
   return world
 }
 
@@ -67,7 +87,7 @@ const ended = (answer: string, more = {}) => ({ answer, reason: 'answer', durati
 const thread = (args = '') =>
   ({ command: 'thread', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } }) as const
 const HINT = { plugin: 'loose-threads', component: 'PromptHint', requestId: 'hint', surface: 'terminal', props: { isDraft: false, isWorking: false, hint: '? for shortcuts' } } as const
-const last = (world: World, what: string) => world.requests.findLast((r) => r.do === what)
+const last = (world: World, wanted: Request['do']) => world.requests.findLast((request) => request.do === wanted)
 
 test('a reply updates the card the session is on', async ($, on) => {
   const world = setUp(on), clock = mock.clock(on)
@@ -87,12 +107,11 @@ test('a reply updates the card the session is on', async ($, on) => {
 })
 
 test('a session on no card costs no model call', async ($, on) => {
-  const world = setUp(on), clock = mock.clock(on)
-  world.card = null
+  const world = setUp(on, { card: null }), clock = mock.clock(on)
   await $.prompt.submit(typed('Hello'))
   await $.turn.complete(ended('Hi.'))
   await clock.settle()
-  expect(world.requests.map((r) => r.do)).toEqual(['replied'])
+  expect(world.requests.map((request) => request.do)).toEqual(['replied'])
   expect(world.prompts).toEqual([])
   await (await $.ui.mount(HINT)).unmount()
   expect(world.tail).toBeUndefined()
@@ -112,8 +131,7 @@ test('an interrupted turn and a subagent change nothing; what was said then coun
 })
 
 test('a card that could not be updated says so, and is caught up at the next reply', async ($, on) => {
-  const world = setUp(on), clock = mock.clock(on)
-  world.haiku = null
+  const world = setUp(on, { haiku: null }), clock = mock.clock(on)
   await $.prompt.submit(typed('Lost question'))
   await $.turn.complete(ended('Done.'))
   await clock.settle()
@@ -128,13 +146,12 @@ test('a card that could not be updated says so, and is caught up at the next rep
 })
 
 test('what was said before a request that failed counts at the next reply', async ($, on) => {
-  const world = setUp(on), clock = mock.clock(on)
-  world.failure = 'Error: git worktree: ETIMEDOUT'
+  const world = setUp(on, { failure: 'Error: git worktree: ETIMEDOUT' }), clock = mock.clock(on)
   await $.prompt.submit(typed('Lost question'))
   await $.turn.complete(ended('Done.'))
   await clock.settle()
   expect(world.status.at(-1)).toBe('Loose threads: Error: git worktree: ETIMEDOUT')
-  delete world.failure
+  world.failure = null
   await $.turn.complete(ended('More.'))
   await clock.settle()
   expect(world.prompts.at(-1)).toContain('Lost question')
@@ -148,17 +165,16 @@ test('each reply is told apart from the one before, for the branches made in bet
   await clock.advance(5_000)
   await $.turn.complete(ended('Done.'))
   await clock.settle()
-  expect(world.requests.filter((r) => r.do === 'replied')).toMatchObject([
+  expect(world.requests.filter((request) => request.do === 'replied')).toMatchObject([
     { said: 'On `fix/part`.', since: 1_000, cwd: '/work/tree' },
     { said: 'Done.', since: 6_000 },
   ])
 })
 
 test('/thread proposes a card from the conversation, and writes it once chosen', async ($, on) => {
-  const world = setUp(on)
-  Object.assign(world, { card: null, haiku: OPENING, answer: 'New: CAD with Claude' })
+  const world = setUp(on, { card: null, haiku: OPENING, choice: 'New: CAD with Claude' })
   const { text } = await $.command.run(thread())
-  expect(world.asked).toEqual([['New: CAD with Claude', 'Not now']])
+  expect(world.options).toEqual([['New: CAD with Claude', 'Not now']])
   expect(last(world, 'keep')).toMatchObject({ title: 'CAD with Claude', what: { question: 'Can it?', where: 'It can.', asks: '', add: [] } })
   expect(text).toContain('“CAD with Claude”')
   await (await $.ui.mount(HINT)).unmount()
@@ -166,44 +182,40 @@ test('/thread proposes a card from the conversation, and writes it once chosen',
 })
 
 test('/thread proposes the card that is already about this, and joins it', async ($, on) => {
-  const world = setUp(on), other = { ...CARD, id: 'other', title: 'Other' }
-  Object.assign(world, { card: null, haiku: { ...OPENING, same: 2 }, answer: 'Add to: CAD', past: { ...world.past, cards: [other, CARD] } })
+  const other = { ...CARD, id: 'other', title: 'Other' }
+  const world = setUp(on, { card: null, haiku: { ...OPENING, same: 2 }, choice: 'Add to: CAD', past: { ...PAST, cards: [other, CARD] } })
   mock.clock(on)
   await $.command.run(thread())
-  expect(world.asked).toEqual([['Add to: CAD', 'New: CAD with Claude', 'Not now']])
+  expect(world.options).toEqual([['Add to: CAD', 'New: CAD with Claude', 'Not now']])
   expect(last(world, 'keep')).toMatchObject({ card: 'cad' })
   expect(last(world, 'update')).toBeDefined()
 })
 
 test('/thread writes nothing when refused, mismatched, or already done', async ($, on) => {
-  const world = setUp(on)
-  Object.assign(world, { card: null, haiku: OPENING, answer: 'Not now' })
+  const world = setUp(on, { card: null, haiku: OPENING, choice: 'Not now' })
   expect((await $.command.run(thread())).text).toBe('This session is on no card.')
   world.mismatched = true
   expect((await $.command.run(thread('Title'))).text).toContain('stays off both')
-  Object.assign(world, { mismatched: undefined, card: CARD })
+  world.mismatched = false
+  world.card = CARD
   expect((await $.command.run(thread())).text).toContain('“CAD”')
   expect(last(world, 'keep')).toBeUndefined()
 })
 
 test('/thread with a title asks nothing, even when Haiku is out of reach', async ($, on) => {
-  const world = setUp(on)
-  Object.assign(world, { card: null, haiku: null })
+  const world = setUp(on, { card: null, haiku: null })
   await $.command.run(thread('My CAD'))
-  expect(world.asked).toEqual([])
+  expect(world.options).toEqual([])
   expect(last(world, 'keep')).toMatchObject({ title: 'My CAD', what: {} })
 })
 
 test('a notebook that fails says why', async ($, on) => {
-  const world = setUp(on)
-  world.failure = 'node:internal\nError: /home/u/config.json: Unexpected token\n    at x'
+  setUp(on, { failure: 'node:internal\nError: /home/u/config.json: Unexpected token\n    at x' })
   expect((await $.command.run(thread())).text).toBe('Loose threads: Error: /home/u/config.json: Unexpected token')
 })
 
 test('a notebook that fails under an old Node says which one it needs', async ($, on) => {
-  const world = setUp(on)
-  world.failure = 'node:internal\nTypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts"\n    at x'
-  world.node = 'v20.20.2'
+  setUp(on, { failure: 'node:internal\nTypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts"\n    at x', node: 'v20.20.2' })
   expect((await $.command.run(thread())).text).toBe(
     'Loose threads: the notebook did not answer. Node 20.20.2 is too old: it needs 26 or later',
   )

@@ -1,22 +1,22 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { chmodSync } from "node:fs";
 import { branchCheck } from "../src/branch.ts";
+import { inside, shorten } from "../src/paths.ts";
 import { workOf } from "../src/worktree.ts";
+import { folder, tempFolder, write } from "./helpers.ts";
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "lt-git-"))), PATH = process.env.PATH;
-after(() => { process.env.PATH = PATH; rmSync(tmp, { recursive: true, force: true }); });
-const card = { dir: tmp, branch: "feat/x" };
-function withGit(name, script) {
-  const bin = join(tmp, name); mkdirSync(bin);
-  if (script) writeFileSync(join(bin, "git"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-  process.env.PATH = bin;
+const tmp = tempFolder(), { PATH } = process.env, card = { dir: shorten(tmp), branch: "feat/x" };
+after(() => { process.env["PATH"] = PATH; });
+// From here on, `git` is that script, or isn't there at all.
+function withGit(name: string, script: string | null): void {
+  const bin = folder(tmp, name);
+  if (script !== null) chmodSync(write(inside(bin, "git"), `#!/bin/sh\n${script}\n`), 0o755);
+  process.env["PATH"] = bin;
 }
 
 test("without git, there is no branch to speak of", () => {
-  withGit("none", "");
+  withGit("none", null);
   assert.equal(branchCheck(() => true)(card), null);
   assert.equal(workOf(tmp), null);
 });

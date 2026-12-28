@@ -61,3 +61,5 @@ export type Change = {
   done?: string[]; // the tasks to tick, as they are on the card
   add?: string[]; // new tasks
 };
+// What a new card starts with: `question` is what started the thread.
+export type Start = Change & { question?: string | undefined };

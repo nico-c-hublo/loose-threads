@@ -1,7 +1,8 @@
 // What Haiku makes of an exchange, on the session's own Claude plan.
-import type { Change } from '../src/card.ts'
+import type { Change, Start } from '../src/card.ts'
+import { fieldsOf, isText, listOf } from '../src/json.ts'
 import type { CardForMod, Past } from '../src/protocol.ts'
-import type { $ } from './notebook'
+import type { $ } from './notebook.ts'
 
 const RULES =
   'Write it as the developer\'s own notes: never "the developer" or "the agent". Give every date in full (2026-12-31), never ' +
@@ -50,8 +51,6 @@ const OPENED = shape({ title: text, question: text, where: text, asks: text, blo
 // The head and the tail of a long text: the summary opens it, the question closes it.
 const excerpt = (s: string, size: number) => (s.length <= size ? s : `${s.slice(0, size / 2)}\n[…]\n${s.slice(-size / 2)}`)
 const numbered = (lines: string[]) => lines.map((line, i) => `${i + 1}. ${line}`).join('\n') || '(none)'
-const string = (x: unknown) => (typeof x === 'string' && x.trim() !== '=' ? x : undefined)
-const strings = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string').slice(0, 3) : [])
 
 async function haiku($: $, system: string, schema: Record<string, unknown>, prompt: string): Promise<Record<string, unknown>> {
   const reply = await $.model.complete({
@@ -64,17 +63,16 @@ async function haiku($: $, system: string, schema: Record<string, unknown>, prom
     timeoutMs: 45_000,
   })
   if (!reply.isAnswered) throw new Error(`Haiku: ${reply.reason}`)
-  return JSON.parse(reply.text.match(/\{[\s\S]*\}/)?.[0] ?? '')
+  return fieldsOf(JSON.parse(reply.text.match(/\{[\s\S]*\}/)?.[0] ?? ''))
 }
 
-const change = (said: Record<string, unknown>): Change => ({
-  where: string(said.where),
-  asks: string(said.asks),
-  blocked: string(said.blocked),
-  add: strings(said.add),
-})
+// What Haiku wrote for a field, undefined when it leaves the card as it is.
+const textIn = (json: unknown) => (isText(json) && json.trim() !== '=' ? json : undefined)
+function changeIn({ where, asks, blocked, add }: Record<string, unknown>): Change {
+  return { where: textIn(where), asks: textIn(asks), blocked: textIn(blocked), add: listOf(add).filter(isText).slice(0, 3) }
+}
 
-export async function afterExchange($: $, today: string, card: CardForMod, asked: string[], answer: string): Promise<Change> {
+export async function afterExchange($: $, today: string, card: CardForMod, messages: string[], answer: string): Promise<Change> {
   const said = await haiku($, UPDATE, UPDATED, [
     `Today: ${today}`,
     `\nThe card "${card.title}"`,
@@ -83,14 +81,14 @@ export async function afterExchange($: $, today: string, card: CardForMod, asked
     `asks: ${card.asks}`,
     `blocked: ${card.blocked}`,
     `Open tasks:\n${numbered(card.todo)}`,
-    `\nThe developer's latest messages:\n${asked.slice(-4).map((p) => excerpt(p, 1500)).join('\n---\n') || '(none: the agent went on by itself)'}`,
+    `\nThe developer's latest messages:\n${messages.slice(-4).map((p) => excerpt(p, 1500)).join('\n---\n') || '(none: the agent went on by itself)'}`,
     `\nThe agent's final reply:\n${excerpt(answer, 7000)}`,
   ].join('\n'))
-  const done = Array.isArray(said.done) ? said.done.flatMap((n) => card.todo[Number(n) - 1] ?? []) : []
-  return { ...change(said), done }
+  return { ...changeIn(said), done: listOf(said['done']).flatMap((n) => card.todo[Number(n) - 1] ?? []) }
 }
 
-export type Opening = Change & { title: string; question?: string; same: CardForMod | null }
+// What a new card would say, and `same`, the card that is already about this.
+export type Opening = { title: string; what: Start; same: CardForMod | null }
 
 export async function fromConversation($: $, today: string, past: Past): Promise<Opening> {
   const [first = '', ...rest] = past.prompts
@@ -102,9 +100,8 @@ export async function fromConversation($: $, today: string, past: Past): Promise
     `\nThe agent's latest reply:\n${excerpt(past.reply, 7000)}`,
   ].join('\n'))
   return {
-    ...change(said),
-    title: string(said.title)?.trim() ?? '',
-    question: string(said.question),
-    same: past.cards[Number(said.same) - 1] ?? null,
+    title: textIn(said['title'])?.trim() ?? '',
+    what: { ...changeIn(said), question: textIn(said['question']) },
+    same: past.cards[Number(said['same']) - 1] ?? null,
   }
 }

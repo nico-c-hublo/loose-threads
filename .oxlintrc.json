@@ -107,6 +107,8 @@
                 "group": [
                   "../src/*",
                   "!../src/card.ts",
+                  "!../src/errors.ts",
+                  "!../src/json.ts",
                   "!../src/protocol.ts",
                   "!../src/strings"
                 ],
@@ -120,6 +122,7 @@
     {
       "files": [
         "src/card.ts",
+        "src/errors.ts",
         "src/json.ts",
         "src/protocol.ts",
         "src/strings/**"

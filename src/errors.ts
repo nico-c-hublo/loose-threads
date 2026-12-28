@@ -1,5 +1,5 @@
 // What an error says, and what a failed access to a file means: one that isn't there is often expected,
-// the rest is an error.
+// the rest is an error. The mod uses this module too, and has no Node.
 const MISSING = new Set(["ENOENT", "ENOTDIR"]);
 const OUT_OF_REACH = new Set([...MISSING, "EACCES", "EPERM", "ELOOP", "ENAMETOOLONG"]);
 

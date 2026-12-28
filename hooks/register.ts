@@ -1,16 +1,17 @@
+// The mod: the /thread command, the update of the card after each reply, and the words that say which card
+// the session is on.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
+import { messageOf } from '../src/errors.ts'
 import type { CardForMod, Past, RunningSession } from '../src/protocol.ts'
 import { stringsFor } from '../src/strings/index.ts'
 import type { Lang } from '../src/strings/index.ts'
-import { cardAfterReply, changeCard, createCard, findCard, joinCard, readConversation, thisSession } from './notebook'
-import type { $ } from './notebook'
-import { afterExchange, fromConversation } from './summary'
-import type { Opening } from './summary'
+import { cardAfterReply, changeCard, createCard, findCard, joinCard, readConversation, thisSession } from './notebook.ts'
+import type { $ } from './notebook.ts'
+import { afterExchange, fromConversation } from './summary.ts'
+import type { Opening } from './summary.ts'
 
 const onCard = atom({ plugin: 'loose-threads', key: 'onCard' } as const, null)
-
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 // What the developer said since the card was last updated, an interrupted turn's messages included.
 let said: string[] = []
@@ -25,38 +26,46 @@ async function show($: $, lang: Lang, card: CardForMod | null) {
   $.ui.status(undefined)
   await update($, onCard, () => (card ? stringsFor(lang).mod.onCard(card.title) : null))
 }
+// Before the notebook has answered, its language isn't known.
+const failed = (error: unknown) => stringsFor('en').mod.failed(messageOf(error))
 
 async function showCard($: $, session: RunningSession) {
   const { lang, card } = await findCard($, session)
   await show($, lang, card)
 }
 
-async function updateCard($: $, session: RunningSession, asked: string[], answer: string, since: number) {
+async function updateCard($: $, session: RunningSession, messages: string[], answer: string, since: number) {
   const { lang, today, card } = await cardAfterReply($, session, answer, since)
   await show($, lang, card)
   if (!card) return
   try {
-    await changeCard($, session, card.id, await afterExchange($, today, card, asked, answer))
-  } catch (e) {
-    said = [...asked, ...said]
+    await changeCard($, session, card.id, await afterExchange($, today, card, messages, answer))
+  } catch (error) {
+    said = [...messages, ...said]
     $.ui.status(stringsFor(lang).mod.late(card.title))
-    $.ui.log(`card "${card.id}" not updated: ${reason(e)}`, { to: 'debug' })
+    $.ui.log(`card "${card.id}" not updated: ${messageOf(error)}`, { to: 'debug' })
   }
 }
 
-// Which thread the session is part of, in the person's words when they gave a title.
-async function choose($: $, lang: Lang, past: Past, title: string, opening: Opening | null) {
+// The card that the session goes on: one that exists, or a new one with that title.
+type Choice = { join: CardForMod } | { create: string }
+
+// Which thread the session is part of, in the person's words when they gave a title. null when it is on none.
+async function choose($: $, lang: Lang, past: Past, title: string, opening: Opening | null): Promise<Choice | null> {
   const strings = stringsFor(lang).mod
-  const plain = (s: string) => s.trim().toLowerCase()
-  if (title) return { title, card: past.cards.find((c) => plain(c.title) === plain(title)) }
+  const plain = (text: string) => text.trim().toLowerCase()
+  if (title) {
+    const named = past.cards.find((card) => plain(card.title) === plain(title))
+    return named ? { join: named } : { create: title }
+  }
   const suggested = opening?.title || past.title || past.prompts[0]?.trim().split(/\s+/).slice(0, 6).join(' ') || ''
   const fresh = strings.fresh(suggested)
   const same = opening?.same
   const options = [...(same ? [strings.join(same.title)] : []), fresh, strings.notNow]
   const answer = await $.ui.ask(strings.which, { header: strings.header, options }).catch(() => strings.notNow) // closed without an answer
   if (answer === strings.notNow || !answer.trim()) return null
-  if (same && answer === strings.join(same.title)) return { title: same.title, card: same }
-  return { title: answer === fresh ? suggested : answer.trim(), card: undefined }
+  if (same && answer === strings.join(same.title)) return { join: same }
+  return { create: answer === fresh ? suggested : answer.trim() }
 }
 
 async function keepSession($: $, title: string): Promise<string> {
@@ -69,20 +78,21 @@ async function keepSession($: $, title: string): Promise<string> {
   if (!past.prompts.length && !title) return strings.nothing
 
   const opening = past.prompts.length ? await fromConversation($, today, past).catch(() => null) : null // without Haiku, the card is only less filled
-  const chosen = await choose($, lang, past, title, opening)
-  if (!chosen) return strings.notKept
-  const { title: _, same: __, ...what } = opening ?? { title: '', same: null }
-  const kept = chosen.card
-    ? await joinCard($, session, chosen.card.id)
-    : await createCard($, session, chosen.title, what)
+  const choice = await choose($, lang, past, title, opening)
+  if (!choice) return strings.notKept
+  const joins = 'join' in choice
+  const kept = joins ? await joinCard($, session, choice.join.id) : await createCard($, session, choice.create, opening?.what ?? {})
   if (!kept.card) return strings.notKept
   await show($, lang, kept.card)
-  if (chosen.card && past.reply) await updateCard($, session, past.prompts.slice(-3), past.reply, await $.clock.now())
+  if (joins && past.reply) await updateCard($, session, past.prompts.slice(-3), past.reply, await $.clock.now())
   return strings.kept(kept.card.title, kept.card.path)
 }
 
+// For a hook that fails: Claude Code goes on as if it weren't there.
+const goOn = <E, R>(_: unknown, event: E, next: (event: E) => R): R => next(event)
+
 export const register: Register = (on) => {
-  on('session.start', async ($, e, next) => {
+  on('session.start', async ($, event, next) => {
     await $.command.register({
       name: 'thread',
       description: 'Put this session on a card of your Loose threads notebook',
@@ -90,56 +100,56 @@ export const register: Register = (on) => {
     })
     const session = await thisSession($)
     replied = await $.clock.now()
-    $.clock.after(0, () => void showCard($, session).catch((error) => $.ui.status(stringsFor('en').mod.failed(reason(error)))))
-    return next(e)
-  }).catch(($, e, next) => next(e))
+    $.clock.after(0, () => void showCard($, session).catch((error) => $.ui.status(failed(error))))
+    return next(event)
+  }).catch(goOn)
 
-  on('command.run', { command: 'thread' }, async ($, e) => {
+  on('command.run', { command: 'thread' }, async ($, event) => {
     try {
-      return { text: await keepSession($, e.args.trim()) }
+      return { text: await keepSession($, event.args.trim()) }
     } catch (error) {
-      return { text: stringsFor('en').mod.failed(reason(error)) }
+      return { text: failed(error) }
     }
   })
 
-  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+  on('ui.render', { component: 'PromptHint' }, async ($, event, next) => {
     const shown = await read($, onCard)
-    return next(shown ? { ...e, props: { ...e.props, tail: [e.props.tail, shown].filter(Boolean).join(' · ') } } : e)
-  }).catch(($, e, next) => next(e))
+    return next(shown ? { ...event, props: { ...event.props, tail: [event.props.tail, shown].filter(Boolean).join(' · ') } } : event)
+  }).catch(goOn)
 
-  on('prompt.submit', ($, e, next) => {
-    if (!e.isMeta) said.push(e.text)
-    return next(e)
-  }).catch(($, e, next) => next(e))
+  on('prompt.submit', (_, event, next) => {
+    if (!event.isMeta) said.push(event.text)
+    return next(event)
+  }).catch(goOn)
 
   // Off the turn's path, so the prompt comes back at once.
-  on('turn.complete', async ($, e, next) => {
-    const result = await next(e)
-    if (e.agentId || e.reason !== 'answer' || !e.answer.trim()) return result
-    const asked = said
+  on('turn.complete', async ($, event, next) => {
+    const result = await next(event)
+    if (event.agentId || event.reason !== 'answer' || !event.answer.trim()) return result
+    const messages = said
     said = []
     const session = await thisSession($)
     const since = replied
     replied = await $.clock.now()
-    const { answer } = e
+    const { answer } = event
     $.clock.after(0, () => {
       updates = updates
-        .then(() => updateCard($, session, asked, answer, since))
+        .then(() => updateCard($, session, messages, answer, since))
         .catch((error) => {
-          said = [...asked, ...said]
-          $.ui.status(stringsFor('en').mod.failed(reason(error)))
+          said = [...messages, ...said]
+          $.ui.status(failed(error))
         })
     })
     return result
-  }).catch(($, e, next) => next(e))
+  }).catch(goOn)
 
   // Someone who leaves right after a reply gives the last update what little time an exit allows.
-  on('session.end', async ($, e, next) => {
+  on('session.end', async ($, event, next) => {
     await Promise.race([updates, $.clock.sleep(1000)])
-    if (e.reason === 'clear') {
+    if (event.reason === 'clear') {
       said = []
       await show($, 'en', null)
     }
-    return next(e)
-  }).catch(($, e, next) => next(e))
+    return next(event)
+  }).catch(goOn)
 }

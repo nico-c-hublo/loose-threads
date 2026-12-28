@@ -3,7 +3,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isStatus, isWritten } from "./card.ts";
-import type { AbsolutePath, Card, Change, Session, Status } from "./card.ts";
+import type { AbsolutePath, Card, Change, Session, Start, Status } from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, isDay, today } from "./dates.ts";
 import { codeOf, isMissing, isOutOfReach, messageOf } from "./errors.ts";
@@ -175,7 +175,7 @@ function readKeepDays(claudeDir: AbsolutePath): { keepDays: number; trouble: str
 export type Resumable = { ok: true; until: Date | null } | { ok: false; why: "outside" | "elsewhere" | "deleted" };
 
 // A card for a thread already under way: what a change says, and the session it comes from.
-type NewCard = Change & { title: string; question?: string | undefined; dir?: AbsolutePath | null; branch?: string | null; session: NewSession };
+type NewCard = Start & { title: string; dir?: AbsolutePath | null; branch?: string | null; session: NewSession };
 
 export type Store = ReturnType<typeof openStore>;
 export function openStore({ dir, claudeDir, machine, owns }: Notebook) {

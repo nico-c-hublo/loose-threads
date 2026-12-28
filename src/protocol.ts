@@ -1,7 +1,7 @@
 // What the mod asks of the notebook and what it gets back: JSON both ways, one request for each run of
 // src/bridge.ts. Both sides use this module, and the mod has no Node.
 import { isStatus, isWritten } from "./card.ts";
-import type { Card, Change, WrittenPath } from "./card.ts";
+import type { Card, Change, Start, WrittenPath } from "./card.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
 import { langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
@@ -15,7 +15,7 @@ export type Wanted =
   | { do: "replied"; said: string; since: number } // `since`, in ms: when the reply before this one came
   | { do: "update"; card: string; what: Change }
   | { do: "keep"; card: string } // on a card that exists
-  | { do: "keep"; title: string; what: Change & { question?: string | undefined } }; // on a new one
+  | { do: "keep"; title: string; what: Start }; // on a new one
 export type Request = RunningSession & Wanted;
 
 export type CardForMod = Pick<Card, "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "todo"> & { path: WrittenPath };

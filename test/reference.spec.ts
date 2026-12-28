@@ -1,41 +1,52 @@
 // What the panel draws, what the bridge answers and what both write, byte for byte, while the code is reworked.
 // reference/expected.txt holds one hash per output. When some differ on purpose: REFERENCE=update pnpm test.
 // To see what changed, write the outputs of two versions and compare them: REFERENCE=/some/folder node --test ...
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { putNotebooks, sides, uuid } from "./reference/notebooks.ts";
+import type { AbsolutePath } from "../src/card.ts";
+import { transcriptOf } from "../src/claude-files.ts";
+import { isText, listOf } from "../src/json.ts";
+import { inside } from "../src/paths.ts";
+import type { Request, RunningSession } from "../src/protocol.ts";
+import type { Lang } from "../src/strings/index.ts";
+import { GIT_ALONE, folder, tempFolder, uuid } from "./helpers.ts";
+import { putNotebooks, sides } from "./reference/notebooks.ts";
 
-const here = (path) => fileURLToPath(new URL(path, import.meta.url)), root = realpathSync(mkdtempSync(join(tmpdir(), "lt-reference-")));
-after(() => rmSync(root, { recursive: true, force: true }));
-const mode = process.env.REFERENCE ?? "compare", expected = here("reference/expected.txt");
+type Output = [name: string, text: string];
+const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url)), root = tempFolder();
+const { PATH, REFERENCE: mode = "compare" } = process.env, expected = here("reference/expected.txt");
 
-function run(home, cwd, program, args = [], input = "") {
-  const env = { PATH: process.env.PATH, HOME: home, TZ: "Europe/Paris", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+function run(home: AbsolutePath, cwd: AbsolutePath, program: string, args: string[] = [], input = ""): Promise<string> {
+  const env = { PATH, HOME: home, TZ: "Europe/Paris", ...GIT_ALONE };
   return new Promise((resolve, reject) => {
     const child = execFile(process.execPath, ["--import", here("reference/clock.ts"), program, ...args], { cwd, env, maxBuffer: 2 ** 28 },
       (error, stdout) => (error ? reject(error) : resolve(stdout)));
-    child.stdin.end(input);
+    child.stdin?.end(input);
   });
 }
-const written = (dir) => readdirSync(dir).sort().map((f) => `=== ${f}\n${readFileSync(join(dir, f), "utf8")}`).join("\n");
-function newHome(name) { const home = join(root, name); mkdirSync(home); putNotebooks(home); return home; }
-
-async function panel(lang) {
-  const home = newHome(`panel-${lang}`), side = sides(home)[lang];
-  return [...JSON.parse(await run(home, side.folder, here("reference/panel.ts"), [lang])), [`${lang} cards left by the panel`, written(side.threads)]];
+const written = (dir: AbsolutePath): string => readdirSync(dir).sort().map((name) => `=== ${name}\n${readFileSync(join(dir, name), "utf8")}`).join("\n");
+function newHome(name: string): AbsolutePath { const home = folder(root, name); putNotebooks(home); return home; }
+function outputIn(json: unknown): Output {
+  const [name, text] = listOf(json);
+  assert.ok(isText(name) && isText(text));
+  return [name, text];
 }
 
-async function bridge(lang) {
-  const home = newHome(`bridge-${lang}`), { en, fr } = sides(home), side = { en, fr }[lang], other = lang === "en" ? fr : en, results = [];
-  const app = join(side.folder, "app"), ci = join(side.folder, "app-ci"), since = Date.parse("2026-12-20T00:00:00Z");
-  const session = (n, { claude } = side) => ({ session: uuid(n), folder: app, cwd: app, transcript: join(claude, "projects", app.replace(/[^a-zA-Z0-9]/g, "-"), `${uuid(n)}.jsonl`) });
-  const requests = [
+async function panel(lang: Lang): Promise<Output[]> {
+  const home = newHome(`panel-${lang}`), side = sides(home)[lang];
+  return [...listOf(JSON.parse(await run(home, side.folder, here("reference/panel.ts"), [lang]))).map(outputIn), [`${lang} cards left by the panel`, written(side.threads)]];
+}
+
+async function bridge(lang: Lang): Promise<Output[]> {
+  const home = newHome(`bridge-${lang}`), { en, fr } = sides(home), [side, other] = lang === "en" ? [en, fr] : [fr, en], results: Output[] = [];
+  const app = inside(side.folder, "app"), ci = inside(side.folder, "app-ci"), since = Date.parse("2026-12-20T00:00:00Z");
+  const session = (n: number, { claude } = side): RunningSession => ({ session: uuid(n), folder: app, cwd: app, transcript: transcriptOf(claude, app, uuid(n)) });
+  const requests: Request[] = [
     { do: "find", ...session(1) }, { do: "find", ...session(6) }, { do: "read", ...session(6) }, { do: "read", ...session(99) },
     { do: "keep", ...session(6), title: "A new thread", what: { question: "Can it?", where: "It can.", asks: "Which one?", blocked: "", add: ["Try it", "Try it"] } },
     { do: "keep", ...session(6), title: "Twice", what: {} }, { do: "keep", ...session(7), card: "idea-1" },
@@ -50,7 +61,7 @@ async function bridge(lang) {
 }
 
 test("nothing changed in what the programs show, answer and write", async () => {
-  const outputs = (await Promise.all([panel("en"), panel("fr"), bridge("en"), bridge("fr")])).flat().map(([name, text]) => [name, text.replaceAll(root, "ROOT")]);
+  const outputs = (await Promise.all([panel("en"), panel("fr"), bridge("en"), bridge("fr")])).flat().map(([name, text]): Output => [name, text.replaceAll(root, "ROOT")]);
   const lines = outputs.map(([name, text]) => `${createHash("sha256").update(text).digest("hex").slice(0, 12)}  ${name}`);
   if (mode === "update") return writeFileSync(expected, `${lines.join("\n")}\n`);
   if (mode !== "compare") { mkdirSync(mode, { recursive: true }); for (const [name, text] of outputs) writeFileSync(join(mode, name.replace(/[^\w .-]+/g, "_")), text); }
