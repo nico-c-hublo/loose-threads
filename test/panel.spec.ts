@@ -154,6 +154,45 @@ test("a session open outside of Rex is left alone, and a closed one is resumed o
   assert.equal(await panel.ended, 0);
 });
 
+test("a session starts with its prompt filled, on the card, and once", async (context) => {
+  const place = home("starting"),
+    cwd = folder(place.dir, "cad");
+  write(place.card, "---\ntitle: CAD\nstatus: active\ndir: ~/cad\n---\n");
+  const panel = open(context, place);
+  await panel.sees("CAD");
+  panel.press("\r");
+  await panel.sees("Typed into Claude's tab. Sending it is up to you.");
+  panel.press("\r"); // Claude Code hasn't listed it yet
+  await panel.sees("Already open: CAD");
+  const [tab = "", ...then] = place.asked(),
+    [, id = "", prompt] =
+      /^rex window new CAD .*-c \S+ -- claude --session-id (\S+) --prefill=(.*)$/.exec(tab) ?? [];
+  assert.equal(prompt, `Read the card ${place.card} and let's pick this up.`);
+  assert.match(tab, new RegExp(` -c ${cwd} -- `));
+  assert.match(readFileSync(place.card, "utf8"), new RegExp(` · CAD · \`${id}\` · ~/cad\n`));
+  assert.deepEqual(then, [SHOWN, `rex focus -s ${NEW_PANE} ${NEW_PANE}`, SHOWN]); // nothing is typed
+  panel.press("q");
+  assert.equal(await panel.ended, 0);
+});
+
+test("an idea starts from its title, and a reply without a session from its text", async (context) => {
+  for (const [name, card, keys, prompt] of [
+    ["idea", "---\ntitle: A lamp\nstatus: idea\n---\n", "\r", "A lamp"],
+    ["answer", "## Claude asks\n\nWhich one?\n", "e-the second\r", "-the second"],
+  ] as const) {
+    const place = home(name);
+    write(place.card, card);
+    const panel = open(context, place);
+    await panel.sees(name === "idea" ? "A lamp" : "Which one?");
+    panel.press(keys);
+    await panel.sees("Typed into Claude's tab");
+    assert.ok(place.asked()[0]?.endsWith(` --prefill=${prompt}`), place.asked()[0]);
+    assert.doesNotMatch(readFileSync(place.card, "utf8"), /^status: idea$/m);
+    panel.press("q");
+    await panel.ended;
+  }
+});
+
 test("a session whose folder is gone is resumed in its project's folder", async (context) => {
   const place = home("gone", { sessions: [uuid(1)] }),
     app = folder(place.dir, "app");

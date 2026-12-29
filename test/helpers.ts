@@ -92,6 +92,7 @@ export const writeTranscript = (
 // given, each with the process in front in it, and does what `onNewTab` says when a tab is opened. As the real one
 // does, it finds a pane only when it is told its session, and its app shows no other tab unless it is asked, which
 // it may refuse. Both note what they are asked to do.
+// The tab that it opens stays, until the test closes it.
 type FakeRex = { panes?: Record<string, number>; onNewTab?: string; refuses?: boolean };
 export const NEW_PANE = "block:01a2bdcb-4c1f-7b74-bfc3-960fc419d296";
 export function fakeRex(
@@ -99,6 +100,7 @@ export function fakeRex(
   { panes = {}, onNewTab = ":", refuses = false }: FakeRex = {},
 ) {
   const log = inside(bin, "asked.log"),
+    closed = inside(bin, "closed"),
     blocks = Object.keys(panes).map((pane) => ({ block_id: pane })),
     say = (json: unknown): string => `echo '${JSON.stringify(json)}'`,
     app = (name: string, transport: string) => ({
@@ -117,6 +119,8 @@ export function fakeRex(
 ls*) ${say({ sessions: [{ session_id: "session:1" }] })};;
 "block ls"*) ${say({ blocks })};;
 ${processes.join("\n")}
+"block call -s ${NEW_PANE} "*) if [ -e "${closed}" ]; then exit 1; fi; ${say({ foreground: null })};;
+"focus -s ${NEW_PANE} "*) echo "rex $*" >> "${log}"; if [ -e "${closed}" ]; then exit 1; fi;;
 "block call"* | "focus block:"* | "capture -b"* | "send -b"*) echo "not found" >&2; exit 1;;
 "client ls"*) ${say({ clients: [app("phone", "tailscale"), app("mac", "unix")] })};;
 "session inspect"*) ${say({ session_id: "session:1", active_window_id: "window:1" })};;
@@ -126,7 +130,10 @@ capture*) echo "❯ ";;
 esac`,
   );
   script(inside(bin, "open"), `echo "open $*" >> "${log}"`);
-  return { asked: (): string[] => readFileSync(log, "utf8").split("\n").filter(Boolean) };
+  return {
+    asked: (): string[] => readFileSync(log, "utf8").split("\n").filter(Boolean),
+    closeTab: (): void => void write(closed, ""),
+  };
 }
 // What is asked of Rex for its app to show the tab of a pane.
 export const SHOWN = "rex -C client:mac do session.select session_id=session:1 window_id=window:1";

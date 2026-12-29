@@ -1,5 +1,5 @@
-// Opening Claude Code in a Rex tab. A reply or an idea is typed into Claude's prompt, never sent:
-// pressing Enter there stays the person's call.
+// Opening Claude Code in a Rex tab. What is meant for Claude is put in its prompt, never sent: pressing Enter there
+// stays the person's call.
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Tone } from "./tui/theme.ts";
@@ -10,7 +10,7 @@ import { isFolder } from "./files.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import { expand, shorten } from "./paths.ts";
-import { inPane, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
+import { inPane, isThere, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
@@ -24,13 +24,14 @@ type Place = {
 };
 
 // The pane of a session, with what to say of it, or why there is none. `trouble` when the pane is there, but not
-// in front of the person.
+// in front of the person, or not on the card.
 export type Shown =
   | { ok: true; pane: string; said: string; trouble: string | null }
   | { ok: false; why: string };
 
-// How long Claude Code may take to list a session as open, once its tab is.
-const STARTING = 15_000;
+// The tab just opened for a session, until Claude Code lists it as open. `isNew` when nothing was ever said in it.
+type Starting = { pane: string; isNew: boolean };
+const LOOK_AGAIN = 1000; // ms
 
 export type Tabs = ReturnType<typeof createTabs>;
 export function createTabs({
@@ -39,13 +40,25 @@ export function createTabs({
   strings,
   bringForward = () => Promise.resolve(null),
 }: Place) {
-  const starting = new Map<string, string>(); // session id -> the pane of the tab just opened for it
+  const starting = new Map<string, Starting>(), // by the id of the session
+    asked = new Map<string, Promise<Shown>>(); // the new sessions on their way, by the id of the card
 
-  async function openTab(title: string, cwd: AbsolutePath, id: string, how: string) {
-    const tab = await newTab(tabArgs(notebook, title, cwd, ["claude", how, id]));
+  // Claude Code first asks whether the person trusts the folder, and they may take a while to answer. Until they
+  // have, only the tab says that the session is there.
+  async function untilListed(id: string, pane: string): Promise<void> {
+    const isListed = () => openSessions(notebook.claudeDir).some((one) => one.id === id);
+    while (!isListed() && (await isThere(pane))) await wait(LOOK_AGAIN, undefined, { ref: false });
+    starting.delete(id);
+  }
+  // A session that is new has a `prompt`, ready to be sent. Claude Code's help doesn't tell of --prefill: its links,
+  // claude-cli://, are what it is for.
+  async function openTab(title: string, cwd: AbsolutePath, id: string, prompt?: string) {
+    const isNew = prompt !== undefined,
+      how = isNew ? ["--session-id", id, `--prefill=${prompt}`] : ["--resume", id];
+    const tab = await newTab(tabArgs(notebook, title, cwd, ["claude", ...how]));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
-    starting.set(id, tab.pane);
-    setTimeout(() => starting.delete(id), STARTING).unref();
+    starting.set(id, { pane: tab.pane, isNew });
+    untilListed(id, tab.pane).catch(() => starting.delete(id)); // who reads the notebook is told why
     return tab;
   }
 
@@ -64,11 +77,12 @@ export function createTabs({
     return there || notebook.cwd;
   }
 
+  const isStarting = (id: string): boolean => starting.has(id);
   // The one to show for a card: a session that is open, or else the latest that can be resumed.
   function mainSession(card: Card, open = openSessions(notebook.claudeDir)): Session | null {
     const ours = card.sessions.filter(({ cwd }) => cwd && notebook.owns(cwd));
     return (
-      ours.find(({ id }) => open.some((one) => one.id === id)) ??
+      ours.find(({ id }) => isStarting(id) || open.some((one) => one.id === id)) ??
       ours.find((session) => store.resumable(session).ok) ??
       null
     );
@@ -84,7 +98,7 @@ export function createTabs({
     if (!found.ok && found.why === "outside") return refusal(found.why);
     // Open, it can have no transcript yet: nothing was said in it.
     const open = openSessions(notebook.claudeDir).find(({ id }) => id === session.id),
-      pane = open ? await paneOf(open.pid) : starting.get(session.id);
+      pane = open ? await paneOf(open.pid) : starting.get(session.id)?.pane;
     if (open && !pane) return { ok: false, why: strings.notInRex };
     if (pane) {
       const { ok, err } = await rex(["focus", "-s", pane, pane]);
@@ -93,7 +107,7 @@ export function createTabs({
     }
     if (!found.ok) return refusal(found.why);
     const cwd = folderFor(card, session),
-      tab = await openTab(card.title, cwd, session.id, "--resume");
+      tab = await openTab(card.title, cwd, session.id);
     if (!tab.ok) return tab;
     const said =
       cwd === session.cwd
@@ -102,63 +116,15 @@ export function createTabs({
     return inFront(tab.pane, said);
   }
   // Rex comes forward last, on the right tab: what went wrong before that is read where the person asked.
-  async function inFront(pane: string, said: string): Promise<Shown> {
+  async function inFront(pane: string, said: string) {
     const lost = await showInApp(pane),
       behind = lost === null ? await bringForward() : null;
     const why = lost !== null ? strings.notShown(lost) : behind && strings.behind(behind);
-    return { ok: true, pane, said, trouble: why && `${said}. ${why}` };
+    return { ok: true as const, pane, said, trouble: why && `${said}. ${why}` };
   }
 
-  return { folderFor, mainSession, show, openTab };
-}
-
-type Surroundings = Place & { say: (text: string, tone?: Tone) => void };
-// What to open: the `session` that was chosen, if one was, and what to type into Claude's prompt.
-type Wanted = { text?: string; session?: Session | null };
-
-export function createLauncher({ notebook, store, strings, say }: Surroundings) {
-  const tabs = createTabs({ notebook, store, strings });
-  const { REX_BLOCK, EDITOR } = process.env;
-
-  // Goes to one of the thread's sessions, or starts one from the card and links it to it.
-  async function openClaude(card: Card, { text = "", session = null }: Wanted = {}): Promise<void> {
-    if (!REX_BLOCK) return say(strings.noRex, "failed");
-    say(strings.opening);
-    const resumed = session ?? tabs.mainSession(card);
-    if (!resumed) return startClaude(card, text);
-    const shown = await tabs.show(card, resumed);
-    if (!shown.ok) return say(shown.why, "failed");
-    if (!text) return say(shown.trouble ?? shown.said, shown.trouble ? "failed" : "ok");
-    const failed = (await type(shown.pane, text)) ?? shown.trouble;
-    say(failed ?? strings.typed, failed ? "failed" : "ok");
-  }
-
-  async function startClaude(card: Card, text: string): Promise<void> {
-    const cwd = tabs.folderFor(card, null),
-      id = randomUUID();
-    const prompt =
-      text || (card.status === "idea" ? card.title : strings.pickUp(store.pathOf(card.id)));
-    const tab = await tabs.openTab(card.title, cwd, id, "--session-id");
-    if (!tab.ok) return say(tab.why, "failed");
-    // The tab is open whatever happens to the card: go on, and leave what went wrong on the screen.
-    const unlinked = link(card, id, cwd);
-    if (unlinked) say(unlinked, "failed");
-    const lost = await showInApp(tab.pane),
-      failed = (await type(tab.pane, prompt)) ?? unlinked ?? (lost && strings.notShown(lost));
-    say(failed ?? strings.typed, failed ? "failed" : "ok");
-  }
-
-  // Types into Claude's prompt, once it is there. What went wrong, if something did.
-  async function type(pane: string, text: string): Promise<string | null> {
-    for (let i = 0; i < 40; i++) {
-      await wait(500);
-      if (!/^❯/m.test((await rex(["capture", ...inPane(pane), "--trim"])).out)) continue;
-      await wait(700);
-      const sent = await rex(["send", ...inPane(pane)], text);
-      return sent.ok ? null : sent.err;
-    }
-    return strings.notReady;
-  }
+  const promptFor = (card: Card): string =>
+    card.status === "idea" ? card.title : strings.pickUp(store.pathOf(card.id));
 
   // Puts the session just started on its card. What went wrong, if something did.
   function link(card: Card, id: string, cwd: AbsolutePath): string | null {
@@ -175,6 +141,64 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
     } catch (error) {
       return strings.notLinked(card.title, messageOf(error));
     }
+  }
+  async function startNow(shownCard: Card, text: string): Promise<Shown> {
+    // The one on show may not have the session that was just started from it.
+    const card = store.load().find(({ id }) => id === shownCard.id) ?? shownCard;
+    const unsaid = card.sessions.find(({ id }) => starting.get(id)?.isNew),
+      still = unsaid && (await show(card, unsaid));
+    if (still?.ok) return still; // or else its tab has just been closed
+    const cwd = folderFor(card, null),
+      id = randomUUID();
+    const tab = await openTab(card.title, cwd, id, text || promptFor(card));
+    if (!tab.ok) return tab;
+    // The tab is open whatever happens to the card.
+    const unlinked = link(card, id, cwd),
+      shown = await inFront(tab.pane, strings.opened(card.title));
+    return { ...shown, said: strings.typed, trouble: unlinked ?? shown.trouble };
+  }
+  // Starts a session from a card, and links it to it. Its prompt has `text`, or else what picks the thread up. Asked
+  // again before Claude is there, it is still the same tab.
+  function start(card: Card, text = ""): Promise<Shown> {
+    const started = asked.get(card.id) ?? startNow(card, text).finally(() => asked.delete(card.id));
+    asked.set(card.id, started);
+    return started;
+  }
+
+  return { mainSession, show, start };
+}
+
+type Surroundings = Place & { say: (text: string, tone?: Tone) => void };
+// What to open: the `session` that was chosen, if one was, and what to type into Claude's prompt.
+type Wanted = { text?: string; session?: Session | null };
+
+export function createLauncher({ notebook, store, strings, say }: Surroundings) {
+  const tabs = createTabs({ notebook, store, strings });
+  const { REX_BLOCK, EDITOR } = process.env;
+
+  // Goes to one of the thread's sessions, or starts one from the card.
+  async function openClaude(card: Card, { text = "", session = null }: Wanted = {}): Promise<void> {
+    if (!REX_BLOCK) return say(strings.noRex, "failed");
+    say(strings.opening);
+    const there = session ?? tabs.mainSession(card),
+      shown = await (there ? tabs.show(card, there) : tabs.start(card, text));
+    if (!shown.ok) return say(shown.why, "failed");
+    // One that has just started has the text already.
+    const isTyped = there !== null && text !== "",
+      failed = (isTyped ? await type(shown.pane, text) : null) ?? shown.trouble;
+    say(failed ?? (isTyped ? strings.typed : shown.said), failed ? "failed" : "ok");
+  }
+
+  // Types into Claude's prompt, once it is there. What went wrong, if something did.
+  async function type(pane: string, text: string): Promise<string | null> {
+    for (let i = 0; i < 40; i++) {
+      await wait(500);
+      if (!/^❯/m.test((await rex(["capture", ...inPane(pane), "--trim"])).out)) continue;
+      await wait(700);
+      const sent = await rex(["send", ...inPane(pane)], text);
+      return sent.ok ? null : sent.err;
+    }
+    return strings.notReady;
   }
 
   async function openEditor(card: Card): Promise<void> {

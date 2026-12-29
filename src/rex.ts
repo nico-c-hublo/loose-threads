@@ -58,6 +58,10 @@ async function processIn(pane: string): Promise<unknown> {
   return ok ? fieldsOf(fieldsOf(JSON.parse(out))["foreground"])["pid"] : null;
 }
 
+// Whether a pane is still open.
+export const isThere = async (pane: string): Promise<boolean> =>
+  (await rex(["block", "call", ...inPane(pane), "process"])).ok;
+
 // The pane that the process `pid` runs in, whichever session of Rex has it. null when it is in none: it was
 // started in another terminal.
 export async function paneOf(pid: number): Promise<string | null> {
