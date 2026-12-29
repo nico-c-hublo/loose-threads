@@ -291,6 +291,37 @@ test(
   },
 );
 
+test(
+  "the page says in which other thread one was done, and takes it back",
+  within,
+  async (context) => {
+    const { card, notebook, post } = await served(context),
+      text = "---\ntitle: CI\nstatus: idea\n---\n",
+      ask = async (path: string, what: unknown) =>
+        fieldsOf(JSON.parse((await post(path, what)).text)),
+      read = (): string => readFileSync(card, "utf8");
+    write(card, text);
+    write(inside(notebook.dir, "costs.md"), "---\ntitle: Costs\n---\n");
+    write(inside(notebook.dir, "below.md"), "---\nparent: ci\n---\n");
+    const status = "done",
+      done = await ask("/api/status", { card: "ci", status, doneIn: "costs" });
+    assert.equal(done["said"], "“CI” is done, in “Costs”, 1 thread goes on under it.");
+    assert.equal(read(), "---\ntitle: CI\nstatus: done\ndone-in: costs\n---\n");
+    await ask("/api/undo", { change: done["undo"] });
+    assert.equal(read(), text);
+    for (const doneIn of ["ci", "gone", "../ci"])
+      assert.equal((await ask("/api/status", { card: "ci", status, doneIn }))["ok"], false);
+    for (const wrong of [
+      { status, doneIn: null },
+      { status, doneIn: ["costs"] },
+      { status: "aside", doneIn: "costs" },
+      { status: "active", doneIn: "costs" },
+    ])
+      assert.equal((await post("/api/status", { card: "ci", ...wrong })).status, 400);
+    assert.equal(read(), text);
+  },
+);
+
 test("a thread is put in one of the three places from the page", within, async (context) => {
   const { card, notebook, post } = await served(context),
     other = write(inside(notebook.dir, "other.md"), "---\ntitle: Other\npriority: 2\n---\n"),

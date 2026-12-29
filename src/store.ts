@@ -143,11 +143,12 @@ function sessionsIn(lines: string[]): Session[] {
 
 export function parse(text: string, id: string): Card {
   const { fields, body } = readFront(text),
-    { title, status, type, date = "", dir, branch, project, parent, needs, priority } = fields;
+    { title, type, date = "", dir, branch, project, parent, needs, priority } = fields,
+    status = isStatus(fields["status"]) ? fields["status"] : "active";
   const card: Card = {
     id,
     title: title || id,
-    status: isStatus(status) ? status : "active",
+    status,
     type: TYPES.find((one) => one === type) ?? null,
     date: isDay(date) ? date : today(),
     dir: isWritten(dir) ? dir : null,
@@ -155,6 +156,7 @@ export function parse(text: string, id: string): Card {
     project: project || null,
     parent: parent || null,
     needs: valuesIn(needs),
+    doneIn: (status === "done" && fields["done-in"]) || null,
     priority: PRIORITIES.find((place) => String(place) === priority) ?? null,
     question: "",
     where: "",
@@ -396,6 +398,10 @@ type NewCard = Start & {
 // What a change wrote at the top of a card, to take it back. `before` is null for a card that it made.
 export type Written = { id: string; before: string | null; after: string };
 
+// Where a thread was done goes with its status: once it is no longer done, that says nothing.
+const withStatus = (text: string, status: Status, doneIn: string | null = null): string =>
+  setFront(setFront(text, "status", status), "done-in", doneIn);
+
 export type Store = ReturnType<typeof openStore>;
 export function openStore(notebook: Notebook) {
   const { dir, claudeDir, machine, owns } = notebook;
@@ -477,6 +483,14 @@ export function openStore(notebook: Notebook) {
     const line = needs.length ? listed([...new Set(needs)]) : null;
     change(id, (text) => setFront(text, "needs", line));
   }
+  // A thread is done, and the work was done in another.
+  function finishIn(id: string, other: string): Written[] {
+    const cards = load();
+    mustHave(cards, other);
+    if (wouldLoop(cards, "doneIn", id, other))
+      throw new Error(`"${id}" can't be done in "${other}": each would be done in the other`);
+    return [changeFront(id, (text) => withStatus(text, "done", other))];
+  }
   // There is one card in each place: whichever was there loses it.
   function setPriority(id: string, priority: Priority | null): Written[] {
     const cards = load(),
@@ -517,11 +531,12 @@ export function openStore(notebook: Notebook) {
       change(id, (text) => setFront(text, "type", type)),
     undo,
     setStatus: (id: string, status: Status): Written[] => [
-      changeFront(id, (text) => setFront(text, "status", status)),
+      changeFront(id, (text) => withStatus(text, status)),
     ],
+    finishIn,
     // The person goes on with a thread. That is something new: left at its last date, it could be dormant at once.
     goOn: (id: string): Written[] => [
-      changeFront(id, (text) => setFront(setFront(text, "status", "active"), "date", today())),
+      changeFront(id, (text) => setFront(withStatus(text, "active"), "date", today())),
     ],
     tick: (id: string, what: Tickable, done: boolean): void =>
       change(id, (text) => withTick(text, what, done)),

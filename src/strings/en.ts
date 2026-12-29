@@ -128,6 +128,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     under: "Under it",
     needs: "Needs",
     neededBy: "Needed by",
+    doneIn: "Done in",
+    doneHere: "Done here",
     unknown: (name: string) => `nothing here is called “${name}”`,
     unknownProject: (name: string, folder: string) =>
       `no project is called “${name}”. A file in ${folder} makes one`,
@@ -203,6 +205,19 @@ Notebook: ${home}. It depends on the folder you are in.`,
     end: "Mark as done",
     pause: "Pause",
     setAside: "Set aside",
+    // When the work was done in another thread, which the person then finds.
+    doneElsewhere: "Done in another thread…",
+    whereDone: (title: string) => `In which thread was “${title}” done?`,
+    willBeDone: (isDone: boolean): string =>
+      isDone
+        ? "A link will lead to that thread."
+        : "It will be marked as done, with a link to that thread.",
+    isDoneIn: (title: string) => `It was done in “${title}”.`,
+    nowDoneIn: (title: string, other: string, left: number) =>
+      `“${title}” is done, in “${other}”${goingOn(left)}.`,
+    thread: "A thread",
+    threads: "Threads",
+    noThread: "No thread has this name.",
     priority: "Priority",
     free: "Free",
     noPlace: "None",

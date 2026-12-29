@@ -188,11 +188,20 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       const isHidden = "reminder" in what && done; // it is no longer in sight
       return { said: isHidden ? strings.web.ticked(what.reminder) : "" };
     });
+  // How many threads go on under one that no longer does.
+  const leftUnder = (cards: Card[], id: string): number =>
+    allUnder(cards, id).filter((card) => !isClosed(card)).length;
   const setStatus = (id: string, status: Decision): Reply =>
     change(id, ({ title, status: before }, cards) => {
       const written = status === "active" ? store.goOn(id) : store.setStatus(id, status),
-        left = allUnder(cards, id).filter((card) => !isClosed(card)).length;
+        left = leftUnder(cards, id);
       return { written, said: strings.web.now[status](title, left, before === "idea") };
+    });
+  const finishIn = (id: string, other: string): Reply =>
+    change(id, ({ title }, cards) => {
+      const written = store.finishIn(id, other),
+        name = cards.find((card) => card.id === other)?.title ?? other;
+      return { written, said: strings.web.nowDoneIn(title, name, leftUnder(cards, id)) };
     });
 
   // The title of the thread or of the project where one goes, null for no project.
@@ -280,9 +289,11 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         return answer(response, 200, tick(card, what, done));
       }
       case "POST /api/status": {
-        const { card, status } = fieldsOf(await bodyOf(request));
+        const { card, status, doneIn } = fieldsOf(await bodyOf(request));
         if (!isText(card) || !isDecision(status)) return answer(response, 400);
-        return answer(response, 200, setStatus(card, status));
+        if (doneIn === undefined) return answer(response, 200, setStatus(card, status));
+        if (!isText(doneIn) || status !== "done") return answer(response, 400);
+        return answer(response, 200, finishIn(card, doneIn));
       }
       case "POST /api/move": {
         const { card, ...where } = fieldsOf(await bodyOf(request)),

@@ -191,6 +191,43 @@ test("each of the three places has one card, and a closed one leaves it", () => 
   assert.throws(() => store.setPriority("a", 1), /set aside/);
 });
 
+test("a done card can say in which other it was done, as long as it is done", () => {
+  const { store } = notebookOf({
+      idea: ["status: idea", "parent: web"],
+      web: [],
+      byHand: ["status: paused", "done-in: web"], // it isn't done: that says nothing
+      lost: ["status: done", "done-in: gone"],
+    }),
+    doneIn = () => Object.fromEntries(store.load().map((card) => [card.id, card.doneIn])),
+    before = get(store, "idea");
+  assert.deepEqual(doneIn(), { idea: null, web: null, byHand: null, lost: "gone" });
+  const written = store.finishIn("idea", "web"),
+    finished = text("idea", ["status: done", "parent: web", "done-in: web"]);
+  assert.equal(get(store, "idea"), finished);
+  assert.equal(doneIn()["idea"], "web");
+  store.undo(written);
+  assert.equal(get(store, "idea"), before);
+  // Whatever it becomes next, it is no longer done there.
+  for (const change of [
+    () => store.goOn("idea"),
+    () => store.setStatus("idea", "aside"),
+    () => store.setStatus("idea", "done"),
+  ]) {
+    store.finishIn("idea", "web");
+    change();
+    assert.doesNotMatch(get(store, "idea"), /done-in/);
+  }
+});
+
+test("a card can't be done in itself, in one that is gone, nor in one that was done in it", () => {
+  const { store } = notebookOf({ a: [], b: ["status: done", "done-in: a"], c: [] });
+  store.finishIn("c", "b");
+  assert.throws(() => store.finishIn("a", "a"), /can't be done in/);
+  assert.throws(() => store.finishIn("a", "c"), /each would be done in the other/);
+  assert.throws(() => store.finishIn("a", "nowhere"), /no such card: nowhere/);
+  assert.equal(get(store, "a"), text("a", []));
+});
+
 test("a place that was taken can be given back, to both cards or to none", () => {
   const lines = {
     a: ["priority: 1", "branch: x"],

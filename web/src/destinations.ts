@@ -1,8 +1,8 @@
-// Where a thread can be put, from what is typed. This module draws nothing.
+// Where a thread can be put, and in which it may have been done, from what is typed. This module draws nothing.
 import { isClosed, latestFirst } from "../../src/card.ts";
 import type { Card, Project } from "../../src/card.ts";
 import { holds, wordsIn } from "../../src/search.ts";
-import { allUnder, spotOf } from "../../src/tree.ts";
+import { allUnder, spotOf, wouldLoop } from "../../src/tree.ts";
 import type { Tree } from "../../src/tree.ts";
 import { cardsIn } from "./rows.ts";
 
@@ -14,7 +14,9 @@ export function takes(cards: Card[], id: string): (card: Card) => boolean {
   return (card) => !isClosed(card) && !barred.has(card.id);
 }
 
-type Offered = { card: Card; project: Project | null };
+export type Offered = { card: Card; project: Project | null };
+const threadsIn = (trees: Tree[]): Offered[] =>
+  trees.flatMap(({ project, roots }) => cardsIn(roots).map((card) => ({ card, project })));
 export type Destinations = {
   words: string[]; // what was typed, to highlight
   threads: Offered[]; // to go under
@@ -32,9 +34,7 @@ export function destinationsFor(
     spot = spotOf(trees, id),
     here = spot?.project?.id ?? null,
     isAtRoot = !spot?.above.length;
-  const threads = trees.flatMap(({ project, roots }) =>
-      cardsIn(roots).map((card): Offered => ({ card, project })),
-    ),
+  const threads = threadsIn(trees),
     canTake = takes(
       threads.map(({ card }) => card),
       id,
@@ -53,5 +53,37 @@ export function destinationsFor(
       .filter((project) => !isAtRoot || !isHere(project))
       .filter((project) => holds(project?.title ?? noProject, words))
       .toSorted(hereFirst),
+  };
+}
+
+// In which thread one may have been done: any other, done or not, but not one that was set aside, nor one that was
+// itself done in this one. Until something is typed, those of its project are offered: first the ones it is under,
+// since it often becomes a part of them.
+export function doersFor(
+  trees: Tree[],
+  id: string,
+  query: string,
+): { words: string[]; threads: Offered[] } {
+  const words = wordsIn(query),
+    spot = spotOf(trees, id),
+    above = (spot?.above ?? []).map((card) => card.id),
+    here = spot?.project?.id ?? null,
+    all = threadsIn(trees),
+    cards = all.map(({ card }) => card),
+    now = cards.find((card) => card.id === id)?.doneIn;
+  const isHere = ({ project }: Offered): boolean => (project?.id ?? null) === here,
+    height = ({ card }: Offered): number => above.indexOf(card.id); // -1 when it isn't above
+  return {
+    words,
+    threads: all
+      .filter((one) => (words.length ? holds(one.card.title, words) : isHere(one)))
+      .filter(({ card }) => card.status !== "aside" && card.id !== now)
+      .filter(({ card }) => !wouldLoop(cards, "doneIn", id, card.id))
+      .toSorted(
+        (a, b) =>
+          Number(isHere(b)) - Number(isHere(a)) ||
+          height(b) - height(a) ||
+          latestFirst(a.card, b.card),
+      ),
   };
 }

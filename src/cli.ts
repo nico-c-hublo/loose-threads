@@ -161,7 +161,9 @@ const COMMANDS: Record<string, Command> = {
         path = shorten(store.pathOf(card.id)),
         spot = spotOf(trees, card.id) ?? { project: null, above: [], under: [] },
         needs = cards.filter(({ id }) => card.needs.includes(id)),
-        neededBy = cards.filter((other) => other.needs.includes(card.id));
+        neededBy = cards.filter((other) => other.needs.includes(card.id)),
+        doneIn = cards.filter(({ id }) => id === card.doneIn),
+        doneHere = cards.filter((other) => other.doneIn === card.id);
       if (json) {
         const brief = (list: Card[]) => list.map((one) => briefOf(cards, one));
         return JSON.stringify({
@@ -171,6 +173,8 @@ const COMMANDS: Record<string, Command> = {
           under: brief(spot.under),
           needs: brief(needs),
           neededBy: brief(neededBy),
+          doneIn: brief(doneIn),
+          doneHere: brief(doneHere),
           card,
         });
       }
@@ -182,6 +186,8 @@ const COMMANDS: Record<string, Command> = {
         ...list(words.under, spot.under),
         ...list(words.needs, needs),
         ...list(words.neededBy, neededBy),
+        ...list(words.doneIn, doneIn),
+        ...list(words.doneHere, doneHere),
         "",
         readFileSync(store.pathOf(card.id), "utf8").trimEnd(),
       ].join("\n");

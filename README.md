@@ -57,6 +57,9 @@ What changes in the notebook shows at once.
   the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, set
   it aside if you give up on it, or put it back in progress, which dates it from today. The threads under it stay as they
   are. “Priority” shows the three places and the thread that has each: choose one, and this thread takes it.
+- “Done in another thread…”, there too, is for a thread whose work went on in another one, as an idea that became a part
+  of something larger. Choose that one: this thread is done, and each of the two cards links to the other. A thread that
+  is done already can say it later. Put back in progress, it no longer does.
 - “Move elsewhere…”, there too, asks where to put the thread: at the root of a project or, once you type a part of a
   title, under another thread. Those that are under it follow.
 - In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
@@ -89,14 +92,14 @@ The server can open sessions, so it is careful about who asks. It listens on 127
 one port for each notebook; it refuses any other host name, and any request to open or change something that
 another site makes.
 
-It takes the ids of a card, of its session and of a project, and one text: the title of an idea. The server puts it on
+It takes the ids of cards, of a session and of a project, and one text: the title of an idea. The server puts it on
 one line, without control characters and 200 letters long at most, and only writes it on a card. It reaches Claude as any
 title does: in a prompt that you send yourself, and among the titles of your cards that Haiku reads when you type
 `/thread`. It never takes a command nor a path.
 
-What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, the
-three places, where a thread is in the tree, and the ideas that you note. The only card it can delete is an idea that
-it has just noted, when you undo it and nothing was written on it since.
+What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread,
+in which other it was done, the three places, where a thread is in the tree, and the ideas that you note. The only card
+it can delete is an idea that it has just noted, when you undo it and nothing was written on it since.
 
 ## From a terminal
 
@@ -165,6 +168,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     branch: fix/slow-ci      (if its work is on one)
     parent: ci-costs         (the card it came out of, or is a part of)
     needs: node-26, cache    (the cards that must be done first)
+    done-in: ci-costs        (once it is done: the card in which it was, if not in its own sessions)
     project: app             (if it has no parent: under one, a card is in its parent's project)
     priority: 1              (1, 2 or 3, with one card in each place)
     ---
@@ -189,7 +193,7 @@ A thread is at its first step that isn't ticked. Under a step, further in, a lin
 One that has become a thread names its card, `- [ ] Sort the sessions [[sort-sessions]]`: it is then done when that
 thread is, and no longer in the plan if that thread is set aside.
 
-`parent` and `needs` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
+`parent`, `needs` and `done-in` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
 A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A card
 that is done or set aside leaves its priority to another. The panel shows none of this: the web interface and
 `loose-threads tree` do.

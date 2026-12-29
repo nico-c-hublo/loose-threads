@@ -57,6 +57,7 @@ export function CardView({ project, way, choose, see, close, ...going }: Shown) 
   useComeIn(box, card.id);
   const lead = card.asks || card.question,
     sessions = card.sessions.length,
+    doneIn = going.now.cards.find(({ id }) => id === card.doneIn),
     near = way && nearby(way),
     next = startOf(card.todo, way ? FEW : SOME),
     left = card.todo.length - next.length;
@@ -78,6 +79,14 @@ export function CardView({ project, way, choose, see, close, ...going }: Shown) 
             {project?.title ?? cli.noProject}
           </button>
           <h2 ref={lights.title}>{card.title}</h2>
+          {doneIn && (
+            <p className="done-in">
+              {cli.doneIn}{" "}
+              <button className="link" onClick={() => select(doneIn.id)}>
+                {doneIn.title}
+              </button>
+            </p>
+          )}
           {lead && (
             <>
               <h3 className="unseen">{card.asks ? panel.asks : panel.question}</h3>

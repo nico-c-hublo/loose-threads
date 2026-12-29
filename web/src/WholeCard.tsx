@@ -215,6 +215,16 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
             cards={now.cards.filter((other) => other.needs.includes(card.id))}
             {...links}
           />
+          <Links
+            title={cli.doneIn}
+            cards={now.cards.filter(({ id }) => id === card.doneIn)}
+            {...links}
+          />
+          <Links
+            title={cli.doneHere}
+            cards={now.cards.filter((other) => other.doneIn === card.id)}
+            {...links}
+          />
           <Links title={web.under} cards={spot.under} {...links} />
           {(card.dir || card.branch) && (
             <Section title={web.folder}>

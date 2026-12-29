@@ -70,6 +70,7 @@ type Shown = Places & {
   edit: () => void;
   decisions: Decision[];
   decide: (status: Decision) => void;
+  sayDoneIn: Asking;
   moveElsewhere: Asking;
   noteUnder: Asking;
 };
@@ -78,6 +79,7 @@ export function Others({
   edit,
   decisions,
   decide,
+  sayDoneIn,
   moveElsewhere,
   noteUnder,
   ...places
@@ -91,6 +93,11 @@ export function Others({
     done: web.end,
     aside: web.setAside,
   };
+  const item = (one: Decision) => (
+    <MenuItem key={one} onAction={() => decide(one)}>
+      {names[one]}
+    </MenuItem>
+  );
   return (
     <MenuTrigger>
       <Button ref={dots} className="others" aria-label={web.others}>
@@ -104,11 +111,12 @@ export function Others({
           </MenuSection>
           <Separator />
           <MenuSection aria-label={panel.status}>
-            {decisions.map((one) => (
-              <MenuItem key={one} onAction={() => decide(one)}>
-                {names[one]}
-              </MenuItem>
-            ))}
+            {decisions.filter((one) => one !== "aside").map(item)}
+            {/* One that is done already may have been done elsewhere: the person can say so later. */}
+            {places.card.status !== "aside" && (
+              <MenuItem onAction={() => sayDoneIn(back)}>{web.doneElsewhere}</MenuItem>
+            )}
+            {decisions.includes("aside") && item("aside")}
             {!isClosed(places.card) && <PriorityMenu {...places} />}
           </MenuSection>
           <Separator />

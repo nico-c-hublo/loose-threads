@@ -224,6 +224,7 @@ scale never starts lower than six sessions, so that a quiet week doesn't look li
 What it takes to go back, and the first five reminders. They go beside the rest when the card has 50rem, under it
 otherwise. The other ones, those that are done and those that were set aside are in the window. A reminder has a box
 with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
+For a thread that was done in another, a line close under the title leads to that one.
 
 ### The steps
 
@@ -240,9 +241,10 @@ reminders; under one another, the steps come before where the person was, since 
   is open, start the next step, resume the latest session, or else start one.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for resizing and for the menu of a card, with its name for those who don't see it.
-- **Finder**: the window that asks where to put a thread. Its title names the thread, a line says where it is and how many
-  follow it. A field, then what can be chosen, in rows as those of a menu, under a name for each group. The first one that
-  matches is ready for `⏎`. Its height doesn't change while something is typed.
+- **Finder**: the window that asks where to put a thread, or in which other it was done. Its title names the thread, a line
+  says where it is and how many follow it, or what choosing one will do. A field, then what can be chosen, in
+  rows as those of a menu, under a name for each group. The first one that matches is ready for `⏎`. Its height doesn't
+  change while something is typed.
 - **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. It says where the idea
   goes, and stays open, with what was typed, when it can't be noted. A search that finds nothing offers the same, as a row
   with the sign of an idea.

@@ -11,10 +11,11 @@ export const isEpic = ({ card, under }: { card: Card; under: unknown[] }): boole
 // `project` is null for the threads that are in none.
 export type Tree = { project: Project | null; roots: TreeNode[] };
 
-// The cards that a card names, by each of the two links that must not loop.
+// The cards that a card names, by each of the links that must not loop.
 const NAMED = {
   parent: ({ parent }: Card): string[] => (parent === null ? [] : [parent]),
   needs: ({ needs }: Card): string[] => needs,
+  doneIn: ({ doneIn }: Card): string[] => (doneIn === null ? [] : [doneIn]),
 } as const;
 type Link = keyof typeof NAMED;
 

@@ -70,6 +70,9 @@ export const tick = (card: string, what: Tickable, done: boolean): Promise<Reply
 // Says that a thread is done, paused or in progress.
 export const setStatus = (card: string, status: Decision): Promise<Reply | null> =>
   ask("/api/status", { card, status });
+// Says that a thread is done, and that the work was done in another.
+export const finishIn = (card: string, doneIn: string): Promise<Reply | null> =>
+  ask("/api/status", { card, status: "done", doneIn });
 // Puts a thread, with those under it, under another or at the root of a project.
 export const moveThread = (card: string, to: Destination): Promise<Reply | null> =>
   ask("/api/move", { card, ...to });

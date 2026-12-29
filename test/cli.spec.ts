@@ -93,6 +93,22 @@ test("show says what is around a card, then the card as it is written", () => {
   assert.ok(out.endsWith(book.get("node-26").trimEnd()));
 });
 
+test("show says in which thread one was done, and what was done in one", () => {
+  const book = notebookOf({
+      web: ["title: Web page", "status: active"],
+      links: ["title: Link the cards", "status: done", "done-in: web"],
+    }),
+    around = (name: string) =>
+      run(book, "show", name).out.split("\n\n---\n")[0]?.split("\n").slice(2);
+  assert.deepEqual(around("links"), ["Done in", "  ▶ Web page  web"]);
+  assert.deepEqual(around("web"), ["Done here", "  ✓ Link the cards  links"]);
+  const shown = fieldsOf(JSON.parse(run(book, "show", "links", "--json").out));
+  assert.deepEqual(
+    listOf(shown["doneIn"]).map((one) => fieldsOf(one)["id"]),
+    ["web"],
+  );
+});
+
 test("what is read can be had as JSON", () => {
   const book = sample(),
     json = (...args: string[]): unknown => JSON.parse(run(book, ...args, "--json").out);

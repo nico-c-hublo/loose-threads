@@ -11,7 +11,7 @@ import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
-import { destinationsFor } from "../web/src/destinations.ts";
+import { destinationsFor, doersFor } from "../web/src/destinations.ts";
 import { beforeWhich } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
@@ -242,6 +242,26 @@ test("a thread can go where it isn't yet, and never under itself nor under a clo
   assert.deepEqual(to("below", "GARDEN"), [["top", "old", "far"], []]);
   assert.deepEqual(to("it", "away far"), [["far"], []]);
   assert.deepEqual(to("it", "non"), [[], [null]]);
+});
+
+test("a thread may have been done in any other, those above it first", () => {
+  const cards = [
+      card("web", ["title: Web page", "project: p", "date: 2026-01-01"]),
+      card("tree", ["title: Tree of the page", ...under("web"), "date: 2026-01-01"]),
+      card("it", ["title: Link the cards", ...under("tree")]),
+      card("over", ["title: First page", "project: p", "status: done"]),
+      card("left", ["title: Old page", "project: p", "status: aside"]),
+      card("part", ["title: A part of the page", "project: p", "status: done", "done-in: it"]),
+      card("far", ["title: Another page", "project: q"]),
+      card("moved", ["title: Moved page", "project: q", "status: done", "done-in: far"]),
+    ],
+    trees = treeOf(cards, [project("q"), project("p")]);
+  const from = (id: string, query: string) =>
+    doersFor(trees, id, query).threads.map((one) => one.card.id);
+  assert.deepEqual(from("it", ""), ["tree", "web", "over"]);
+  assert.deepEqual(from("it", "PAGE"), ["tree", "web", "over", "far", "moved"]);
+  assert.deepEqual(from("moved", "another"), []); // it was done there already
+  assert.deepEqual(from("far", ""), []);
 });
 
 test("the menu offers the statuses that make sense, and not what the yellow button does", () => {

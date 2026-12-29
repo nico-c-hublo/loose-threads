@@ -1108,6 +1108,14 @@ h3 {
 section p {
   text-wrap: pretty;
 }
+/* Close to the title, which it completes. */
+.done-in {
+  margin: -0.75rem 0 1.375rem;
+  color: var(--soft);
+}
+.done-in .link {
+  color: var(--ink);
+}
 .plain {
   padding: 0;
   border: 0;
@@ -1627,6 +1635,7 @@ h3 > span {
   display: flex;
   gap: 14px;
   align-items: center;
+  width: max-content; /* from the middle, it would only take what is on its right */
   max-width: min(680px, calc(100vw - 32px));
   padding: 13px 18px;
   border-radius: 10px;
@@ -1650,6 +1659,7 @@ h3 > span {
 }
 .toast .dismiss {
   display: grid;
+  flex: none;
   place-items: center;
   width: 32px;
   height: 32px;

@@ -84,6 +84,7 @@ export type Card = {
   project: string | null; // the id of a project, for a card that is under no other
   parent: string | null; // the id of the card it is under, which may be gone
   needs: string[]; // the ids of the cards that must be done first, which may be gone too
+  doneIn: string | null; // the id of the card in which a done one was done, if not on its own; it may be gone
   priority: Priority | null;
   question: string;
   where: string;

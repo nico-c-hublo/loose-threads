@@ -15,6 +15,7 @@ export type Going = {
   decisions: Decision[]; // that the menu offers
   decide: (status: Decision) => void;
   prioritize: (place: Priority | null) => void;
+  sayDoneIn: Asking;
   moveElsewhere: Asking;
   noteUnder: Asking;
   show: (session: string) => void;

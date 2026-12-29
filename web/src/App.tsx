@@ -16,6 +16,7 @@ import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import {
   editCard,
+  finishIn,
   moveThread,
   noteIdea,
   placeProject,
@@ -36,6 +37,7 @@ import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
+import { DoneInWindow } from "./DoneInWindow.tsx";
 import { IdeaWindow } from "./IdeaWindow.tsx";
 import { MoveWindow } from "./MoveWindow.tsx";
 import { ProjectView } from "./ProjectView.tsx";
@@ -61,6 +63,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [isSetting, set] = useState(false),
     [whole, see] = useState<Part | null>(null), // the card, in a window of its own
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
+    [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
     [noting, askIdea] = useState<{ to: Destination; back?: () => void } | null>(null), // where the next idea goes
     // What was noted from the search, until the server tells what the notebook holds from then on.
     [searched, setSearched] = useState<{ after: Snapshot; query: string } | null>(null),
@@ -90,7 +93,8 @@ function Notebook({ now }: { now: Snapshot }) {
     card = asked ?? (found || place.view !== "projects" ? (first?.id ?? null) : null),
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card),
-    moved = now.cards.find(({ id }) => id === moving?.card);
+    moved = now.cards.find(({ id }) => id === moving?.card),
+    finished = now.cards.find(({ id }) => id === finishing?.card);
 
   // A thread that is chosen, here, from elsewhere or by the address, shows in its tree: those above it unfold, and
   // stay so once another is chosen.
@@ -213,6 +217,7 @@ function Notebook({ now }: { now: Snapshot }) {
           stay();
           void change(setPriority(shown.id, to));
         },
+        sayDoneIn: (back: () => void) => askDoneIn({ card: shown.id, back }),
         moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),
         noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
         show: (session: string) => show(shown.id, session),
@@ -347,6 +352,19 @@ function Notebook({ now }: { now: Snapshot }) {
           move={(to) => move(moved.id, to)}
           close={() => askWhere(null)}
           back={moving.back}
+        />
+      )}
+      {finishing && finished && (
+        <DoneInWindow
+          card={finished}
+          cards={now.cards}
+          {...{ trees, kinds }}
+          finish={(other) => {
+            stay();
+            void change(finishIn(finished.id, other));
+          }}
+          close={() => askDoneIn(null)}
+          back={finishing.back}
         />
       )}
     </Calls>

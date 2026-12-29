@@ -57,6 +57,11 @@ _Avoid_: place, which is for the three priorities; target
 The threads that must be done before this one can go on.
 _Avoid_: waits, dependency
 
+**Done in**:
+The other thread in which the work of this one was done. Only a done thread has one: put back in progress, it is no
+longer done anywhere.
+_Avoid_: merged, absorbed, duplicate
+
 ### Where a thread stands
 
 **Status**:
