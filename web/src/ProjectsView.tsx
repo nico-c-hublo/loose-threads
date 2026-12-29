@@ -1,4 +1,5 @@
 // Every project: its name and what is to be done there on the left, its days on the right, on the same rows.
+import { toGoBackTo } from "./resume.ts";
 import type { Resume } from "./resume.ts";
 import type { Timeline } from "./timeline.ts";
 import { useDay, useWords } from "./words.ts";
@@ -11,8 +12,8 @@ export function ProjectsView({ timeline: { strands }, resume, choose }: Shown) {
     <ul className="projects">
       {strands.map(({ project, count }) => {
         const id = project?.id ?? null,
-          here = (one: Resume["yours"][number]): boolean => (one.project?.id ?? null) === id,
-          yours = resume.yours.filter(here).length;
+          here = toGoBackTo(resume, id),
+          yours = here.filter(({ busy }) => !busy).length;
         return (
           <li key={id}>
             <button onClick={() => choose(id)}>
@@ -20,7 +21,7 @@ export function ProjectsView({ timeline: { strands }, resume, choose }: Shown) {
               {yours > 0 ? (
                 <small className="yours">{web.toYou(yours)}</small>
               ) : (
-                resume.busy.some(here) && <small>{web.kinds.busy}</small>
+                here.length > 0 && <small>{web.kinds.busy}</small>
               )}
               <span className="unseen">{web.sessions(count)}</span>
             </button>

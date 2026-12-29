@@ -14,7 +14,7 @@ import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
 import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
-import { resumeOf } from "./resume.ts";
+import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
@@ -48,10 +48,8 @@ function Notebook({ now }: { now: Snapshot }) {
   // there.
   const chosen = place.view === "projects" ? null : place.card,
     asked = found && !found.some((one) => one.card.id === chosen) ? null : chosen,
-    toGoBackTo = [...resume.yours, ...resume.busy].filter(
-      (one) => place.view === "resume" || (one.project?.id ?? null) === project,
-    ),
-    [first] = (found ?? [...toGoBackTo, ...(tree ? tree.roots : [])]).map((one) => one.card),
+    next = toGoBackTo(resume, place.view === "resume" ? undefined : project),
+    [first] = (found ?? [...next, ...(tree ? tree.roots : [])]).map((one) => one.card),
     card = asked ?? (found || place.view !== "projects" ? (first?.id ?? null) : null),
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card);

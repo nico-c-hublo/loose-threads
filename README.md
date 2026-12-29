@@ -35,8 +35,8 @@ Text you paste goes into the field you're typing in, on one line. With no field 
 It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
 What changes in the notebook shows at once.
 
-- It opens on what to pick up. On the yellow line, the three places, then the threads that wait for your answer;
-  on the blue one, those that Claude is working on. The dormant ones are behind a link.
+- It opens on what to pick up: the three places, then, for each project, the threads that wait for your answer, in
+  yellow, and those that Claude is working on, in blue, the latest first. The dormant ones are behind a link.
 - On the right, the thread that is chosen: what Claude asks, a button, where you were, and the first five things
   left to do. The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the
   front. What can't be resumed says why. “See everything” opens the whole card in a window: its edges set its

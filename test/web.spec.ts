@@ -14,8 +14,8 @@ import { kindOf } from "../web/src/kind.ts";
 import { idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
-import { resumeOf } from "../web/src/resume.ts";
-import type { Placed } from "../web/src/resume.ts";
+import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
+import type { Group, Placed } from "../web/src/resume.ts";
 import { startOf } from "../web/src/start.ts";
 import { timelineOf } from "../web/src/timeline.ts";
 import { uuid } from "./helpers.ts";
@@ -203,7 +203,9 @@ test("a card's text keeps its lists, its code and its links", () => {
   ]);
 });
 
-test("what to go back to starts with the three places, then what waits this week", () => {
+const titled = (groups: Group[]) =>
+  groups.map(({ project: of, threads }) => [of?.id, threads.map((one) => one.card.id)]);
+test("what to go back to starts with the three places, then what waits this week, by project", () => {
   const asks = ["", "## Claude asks", "", "Which?"].join("\n");
   const waiting = (id: string, date: string, more: string[] = []): Card => ({
     ...card(id, [`date: ${date}`, ...more], [TODAY]),
@@ -211,6 +213,7 @@ test("what to go back to starts with the three places, then what waits this week
   });
   const cards = [
     waiting("new", "2026-12-28", ["parent: top"]),
+    waiting("also", "2026-12-27"),
     waiting("newer", "2026-12-29"),
     waiting("old", "2026-12-01"),
     waiting("paused", "2026-12-28", ["status: paused"]),
@@ -219,25 +222,35 @@ test("what to go back to starts with the three places, then what waits this week
     card("quiet", [], [TODAY]),
     card("top", ["date: 2026-11-01", "project: app"]),
   ];
-  const { yours, busy, dormant } = resumeOf(treeOf(cards, [project("app")]), {
+  const resume = resumeOf(treeOf(cards, [project("empty"), project("app")]), {
       today: TODAY,
       sessions: {},
     }),
     ids = (placed: Placed[]) => placed.map((one) => one.card.id);
-  assert.deepEqual(ids(yours), ["second", "newer", "new"]);
-  assert.equal(yours[2]?.project?.id, "app"); // the one above it says so
-  assert.deepEqual(ids(busy), []);
-  assert.deepEqual(ids(dormant), ["older", "old"]); // the longest asleep first
+  assert.deepEqual(ids(resume.first), ["second"]); // and not again below
+  assert.deepEqual(titled(resume.groups), [
+    ["app", ["new"]], // the one above it says so
+    [undefined, ["newer", "also"]],
+  ]);
+  assert.deepEqual(titled(resume.dormant), [[undefined, ["older", "old"]]]); // the longest asleep first
+  assert.deepEqual(ids(toGoBackTo(resume)), ["second", "new", "newer", "also"]);
+  assert.deepEqual(ids(toGoBackTo(resume, "app")), ["new"]);
+  assert.deepEqual(ids(toGoBackTo(resume, null)), ["second", "newer", "also"]);
 });
 
-test("a thread that Claude is working on is no longer the person's to move", () => {
+test("a thread that Claude is working on keeps its place, and is no longer the person's to move", () => {
   const one = (id: string, n: number, more: string[] = []): Card => ({
     ...card(id, more),
     asks: "Which?",
     sessions: [{ id: uuid(n), date: TODAY, machine: "Mac", title: "S", cwd: null }],
   });
-  const cards = [one("works", 1, ["priority: 1"]), one("open", 2), one("closed", 3)];
-  const { yours, busy } = resumeOf(treeOf(cards, []), {
+  const cards = [
+    one("first", 1, ["priority: 1"]),
+    one("works", 1, ["date: 2026-11-01"]),
+    one("open", 2),
+    one("closed", 3, ["date: 2026-12-27"]),
+  ];
+  const resume = resumeOf(treeOf(cards, []), {
     today: TODAY,
     sessions: {
       [uuid(1)]: { is: "open", busy: true },
@@ -245,9 +258,16 @@ test("a thread that Claude is working on is no longer the person's to move", () 
       [uuid(3)]: { is: "closed", until: null },
     },
   });
+  assert.deepEqual(titled(resume.groups), [[undefined, ["open", "closed", "works"]]]);
+  assert.deepEqual(resume.dormant, []);
   assert.deepEqual(
-    [yours, busy].map((placed) => placed.map((thread) => thread.card.id)),
-    [["open", "closed"], ["works"]],
+    toGoBackTo(resume).map((thread) => [thread.card.id, thread.busy]),
+    [
+      ["open", false],
+      ["closed", false],
+      ["first", true],
+      ["works", true],
+    ],
   );
 });
 

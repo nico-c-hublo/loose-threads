@@ -172,28 +172,39 @@ main {
   padding: 0 4rem 0 var(--edge-in);
 }
 
-/* the threads to go back to, as the stops of a line. `--x` is the middle of the line, `--thick` its width */
-.route,
-.turn {
+/* the threads to go back to, as the stops of a line for each project. `--x` is the middle of the line, `--c` its
+   color */
+.group + .group {
+  margin-top: 1.75rem;
+}
+.group h2 {
+  margin-bottom: 0.125rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+.group h2 a {
+  text-decoration: none;
+}
+.group h2 a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.route {
   --x: 1.75rem;
-  --thick: 6px;
-}
-.route.yours {
-  --c: var(--yours);
-}
-.route.busy {
-  --c: var(--claude);
-}
-.turn + .route {
-  --x: 4.5rem;
 }
 .route li {
+  --c: var(--yours);
   position: relative;
+}
+.route li.busy {
+  --c: var(--claude);
 }
 .route li::before {
   position: absolute;
-  inset: 0 auto 0 calc(var(--x) - var(--thick) / 2);
-  width: var(--thick);
+  inset: 0 auto 0 calc(var(--x) - 3px);
+  width: 6px;
   background: var(--c);
   content: "";
 }
@@ -201,25 +212,7 @@ main {
   top: 50%;
 }
 .route li:last-child::before {
-  bottom: calc(var(--stop) / 2);
-}
-.turn + .route li:first-child::before {
-  top: 0;
-}
-.turn {
-  width: 2.75rem;
-  height: 5.625rem;
-  margin: calc(var(--stop) / -2) 0 calc(var(--stop) / 2 - 2.625rem) var(--x);
-  overflow: visible;
-  fill: none;
-  stroke: var(--claude);
-  stroke-width: var(--thick);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-.turn path {
-  vector-effect: non-scaling-stroke; /* as wide as the line, whatever the size of the letters */
+  bottom: 50%;
 }
 .stop {
   display: grid;
@@ -238,9 +231,6 @@ main {
   font-size: var(--name);
   font-weight: 400;
   line-height: 1.15;
-}
-.route.busy .stop b {
-  font-size: 1.125rem;
 }
 .stop:hover b {
   text-decoration: underline;
@@ -276,8 +266,8 @@ main {
 .asleep > .link {
   color: var(--soft);
 }
-.asleep ul {
-  margin-top: 0.75rem;
+.asleep .group {
+  margin-top: 1.25rem;
 }
 .asleep .dot {
   display: none;
@@ -413,8 +403,7 @@ main {
 .legend .knot {
   --knot: 1.25rem;
 }
-.tree,
-.route {
+.tree {
   --half: calc(var(--stop) / 2);
 }
 .row {

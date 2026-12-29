@@ -151,7 +151,10 @@ Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), o
 
 ### The line
 
-What to pick up. Its stops carry no icon: the line they are on already says what they are.
+What to pick up: one line for each project, under its name, and one for the three places. Its stops carry no icon:
+the line already says what they are, yellow where it is the person's to move, blue where Claude is working. A thread
+keeps its place when it goes from one to the other. Three are shown for each project, the latest first, with their
+age: it is what says how they are sorted.
 
 ### The tree
 
