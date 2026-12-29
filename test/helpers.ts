@@ -2,12 +2,20 @@
 // bridge.
 import { after } from "node:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AbsolutePath } from "../src/card.ts";
-import { transcriptOf } from "../src/claude-files.ts";
+import { openSessionsOf, transcriptOf } from "../src/claude-files.ts";
 import { expand, inside } from "../src/paths.ts";
 import { readAnswer } from "../src/protocol.ts";
 import type { Answer, Request } from "../src/protocol.ts";
@@ -78,6 +86,46 @@ export const writeTranscript = (
   write(
     transcriptOf(claudeDir, cwd, id),
     lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n"),
+  );
+
+// A `rex` for the programs that run with this folder in their PATH. It knows the panes given, each with the
+// process in front in it, does what `onNewTab` says when a tab is opened, and notes what it is asked to do.
+type FakeRex = { panes?: Record<string, number>; onNewTab?: string };
+export const NEW_PANE = "block:01a2bdcb-4c1f-7b74-bfc3-960fc419d296";
+export function fakeRex(bin: AbsolutePath, { panes = {}, onNewTab = ":" }: FakeRex = {}) {
+  const log = inside(bin, "asked.log"),
+    blocks = Object.keys(panes).map((pane) => ({ block_id: pane })),
+    say = (json: unknown): string => `echo '${JSON.stringify(json)}'`;
+  const processes = Object.entries(panes).map(
+    ([pane, pid]) => `*" ${pane} process") ${say({ foreground: { pid } })};;`,
+  );
+  write(log, "");
+  script(
+    inside(bin, "rex"),
+    `case "$*" in
+ls*) ${say({ sessions: [{ session_id: "session:1" }] })};;
+"block ls"*) ${say({ blocks })};;
+${processes.join("\n")}
+"window new"*) echo "rex $*" >> "${log}"; ${onNewTab}; ${say({ block_ids: [NEW_PANE] })};;
+capture*) echo "❯ ";;
+*) echo "rex $*" >> "${log}";;
+esac`,
+  );
+  return { asked: (): string[] => readFileSync(log, "utf8").split("\n").filter(Boolean) };
+}
+export function script(file: AbsolutePath, text: string): void {
+  chmodSync(write(file, `#!/bin/sh\n${text}\n`), 0o755);
+}
+// Claude Code's note of a session that is open in the process `pid`.
+export const writeOpen = (
+  claudeDir: AbsolutePath,
+  id: string,
+  pid = process.pid,
+  status = "idle",
+): AbsolutePath =>
+  write(
+    inside(openSessionsOf(claudeDir), `${pid}.json`),
+    JSON.stringify({ pid, sessionId: id, status }),
   );
 
 // What the bridge prints for a request, whether or not the request can be right. An error when it fails.

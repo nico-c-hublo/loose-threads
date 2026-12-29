@@ -77,6 +77,7 @@ export const en = {
     noRex: "Not in Rex: I can't open a tab.",
     notResumed: (why: string) => `${why}: session not resumed.`,
     already: (title: string) => `Already open: ${title}`,
+    notInRex: "This session is open, but not in Rex.",
     opening: "Opening the tab…",
     opened: (title: string) => `Opened in a tab: ${title}`,
     noTab: "Rex didn't open the tab.",

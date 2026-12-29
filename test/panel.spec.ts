@@ -3,11 +3,21 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import type { AbsolutePath } from "../src/card.ts";
 import { inside } from "../src/paths.ts";
-import { folder, program, tempFolder, write } from "./helpers.ts";
+import {
+  NEW_PANE,
+  fakeRex,
+  folder,
+  program,
+  tempFolder,
+  uuid,
+  write,
+  writeOpen,
+  writeTranscript,
+} from "./helpers.ts";
 
 const root = tempFolder();
 
@@ -16,33 +26,38 @@ type Home = {
   dir: AbsolutePath;
   threads: AbsolutePath;
   card: AbsolutePath;
+  claudeDir: AbsolutePath;
+  asked: () => string[]; // what Rex was asked to do
   env: Record<string, string>;
 };
-function home(
-  name: string,
-  { onNewTab = ":", settings = null }: { onNewTab?: string; settings?: string | null } = {},
-): Home {
+// `sessions` are the ids of those on the card.
+type Given = {
+  settings?: string | null;
+  sessions?: string[];
+  panes?: Record<string, number>;
+  onNewTab?: string;
+};
+function home(name: string, { settings = null, sessions = [], ...rex }: Given = {}): Home {
   const dir = folder(root, name),
     bin = folder(dir, "bin"),
     threads = folder(dir, ".config", "loose-threads", "threads");
-  chmodSync(
-    write(
-      inside(bin, "rex"),
-      `#!/bin/sh
-if [ "$1" = window ]; then ${onNewTab}; echo '{"id":"block:01a2bdcb-4c1f-7b74-bfc3-960fc419d296"}'; fi
-`,
-    ),
-    0o755,
-  );
+  const { asked } = fakeRex(bin, rex);
   const card = write(
     inside(threads, "cad.md"),
-    "---\ntitle: CAD\nstatus: active\ndate: 2026-12-18\n---\n",
+    [
+      "---\ntitle: CAD\nstatus: active\ndate: 2026-12-18\n---\n",
+      "## Sessions\n",
+      ...sessions.map((id) => `- 2026-12-18 · Mac · CAD · \`${id}\` · ~/cad`),
+    ].join("\n"),
   );
-  if (settings !== null) write(inside(dir, ".claude", "settings.json"), settings);
+  const claudeDir = folder(dir, ".claude");
+  if (settings !== null) write(inside(claudeDir, "settings.json"), settings);
   return {
     dir,
     threads,
     card,
+    claudeDir,
+    asked,
     env: { HOME: dir, PATH: `${bin}:/usr/bin:/bin`, REX_BLOCK: "block:test" },
   };
 }
@@ -83,6 +98,55 @@ test("a card that goes away while its tab opens is said, and the panel goes on",
   await panel.sees("CAD");
   panel.press("\r");
   await panel.sees("Tab opened, but the card “CAD” wasn't updated: ENOENT");
+  panel.press("q");
+  assert.equal(await panel.ended, 0);
+});
+
+test("a session that is open is gone to, not opened twice, and a reply is typed into it", async (context) => {
+  const place = home("already", {
+      sessions: [uuid(1), uuid(2)],
+      panes: { "block:a": 1, "block:b": process.pid },
+    }),
+    cwd = folder(place.dir, "cad");
+  for (const id of [uuid(1), uuid(2)]) writeTranscript(place.claudeDir, cwd, id);
+  writeOpen(place.claudeDir, uuid(2)); // not the latest: open, it goes first all the same
+  write(place.card, `${readFileSync(place.card, "utf8")}\n## Claude asks\n\nWhich one?\n`);
+  const panel = open(context, place);
+  await panel.sees("CAD");
+  panel.press("\r");
+  await panel.sees("Already open: CAD");
+  panel.press("ethe second\r");
+  await panel.sees("Typed into Claude's tab");
+  assert.deepEqual(place.asked(), [
+    "rex focus block:b",
+    "rex focus block:b",
+    "rex send -b block:b",
+  ]);
+  panel.press("q");
+  assert.equal(await panel.ended, 0);
+});
+
+test("a session open outside of Rex is left alone, and a closed one is resumed once", async (context) => {
+  const place = home("elsewhere", { sessions: [uuid(1)] }),
+    cwd = folder(place.dir, "cad");
+  writeTranscript(place.claudeDir, cwd, uuid(1));
+  const note = writeOpen(place.claudeDir, uuid(1));
+  const panel = open(context, place);
+  await panel.sees("CAD");
+  panel.press("\r");
+  await panel.sees("This session is open, but not in Rex.");
+  assert.deepEqual(place.asked(), []);
+  rmSync(note);
+  panel.press("\r");
+  await panel.sees("Opened in a tab: CAD");
+  panel.press("\r"); // Claude Code hasn't listed it yet
+  await panel.sees("Already open: CAD");
+  const [tab, ...then] = place.asked();
+  assert.match(
+    tab ?? "",
+    new RegExp(`^rex window new CAD .*-c ${cwd} -- claude --resume ${uuid(1)}$`),
+  );
+  assert.deepEqual(then, [`rex focus ${NEW_PANE}`]);
   panel.press("q");
   assert.equal(await panel.ended, 0);
 });

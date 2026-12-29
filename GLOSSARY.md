@@ -22,6 +22,11 @@ _Avoid_: instance, workspace; notebook for the panel
 One conversation with Claude Code, on one card at most.
 _Avoid_: conversation, chat
 
+**Open**:
+Said of a session that Claude Code is running now, in a pane of Rex or in another terminal. It is busy while
+Claude works on a reply.
+_Avoid_: live, running, active
+
 **Transcript**:
 The file in which Claude Code keeps a session, and deletes it after a while. The card outlives it.
 _Avoid_: history, log

@@ -9,7 +9,7 @@ Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code.
 
 | Key     |                                                                                                                                   |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `⏎`     | Resume the thread's latest session in a tab. For an idea, or when the transcript is gone, start a session and link it to the card |
+| `⏎`     | Go to the session where it's open, or resume the latest. For an idea, or if the transcript is gone, start one, linked to the card |
 | `e`     | Reply to what Claude asked                                                                                                        |
 | `/`     | Search. If nothing fits, `⏎` notes what you typed as an idea                                                                      |
 | `n`     | Note an idea                                                                                                                      |
@@ -18,6 +18,8 @@ Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code.
 | `→` `←` | Open and close the card on a narrow screen                                                                                        |
 
 What's meant for Claude is typed into its prompt and never sent: that stays up to you.
+
+A session that is open in another terminal than Rex is left there: it isn't opened a second time.
 
 Text you paste goes into the field you're typing in, on one line. With no field open, it does nothing.
 
@@ -158,7 +160,8 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 `src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses
 there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and `src/front.ts`
 for the lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards
-under one another, `src/search.ts` finds them, `src/claude.ts` opens the tabs, `src/ui.ts` holds the state
+under one another, `src/search.ts` finds them, `src/claude.ts` goes to a session or starts one, with
+`src/open-sessions.ts` for those that are open and `src/rex.ts` to talk to Rex, `src/ui.ts` holds the state
 of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields,
 `src/cli.ts` answers the commands, `src/strings/` holds what the panel, the commands and the mod say, one
 table per language, `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code

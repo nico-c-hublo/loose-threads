@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { symlinkSync, utimesSync } from "node:fs";
-import { tabArgs } from "../src/claude.ts";
 import { transcriptOf } from "../src/claude-files.ts";
 import { DAY } from "../src/dates.ts";
 import { openNotebook, ownerOf } from "../src/notebook.ts";
 import { expand, inside } from "../src/paths.ts";
+import { tabArgs } from "../src/rex.ts";
 import { openStore } from "../src/store.ts";
 import { folder, tempHome, uuid, write, writeTranscript } from "./helpers.ts";
 
