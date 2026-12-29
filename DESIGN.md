@@ -149,6 +149,26 @@ Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), o
   is square.
 - No borders around zones, rows or parts of a card. Space separates them.
 
+## Motion
+
+The page stays on a second screen all day: what moves says that something has changed, once, and then rests. Nothing
+moves when the page opens, under the pointer or in a loop, and nothing has to end before the page can be used.
+
+**The One Call Rule.** Only a thread that starts to wait for the person calls for their eyes: a ring leaves its sign,
+for 700ms. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
+else may use a ring, or be as strong.
+
+- **Claude starts or ends**: the color of the sign fades, for 300ms. When Claude ends, the call waits four seconds,
+  since the card may still have a question that is settled.
+- **A branch unfolds or folds**: its threads come out of their parent, for 200ms, and go back into it, for 150ms.
+- **A thread comes, leaves or changes place**: the others slide, for 250ms.
+- **Another card**: it fades in, for 120ms, except when the arrows go through many.
+- **The card changes**: the part that did lights up, for a second. It is behind the text, which stays readable.
+- **A message or a window**: it fades in, for 160ms.
+
+For those who asked their system for less motion, nothing slides or fades in and there is no ring. Colors still change
+gradually, and what has changed still lights up.
+
 ## Components
 
 ### The line
@@ -193,7 +213,7 @@ otherwise. The other tasks, and those that are done, are in the window.
 ### Windows
 
 The whole card, whose edges can be dragged, and the settings. Escape, the cross or a click beside closes them.
-They fade in for 160ms, unless the person asked their system for less motion.
+They fade in for 160ms.
 
 ## Do's and Don'ts
 
@@ -202,6 +222,7 @@ They fade in for 160ms, unless the person asked their system for less motion.
 - **Do** say what a color means in words too.
 - **Do** keep a contrast of 4.5 to 1 for text on each blue it can be on.
 - **Do** check a new sign at 1.375rem, the size it has in a compact tree.
+- **Do** say what has changed when something moves, and let it be used meanwhile.
 - **Do** try a change with a hundred threads, and with titles of sixty letters.
 
 ### Don't:

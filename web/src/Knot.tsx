@@ -10,6 +10,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import type { Card } from "../../src/card.ts";
+import { useCalls } from "./calls.ts";
 import { isTask } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
@@ -24,11 +25,16 @@ const ICONS = {
   done: Check,
 } satisfies Record<Kind, unknown>;
 
-export function Knot({ kind, card }: { kind: Kind; card?: Pick<Card, "type"> }) {
+// Drawn once around the sign of a thread that starts to wait.
+export function Ring({ card }: { card: string }) {
+  return useCalls().has(card) && <i className="ring" />;
+}
+export function Knot({ kind, card }: { kind: Kind; card?: Pick<Card, "id" | "type"> }) {
   const Icon = ICONS[kind];
   return (
     <span className={`knot ${kind}${card && isTask(kind, card) ? " task" : ""}`} aria-hidden="true">
       <Icon strokeWidth={2.5} />
+      {card && <Ring card={card.id} />}
     </span>
   );
 }

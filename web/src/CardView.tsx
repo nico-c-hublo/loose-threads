@@ -6,6 +6,7 @@ import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
 import type { Project } from "../../src/card.ts";
 import type { Kind } from "./kind.ts";
+import { useFadeIn, useLight } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
@@ -46,10 +47,17 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
   useLayoutEffect(() => {
     box.current?.scrollTo(0, 0); // returns a promise in Chrome, which React would call to clean up
   }, [card.id]);
+  useFadeIn(box, card.id);
   const lead = card.asks || card.question,
     sessions = card.sessions.length,
     next = startOf(card.todo, SOME),
     left = card.todo.length - next.length;
+  const lights = {
+    title: useLight<HTMLHeadingElement>(card.id, card.title),
+    lead: useLight<HTMLParagraphElement>(card.id, lead),
+    where: useLight<HTMLElement>(card.id, card.where),
+    todo: useLight<HTMLElement>(card.id, card.todo.join("\n")),
+  };
   return (
     <article ref={box} className="card">
       <button className="cross" aria-label={panel.close} title={panel.close} onClick={close}>
@@ -60,11 +68,11 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
           <button className="plain" onClick={() => choose(project?.id ?? null)}>
             {project?.title ?? cli.noProject}
           </button>
-          <h2>{card.title}</h2>
+          <h2 ref={lights.title}>{card.title}</h2>
           {lead && (
             <>
               <h3 className="unseen">{card.asks ? panel.asks : panel.question}</h3>
-              <p className="lead">
+              <p ref={lights.lead} className="lead">
                 <Said text={lead} />
               </p>
             </>
@@ -72,7 +80,7 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
           {kind !== "umbrella" && <SessionButton {...going} />}
           <Drift card={card} now={going.now} />
           {card.where && (
-            <section>
+            <section ref={lights.where}>
               <h3>{panel.where}</h3>
               <p>
                 <Said text={card.where} />
@@ -81,7 +89,7 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
           )}
         </div>
         {next.length > 0 && (
-          <section className="next">
+          <section ref={lights.todo} className="next">
             <h3>{panel.todo}</h3>
             <Tasks todo={next} />
             {left > 0 && (

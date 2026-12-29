@@ -1,0 +1,138 @@
+// How the page moves: only to show what has changed, once, and without keeping anyone waiting. Nothing moves when it
+// opens. The colors of a sign, its ring and the messages are in the styles, and so is what `--shown` hides in a row.
+import { useEffect, useLayoutEffect, useRef } from "react";
+import type { RefObject } from "react";
+
+const EASE = "cubic-bezier(0.25, 1, 0.5, 1)";
+const isStill = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Where each item is in its list, from the top. The transforms of those that are moving don't count.
+type Tops = Map<HTMLElement, number>;
+const topsIn = (list: HTMLElement, items: string): Tops =>
+  new Map([...list.querySelectorAll<HTMLElement>(items)].map((item) => [item, item.offsetTop]));
+// How far an item is from its place, while it moves.
+const shiftOf = (item: HTMLElement): number =>
+  new DOMMatrixReadOnly(getComputedStyle(item).transform).m42;
+
+// How long it takes, in ms, for others to come, and for some to leave.
+type Pace = { opens: number; closes: number };
+function glide(before: Tops, now: Tops, { opens, closes }: Pace): void {
+  let above = 0; // where the last one that was there already comes from
+  const moves = [...now].flatMap(([item, top]) => {
+    const was = before.get(item);
+    // A new one unfolds from the one above it.
+    if (was === undefined) return [{ item, from: above - top, isNew: true }];
+    const from = was - top + (was === top ? 0 : shiftOf(item));
+    above = top + from;
+    return from ? [{ item, from, isNew: false }] : [];
+  });
+  const isClosing = [...before.keys()].some((item) => !now.has(item)),
+    duration = isClosing && !moves.some(({ isNew }) => isNew) ? closes : opens;
+  for (const { item, from, isNew } of moves) {
+    for (const running of item.getAnimations()) running.cancel();
+    item.animate(
+      {
+        transform: [`translateY(${from}px)`, "none"],
+        // It passes over the arrow that was just pressed, which may be pressed again.
+        ...(isNew && { "--shown": [0, 1], pointerEvents: ["none", "none"] }),
+      },
+      { duration, easing: EASE },
+    );
+  }
+}
+
+// What leaves a tree folds back into the one above it, so that the lines aren't cut. It is no longer on the page: a
+// picture of it does.
+function foldBack(list: HTMLElement, before: Tops, now: Tops, duration: number): void {
+  let above = 0;
+  for (const [item, top] of before) {
+    const stays = now.get(item);
+    if (stays !== undefined) {
+      above = stays;
+      continue;
+    }
+    const picture = document.createElement("div");
+    picture.className = "leaving";
+    picture.inert = true;
+    picture.style.top = `${top}px`;
+    picture.append(item.cloneNode(true));
+    list.append(picture);
+    const leaves = picture.animate(
+      { transform: ["none", `translateY(${above - top}px)`], "--shown": [1, 0] },
+      { duration, easing: EASE },
+    );
+    leaves.addEventListener("finish", () => picture.remove());
+  }
+}
+
+// In a list, what comes, leaves or changes place takes the others along: they slide to where they are now. It looks
+// at the page rather than at what React draws, since React Aria draws its rows later than the tree they are in. The
+// list must have a position, for the places to be counted from its top.
+export function useGlide(
+  list: RefObject<HTMLElement | null>,
+  items: string,
+  { opens, closes, isTree = false }: Pace & { isTree?: boolean },
+): void {
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    let tops = topsIn(box, items);
+    const changes = new MutationObserver(() => {
+      const before = tops;
+      tops = topsIn(box, items);
+      if (!before.size || isStill()) return;
+      glide(before, tops, { opens, closes });
+      if (isTree) foldBack(box, before, tops, closes);
+    });
+    changes.observe(box, { childList: true, subtree: true });
+    // Another density, or a narrower page: the places change, and nothing is to be shown.
+    const sizes = new ResizeObserver(() => {
+      tops = topsIn(box, items);
+    });
+    sizes.observe(box);
+    return () => {
+      changes.disconnect();
+      sizes.disconnect();
+    };
+  }, [list, items, opens, closes, isTree]);
+}
+
+const PASSING = 400; // ms
+// Another card takes the place of the one before. Going from one to the next with the arrows, none fades in: the
+// page would flicker.
+export function useFadeIn(box: RefObject<HTMLElement | null>, card: string): void {
+  const last = useRef({ card, at: 0 });
+  useLayoutEffect(() => {
+    if (last.current.card === card) return;
+    const at = performance.now(),
+      isPassing = at - last.current.at < PASSING;
+    last.current = { card, at };
+    if (!isPassing && !isStill())
+      box.current?.animate({ opacity: [0, 1] }, { duration: 120, easing: "ease-out" });
+  }, [box, card]);
+}
+
+// A part of a card lights up when what it says has changed, but not when it is another card's.
+export function useLight<Part extends HTMLElement>(
+  card: string,
+  said: string,
+): RefObject<Part | null> {
+  const part = useRef<Part>(null),
+    last = useRef({ card, said });
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = { card, said };
+    if (before.card !== card || before.said === said) return;
+    const lit = "var(--lit)",
+      around = "0 0 0 0.625rem";
+    part.current?.animate(
+      [
+        { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px" },
+        { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px", offset: 0.3 },
+        { background: "transparent", boxShadow: `${around} transparent`, borderRadius: "2px" },
+      ],
+      { duration: 1000, easing: "ease-out" },
+    );
+  }, [card, said]);
+  return part;
+}

@@ -9,6 +9,7 @@ import type { Part } from "./CardView.tsx";
 import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
+import { useFadeIn, useLight } from "./motion.ts";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
@@ -21,14 +22,24 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
     {children}
   </section>
 );
-const Text = ({ title, text }: { title: string; text: string }) =>
-  text && (
-    <Section title={title}>
-      <p>
-        <Said text={text} />
-      </p>
-    </Section>
+// What Claude keeps up to date. `said` tells when it changes, and there is nothing to show without it.
+type Told = { card: Card; title: string; said: string; children?: ReactNode };
+function Kept({ card, title, said, children }: Told) {
+  const part = useLight<HTMLDivElement>(card.id, said);
+  return (
+    said && (
+      <div ref={part}>
+        <Section title={title}>
+          {children ?? (
+            <p>
+              <Said text={said} />
+            </p>
+          )}
+        </Section>
+      </div>
+    )
   );
+}
 
 function Sessions({ card, now, opening, show }: Going) {
   const { web } = useWords(),
@@ -102,6 +113,7 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
   useLayoutEffect(() => {
     box.current?.scrollTo(0, 0); // returns a promise in Chrome, which React would call to clean up
   }, [card.id]);
+  useFadeIn(box, card.id);
   // The arrows scroll it, and Enter opens nothing by surprise.
   useEffect(() => {
     box.current?.focus();
@@ -132,28 +144,26 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
       {kind !== "umbrella" && <SessionButton {...going} />}
       <div className="parts">
         <div className="said">
-          {card.asks && (
-            <Section title={panel.asks}>
-              <p className="lead">
-                <Said text={card.asks} />
-              </p>
-            </Section>
-          )}
-          <Text title={panel.where} text={card.where} />
-          {card.todo.length + card.done.length > 0 && (
-            <div ref={tasks}>
-              <Section title={panel.todo}>
-                <Tasks todo={card.todo} done={card.done} />
-              </Section>
-            </div>
-          )}
-          <Text title={panel.blocked} text={card.blocked} />
-          <Text title={panel.question} text={card.question} />
-          {card.known.length > 0 && (
-            <Section title={panel.known}>
-              <Facts facts={card.known} />
-            </Section>
-          )}
+          <Kept card={card} title={panel.asks} said={card.asks}>
+            <p className="lead">
+              <Said text={card.asks} />
+            </p>
+          </Kept>
+          <Kept card={card} title={panel.where} said={card.where} />
+          <div ref={tasks}>
+            <Kept
+              card={card}
+              title={panel.todo}
+              said={[...card.todo, "", ...card.done].join("\n").trim()}
+            >
+              <Tasks todo={card.todo} done={card.done} />
+            </Kept>
+          </div>
+          <Kept card={card} title={panel.blocked} said={card.blocked} />
+          <Kept card={card} title={panel.question} said={card.question} />
+          <Kept card={card} title={panel.known} said={card.known.join("\n")}>
+            <Facts facts={card.known} />
+          </Kept>
           {card.notes.map(({ title, lines }, n) => (
             <Section key={n} title={title}>
               <Lines lines={lines} />

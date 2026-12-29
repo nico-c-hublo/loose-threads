@@ -3,6 +3,7 @@
 import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
 import { GripVertical } from "lucide-react";
 import type { Project } from "../../src/card.ts";
+import { useCalls } from "./calls.ts";
 import { beforeWhich } from "./drop.ts";
 import { toGoBackTo } from "./resume.ts";
 import type { Resume } from "./resume.ts";
@@ -13,13 +14,15 @@ type Choose = (project: string | null) => void;
 type RowShown = { project: Project | null; count: number; resume: Resume };
 function Row({ project, count, resume }: RowShown) {
   const { web, cli } = useWords(),
+    calls = useCalls(),
     here = toGoBackTo(resume, project?.id ?? null),
-    yours = here.filter(({ busy }) => !busy).length;
+    yours = here.filter(({ busy }) => !busy),
+    isCalling = yours.some(({ card }) => calls.has(card.id));
   return (
     <>
       <span className="name">{project?.title ?? cli.noProject}</span>
-      {yours > 0 ? (
-        <small className="yours">{web.toYou(yours)}</small>
+      {yours.length > 0 ? (
+        <small className={isCalling ? "yours calls" : "yours"}>{web.toYou(yours.length)}</small>
       ) : (
         here.length > 0 && <small>{web.kinds.busy}</small>
       )}

@@ -1,7 +1,10 @@
 // What to go back to, as the stops of a line for each project: yellow where it is the person's to move, blue
 // where Claude is working.
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import { daysBetween } from "../../src/dates.ts";
+import { Ring } from "./Knot.tsx";
+import { useGlide } from "./motion.ts";
 import { writePlace } from "./place.ts";
 import type { Group, Placed, Resume } from "./resume.ts";
 import { startOf } from "./start.ts";
@@ -22,7 +25,9 @@ function Stop({ thread: { card, busy }, said, today, selected, select }: StopSho
         aria-current={card.id === selected || undefined}
         onClick={() => select(card.id)}
       >
-        <i className="dot" aria-hidden="true" />
+        <i className="dot" aria-hidden="true">
+          <Ring card={card.id} />
+        </i>
         <b>{card.title}</b>
         <small>{busy ? web.working : (said ?? panel.age(daysBetween(card.date, today)))}</small>
       </button>
@@ -75,13 +80,15 @@ export function ResumeView({
   ...choice
 }: Choice & { resume: Resume }) {
   const { web, panel, cli } = useWords(),
+    list = useRef<HTMLDivElement>(null),
     asleep = dormant.flatMap(({ threads }) => threads),
     [awake, wake] = useUnfold(
       choice.selected,
       asleep.some(({ card }) => card.id === choice.selected),
     );
+  useGlide(list, "h2, li, .asleep > .link", { opens: 250, closes: 250 });
   return (
-    <div>
+    <div ref={list} className="resume">
       {first.length > 0 && (
         <section className="group">
           <h2>{web.priorities}</h2>

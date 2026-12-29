@@ -4,9 +4,11 @@ import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-
 import { ChevronRight } from "lucide-react";
 import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
+import { useCalls } from "./calls.ts";
 import { KINDS, isTask, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
+import { useGlide } from "./motion.ts";
 import { cardsIn, foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
 import { useUnfold } from "./unfold.ts";
@@ -19,7 +21,7 @@ function Lines({ row: { first, goesOn }, holds }: { row: Row; holds: boolean }) 
   return (
     <>
       {goesOn.map((passes, n) => {
-        const kind = n < depth ? "" : first ? " down" : passes ? "" : " up";
+        const kind = n < depth ? " past" : first ? " down" : passes ? "" : " up";
         return (
           (passes || (n === depth && !first)) && (
             <i key={n} className={`rail${kind}`} style={{ "--n": n }} />
@@ -37,13 +39,16 @@ type ThreadShown = {
   kind: Kind;
   isChosen: boolean;
   isOpen: boolean; // whether those under it show
-  under: { count: number; yours: number; said: string };
+  under: { count: number; yours: string[]; said: string };
 };
 function Thread({ row, kind, isChosen, isOpen, under }: ThreadShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
+    calls = useCalls(),
     box = useRef<HTMLDivElement>(null),
-    { card, goesOn } = row;
+    { card, goesOn } = row,
+    isCalling = under.yours.some((id) => calls.has(id)),
+    yours = isCalling ? "yours calls" : under.yours.length ? "yours" : "";
   // The one that is chosen may be out of sight, also when the page opens. React Aria draws the rows after the
   // tree, so it is for each row to say that it is there.
   useLayoutEffect(() => {
@@ -57,7 +62,7 @@ function Thread({ row, kind, isChosen, isOpen, under }: ThreadShown) {
       </span>
       <b>{card.title}</b>
       {under.count > 0 && !isOpen && (
-        <small className={under.yours ? "below yours" : "below"} title={under.said}>
+        <small className={`below ${yours}`} title={under.said}>
           {under.count}
         </small>
       )}
@@ -76,8 +81,8 @@ function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
     { card } = row,
     kind = kinds.get(card.id) ?? card.status;
   const below = idsIn(row.under),
-    yours = below.filter((id) => kinds.get(id) === "waiting").length,
-    said = [below.length && web.below(below.length), yours && web.toYou(yours)];
+    yours = below.filter((id) => kinds.get(id) === "waiting"),
+    said = [below.length && web.below(below.length), yours.length && web.toYou(yours.length)];
   const under = { count: below.length, yours, said: said.filter(Boolean).join(", ") };
   return (
     <TreeItem
@@ -137,7 +142,9 @@ type Shown = {
   fold: (folds: Folds) => void;
 };
 export function ThreadTree({ label, roots, kinds, selected, select, folds, fold }: Shown) {
-  const { web } = useWords();
+  const { web } = useWords(),
+    list = useRef<HTMLDivElement>(null);
+  useGlide(list, ".tree > .row", { opens: 200, closes: 150, isTree: true });
   const left = useMemo(() => unfinished(roots), [roots]),
     all = useMemo(() => idsIn(roots), [roots]),
     ids = useMemo(() => idsIn(left), [left]);
@@ -153,6 +160,7 @@ export function ThreadTree({ label, roots, kinds, selected, select, folds, fold 
     <div>
       <Legend cards={cardsIn(nodes)} kinds={kinds} />
       <Tree
+        ref={list}
         aria-label={label}
         className="tree"
         items={rows}

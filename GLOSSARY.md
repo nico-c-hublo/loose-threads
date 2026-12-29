@@ -144,6 +144,10 @@ _Avoid_: inbox, queue, home
 What the page says a thread is, by one sign: an umbrella, busy, dormant, or else its standing.
 _Avoid_: type, which is what the thread is for; state
 
+**Call**:
+What the page does, once, when a thread starts to wait: a ring leaves its sign, or the number that counts it lights up.
+_Avoid_: alert, notification
+
 **CLI**:
 What `loose-threads` does when it is given a command: read the cards and put them in their place from a
 terminal, for Claude as for the person.

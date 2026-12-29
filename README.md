@@ -51,6 +51,8 @@ What changes in the notebook shows at once.
   and `←` unfold and fold. The done ones are behind a link.
 - A branch where everything is dormant or paused is folded at first. One that is folded says how many threads are in
   it, in yellow when one of them waits for your answer.
+- What moves says what has changed: a ring leaves the sign of a thread that starts to wait for you, and the part of a
+  card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 - The button at the top right opens the settings: “Compact” for more threads at once, “Large” to read from a
   distance. This browser remembers it.

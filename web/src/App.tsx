@@ -9,6 +9,7 @@ import { spotOf, treeOf } from "../../src/tree.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
+import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import { placeProject, showSession, useConnection } from "./connection.ts";
@@ -48,6 +49,7 @@ function Notebook({ now }: { now: Snapshot }) {
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
     resume = useMemo(() => resumeOf(trees, now), [trees, now]),
+    calls = useCallsOf(kinds),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
   const place = usePlace(),
@@ -151,7 +153,7 @@ function Notebook({ now }: { now: Snapshot }) {
     </a>
   );
   return (
-    <>
+    <Calls value={calls}>
       <div className={isEvery ? "page every" : "page"}>
         <div className="threads">
           <h1 className="unseen">Loose threads</h1>
@@ -222,7 +224,7 @@ function Notebook({ now }: { now: Snapshot }) {
       ) : (
         toast
       )}
-    </>
+    </Calls>
   );
 }
 

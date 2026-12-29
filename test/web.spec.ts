@@ -8,6 +8,7 @@ import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
+import { startedToWait } from "../web/src/calls.ts";
 import { beforeWhich } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
@@ -140,6 +141,24 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
     over: "done",
     last: "done",
   });
+});
+
+test("a thread calls for the person when it starts to wait, not as long as it does", () => {
+  const before = new Map<string, Kind>([
+      ["still", "waiting"],
+      ["starts", "busy"],
+      ["settled", "waiting"],
+      ["quiet", "active"],
+    ]),
+    now = new Map<string, Kind>([
+      ["still", "waiting"],
+      ["starts", "waiting"],
+      ["settled", "active"],
+      ["quiet", "active"],
+      ["new", "waiting"],
+    ]);
+  assert.deepEqual(startedToWait(before, now), ["starts", "new"]);
+  assert.deepEqual(startedToWait(now, now), []);
 });
 
 test("an umbrella has threads under it and no session of its own", () => {
