@@ -10,9 +10,10 @@
   "type": "module",
   "scripts": {
     "start": "node bin/loose-threads.js",
+    "format": "oxfmt",
     "types": "TSRS_FAST=0 tsrs -p tsconfig.json && TSRS_FAST=0 tsrs -p hooks/tsconfig.json",
     "lint": "TSRS_FAST=0 oxlint",
-    "test": "node --test test/*.spec.ts && claude plugin test ."
+    "test": "oxfmt --check && pnpm types && pnpm lint && node --test test/*.spec.ts && claude plugin test ."
   },
   "devDependencies": {
     "@types/node": "26.6.12",

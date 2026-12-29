@@ -119,5 +119,7 @@ them, `src/branch.ts` compares a card's branch with its folder's, `src/git.ts` a
 from `~/app` to the whole path and back, `src/dates.ts` from a date to a day, `src/json.ts` reads JSON
 written elsewhere, `src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which reaches
 the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which branch a
-session works on. `src/tui/` comes from `rex-pr-radar`. Tests:
-`pnpm test` (`test/` for the notebook, `tests/` for the mod).
+session works on. `src/tui/` comes from `rex-pr-radar`.
+
+`pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
+runs the tests (`test/` for the notebook, `tests/` for the mod). `pnpm format` does the formatting.
