@@ -1,8 +1,8 @@
 // What to go back to, as the stops of a line: the person's threads first, then those that Claude works on, on
 // a branch of their own.
-import { useState } from "react";
 import { daysBetween } from "../../src/dates.ts";
 import type { Placed, Resume } from "./resume.ts";
+import { useUnfold } from "./unfold.ts";
 import { useWords } from "./words.ts";
 
 const SOME = 6; // of the person's threads, before the rest is asked for
@@ -15,8 +15,9 @@ type Shown = {
 };
 export function ResumeView({ resume: { yours, busy, dormant }, today, selected, select }: Shown) {
   const { web, panel, cli } = useWords(),
-    [whole, setWhole] = useState(false),
-    [awake, wake] = useState(false);
+    isIn = (placed: Placed[]) => placed.some(({ card }) => card.id === selected),
+    [whole, setWhole] = useUnfold(selected, isIn(yours.slice(SOME))),
+    [awake, wake] = useUnfold(selected, isIn(dormant));
   const stop = ({ card }: Placed, said: string) => (
     <li key={card.id}>
       <button

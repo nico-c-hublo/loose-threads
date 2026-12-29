@@ -8,10 +8,12 @@ import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
 import { CardView } from "./CardView.tsx";
+import type { Part } from "./CardView.tsx";
 import { showSession, useConnection } from "./connection.ts";
 import { DensityChoice } from "./DensityChoice.tsx";
 import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
+import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
@@ -66,7 +68,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
     [query, look] = useState(""),
-    [large, enlarge] = useState(false); // the card, in a window of its own
+    [whole, see] = useState<Part | null>(null); // the card, in a window of its own
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
@@ -107,18 +109,12 @@ function Notebook({ now }: { now: Snapshot }) {
     if (next) select(next.card.id);
   }
   const choose = (id: string | null): void => goTo({ view: "project", project: id, card: null });
-  const drawn = (isLarge: boolean) =>
-    shown && spot ? (
-      <CardView
-        card={shown}
-        large={isLarge}
-        {...{ spot, now, kinds, opening, select, choose, enlarge }}
-        show={(session) => void show(shown.id, session)}
-        close={() =>
-          goTo(place.view === "project" ? { ...place, card: null } : { view: "resume", card: null })
-        }
-      />
-    ) : null;
+  const at = shown &&
+    spot && {
+      kind: kinds.get(shown.id) ?? shown.status,
+      going: { card: shown, now, opening, show: (id: string) => void show(shown.id, id) },
+      spot,
+    };
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
   const title = tree ? (tree.project?.title ?? cli.noProject) : "";
@@ -189,16 +185,37 @@ function Notebook({ now }: { now: Snapshot }) {
           </div>
           {isEvery ? (
             <DaysView {...{ timeline, choose }} />
+          ) : at ? (
+            <CardView
+              {...at.going}
+              kind={at.kind}
+              project={at.spot.project}
+              choose={choose}
+              see={see}
+              close={() =>
+                goTo(
+                  place.view === "project"
+                    ? { ...place, card: null }
+                    : { view: "resume", card: null },
+                )
+              }
+            />
           ) : (
-            <article className="card">
-              {drawn(false) ?? <p className="hint">{web.chooseThread}</p>}
-            </article>
+            <p className="card">{web.chooseThread}</p>
           )}
         </main>
       </div>
-      {large && shown ? (
-        <LargeCard label={shown.title} close={() => enlarge(false)}>
-          {drawn(true)}
+      {whole && at ? (
+        <LargeCard label={at.going.card.title} close={() => see(null)}>
+          <WholeCard
+            {...at.going}
+            {...{ kinds, select, part: whole }}
+            spot={at.spot}
+            choose={(id) => {
+              see(null);
+              choose(id);
+            }}
+          />
           {toast}
         </LargeCard>
       ) : (

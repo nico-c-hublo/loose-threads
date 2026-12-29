@@ -5,6 +5,7 @@ import { MoveDiagonal2 } from "lucide-react";
 import { useKept } from "./kept.ts";
 import { atLeast, readSize, sizeAt, writeSize } from "./size.ts";
 import type { Edge, Size } from "./size.ts";
+import { Window } from "./Window.tsx";
 import { useWords } from "./words.ts";
 
 const EDGES: [side: string, edge: Edge][] = [
@@ -26,7 +27,6 @@ export function LargeCard({ label, close, children }: Shown) {
   const { web } = useWords(),
     [kept, keep] = useKept("card-size", (text) => writeSize(readSize(text))),
     box = useRef<HTMLDialogElement>(null),
-    card = useRef<HTMLDivElement>(null),
     size = useRef(readSize(kept));
   // While an edge is dragged, only the window is drawn again, not the card in it.
   function resize(next: Size): void {
@@ -36,8 +36,6 @@ export function LargeCard({ label, close, children }: Shown) {
   }
   useEffect(() => {
     resize(size.current);
-    if (!box.current?.open) box.current?.showModal();
-    card.current?.focus(); // the arrows scroll it, and Enter opens nothing by surprise
   }, []);
 
   const drag = (edge: Edge) => ({
@@ -60,18 +58,8 @@ export function LargeCard({ label, close, children }: Shown) {
     keep(writeSize(size.current));
   }
   return (
-    <dialog
-      ref={box}
-      className="large"
-      aria-label={label}
-      onClose={close}
-      onClick={(event) => {
-        if (event.target === box.current) box.current.close(); // beside the window
-      }}
-    >
-      <div ref={card} className="card" tabIndex={-1}>
-        {children}
-      </div>
+    <Window box={box} name="large" label={label} close={close}>
+      {children}
       {EDGES.map(([side, edge]) => (
         <i key={side} className={`edge ${side}`} {...drag(edge)} />
       ))}
@@ -84,6 +72,6 @@ export function LargeCard({ label, close, children }: Shown) {
       >
         <MoveDiagonal2 aria-hidden="true" />
       </button>
-    </dialog>
+    </Window>
   );
 }
