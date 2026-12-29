@@ -78,7 +78,8 @@ What I was waiting for.
 - 2026-12-18 · Mac · Why is CI slow · `3b5452ce-1e8d-42d8-bc86-12d79a32fadd` · ~/code/app
 ```
 
-- `status`: `active` when something is left to do, `paused` when I put it aside, `done` when it's settled.
+- `status`: `active` when something is left to do, `paused` when I stopped for now, `aside` when I gave up
+  on it, `done` when it's settled.
 - `date`: the date of the latest session. `dir`: the project's folder, if there is one. When the work has
   its own branch, `branch` names it and `dir` is the worktree that holds it today, not the folder above the
   worktrees (check with `git worktree list`). No worktree holds it: the latest session's folder.

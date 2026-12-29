@@ -187,7 +187,8 @@ age: it is what says how they are sorted.
 
 The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign
 is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
-idea, pale for what is dormant, paused or done. A branch passes under the signs that it joins.
+idea, pale for what is dormant, paused, done or set aside. The title of one that is set aside is struck through, as a
+reminder's is. A branch passes under the signs that it joins.
 
 A branch where everything is dormant or paused is folded when the project opens. After that, only the person folds
 and unfolds, and what they do on a thread changes no other: a thread that they finish stays in its place as long as it is

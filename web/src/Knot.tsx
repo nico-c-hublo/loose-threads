@@ -6,6 +6,7 @@ import {
   Layers,
   Lightbulb,
   MessageCircleQuestionMark,
+  Minus,
   Moon,
   Pause,
   SquareTerminal,
@@ -25,6 +26,7 @@ const ICONS = {
   dormant: Moon,
   paused: Pause,
   done: Check,
+  aside: Minus,
 } satisfies Record<Kind, unknown>;
 
 // Drawn once around the sign of a thread that becomes the person's to move.

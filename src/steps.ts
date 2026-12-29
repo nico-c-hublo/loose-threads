@@ -8,15 +8,18 @@ export type Stage = Step & { card: Card | null };
 export type Way = { steps: Stage[]; at: number };
 
 // null for a thread without steps. A step that became a thread is done when that thread is, whatever its box says:
-// written in two places, one of them would end up wrong.
+// written in two places, one of them would end up wrong. One whose thread was set aside is no longer in the plan, as a
+// step that is set aside on the card.
 export function wayOf({ id, steps: written }: Card, cards: Card[]): Way | null {
-  if (!written.length) return null;
-  const steps = written.map((step): Stage => {
+  const steps = written.flatMap((step): Stage[] => {
     const card = cards.find((one) => one.id === step.thread && one.id !== id) ?? null;
-    return card
-      ? { ...step, card, name: step.name || card.title, done: card.status === "done" }
-      : { ...step, card, name: step.name || (step.thread ?? "") };
+    if (!card) return [{ ...step, card, name: step.name || (step.thread ?? "") }];
+    const { status, title } = card;
+    return status === "aside"
+      ? []
+      : [{ ...step, card, name: step.name || title, done: status === "done" }];
   });
+  if (!steps.length) return null;
   const at = steps.findIndex(({ done }) => !done);
   return { steps, at: at < 0 ? steps.length : at };
 }

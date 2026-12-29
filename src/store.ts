@@ -1,7 +1,7 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { PRIORITIES, TYPES, isStatus, isWritten } from "./card.ts";
+import { PRIORITIES, TYPES, isClosed, isStatus, isWritten } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -483,8 +483,8 @@ export function openStore(notebook: Notebook) {
       others = cards.filter(
         (card) => priority !== null && card.priority === priority && card.id !== id,
       );
-    if (priority !== null && cards.some((card) => card.id === id && card.status === "done"))
-      throw new Error(`"${id}" is done: it can't be a priority`);
+    if (priority !== null && cards.some((card) => card.id === id && isClosed(card)))
+      throw new Error(`"${id}" is done or set aside: it can't be a priority`);
     const place = priority === null ? null : String(priority);
     return [
       ...others.map((card) => changeFront(card.id, (text) => setFront(text, "priority", null))),

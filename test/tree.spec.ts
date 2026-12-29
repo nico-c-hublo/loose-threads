@@ -171,7 +171,7 @@ test("cards can't wait for each other", () => {
   assert.equal(get(store, "a"), text("a", []));
 });
 
-test("each of the three places has one card, and a done one leaves it", () => {
+test("each of the three places has one card, and a closed one leaves it", () => {
   const { store } = notebookOf({ a: ["priority: 1"], b: ["priority: 2"], c: [] });
   const places = () => prioritiesOf(store.load()).map((card) => card?.id ?? null);
   assert.deepEqual(places(), ["a", "b", null]);
@@ -186,6 +186,9 @@ test("each of the three places has one card, and a done one leaves it", () => {
   assert.deepEqual(places(), ["c", "a", null]);
   store.setPriority("c", null);
   assert.deepEqual(places(), [null, "a", null]);
+  store.setStatus("a", "aside");
+  assert.deepEqual(places(), [null, null, null]);
+  assert.throws(() => store.setPriority("a", 1), /set aside/);
 });
 
 test("a place that was taken can be given back, to both cards or to none", () => {

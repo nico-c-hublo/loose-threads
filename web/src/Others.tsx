@@ -11,7 +11,7 @@ import {
   SubmenuTrigger,
 } from "react-aria-components";
 import { Check, ChevronRight, Ellipsis } from "lucide-react";
-import { PRIORITIES, isPriority } from "../../src/card.ts";
+import { PRIORITIES, isClosed, isPriority } from "../../src/card.ts";
 import type { Card, Decision, Priority } from "../../src/card.ts";
 import { placeOf, prioritiesOf } from "../../src/tree.ts";
 import { useWords } from "./words.ts";
@@ -89,6 +89,7 @@ export function Others({
     active: places.card.status === "idea" ? web.begin : web.goOn,
     paused: web.pause,
     done: web.end,
+    aside: web.setAside,
   };
   return (
     <MenuTrigger>
@@ -108,7 +109,7 @@ export function Others({
                 {names[one]}
               </MenuItem>
             ))}
-            {places.card.status !== "done" && <PriorityMenu {...places} />}
+            {!isClosed(places.card) && <PriorityMenu {...places} />}
           </MenuSection>
           <Separator />
           <MenuItem onAction={() => moveElsewhere(back)}>{web.move}</MenuItem>

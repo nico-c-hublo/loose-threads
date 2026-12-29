@@ -1,5 +1,5 @@
 // Where a thread can be put, from what is typed. This module draws nothing.
-import { latestFirst } from "../../src/card.ts";
+import { isClosed, latestFirst } from "../../src/card.ts";
 import type { Card, Project } from "../../src/card.ts";
 import { holds, wordsIn } from "../../src/search.ts";
 import { allUnder, spotOf } from "../../src/tree.ts";
@@ -7,11 +7,11 @@ import type { Tree } from "../../src/tree.ts";
 import { cardsIn } from "./rows.ts";
 
 // Whether one can go under each of the others: not under itself, nor under those that are under it, nor where it is
-// already, nor under one that is done.
+// already, nor under one that is closed.
 export function takes(cards: Card[], id: string): (card: Card) => boolean {
   const parent = cards.find((card) => card.id === id)?.parent,
     barred = new Set([id, parent, ...allUnder(cards, id).map((card) => card.id)]);
-  return (card) => card.status !== "done" && !barred.has(card.id);
+  return (card) => !isClosed(card) && !barred.has(card.id);
 }
 
 type Offered = { card: Card; project: Project | null };

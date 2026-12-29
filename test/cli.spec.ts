@@ -64,6 +64,13 @@ test("tree shows every thread under its parent, with where it stands", () => {
   assert.ok(!run(book, "tree", "app").out.includes("Énigme"));
 });
 
+test("tree tells a thread that was set aside from one that is done", () => {
+  const book = notebookOf({ a: ["title: Move to Jira", "status: aside", "project: app"] });
+  const { out } = run(book, "tree");
+  assert.match(out, /✓ Done {3}– Set aside/);
+  assert.ok(out.endsWith("\n  – Move to Jira  a"));
+});
+
 test("tree puts the projects in the person's order", () => {
   const book = notebookOf({ a: ["project: one"], b: ["project: two"], c: ["project: three"] });
   write(inside(book.root, ".loose-threads", "order"), "three\r\n\ngone\ntwo\n");

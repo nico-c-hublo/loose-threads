@@ -58,3 +58,12 @@ test("a step that became a thread is done when that thread is, whatever its box 
   const way = wayOf(web, [web, card("sorting", "done"), card("filing", "done")]);
   assert.deepEqual([way?.at, stepAt(way), way?.steps[0]?.name], [4, null, "The sorting"]);
 });
+
+test("a step whose thread is set aside is no longer in the plan", () => {
+  const web = card("web", "active", "- [x] Draw\n- [ ] [[sorting]]\n- [ ] [[filing]]"),
+    way = wayOf(web, [web, card("sorting", "aside"), card("filing", "active")]);
+  assert.deepEqual([way?.steps.length, way?.at, stepAt(way)?.name], [2, 1, "The filing"]);
+  // Nor is there a plan once nothing is left of it: the thread isn't complete for all that.
+  const only = card("only", "active", "- [ ] [[sorting]]");
+  assert.equal(wayOf(only, [only, card("sorting", "aside")]), null);
+});

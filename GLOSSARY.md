@@ -60,8 +60,12 @@ _Avoid_: waits, dependency
 ### Where a thread stands
 
 **Status**:
-What the person decided about a thread: idea, active, paused or done.
+What the person decided about a thread: idea, active, paused, done or set aside.
 _Avoid_: state
+
+**Closed**:
+Said of a thread that is done or set aside: nothing is left to do about it.
+_Avoid_: over, finished, archived
 
 **Type**:
 What a thread is for: an exploration has something to find out, a task something to do, whose outcome is known
@@ -112,8 +116,9 @@ Something small not to forget, on a card, under To do. In no order, and it may n
 _Avoid_: task, step
 
 **Set aside**:
-Said of a reminder that no longer matters: it stays on the card, and is no longer shown among the others.
-_Avoid_: deleted, cancelled
+Said of a thread that the person gave up on, or of a reminder or a step that no longer matters: it is kept, and is no
+longer shown among the others. It isn't done.
+_Avoid_: deleted, cancelled, dropped, archived
 
 **Dormant**:
 Said of an active thread with nothing new for 7 days. It isn't a status.

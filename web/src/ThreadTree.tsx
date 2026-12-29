@@ -16,7 +16,7 @@ import { allUnder } from "../../src/tree.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
 import { takes } from "./destinations.ts";
-import { KINDS, isTask, isYours, useKindName } from "./kind.ts";
+import { KINDS, isClosedKind, isTask, isYours, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { MiniWay } from "./MiniWay.tsx";
@@ -101,7 +101,7 @@ function ThreadRow({ row, moved, kinds, ways }: RowShown) {
     wayName = useWayName(),
     { card } = row,
     kind = kinds.get(card.id) ?? card.status,
-    way = (kind !== "done" && ways.get(card.id)) || null;
+    way = (!isClosedKind(kind) && ways.get(card.id)) || null;
   const below = idsIn(row.under),
     yours = below.filter((id) => isYours(kinds.get(id))),
     said = [below.length && web.below(below.length), yours.length && web.toYou(yours.length)];
@@ -187,7 +187,7 @@ type Shown = {
   dragged: string | null; // the thread that is on its way elsewhere
   drag: (card: string | null) => void;
   move: (card: string, to: Destination) => void;
-  children: ReactNode; // what comes under it, beside the done ones
+  children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
   const { label, roots, kinds, ways, selected, select, folds, fold, dragged, drag, move } = shown,
@@ -195,8 +195,13 @@ export function ThreadTree({ children, ...shown }: Shown) {
     list = useRef<HTMLDivElement>(null);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
   const left = useMemo(() => unfinished(roots, selected), [roots, selected]),
-    done = useMemo(() => idsIn(roots).length - idsIn(left).length, [roots, left]),
-    [whole, showDone] = useState(false),
+    hidden = useMemo(() => {
+      const shown = new Set(idsIn(left)),
+        those = cardsIn(roots).filter(({ id }) => !shown.has(id)),
+        aside = those.filter(({ status }) => status === "aside").length;
+      return { done: those.length - aside, aside };
+    }, [roots, left]),
+    [whole, showClosed] = useState(false),
     nodes = whole ? roots : left;
   const rows = useMemo(() => rowsOf(nodes), [nodes]),
     parents = useMemo(() => parentsIn(nodes), [nodes]);
@@ -258,9 +263,9 @@ export function ThreadTree({ children, ...shown }: Shown) {
         {(row) => <ThreadRow {...{ row, moved, kinds, ways }} />}
       </Tree>
       <div className="after">
-        {done > 0 && (
-          <button className="link" aria-expanded={whole} onClick={() => showDone(!whole)}>
-            {whole ? web.hideDone : web.done(done)}
+        {hidden.done + hidden.aside > 0 && (
+          <button className="link" aria-expanded={whole} onClick={() => showClosed(!whole)}>
+            {whole ? web.hideClosed : web.closed(hidden.done, hidden.aside)}
           </button>
         )}
         {children}

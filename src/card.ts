@@ -10,16 +10,22 @@ export type AbsolutePath = string & { readonly [form]: "absolute" };
 export const isWritten = (path: unknown): path is WrittenPath =>
   typeof path === "string" && path !== "";
 
-export type Status = "idea" | "active" | "paused" | "done";
-// In the order the panel lists them. `tone` is a color of its theme, `next` what the `s` key changes it to.
+export type Status = "idea" | "active" | "paused" | "done" | "aside";
+// In the order the panel lists them. `tone` is a color of its theme, `next` what the `s` key changes it to: it sets no
+// thread aside, which is only done from the page.
 export const STATUSES = {
   active: { sign: "▶", tone: "accent", next: "paused" },
   idea: { sign: "✦", tone: "violet", next: "active" },
   paused: { sign: "‖", tone: "muted", next: "done" },
   done: { sign: "✓", tone: "ok", next: "active" },
+  aside: { sign: "–", tone: "muted", next: "active" },
 } as const satisfies Record<Status, { sign: string; tone: string; next: Status }>;
 export const isStatus = (text: unknown): text is Status =>
   typeof text === "string" && Object.hasOwn(STATUSES, text);
+
+// Nothing is left to do about such a thread: it is done, or the person gave up on it.
+export const isClosed = ({ status }: Pick<Card, "status">): boolean =>
+  status === "done" || status === "aside";
 
 // What the person can make of a thread: it is an idea only until then.
 export type Decision = Exclude<Status, "idea">;

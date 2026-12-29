@@ -70,22 +70,26 @@ test("a line goes on below a thread as long as others are left on it", () => {
   assert.deepEqual(parentsIn(roots), ["a", "b"]);
 });
 
-test("a done thread is left out of the tree, unless it is chosen or something is left under it", () => {
-  const done = "status: done";
+test("a closed thread is left out of the tree, unless it is chosen or something is left under it", () => {
+  const done = "status: done",
+    aside = "status: aside";
   const cards = [
       card("a", [done]),
       card("b", [...under("a"), done]),
       card("c", under("a")),
       card("d", [done]),
       card("e", [...under("d"), done]),
+      card("f", [aside]),
+      card("g", under("f")),
+      card("h", [...under("g"), aside]),
     ],
     [tree] = treeOf(cards, []),
     roots = tree?.roots ?? [];
-  assert.deepEqual(idsIn(roots), ["a", "b", "c", "d", "e"]);
-  assert.deepEqual(idsIn(unfinished(roots)), ["a", "c"]);
+  assert.deepEqual(idsIn(roots), ["a", "b", "c", "d", "e", "f", "g", "h"]);
+  assert.deepEqual(idsIn(unfinished(roots)), ["a", "c", "f", "g"]);
   // The one that is chosen stays, with those above it.
-  assert.deepEqual(idsIn(unfinished(roots, "b")), ["a", "b", "c"]);
-  assert.deepEqual(idsIn(unfinished(roots, "e")), ["a", "c", "d", "e"]);
+  assert.deepEqual(idsIn(unfinished(roots, "b")), ["a", "b", "c", "f", "g"]);
+  assert.deepEqual(idsIn(unfinished(roots, "e")), ["a", "c", "d", "e", "f", "g"]);
 });
 
 test("a branch is folded at first when all that is in it is dormant or paused", () => {
@@ -132,6 +136,7 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
     card("idea", ["status: idea"]),
     card("over", ["status: done"]),
     card("last", [...under("over"), "status: done"]),
+    one("aside", 6, ["status: aside", "date: 2026-11-01"]),
   ];
   const now = { today: TODAY, sessions: { [uuid(3)]: { is: "open", busy: true } } } as const,
     [tree] = treeOf(cards, []),
@@ -148,6 +153,7 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
     idea: "idea",
     over: "done",
     last: "done",
+    aside: "aside",
   });
 });
 
@@ -212,12 +218,13 @@ test("a thread is gone back to in its session, or starts one when none can be re
   assert.deepEqual(moves(over, "complete"), [end]);
 });
 
-test("a thread can go where it isn't yet, and never under itself nor under a done one", () => {
+test("a thread can go where it isn't yet, and never under itself nor under a closed one", () => {
   const cards = [
       card("top", ["title: Garden", "project: p"]),
       card("it", ["title: Water the garden", ...under("top")]),
       card("below", ["title: Garden hose", ...under("it")]),
       card("over", ["title: Old garden", "project: p", "status: done"]),
+      card("left", ["title: Garden wall", "project: p", "status: aside"]),
       card("old", ["title: Jardin d'été, GÁRDEN", "project: p", "date: 2026-01-01"]),
       card("far", ["title: A garden far away", "project: q"]),
       card("other", ["title: Bread", "project: q"]),
@@ -241,14 +248,15 @@ test("the menu offers the statuses that make sense, and not what the yellow butt
   const thread = (status: string, days: string[] = ["2026-12-01"]): Card =>
       card("a", [`status: ${status}`], days),
     below = [card("b", under("a"))];
-  assert.deepEqual(decisionsFor(thread("active"), below, []), ["paused", "done"]);
-  assert.deepEqual(decisionsFor(thread("paused"), [], []), ["active", "done"]);
-  assert.deepEqual(decisionsFor(thread("idea", []), [], []), ["active", "done"]);
+  assert.deepEqual(decisionsFor(thread("active"), below, []), ["paused", "done", "aside"]);
+  assert.deepEqual(decisionsFor(thread("paused"), [], []), ["active", "done", "aside"]);
+  assert.deepEqual(decisionsFor(thread("idea", []), [], []), ["active", "done", "aside"]);
   assert.deepEqual(decisionsFor(thread("done"), below, []), ["active"]);
-  assert.deepEqual(decisionsFor(thread("active", []), below, []), ["done"]); // an epic
+  assert.deepEqual(decisionsFor(thread("aside"), below, []), ["active"]);
+  assert.deepEqual(decisionsFor(thread("active", []), below, []), ["done", "aside"]); // an epic
   const end = { is: "end", card: "a" } as const;
-  assert.deepEqual(decisionsFor(thread("active"), [], [end]), ["paused"]);
-  assert.deepEqual(decisionsFor(thread("active", []), below, [end]), []);
+  assert.deepEqual(decisionsFor(thread("active"), [], [end]), ["paused", "aside"]);
+  assert.deepEqual(decisionsFor(thread("active", []), below, [end]), ["aside"]);
 });
 
 test("the next step starts in a session of its own, on the card of the thread that it became", () => {

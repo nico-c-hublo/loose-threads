@@ -1,7 +1,7 @@
 // How the threads relate: the tree they make in each project, and the ones that come first. Cards are
 // written by hand too, so what they say may not hold together: one whose parent is gone, or that is under
 // itself, goes to the root. This module has no Node: the web interface will use it.
-import { PRIORITIES, latestFirst } from "./card.ts";
+import { PRIORITIES, isClosed, latestFirst } from "./card.ts";
 import type { Card, Priority, Project } from "./card.ts";
 
 export type TreeNode = { card: Card; under: TreeNode[] };
@@ -88,14 +88,13 @@ export function spotOf(trees: Tree[], id: string): Spot | null {
   return null;
 }
 
-// The thread in each of the three places. A done one leaves its place free, and of two written by hand in the
+// The thread in each of the three places. A closed one leaves its place free, and of two written by hand in the
 // same place, the latest has it.
 export const prioritiesOf = (cards: Card[]): (Card | null)[] =>
   PRIORITIES.map(
     (place) =>
-      cards
-        .filter(({ priority, status }) => priority === place && status !== "done")
-        .toSorted(latestFirst)[0] ?? null,
+      cards.filter((card) => card.priority === place && !isClosed(card)).toSorted(latestFirst)[0] ??
+      null,
   );
 // The place that a card has, not only the one that is written on it.
 export const placeOf = (cards: Card[], card: Card): Priority | null =>

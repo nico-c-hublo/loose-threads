@@ -283,6 +283,11 @@ test(
     assert.match(read(), new RegExp(`^status: active\ndate: ${today()}$`, "m"));
     await ask("/api/undo", { change: goes["undo"] });
     assert.equal(read(), `${text}- [ ] Another\n`);
+    // One that is set aside isn't left to do either.
+    await ask("/api/status", { card: "further", status: "aside" });
+    const aside = await set("aside");
+    assert.equal(aside["said"], "“CI” is set aside, 1 thread goes on under it.");
+    assert.match(read(), /^status: aside$/m);
   },
 );
 

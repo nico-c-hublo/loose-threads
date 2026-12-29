@@ -54,9 +54,9 @@ What changes in the notebook shows at once.
   with what says when it is done: read it, and send it. A step that became a thread is started from the card of that
   thread, and its prompt names both cards; if Claude is there already, it is gone to. When a session of the thread is open, going to it comes first.
 - The three dots hold what is rarer: “New session”, even when there is one to resume, and “Open the card in the editor”,
-  the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, or put it
-  back in progress, which dates it from today. The threads under it stay as they are. “Priority” shows the three places
-  and the thread that has each: choose one, and this thread takes it.
+  the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, set
+  it aside if you give up on it, or put it back in progress, which dates it from today. The threads under it stay as they
+  are. “Priority” shows the three places and the thread that has each: choose one, and this thread takes it.
 - “Move elsewhere…”, there too, asks where to put the thread: at the root of a project or, once you type a part of a
   title, under another thread. Those that are under it follow.
 - In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
@@ -67,11 +67,13 @@ What changes in the notebook shows at once.
 - “Undo” takes back a change of status, of priority or of place, or an idea, for a few seconds, unless the lines
   at the top of the card have changed since.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
-  thread is done when that thread is. Once they all are, the button says “Mark as done”: a thread is never done by itself.
+  thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
+  says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,
   one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress, dormant,
-  paused or done. A task is a square, an exploration a circle. The signs that are used are named above the threads. The
-  arrows go from one thread to the next, `→` and `←` unfold and fold. The done ones are behind a link, except the one that is chosen.
+  paused, done or set aside. A task is a square, an exploration a circle. The signs that are used are named above the
+  threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. Those that are done or set aside are
+  behind a link, except the one that is chosen.
 - A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
   unfold. One that is folded says how many threads are in it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
@@ -156,7 +158,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
 
     ---
     title: "Slow CI on main"
-    status: active           (idea, active, paused or done)
+    status: active           (idea, active, paused, done, or aside if you gave up on it)
     type: task               (if it is something to do; without it, something to find out)
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
@@ -185,11 +187,12 @@ you, and `⏎` still resumes a session in the folder it ran in.
 
 A thread is at its first step that isn't ticked. Under a step, further in, a line or two can say when it is done.
 One that has become a thread names its card, `- [ ] Sort the sessions [[sort-sessions]]`: it is then done when that
-thread is.
+thread is, and no longer in the plan if that thread is set aside.
 
 `parent` and `needs` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
-A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A done
-card leaves its priority to another. The panel shows none of this: the web interface and `loose-threads tree` do.
+A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A card
+that is done or set aside leaves its priority to another. The panel shows none of this: the web interface and
+`loose-threads tree` do.
 
 Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise. The card stays,
 and tells you when a session is about to go.

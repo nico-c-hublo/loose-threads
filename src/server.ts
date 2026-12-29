@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
 import type { Shown } from "./claude.ts";
-import { isDecision, isPriority } from "./card.ts";
+import { isClosed, isDecision, isPriority } from "./card.ts";
 import type { AbsolutePath, Card, Decision, Destination, Priority, Tickable } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
@@ -191,7 +191,7 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
   const setStatus = (id: string, status: Decision): Reply =>
     change(id, ({ title, status: before }, cards) => {
       const written = status === "active" ? store.goOn(id) : store.setStatus(id, status),
-        left = allUnder(cards, id).filter((card) => card.status !== "done").length;
+        left = allUnder(cards, id).filter((card) => !isClosed(card)).length;
       return { written, said: strings.web.now[status](title, left, before === "idea") };
     });
 

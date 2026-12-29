@@ -1,10 +1,11 @@
 // What the person can do with a thread from its card, the first in yellow and the others beside it.
+import { isClosed } from "../../src/card.ts";
 import type { Card, Decision } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { stepAt } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
 import { isEpic } from "../../src/tree.ts";
-import { isOver } from "./kind.ts";
+import { isClosedKind, isOver } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
 // `end` says that the thread is done, `go` goes to its session that is open, `resume` resumes the latest, `start`
@@ -20,8 +21,8 @@ export type Move = { card: string } & (
 // doesn't say already. An epic goes on as long as those under it do: pausing it would change nothing that shows.
 export function decisionsFor(card: Card, under: Card[], [first]: Move[]): Decision[] {
   const { status } = card,
-    end: Decision[] = first?.is === "end" ? [] : ["done"];
-  if (status === "done") return ["active"];
+    end: Decision[] = first?.is === "end" ? ["aside"] : ["done", "aside"];
+  if (isClosed(card)) return ["active"];
   if (status === "paused") return ["active", ...end];
   if (isEpic({ card, under })) return end;
   return [status === "idea" ? "active" : "paused", ...end];
@@ -53,7 +54,7 @@ export function movesOf(card: Card, kind: Kind, ways: Ways, now: Known): Move[] 
       session === undefined ? [] : [{ is: isOpen ? "go" : "resume", card: card.id, session }];
   if (isOver(card, ways.get(card.id) ?? null) && kind !== "busy")
     return [{ is: "end", card: card.id }, ...there];
-  const place = kind === "done" ? null : cardOfStep(card, ways);
+  const place = isClosedKind(kind) ? null : cardOfStep(card, ways);
   if (place) {
     // Its own session that is open is what `there` leads to.
     const next: Move = {
@@ -64,5 +65,5 @@ export function movesOf(card: Card, kind: Kind, ways: Ways, now: Known): Move[] 
     return isOpen ? [...there, next] : [next, ...there];
   }
   if (there.length) return there;
-  return kind === "epic" || kind === "done" ? [] : [{ is: "start", card: card.id }];
+  return kind === "epic" || isClosedKind(kind) ? [] : [{ is: "start", card: card.id }];
 }

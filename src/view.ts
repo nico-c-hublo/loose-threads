@@ -11,7 +11,7 @@ import type { Color, Theme } from "./tui/theme.ts";
 import { markedIn, search } from "./search.ts";
 import { visible } from "./field.ts";
 import type { Field } from "./field.ts";
-import { STANDINGS, latestFirst, standingOf, standingsInOrder } from "./card.ts";
+import { STANDINGS, isClosed, latestFirst, standingOf, standingsInOrder } from "./card.ts";
 import type { AbsolutePath, Card, Checked, Session, Standing } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { DAY, isDay, noon } from "./dates.ts";
@@ -319,13 +319,13 @@ export function render({
     return list;
   }
   const columns = (room: number): List =>
-    listed(room, (card, standing) => {
+    listed(room, (card) => {
       const on = card.id === ui.selected,
         when = day(card.date);
       const line = blank(on ? theme.selected : null)
         .add(on ? " ▸ " : "   ", accent)
         .add(fit(card.title, room - 5 - width(when)), {
-          ...(standing === "done" ? muted : text),
+          ...(isClosed(card) ? muted : text),
           bold: on,
         });
       return { entry: [right(line, room - 1, when, muted).to(room)], gap: false };
@@ -333,7 +333,7 @@ export function render({
   const feed = (room: number): List =>
     listed(room, (card, standing) => {
       const on = card.id === ui.selected,
-        short = standing === "done" || standing === "idea",
+        short = isClosed(card) || standing === "idea",
         bg = on ? theme.selected : theme.surface,
         when = age(card.date);
       const title = blank(bg)
@@ -346,7 +346,7 @@ export function render({
       const add = (said: string, style: Style, layout?: Layout) =>
         entry.push(...paragraph(said, room - 1, style, { bg, fill: room, ...layout }));
       if (card.where) add(card.where, short ? muted : text);
-      if (card.asks && standing !== "done")
+      if (card.asks && !isClosed(card))
         add(
           card.asks,
           { fg: theme.pending },

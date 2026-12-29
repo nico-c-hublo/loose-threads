@@ -625,8 +625,16 @@ main {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
-.row:is(.done, .dormant, .paused):not([data-selected]) b {
+.row:is(.done, .aside, .dormant, .paused):not([data-selected]) b {
   color: var(--soft);
+}
+/* As a reminder that is set aside. */
+.row.aside b {
+  text-decoration: line-through;
+  text-decoration-color: var(--edge);
+}
+.row.aside:hover b {
+  text-decoration-line: underline line-through;
 }
 .knot {
   position: relative;
@@ -667,8 +675,7 @@ main {
   border-style: dashed;
   color: var(--idea);
 }
-.knot.dormant,
-.knot.paused {
+.knot:is(.dormant, .paused, .aside) {
   border-color: var(--edge);
   color: var(--soft);
 }

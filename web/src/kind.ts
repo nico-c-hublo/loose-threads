@@ -1,6 +1,6 @@
 // What a thread is, for the one who looks at its tree: an epic, an idea, or where it stands. The page
 // gives each kind a sign and a color of its own, and the sign of a task another shape.
-import { isDormant, standingOf } from "../../src/card.ts";
+import { isClosed, isDormant, standingOf } from "../../src/card.ts";
 import type { Card, Standing } from "../../src/card.ts";
 import { isBusy } from "../../src/snapshot.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
@@ -21,6 +21,7 @@ export const KINDS = [
   "dormant",
   "paused",
   "done",
+  "aside",
 ] as const satisfies (Standing | "busy" | "epic" | "dormant" | "complete")[];
 export type Kind = (typeof KINDS)[number];
 export type Kinds = ReadonlyMap<string, Kind>; // by the id of the card
@@ -33,6 +34,9 @@ export const isYours = (kind: Kind | undefined): boolean =>
 export const isOver = (card: Card, way: Way | null): boolean =>
   standingOf(card) === "active" && isAtEnd(way);
 
+// The thread is closed, and Claude is no longer working on it.
+export const isClosedKind = (kind: Kind): boolean => kind === "done" || kind === "aside";
+
 // What a dormant thread asks isn't shown as waiting: too many would be.
 export function kindOf(
   node: TreeNode,
@@ -41,7 +45,7 @@ export function kindOf(
 ): Kind {
   const { card } = node;
   if (isBusy(card, now.sessions)) return "busy";
-  if (card.status === "done") return "done";
+  if (isClosed(card)) return card.status;
   if (isEpic(node)) return isOver(card, way) ? "complete" : "epic";
   if (isDormant(card, now.today)) return "dormant";
   return isOver(card, way) ? "complete" : standingOf(card);

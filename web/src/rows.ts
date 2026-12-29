@@ -1,5 +1,6 @@
 // The threads of a project as the rows of the tree. React Aria's tree is flat on the page: the lines that join
 // a thread to the others are drawn on each row, from what is known here.
+import { isClosed } from "../../src/card.ts";
 import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import type { Kinds } from "./kind.ts";
@@ -19,13 +20,13 @@ export const rowsOf = (nodes: TreeNode[], above: boolean[] = []): Row[] =>
 export const parentsIn = (nodes: TreeNode[]): string[] =>
   nodes.flatMap(({ card, under }) => (under.length ? [card.id, ...parentsIn(under)] : []));
 
-// A done thread is left out, unless there is still something to do under it, or it is the one that is chosen: the
+// A closed thread is left out, unless there is still something to do under it, or it is the one that is chosen: the
 // person who has just finished it still sees where it is.
 export const unfinished = (nodes: TreeNode[], chosen: string | null = null): TreeNode[] =>
   nodes.flatMap(({ card, under }) => {
     const left = unfinished(under, chosen),
-      isOver = card.status === "done" && card.id !== chosen;
-    return isOver && !left.length ? [] : [{ card, under: left }];
+      isHidden = isClosed(card) && card.id !== chosen;
+    return isHidden && !left.length ? [] : [{ card, under: left }];
   });
 
 function isAtRest({ card, under }: TreeNode, kinds: Kinds): boolean {
@@ -36,7 +37,7 @@ function isAtRest({ card, under }: TreeNode, kinds: Kinds): boolean {
   );
 }
 // The threads that are folded until the person says otherwise: all that is under them is dormant or paused. A
-// done one keeps its branch open, since the done ones only show when they are asked for.
+// closed one keeps its branch open, since those only show when they are asked for.
 export const foldedAtFirst = (nodes: TreeNode[], kinds: Kinds): string[] =>
   nodes.flatMap(({ card, under }) => [
     ...(under.length && under.every((node) => isAtRest(node, kinds)) ? [card.id] : []),

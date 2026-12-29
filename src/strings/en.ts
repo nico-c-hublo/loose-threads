@@ -18,6 +18,7 @@ export const en = {
       idea: "Idea",
       paused: "Paused",
       done: "Done",
+      aside: "Set aside",
     } satisfies Record<Standing, string>,
     standings: {
       waiting: "Waiting for your answer",
@@ -25,6 +26,7 @@ export const en = {
       idea: "Ideas",
       paused: "Paused",
       done: "Done",
+      aside: "Set aside",
     } satisfies Record<Standing, string>,
     waiting: (count: number) => (count ? `${count} waiting for you` : "Nothing waiting"),
     age: (days: number) =>
@@ -170,8 +172,18 @@ Notebook: ${home}. It depends on the folder you are in.`,
     types: { task: "Task", exploration: "Exploration" },
     toYou: (count: number) => `${count} for you`,
     allProjects: "All projects",
-    done: (count: number) => (count === 1 ? "1 done thread" : `${count} done threads`),
-    hideDone: "Hide done threads",
+    // How many threads of a project are closed, of each sort.
+    closed: (done: number, aside: number) =>
+      [
+        done > 0 && (done === 1 ? "1 done thread" : `${done} done threads`),
+        aside > 0 &&
+          (done
+            ? `${aside} set aside`
+            : `${aside} ${aside === 1 ? "thread" : "threads"} set aside`),
+      ]
+        .filter(Boolean)
+        .join(", "),
+    hideClosed: "Hide them",
     today: "today",
     total: "total",
     search: "Search",
@@ -190,6 +202,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     notChanged: (why: string) => `The card stays as it was: ${why}`,
     end: "Mark as done",
     pause: "Pause",
+    setAside: "Set aside",
     priority: "Priority",
     free: "Free",
     noPlace: "None",
@@ -238,12 +251,13 @@ Notebook: ${home}. It depends on the folder you are in.`,
         : `“${title}” is now at the root of the project “${project}”.`,
     begin: "Put in progress",
     goOn: "Put back in progress",
-    // `left` is how many threads under it aren't done.
+    // `left` is how many threads under it aren't closed.
     now: {
       active: (title: string, _left: number, wasIdea: boolean) =>
         `“${title}” is in progress${wasIdea ? "" : " again"}.`,
       paused: (title: string, left: number) => `“${title}” is paused${goingOn(left)}.`,
       done: (title: string, left: number) => `“${title}” is done${goingOn(left)}.`,
+      aside: (title: string, left: number) => `“${title}” is set aside${goingOn(left)}.`,
     },
     undo: "Undo",
     undone: "It is as it was before.",
