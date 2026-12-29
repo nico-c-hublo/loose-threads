@@ -6,12 +6,14 @@ import type { Tone } from "./tui/theme.ts";
 import type { AbsolutePath, Card, Session } from "./card.ts";
 import { today } from "./dates.ts";
 import { messageOf } from "./errors.ts";
+import { isFolder } from "./files.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
-import { expand } from "./paths.ts";
+import { expand, shorten } from "./paths.ts";
 import { paneOf, rex, tabArgs } from "./rex.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
+import { spotOf, treeOf } from "./tree.ts";
 
 type Place = { notebook: Notebook; store: Store; strings: PanelStrings };
 
@@ -31,6 +33,21 @@ export function createTabs({ notebook, store, strings }: Place) {
     starting.set(id, pane);
     setTimeout(() => starting.delete(id), STARTING).unref();
     return { ok: true, pane } as const;
+  }
+
+  // Where to run Claude for a card: where its session ran, or else the first of the card's folders and its
+  // project's that is still there. In a folder that is gone, Rex would open the tab in the home folder, and
+  // Claude ask to trust all of it. A session is found from any folder.
+  function folderFor(card: Card, session: Session | null): AbsolutePath {
+    const spot = spotOf(treeOf(store.load(), store.loadProjects()), card.id);
+    const folders = [
+      session?.cwd,
+      card.dir && expand(card.dir),
+      card.sessions[0]?.cwd,
+      ...(spot?.project?.dirs ?? []).map((dir) => expand(dir)),
+    ];
+    const there = folders.find((dir) => dir && notebook.owns(dir) && isFolder(dir));
+    return there || notebook.cwd;
   }
 
   // The one to show for a card: a session that is open, or else the latest that can be resumed.
@@ -62,11 +79,17 @@ export function createTabs({ notebook, store, strings }: Place) {
       if (open) return { ok, why: err };
     }
     if (!found.ok) return refusal(found.why);
-    const tab = await openTab(card.title, session.cwd ?? notebook.cwd, session.id, "--resume");
-    return tab.ok ? { ...tab, said: strings.opened(card.title) } : tab;
+    const cwd = folderFor(card, session),
+      tab = await openTab(card.title, cwd, session.id, "--resume");
+    if (!tab.ok) return tab;
+    const said =
+      cwd === session.cwd
+        ? strings.opened(card.title)
+        : strings.openedElsewhere(card.title, shorten(cwd));
+    return { ...tab, said };
   }
 
-  return { mainSession, show, openTab };
+  return { folderFor, mainSession, show, openTab };
 }
 
 type Surroundings = Place & { say: (text: string, tone?: Tone) => void };
@@ -91,8 +114,7 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
   }
 
   async function startClaude(card: Card, text: string): Promise<void> {
-    const folders = [card.dir && expand(card.dir), card.sessions[0]?.cwd];
-    const cwd = folders.find((folder) => folder && notebook.owns(folder)) ?? notebook.cwd,
+    const cwd = tabs.folderFor(card, null),
       id = randomUUID();
     const prompt =
       text || (card.status === "idea" ? card.title : strings.pickUp(store.pathOf(card.id)));

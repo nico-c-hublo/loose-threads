@@ -1,9 +1,20 @@
-// A folder of Markdown files, each known by its name without .md: the cards, for one.
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// Folders: whether one is there, and those of Markdown files, each known by its name without .md, such as the
+// cards.
+import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import type { AbsolutePath } from "./card.ts";
-import { codeOf, isMissing } from "./errors.ts";
+import { codeOf, isMissing, isOutOfReach } from "./errors.ts";
 import { inside } from "./paths.ts";
 import { plain } from "./plain.ts";
+
+// One we can't look into is none: it holds nothing that we could open.
+export function isFolder(path: AbsolutePath): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch (error) {
+    if (isOutOfReach(error)) return false;
+    throw error;
+  }
+}
 
 export function openFolder(dir: AbsolutePath) {
   const pathOf = (id: string): AbsolutePath => inside(dir, `${id}.md`);

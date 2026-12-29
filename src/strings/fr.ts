@@ -76,6 +76,8 @@ export const fr: Strings = {
     notInRex: "Cette session est ouverte, mais pas dans Rex.",
     opening: "Ouverture de l'onglet…",
     opened: (title) => `Ouvert dans un onglet : ${title}`,
+    openedElsewhere: (title, folder) =>
+      `Ouvert dans ${folder}, son dossier n'existe plus : ${title}`,
     noTab: "Rex n'a pas ouvert l'onglet.",
     typed: "Texte écrit dans l'onglet de Claude, à toi de l'envoyer.",
     notReady: "Claude n'était pas prêt : rien n'a été écrit.",

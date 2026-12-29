@@ -3,12 +3,13 @@
 //
 // One rule decides both: a path belongs to the nearest folder above it that holds .loose-threads,
 // or to the default notebook (~/.config/loose-threads) when there is none.
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, sep } from "node:path";
 import type { AbsolutePath } from "./card.ts";
 import { projectsOf } from "./claude-files.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
+import { isFolder } from "./files.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { expand, inside } from "./paths.ts";
 import { langOf } from "./strings/index.ts";
@@ -30,15 +31,6 @@ export type Notebook = {
   machine: string;
 };
 
-// A folder we can't look into holds no notebook that we could open.
-function isDir(path: AbsolutePath): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch (error) {
-    if (isOutOfReach(error)) return false;
-    throw error;
-  }
-}
 // The real path of the part that exists: a link must not lead from one notebook to another.
 function real(path: AbsolutePath): AbsolutePath {
   try {
@@ -52,7 +44,7 @@ function real(path: AbsolutePath): AbsolutePath {
 // The folder whose notebook `path` belongs to, or null for the default one.
 export function ownerOf(path: AbsolutePath): AbsolutePath | null {
   for (let dir = real(path); ; dir = inside(dir, "..")) {
-    if (isDir(inside(dir, MARKER))) return dir;
+    if (isFolder(inside(dir, MARKER))) return dir;
     if (inside(dir, "..") === dir) return null;
   }
 }

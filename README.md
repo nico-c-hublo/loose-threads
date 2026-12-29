@@ -19,7 +19,8 @@ Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code.
 
 What's meant for Claude is typed into its prompt and never sent: that stays up to you.
 
-A session that is open in another terminal than Rex is left there: it isn't opened a second time.
+A session that is open in another terminal than Rex is left there: it isn't opened a second time. One whose
+folder is gone, such as a worktree that was removed, is resumed in the folder of its card or its project.
 
 Text you paste goes into the field you're typing in, on one line. With no field open, it does nothing.
 

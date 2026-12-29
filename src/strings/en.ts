@@ -80,6 +80,8 @@ export const en = {
     notInRex: "This session is open, but not in Rex.",
     opening: "Opening the tab…",
     opened: (title: string) => `Opened in a tab: ${title}`,
+    openedElsewhere: (title: string, folder: string) =>
+      `Opened in ${folder}, as its own folder is gone: ${title}`,
     noTab: "Rex didn't open the tab.",
     typed: "Typed into Claude's tab. Sending it is up to you.",
     notReady: "Claude wasn't ready: nothing was typed.",

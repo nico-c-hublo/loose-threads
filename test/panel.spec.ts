@@ -151,6 +151,24 @@ test("a session open outside of Rex is left alone, and a closed one is resumed o
   assert.equal(await panel.ended, 0);
 });
 
+test("a session whose folder is gone is resumed in its project's folder", async (context) => {
+  const place = home("gone", { sessions: [uuid(1)] }),
+    app = folder(place.dir, "app");
+  writeTranscript(place.claudeDir, inside(place.dir, "cad"), uuid(1));
+  write(
+    place.card,
+    readFileSync(place.card, "utf8").replace("title: CAD", "title: CAD\nproject: app\ndir: ~/gone"),
+  );
+  write(inside(place.threads, "..", "projects", "app.md"), "---\ndirs: ~/gone-too, ~/app\n---\n");
+  const panel = open(context, place);
+  await panel.sees("CAD");
+  panel.press("\r");
+  await panel.sees("Opened in ~/app, as its own folder is gone: CAD");
+  assert.match(place.asked()[0] ?? "", new RegExp(` -c ${app} -- claude --resume ${uuid(1)}$`));
+  panel.press("q");
+  assert.equal(await panel.ended, 0);
+});
+
 test("a change that fails is said, and the panel goes on", async (context) => {
   const place = home("removed"),
     panel = open(context, place);
