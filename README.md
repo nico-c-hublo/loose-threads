@@ -123,3 +123,6 @@ session works on. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook, `tests/` for the mod). `pnpm format` does the formatting.
+
+The mod's types come from Claude Code and aren't in git. In a new copy of this repository, start
+`claude --plugin-dir .` once: it writes them, and `pnpm test` can check the mod.
