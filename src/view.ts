@@ -18,6 +18,7 @@ import { DAY, isDay, noon } from "./dates.ts";
 import { plain } from "./plain.ts";
 import type { Resumable } from "./store.ts";
 import { shorten } from "./paths.ts";
+import { driftText } from "./strings/index.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { NOTE_IT } from "./ui.ts";
 import type { Ui } from "./ui.ts";
@@ -111,13 +112,6 @@ const byStanding = (cards: Card[]): { standing: Standing; members: Card[] }[] =>
       members: cards.filter((card) => standingOf(card) === standing).sort(latestFirst),
     }))
     .filter(({ members }) => members.length);
-
-function driftText({ drift }: PanelStrings, branch: string, found: NonNullable<Checked>): string {
-  if ("gone" in found) return drift.gone;
-  if ("unknown" in found) return drift.unknown(found.unknown);
-  const now = drift.now(found.now, branch);
-  return found.at ? `${now} ${drift.at(branch, found.at)}` : now;
-}
 
 // Adds `text` with every one of `words` in it standing out.
 function highlight(

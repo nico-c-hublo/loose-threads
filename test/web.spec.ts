@@ -5,6 +5,7 @@ import { isDormant } from "../src/card.ts";
 import type { Card, Project } from "../src/card.ts";
 import { parse } from "../src/store.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
+import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { parentsIn, rowsOf } from "../web/src/rows.ts";
@@ -117,6 +118,28 @@ test("the timeline goes back six weeks at most, and stands with no session at al
     strands: [],
     weeks: [{ day: TODAY, at: 0 }],
   });
+});
+
+test("a card's text keeps its lists, its code and its links", () => {
+  assert.deepEqual(
+    blocksOf(["One", "line", "", "- a", "  goes on", "* b", "", "~~~", "- c", "", "~~~", "End"]),
+    [
+      { is: "text", text: "One line" },
+      { is: "list", items: ["a goes on", "b"] },
+      { is: "code", text: "- c\n" },
+      { is: "text", text: "End" },
+    ],
+  );
+  assert.deepEqual(spansOf("Run `a b`, see (https://x.dev/a?b=1)."), [
+    { is: "text", text: "Run " },
+    { is: "code", text: "a b" },
+    { is: "text", text: ", see (" },
+    { is: "link", text: "https://x.dev/a?b=1" },
+    { is: "text", text: ")." },
+  ]);
+  assert.deepEqual(spansOf("javascript:alert(1) `"), [
+    { is: "text", text: "javascript:alert(1) `" },
+  ]);
 });
 
 test("the address brings back what was shown, whatever its name", () => {

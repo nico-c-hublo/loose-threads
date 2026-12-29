@@ -1,12 +1,14 @@
 // The page: what the server tells of the notebook, or why it tells nothing.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { I18nProvider } from "react-aria-components";
+import { X } from "lucide-react";
 import { prioritiesOf, spotOf, treeOf } from "../../src/tree.ts";
-import type { Snapshot } from "../../src/snapshot.ts";
+import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
-import { useConnection } from "./connection.ts";
+import { CardView } from "./CardView.tsx";
+import { showSession, useConnection } from "./connection.ts";
 import { Legend, ThreadTree } from "./ThreadTree.tsx";
 import { timelineOf } from "./timeline.ts";
 import { TimelineView } from "./TimelineView.tsx";
@@ -30,7 +32,9 @@ const COLORS = [
 
 function Notebook({ now }: { now: Snapshot }) {
   const { web, cli } = useWords(),
-    [folded, fold] = useState<ReadonlySet<string>>(new Set());
+    [folded, fold] = useState<ReadonlySet<string>>(new Set()),
+    [opening, setOpening] = useState<string | null>(null), // the id of a session
+    [reply, setReply] = useState<Reply | null>(null);
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]);
 
@@ -47,7 +51,22 @@ function Notebook({ now }: { now: Snapshot }) {
     const n = trees.findIndex((one) => (one.project?.id ?? null) === id);
     return { "--c": COLORS[n % COLORS.length] };
   };
-  const title = tree?.project?.title ?? cli.noProject;
+  const title = tree?.project?.title ?? cli.noProject,
+    shown = now.cards.find(({ id }) => id === card);
+  // A thread chosen from elsewhere shows in the tree, even when those above it are folded.
+  function select(id: string): void {
+    const above = spotOf(trees, id)?.above.map((one) => one.id) ?? [];
+    if (above.some((one) => folded.has(one)))
+      fold(new Set([...folded].filter((one) => !above.includes(one))));
+    goTo({ card: id });
+  }
+  async function show(session: string): Promise<void> {
+    if (!shown || opening !== null) return;
+    setOpening(session);
+    setReply(null);
+    setReply((await showSession(shown.id, session)) ?? { ok: false, said: web.noAnswer });
+    setOpening(null);
+  }
   return (
     <main>
       <div className="middle">
@@ -69,7 +88,7 @@ function Notebook({ now }: { now: Snapshot }) {
               roots={tree.roots}
               now={now}
               selected={card}
-              select={(id) => goTo({ card: id })}
+              select={select}
               folded={folded}
               fold={fold}
             />
@@ -79,7 +98,46 @@ function Notebook({ now }: { now: Snapshot }) {
           <Legend />
         </section>
       </div>
+      <aside className={asked ? "card" : "card unasked"} style={colorOf(project)}>
+        {shown && spot ? (
+          <CardView
+            key={shown.id}
+            card={shown}
+            {...{ spot, now, opening, select }}
+            show={(session) => void show(session)}
+            choose={(id) => goTo({ project: id })}
+            close={() => goTo({ project })}
+          />
+        ) : (
+          <p className="small hint">{web.chooseThread}</p>
+        )}
+      </aside>
+      <Toast reply={reply} close={() => setReply(null)} />
     </main>
+  );
+}
+
+// What became of what was asked. A failure stays until it is closed.
+const SHOWN = 6000; // ms
+function Toast({ reply, close }: { reply: Reply | null; close: () => void }) {
+  const { panel } = useWords();
+  const leave = useEffectEvent(close);
+  useEffect(() => {
+    if (!reply?.ok) return;
+    const timer = setTimeout(() => leave(), SHOWN);
+    return () => clearTimeout(timer);
+  }, [reply]);
+  return (
+    <div role="status">
+      {reply && (
+        <div className={reply.ok ? "toast" : "toast failed"}>
+          {reply.said}
+          <button className="bare" aria-label={panel.close} onClick={close}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
