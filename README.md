@@ -63,9 +63,9 @@ What changes in the notebook shows at once.
 - In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,
   one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress, dormant,
   paused or done. A task is a square, an exploration a circle. The signs that are used are named above the threads. The
-  arrows go from one thread to the next, `→` and `←` unfold and fold. The done ones are behind a link.
-- A branch where everything is dormant or paused is folded at first. One that is folded says how many threads are in
-  it, in yellow when one of them waits for your answer.
+  arrows go from one thread to the next, `→` and `←` unfold and fold. The done ones are behind a link, except the one that is chosen.
+- A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
+  unfold. One that is folded says how many threads are in it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.

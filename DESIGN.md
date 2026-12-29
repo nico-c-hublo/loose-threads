@@ -189,7 +189,9 @@ The threads of a project. Threads side by side share a line, which leaves their 
 is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
 idea, pale for what is dormant, paused or done. A branch passes under the signs that it joins.
 
-A branch where everything is dormant or paused is folded at first. A folded one says how many threads are in it, before
+A branch where everything is dormant or paused is folded when the project opens. After that, only the person folds
+and unfolds, and what they do on a thread changes no other: a thread that they finish stays in its place as long as it is
+chosen. A folded branch says how many threads are in it, before
 its arrow: yellow and bold when one of them waits for the person, soft ink otherwise.
 
 A thread that has steps shows its way under its title: a small line, 3px wide, with a stop for each step, a white

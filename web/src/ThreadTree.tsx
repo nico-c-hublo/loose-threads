@@ -1,5 +1,5 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
 import { ChevronRight } from "lucide-react";
 import type { Card } from "../../src/card.ts";
@@ -13,7 +13,6 @@ import { MiniWay } from "./MiniWay.tsx";
 import { useGlide } from "./motion.ts";
 import { cardsIn, foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
-import { useUnfold } from "./unfold.ts";
 import { useWayName } from "./way.ts";
 import { useWords } from "./words.ts";
 
@@ -144,7 +143,8 @@ function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
   );
 }
 
-// What the person folded, true, or unfolded, false. The others are as `foldedAtFirst` has them.
+// What the person folded, true, or unfolded, false. The others stay as they were when the tree came: were they
+// worked out again at each change, a branch would fold under the eyes of the person who pauses a thread in it.
 export type Folds = ReadonlyMap<string, boolean>;
 type Shown = {
   label: string;
@@ -160,17 +160,18 @@ export function ThreadTree({ label, roots, kinds, ways, selected, select, folds,
   const { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
-  const left = useMemo(() => unfinished(roots), [roots]),
-    all = useMemo(() => idsIn(roots), [roots]),
-    ids = useMemo(() => idsIn(left), [left]);
-  const done = all.length - ids.length,
-    isDone = selected !== null && all.includes(selected) && !ids.includes(selected),
-    [whole, showDone] = useUnfold(selected, isDone),
+  const left = useMemo(() => unfinished(roots, selected), [roots, selected]),
+    done = useMemo(() => idsIn(roots).length - idsIn(left).length, [roots, left]),
+    [whole, showDone] = useState(false),
     nodes = whole ? roots : left;
   const rows = useMemo(() => rowsOf(nodes), [nodes]),
-    parents = useMemo(() => parentsIn(nodes), [nodes]),
-    atFirst = useMemo(() => new Set(foldedAtFirst(nodes, kinds)), [nodes, kinds]);
-  const isFolded = (id: string): boolean => folds.get(id) ?? atFirst.has(id);
+    parents = useMemo(() => parentsIn(nodes), [nodes]);
+  const [atFirst] = useState(() => ({
+    left: new Set(foldedAtFirst(left, kinds)),
+    whole: new Set(foldedAtFirst(roots, kinds)),
+  }));
+  const isFolded = (id: string): boolean =>
+    folds.get(id) ?? (whole ? atFirst.whole : atFirst.left).has(id);
   return (
     <div>
       <Legend cards={cardsIn(nodes)} kinds={kinds} />

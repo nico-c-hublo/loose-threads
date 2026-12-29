@@ -69,7 +69,7 @@ test("a line goes on below a thread as long as others are left on it", () => {
   assert.deepEqual(parentsIn(roots), ["a", "b"]);
 });
 
-test("a done thread is left out of the tree, unless there is still something to do under it", () => {
+test("a done thread is left out of the tree, unless it is chosen or something is left under it", () => {
   const done = "status: done";
   const cards = [
       card("a", [done]),
@@ -82,6 +82,9 @@ test("a done thread is left out of the tree, unless there is still something to 
     roots = tree?.roots ?? [];
   assert.deepEqual(idsIn(roots), ["a", "b", "c", "d", "e"]);
   assert.deepEqual(idsIn(unfinished(roots)), ["a", "c"]);
+  // The one that is chosen stays, with those above it.
+  assert.deepEqual(idsIn(unfinished(roots, "b")), ["a", "b", "c"]);
+  assert.deepEqual(idsIn(unfinished(roots, "e")), ["a", "c", "d", "e"]);
 });
 
 test("a branch is folded at first when all that is in it is dormant or paused", () => {

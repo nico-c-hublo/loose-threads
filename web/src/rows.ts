@@ -19,11 +19,13 @@ export const rowsOf = (nodes: TreeNode[], above: boolean[] = []): Row[] =>
 export const parentsIn = (nodes: TreeNode[]): string[] =>
   nodes.flatMap(({ card, under }) => (under.length ? [card.id, ...parentsIn(under)] : []));
 
-// A done thread is left out, unless there is still something to do under it.
-export const unfinished = (nodes: TreeNode[]): TreeNode[] =>
+// A done thread is left out, unless there is still something to do under it, or it is the one that is chosen: the
+// person who has just finished it still sees where it is.
+export const unfinished = (nodes: TreeNode[], chosen: string | null = null): TreeNode[] =>
   nodes.flatMap(({ card, under }) => {
-    const left = unfinished(under);
-    return card.status === "done" && !left.length ? [] : [{ card, under: left }];
+    const left = unfinished(under, chosen),
+      isOver = card.status === "done" && card.id !== chosen;
+    return isOver && !left.length ? [] : [{ card, under: left }];
   });
 
 function isAtRest({ card, under }: TreeNode, kinds: Kinds): boolean {
