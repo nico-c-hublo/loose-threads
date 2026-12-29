@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import "./check-node.js";
-const { runApp } = await import("../src/app.ts"); // not a plain import: those are all loaded before the check runs
-await runApp().catch((error) => {
+const args = process.argv.slice(2);
+// Not plain imports: those are all loaded before the check runs.
+const start = args.length
+  ? async () => (await import("../src/cli.ts")).runCli(args)
+  : async () => (await import("../src/app.ts")).runApp();
+await start().catch((error) => {
   console.error(`loose-threads: ${error instanceof Error ? error.message : error}`);
   process.exit(1);
 });

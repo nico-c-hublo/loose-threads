@@ -39,7 +39,7 @@ this file holds the others.
   error's code and throw the rest again.
 - Every other error reaches the person, in the panel's message or the mod's status line: a translated
   sentence says what failed, then comes the error's own message, as it is.
-- What the panel and the mod say is written in `strings`, one table per language. English is the
+- What the panel, the CLI and the mod say is written in `strings`, one table per language. English is the
   reference, and gives the others their type.
 
 ## Comments

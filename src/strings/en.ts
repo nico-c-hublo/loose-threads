@@ -90,6 +90,42 @@ export const en = {
       `Tab opened, but the card “${title}” wasn't updated: ${why}`,
     settings: (why: string) => `Claude Code's settings can't be read: ${why}`,
   },
+  // What the commands say, in a terminal.
+  cli: {
+    usage: (home: string) => `loose-threads                                  open the panel
+loose-threads tree [PROJECT] [--json]          every thread, under its parent
+loose-threads search WORDS [--json]            the cards that have these words
+loose-threads show CARD [--json]               a card, and what is around it
+loose-threads idea TITLE                       note an idea
+loose-threads move CARD --under CARD           put a card under another
+loose-threads move CARD --project PROJECT      or at the root of a project; none for no project
+loose-threads needs CARD CARD...               what must be done first, in full; none for nothing
+loose-threads priority CARD 1|2|3|none         put a card first, or no longer
+
+CARD and PROJECT: the name of the file, or any part of it or of the title that only one has.
+Notebook: ${home}. It depends on the folder you are in.`,
+    notebook: (home: string) => `Notebook: ${home}`,
+    places: "[1] Priority",
+    noProject: "No project",
+    under: "Under it",
+    needs: "Needs",
+    neededBy: "Needed by",
+    unknown: (name: string) => `nothing here is called “${name}”`,
+    unknownProject: (name: string, folder: string) =>
+      `no project is called “${name}”. A file in ${folder} makes one`,
+    several: (name: string, ids: string[]) =>
+      `“${name}” could be any of ${ids.length}: ${ids.slice(0, 8).join(", ")}${ids.length > 8 ? "…" : ""}`,
+    noted: (title: string, path: string) => `Idea noted: “${title}”. ${path}`,
+    moved: (title: string, place: string) => `“${title}” is now in: ${place}`,
+    waitsFor: (title: string, needs: string[]) =>
+      needs.length
+        ? `“${title}” needs: ${needs.map((need) => `“${need}”`).join(", ")}`
+        : `“${title}” needs nothing.`,
+    placed: (title: string, place: number | null, before: string | null) =>
+      place === null
+        ? `“${title}” is no longer a priority.`
+        : `“${title}” is priority ${place}${before ? `, instead of “${before}”` : ""}.`,
+  },
   // What the mod says, inside Claude Code.
   mod: {
     onCard: (title: string) => `Thread: ${title}`,

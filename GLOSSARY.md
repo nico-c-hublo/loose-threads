@@ -106,11 +106,16 @@ Said of a session that runs in one notebook's folder with the other's Claude con
 neither.
 _Avoid_: outside
 
-### The two programs
+### The programs
 
 **Panel**:
 The screen in a Rex tab, where the person reads and changes the cards.
 _Avoid_: notebook, app, interface
+
+**CLI**:
+What `loose-threads` does when it is given a command: read the cards and put them in their place from a
+terminal, for Claude as for the person.
+_Avoid_: tool, script
 
 **Mod**:
 The part that runs inside Claude Code and keeps the card of the current session up to date.

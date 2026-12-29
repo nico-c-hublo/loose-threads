@@ -1,0 +1,164 @@
+// The commands as they run, in a process of their own.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import type { AbsolutePath } from "../src/card.ts";
+import { fieldsOf, listOf } from "../src/json.ts";
+import { inside } from "../src/paths.ts";
+import { folder, program, tempHome, write } from "./helpers.ts";
+
+const HOME = tempHome();
+let made = 0;
+type Book = { root: AbsolutePath; get: (id: string) => string; ids: () => string[] };
+// A notebook of its own, whose cards have these lines at their top.
+function notebookOf(cards: Record<string, string[]>, lang = "en"): Book {
+  const root = folder(HOME, `n${++made}`),
+    threads = folder(root, ".loose-threads", "threads"),
+    file = (id: string) => inside(threads, `${id}.md`);
+  write(inside(root, ".loose-threads", "config.json"), JSON.stringify({ lang }));
+  for (const [id, lines] of Object.entries(cards))
+    write(file(id), ["---", ...lines, "---", "", "By hand.", ""].join("\n"));
+  return {
+    root,
+    get: (id) => readFileSync(file(id), "utf8"),
+    ids: () => readdirSync(threads).map((name) => name.slice(0, -3)),
+  };
+}
+function run(
+  { root }: Book,
+  ...args: string[]
+): { out: string; error: string; code: number | null } {
+  const { PATH } = process.env;
+  const done = spawnSync(process.execPath, [program("loose-threads.js"), ...args], {
+    cwd: root,
+    env: { PATH, HOME },
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  return { out: done.stdout.trimEnd(), error: done.stderr.trimEnd(), code: done.status };
+}
+const sample = () =>
+  notebookOf({
+    ci: ['title: "Slow CI"', "status: active", "date: 2026-12-02", "project: app", "priority: 1"],
+    cache: ['title: "Cache"', "status: done", "date: 2026-12-01", "parent: ci"],
+    "node-26": ['title: "Node 26"', "status: idea", "date: 2026-12-03", "parent: ci"],
+    boules: ['title: "Énigme"', "status: paused", "date: 2026-12-04"],
+  });
+
+test("tree shows every thread under its parent, with where it stands", () => {
+  const book = sample(),
+    { out, code } = run(book, "tree");
+  assert.equal(code, 0);
+  assert.deepEqual(out.split("\n").slice(2), [
+    "",
+    "app",
+    "  ▶ [1] Slow CI  ci",
+    "    ✦ Node 26  node-26",
+    "    ✓ Cache  cache",
+    "",
+    "No project",
+    "  ‖ Énigme  boules",
+  ]);
+  assert.match(out, /^Notebook: ~\/n\d+\/\.loose-threads\n/);
+  assert.ok(!run(book, "tree", "app").out.includes("Énigme"));
+});
+
+test("show says what is around a card, then the card as it is written", () => {
+  const book = sample();
+  run(book, "needs", "ci", "node-26");
+  const { out } = run(book, "show", "node");
+  assert.deepEqual(out.split("\n\n---\n")[0]?.split("\n"), [
+    `~/n${made}/.loose-threads/threads/node-26.md`,
+    "app › Slow CI",
+    "Needed by",
+    "  ▶ [1] Slow CI  ci",
+  ]);
+  assert.ok(out.endsWith(book.get("node-26").trimEnd()));
+});
+
+test("what is read can be had as JSON", () => {
+  const book = sample(),
+    json = (...args: string[]): unknown => JSON.parse(run(book, ...args, "--json").out);
+  const [app] = listOf(json("tree")),
+    [root] = listOf(fieldsOf(app)["roots"]);
+  assert.equal(fieldsOf(fieldsOf(app)["project"])["id"], "app");
+  assert.deepEqual(
+    [fieldsOf(root)["id"], fieldsOf(root)["priority"], listOf(fieldsOf(root)["under"]).length],
+    ["ci", 1, 2],
+  );
+  assert.deepEqual(
+    listOf(json("search", "enigme")).map((found) => fieldsOf(found)["id"]),
+    ["boules"],
+  );
+  assert.deepEqual(json("search", "unheard", "of"), []);
+  const shown = fieldsOf(json("show", "cache"));
+  assert.equal(fieldsOf(shown["card"])["status"], "done");
+  assert.equal(listOf(shown["above"]).length, 1);
+});
+
+test("a command changes the card and says how it is now", () => {
+  const book = sample();
+  assert.equal(
+    run(book, "move", "enigme", "--under", "Slow CI").out,
+    "“Énigme” is now in: app › Slow CI",
+  );
+  assert.match(book.get("boules"), /^parent: ci$/m);
+  assert.equal(
+    run(book, "move", "boules.md", "--project", "none").out,
+    "“Énigme” is now in: No project",
+  );
+  assert.doesNotMatch(book.get("boules"), /parent|project/);
+  assert.equal(
+    run(book, "needs", "ci", "cache", "node-26").out,
+    "“Slow CI” needs: “Cache”, “Node 26”",
+  );
+  assert.equal(run(book, "needs", "ci", "none").out, "“Slow CI” needs nothing.");
+  assert.equal(
+    run(book, "priority", "boules", "1").out,
+    "“Énigme” is priority 1, instead of “Slow CI”.",
+  );
+  assert.equal(run(book, "priority", "boules", "none").out, "“Énigme” is no longer a priority.");
+  assert.match(
+    run(book, "idea", "Two  words", "more").out,
+    /^Idea noted: “Two words more”\. ~\/.*two-words-more\.md$/,
+  );
+  assert.ok(book.ids().includes("two-words-more"));
+});
+
+test("what can't be done is refused with the reason, and changes nothing", () => {
+  const book = sample(),
+    before = book.ids().map(book.get);
+  for (const [args, why] of [
+    [["move", "ci", "--under", "cache"], /under itself/],
+    [["needs", "ci", "ci"], /wait for each other/],
+    [["show", "nowhere"], /nothing here is called “nowhere”/],
+    [["show", "c"], /“c” could be any of 2: ci, cache/],
+    [["move", "ci", "--project", "new"], /no project is called “new”.*\.loose-threads\/projects\//],
+    [["priority", "cache", "2"], /done/],
+    [["tree", "--colour"], /--colour/],
+    // These say how the commands are written.
+    [["needs", "ci"], /^loose-threads needs/m],
+    [["priority", "ci", "4"], /^loose-threads priority/m],
+    [["move", "ci"], /^loose-threads move/m],
+    [["move", "ci", "--under", "cache", "--project", "app"], /^loose-threads move/m],
+    [["idea", " "], /^loose-threads idea/m],
+    [["idea", "x", "--json"], /^loose-threads idea/m],
+    [["toString"], /^loose-threads tree/m],
+  ] as const) {
+    const { out, error, code } = run(book, ...args);
+    assert.deepEqual([out, code], ["", 1], args.join(" "));
+    assert.match(error, why);
+  }
+  assert.deepEqual(book.ids().map(book.get), before);
+});
+
+test("the commands speak the notebook's language, and see its cards only", () => {
+  sample();
+  const book = notebookOf({ seule: ["title: Seule"] }, "fr"),
+    { out, code } = run(book, "--help");
+  assert.equal(code, 0);
+  assert.match(out, /ouvrir le panneau/);
+  assert.deepEqual(run(book, "tree").out.split("\n").slice(3), ["Hors projet", "  ▶ Seule  seule"]);
+  assert.equal(run(book, "show", "ci").error, "Ça n'a pas marché : rien ici ne s'appelle « ci »");
+});

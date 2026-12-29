@@ -21,6 +21,29 @@ What's meant for Claude is typed into its prompt and never sent: that stays up t
 
 Text you paste goes into the field you're typing in, on one line. With no field open, it does nothing.
 
+## From a terminal
+
+Given a command, the same program answers it instead of opening the panel. Claude can use it too: it saves
+it from editing cards by hand, and refuses what makes no sense.
+
+    ln -s /path/to/loose-threads/bin/loose-threads.js ~/.local/bin/loose-threads
+
+| Command                                                       |                                                       |
+| ------------------------------------------------------------- | ----------------------------------------------------- |
+| `loose-threads tree [PROJECT]`                                | Every thread, under its parent                        |
+| `loose-threads search WORDS`                                  | The cards that have these words                       |
+| `loose-threads show CARD`                                     | A card, and what is around it in the tree             |
+| `loose-threads idea TITLE`                                    | Note an idea                                          |
+| `loose-threads move CARD --under CARD` or `--project PROJECT` | Put a card under another, or at the root of a project |
+| `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
+| `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
+
+- A card or a project goes by the name of its file, or by any part of that name or of the title that only
+  one has.
+- `none` takes away the project, what is needed or the priority.
+- `tree`, `search` and `show` answer in JSON with `--json`.
+- The notebook is the one of the folder you are in, as below.
+
 ## Separate notebooks
 
 A folder that holds a `.loose-threads` directory has its own notebook. Launched inside it, you see its
@@ -83,7 +106,7 @@ you, and `⏎` still resumes a session in the folder it ran in.
 
 `parent` and `needs` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
 A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A done
-card leaves its priority to another. The panel shows none of this yet.
+card leaves its priority to another. The panel shows none of this yet: `loose-threads tree` does.
 
 Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise. The card stays,
 and tells you when a session is about to go.
@@ -137,13 +160,14 @@ there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for th
 for the lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards
 under one another, `src/search.ts` finds them, `src/claude.ts` opens the tabs, `src/ui.ts` holds the state
 of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields,
-`src/strings/` holds what the panel and the mod say, one table per language, `src/transcripts.ts` reads past
-sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts` compares a card's branch
-with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path and back,
-`src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts`
-reads JSON written elsewhere, `src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which
-reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which
-branch a session works on. `src/tui/` comes from `rex-pr-radar`.
+`src/cli.ts` answers the commands, `src/strings/` holds what the panel, the commands and the mod say, one
+table per language, `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code
+keeps them, `src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git,
+`src/paths.ts` goes from `~/app` to the whole path and back, `src/dates.ts` from a date to a day,
+`src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON written elsewhere,
+`src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which reaches the cards through
+`src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which branch a session works on.
+`src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook, `tests/` for the mod). `pnpm format` does the formatting.

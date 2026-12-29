@@ -5,13 +5,11 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import type { AbsolutePath } from "../src/card.ts";
 import { inside } from "../src/paths.ts";
-import { folder, tempFolder, write } from "./helpers.ts";
+import { folder, program, tempFolder, write } from "./helpers.ts";
 
 const root = tempFolder();
-const program = (name: string): string => fileURLToPath(new URL(`../bin/${name}`, import.meta.url));
 
 // A home of its own with one card, and a `rex` that does what `onNewTab` says when a tab is opened.
 type Home = {

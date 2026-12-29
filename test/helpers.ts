@@ -56,6 +56,10 @@ export function newRepository(dir: AbsolutePath, run = git): AbsolutePath {
   return dir;
 }
 
+// A program of bin/, to run it as it is.
+export const program = (name: string): string =>
+  fileURLToPath(new URL(`../bin/${name}`, import.meta.url));
+
 export const uuid = (n: number): string => `3b5452ce-1e8d-42d8-bc86-${String(n).padStart(12, "0")}`;
 // A line of a transcript: what one of the two said in a session of the folder `cwd`.
 export const said = (

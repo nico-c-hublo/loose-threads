@@ -86,6 +86,41 @@ export const fr: Strings = {
       `Onglet ouvert, mais la fiche « ${title} » n'a pas été mise à jour : ${why}`,
     settings: (why) => `Les réglages de Claude Code sont illisibles : ${why}`,
   },
+  cli: {
+    usage: (home) => `loose-threads                                  ouvrir le panneau
+loose-threads tree [PROJET] [--json]           tous les fils, chacun sous son parent
+loose-threads search MOTS [--json]             les fiches qui contiennent ces mots
+loose-threads show FICHE [--json]              une fiche, et ce qui l'entoure
+loose-threads idea TITRE                       noter une idée
+loose-threads move FICHE --under FICHE         ranger une fiche sous une autre
+loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; none pour aucun
+loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
+loose-threads priority FICHE 1|2|3|none        la mettre en avant, ou l'en retirer
+
+FICHE et PROJET : le nom du fichier, ou un morceau de ce nom ou du titre, s'il n'y en a qu'un.
+Carnet : ${home}. Il dépend du dossier où tu es.`,
+    notebook: (home) => `Carnet : ${home}`,
+    places: "[1] Priorité",
+    noProject: "Hors projet",
+    under: "Dessous",
+    needs: "Attend",
+    neededBy: "Attendue par",
+    unknown: (name) => `rien ici ne s'appelle « ${name} »`,
+    unknownProject: (name, folder) =>
+      `aucun projet ne s'appelle « ${name} ». Un fichier dans ${folder} en crée un`,
+    several: (name, ids) =>
+      `« ${name} » peut être ${ids.length} fiches ou projets : ${ids.slice(0, 8).join(", ")}${ids.length > 8 ? "…" : ""}`,
+    noted: (title, path) => `Idée notée : « ${title} ». ${path}`,
+    moved: (title, place) => `« ${title} » est maintenant dans : ${place}`,
+    waitsFor: (title, needs) =>
+      needs.length
+        ? `« ${title} » attend : ${needs.map((need) => `« ${need} »`).join(", ")}`
+        : `« ${title} » n'attend rien.`,
+    placed: (title, place, before) =>
+      place === null
+        ? `« ${title} » n'est plus une priorité.`
+        : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
+  },
   mod: {
     onCard: (title) => `Fiche : ${title}`,
     late: (title) =>

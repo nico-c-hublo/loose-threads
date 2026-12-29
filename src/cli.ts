@@ -1,0 +1,283 @@
+// The commands: what `loose-threads` reads and files from a terminal when it is given one, for Claude as for
+// the person. Without a command, it opens the panel.
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { parseArgs, styleText } from "node:util";
+import { PRIORITIES, STANDINGS, latestFirst, standingOf, standingsInOrder } from "./card.ts";
+import type { Card, Project } from "./card.ts";
+import { messageOf } from "./errors.ts";
+import { openNotebook } from "./notebook.ts";
+import { shorten } from "./paths.ts";
+import { plain } from "./plain.ts";
+import { search } from "./search.ts";
+import { openStore } from "./store.ts";
+import type { Store } from "./store.ts";
+import { stringsFor } from "./strings/index.ts";
+import type { CliStrings, PanelStrings } from "./strings/index.ts";
+import { prioritiesOf, spotOf, treeOf } from "./tree.ts";
+import type { Spot, Tree, TreeNode } from "./tree.ts";
+
+const OPTIONS = {
+  json: { type: "boolean" },
+  under: { type: "string" },
+  project: { type: "string" },
+  help: { type: "boolean", short: "h" },
+} as const;
+type Option = keyof typeof OPTIONS;
+type Given = { json?: boolean; under?: string; project?: string };
+const NONE = "none"; // no project, no need or no priority
+
+type Context = {
+  store: Store;
+  cards: Card[]; // latest first
+  trees: Tree[];
+  words: CliStrings;
+  standing: PanelStrings["standing"];
+  noMatch: string;
+  home: string;
+};
+// Each returns what it prints. null when what follows the command isn't what it takes.
+type Command = {
+  options: Option[];
+  run: (context: Context, args: string[], given: Given) => string | null;
+};
+
+const dim = (text: string): string => styleText("dim", text);
+const bold = (text: string): string => styleText("bold", text);
+
+// What a name stands for: an id, or a part of an id or of a title that only one has.
+function pick<Named extends { id: string; title: string }>(
+  all: Named[],
+  name: string,
+  words: CliStrings,
+  unknown = words.unknown(name),
+): Named {
+  const wanted = plain(basename(name, ".md")),
+    exact = all.find(({ id }) => plain(id) === wanted);
+  if (exact) return exact;
+  const [found, ...others] = wanted
+    ? all.filter((one) => [one.id, one.title].some((text) => plain(text).includes(wanted)))
+    : [];
+  if (!found) throw new Error(unknown);
+  if (others.length)
+    throw new Error(
+      words.several(
+        name,
+        [found, ...others].map(({ id }) => id),
+      ),
+    );
+  return found;
+}
+const pickProject = ({ trees, words, home }: Context, name: string): Project =>
+  pick(
+    trees.flatMap(({ project }) => project ?? []),
+    name,
+    words,
+    words.unknownProject(name, `${home}/projects/`),
+  );
+
+// The place that a card has, not only the one that is written on it.
+const placeOf = (cards: Card[], card: Card): number | null => {
+  const at = prioritiesOf(cards).indexOf(card);
+  return PRIORITIES[at] ?? null;
+};
+function lineOf(cards: Card[], card: Card): string {
+  const place = placeOf(cards, card);
+  return `${STANDINGS[standingOf(card)].sign} ${place ? `[${place}] ` : ""}${card.title}  ${dim(card.id)}`;
+}
+const briefOf = (cards: Card[], card: Card) => ({
+  id: card.id,
+  title: card.title,
+  standing: standingOf(card),
+  date: card.date,
+  priority: placeOf(cards, card),
+  needs: card.needs,
+});
+type BriefTree = ReturnType<typeof briefOf> & { under: BriefTree[] };
+
+const pathTo = ({ project, above }: Spot, words: CliStrings): string =>
+  [project?.title ?? words.noProject, ...above.map(({ title }) => title)].join(" › ");
+const spotIn = (store: Store, id: string): Spot | null =>
+  spotOf(treeOf(store.load(), store.loadProjects()), id);
+
+const COMMANDS: Record<string, Command> = {
+  tree: {
+    options: ["json"],
+    run(context, args, { json }) {
+      const { cards, trees, words, standing, home } = context;
+      const [name, ...others] = args;
+      if (others.length) return null;
+      const only = name === undefined ? null : pickProject(context, name).id,
+        shown = only === null ? trees : trees.filter(({ project }) => project?.id === only);
+      if (json) {
+        const brief = ({ card, under }: TreeNode): BriefTree => ({
+          ...briefOf(cards, card),
+          under: under.map(brief),
+        });
+        return JSON.stringify(
+          shown.map(({ project, roots }) => ({ project, roots: roots.map(brief) })),
+        );
+      }
+      const linesOf = ({ card, under }: TreeNode, depth: number): string[] => [
+        "  ".repeat(depth) + lineOf(cards, card),
+        ...under.flatMap((node) => linesOf(node, depth + 1)),
+      ];
+      const signs = standingsInOrder.map((name) => `${STANDINGS[name].sign} ${standing[name]}`);
+      return [
+        dim(words.notebook(home)),
+        dim([...signs, words.places].join("   ")),
+        ...shown.flatMap(({ project, roots }) => [
+          "",
+          bold(project?.title ?? words.noProject) +
+            (project && project.id !== project.title ? `  ${dim(project.id)}` : ""),
+          ...roots.flatMap((node) => linesOf(node, 1)),
+        ]),
+      ].join("\n");
+    },
+  },
+  search: {
+    options: ["json"],
+    run({ cards, noMatch }, args, { json }) {
+      if (!args.join("").trim()) return null;
+      const found = search(cards, args.join(" "));
+      if (json)
+        return JSON.stringify(
+          found.map(({ card, excerpt }) => ({ ...briefOf(cards, card), excerpt })),
+        );
+      return (
+        found
+          .map(
+            ({ card, excerpt }) => lineOf(cards, card) + (excerpt ? `\n    ${dim(excerpt)}` : ""),
+          )
+          .join("\n") || noMatch
+      );
+    },
+  },
+  show: {
+    options: ["json"],
+    run({ store, cards, trees, words }, args, { json }) {
+      const [name, ...others] = args;
+      if (name === undefined || others.length) return null;
+      const card = pick(cards, name, words),
+        path = shorten(store.pathOf(card.id)),
+        spot = spotOf(trees, card.id) ?? { project: null, above: [], under: [] },
+        needs = cards.filter(({ id }) => card.needs.includes(id)),
+        neededBy = cards.filter((other) => other.needs.includes(card.id));
+      if (json) {
+        const brief = (list: Card[]) => list.map((one) => briefOf(cards, one));
+        return JSON.stringify({
+          path,
+          project: spot.project,
+          above: brief(spot.above),
+          under: brief(spot.under),
+          needs: brief(needs),
+          neededBy: brief(neededBy),
+          card,
+        });
+      }
+      const list = (title: string, those: Card[]): string[] =>
+        those.length ? [bold(title), ...those.map((one) => `  ${lineOf(cards, one)}`)] : [];
+      return [
+        path,
+        pathTo(spot, words),
+        ...list(words.under, spot.under),
+        ...list(words.needs, needs),
+        ...list(words.neededBy, neededBy),
+        "",
+        readFileSync(store.pathOf(card.id), "utf8").trimEnd(),
+      ].join("\n");
+    },
+  },
+  idea: {
+    options: [],
+    run({ store, words }, args) {
+      const title = args.join(" ").replace(/\s+/g, " ").trim();
+      if (!title) return null;
+      const id = store.addIdea(title);
+      return words.noted(title, shorten(store.pathOf(id)));
+    },
+  },
+  move: {
+    options: ["under", "project"],
+    run(context, args, { under, project }) {
+      const { store, cards, words } = context;
+      const [name, ...others] = args;
+      if (name === undefined || others.length || (under === undefined) === (project === undefined))
+        return null;
+      const { id, title } = pick(cards, name, words);
+      if (under !== undefined) store.move(id, { parent: pick(cards, under, words).id });
+      else if (project !== undefined)
+        store.move(id, {
+          project: project === NONE ? null : pickProject(context, project).id,
+        });
+      const spot = spotIn(store, id);
+      return words.moved(title, spot ? pathTo(spot, words) : "");
+    },
+  },
+  needs: {
+    options: [],
+    run({ store, cards, words }, args) {
+      const [name, ...names] = args;
+      if (name === undefined || !names.length) return null; // saying nothing isn't asking to empty it
+      const { id, title } = pick(cards, name, words),
+        needs = names[0] === NONE && names.length === 1 ? [] : names;
+      const picked = needs.map((need) => pick(cards, need, words));
+      store.setNeeds(
+        id,
+        picked.map((card) => card.id),
+      );
+      return words.waitsFor(
+        title,
+        picked.map((card) => card.title),
+      );
+    },
+  },
+  priority: {
+    options: [],
+    run({ store, cards, words }, args) {
+      const [name, wanted, ...others] = args,
+        place = PRIORITIES.find((one) => String(one) === wanted) ?? null;
+      if (name === undefined || others.length || (place === null && wanted !== NONE)) return null;
+      const card = pick(cards, name, words),
+        before = place === null ? null : prioritiesOf(cards)[place - 1];
+      store.setPriority(card.id, place);
+      return words.placed(card.title, place, before && before !== card ? before.title : null);
+    },
+  },
+};
+
+export function runCli(args: string[]): void {
+  const notebook = openNotebook(),
+    strings = stringsFor(notebook.lang),
+    home = shorten(notebook.home);
+  const refuse = (why: string): void => {
+    console.error(why);
+    process.exitCode = 1;
+  };
+  try {
+    const { values, positionals } = parseArgs({ args, options: OPTIONS, allowPositionals: true }),
+      { help, ...given } = values,
+      [name = "", ...rest] = positionals;
+    if (help || name === "help") return console.log(strings.cli.usage(home));
+    const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+    const usage = strings.cli.usage(home),
+      extra = Object.keys(given).some((option) => !command?.options.some((one) => one === option));
+    if (!command || extra) return refuse(usage);
+    const store = openStore(notebook),
+      cards = store.load().toSorted(latestFirst);
+    const context = {
+      store,
+      cards,
+      trees: treeOf(cards, store.loadProjects()),
+      words: strings.cli,
+      standing: strings.panel.standing,
+      noMatch: strings.panel.noMatch,
+      home,
+    };
+    const said = command.run(context, rest, given);
+    if (said === null) return refuse(usage);
+    console.log(said);
+  } catch (error) {
+    refuse(strings.panel.failed(messageOf(error)));
+  }
+}

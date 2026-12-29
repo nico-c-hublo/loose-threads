@@ -59,6 +59,26 @@ export function treeOf(cards: Card[], projects: Project[]): Tree[] {
   ];
 }
 
+// Where a card is: its project, the cards above it from the root down, and those right under it.
+export type Spot = { project: Project | null; above: Card[]; under: Card[] };
+export function spotOf(trees: Tree[], id: string): Spot | null {
+  const look = (nodes: TreeNode[], above: Card[]): Omit<Spot, "project"> | null => {
+    for (const { card, under } of nodes) {
+      const found =
+        card.id === id
+          ? { above, under: under.map((node) => node.card) }
+          : look(under, [...above, card]);
+      if (found) return found;
+    }
+    return null;
+  };
+  for (const { project, roots } of trees) {
+    const found = look(roots, []);
+    if (found) return { project, ...found };
+  }
+  return null;
+}
+
 // The thread in each of the three places. A done one leaves its place free, and of two written by hand in the
 // same place, the latest has it.
 export const prioritiesOf = (cards: Card[]): (Card | null)[] =>
