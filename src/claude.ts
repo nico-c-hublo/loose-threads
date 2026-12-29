@@ -165,7 +165,7 @@ export function createTabs({
     return started;
   }
 
-  return { mainSession, show, start };
+  return { mainSession, isStarting, show, start };
 }
 
 type Surroundings = Place & { say: (text: string, tone?: Tone) => void };

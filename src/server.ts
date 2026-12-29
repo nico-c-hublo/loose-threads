@@ -1,4 +1,4 @@
-// The server of the web interface, for one notebook. It can open sessions and change the order of the projects, so
+// The server of the web interface, for one notebook. It can open sessions and change what the notebook holds, so
 // it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
 // of a project: never a command nor a path.
 import { randomUUID } from "node:crypto";
@@ -7,6 +7,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
+import type { Shown } from "./claude.ts";
 import type { AbsolutePath, Card, Tickable } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
@@ -53,6 +54,11 @@ async function bodyOf(request: IncomingMessage): Promise<unknown> {
   }
 }
 
+const replyOf = (shown: Shown): Reply =>
+  shown.ok
+    ? { ok: shown.trouble === null, said: shown.trouble ?? shown.said }
+    : { ok: false, said: shown.why };
+
 type Served = { notebook: Notebook; page: AbsolutePath; port: number };
 export type Server = { address: string; close: () => void };
 
@@ -86,9 +92,7 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     const card = store.load().find(({ id }) => id === cardId),
       session = card?.sessions.find(({ id }) => id === sessionId);
     if (!card || !session) return { ok: false, said: strings.web.notThere };
-    const shown = await tabs.show(card, session);
-    if (!shown.ok) return { ok: false, said: shown.why };
-    return { ok: shown.trouble === null, said: shown.trouble ?? shown.said };
+    return replyOf(await tabs.show(card, session));
   }
   // Asked again before the tab is open, it is still the same tab.
   function showOnce(cardId: unknown, sessionId: unknown): Promise<Reply> {
@@ -100,6 +104,12 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
           .finally(() => showing.delete(id));
     showing.set(id, asked);
     return asked;
+  }
+
+  // Starts a session from a card. What its prompt says is written here: the page only names the card.
+  async function start(cardId: string): Promise<Reply> {
+    const card = store.load().find(({ id }) => id === cardId);
+    return card ? replyOf(await tabs.start(card)) : { ok: false, said: strings.web.noCard };
   }
 
   // A project goes before another, or last.
@@ -163,6 +173,11 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       case "POST /api/show": {
         const { card, session } = fieldsOf(await bodyOf(request));
         return answer(response, 200, await showOnce(card, session));
+      }
+      case "POST /api/start": {
+        const { card } = fieldsOf(await bodyOf(request));
+        if (!isText(card)) return answer(response, 400);
+        return answer(response, 200, await start(card));
       }
       case "POST /api/order": {
         const { project, before } = fieldsOf(await bodyOf(request));

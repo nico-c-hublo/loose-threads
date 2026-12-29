@@ -48,7 +48,7 @@ function Kept({ card, title, count, said, children }: Told) {
   );
 }
 
-function Sessions({ card, now, opening, show }: Omit<Going, "end">) {
+function Sessions({ card, now, opening, show }: Going) {
   const { web } = useWords(),
     day = useDay(),
     note = useNote(now);
@@ -152,7 +152,7 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
         <Knot kind={kind} card={card} />
         {nameOf(kind, card)}, {day(card.date)}
       </p>
-      {kind !== "epic" && <SessionButton {...going} />}
+      <SessionButton {...going} />
       <div className="parts">
         <div className="said">
           <Kept card={card} title={panel.asks} said={card.asks}>
@@ -169,7 +169,11 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
                 count={<StepCount way={way} />}
                 said={saidOf(way)}
               >
-                <Steps key={card.id} isOver={going.end !== null} {...{ way, select, tick }} />
+                <Steps
+                  key={card.id}
+                  isOver={going.moves[0]?.is === "end"}
+                  {...{ way, select, tick }}
+                />
               </Kept>
             )}
           </div>

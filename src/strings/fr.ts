@@ -1,4 +1,5 @@
 // The French table.
+import { uncapped } from "../plain.ts";
 import type { Strings } from "./en.ts";
 
 export const fr: Strings = {
@@ -192,7 +193,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     resumeOne: "Rouvrir",
     isOpen: "Ouverte",
     working: "Claude travaille",
-    noSession: "Aucune session pour l'instant.",
+    newSession: "Nouvelle session",
+    latest: (why) => `Dernière session : ${uncapped(why)}`,
     under: "Fils rangés dessous",
     noAnswer: "Le serveur du carnet ne répond pas.",
     lost: "Le serveur du carnet s'est arrêté. Pour le relancer : loose-threads web",

@@ -49,9 +49,11 @@ and without having to remember what was in progress.
 
 ## Capabilities and Constraints
 
-- Today the page shows the notebook, opens sessions, puts the projects in order, ticks steps and reminders, and marks as
-  done a thread whose steps all are. Changing the rest from there is planned: the other statuses, parents, priorities,
-  ideas, replies to Claude, and starting the next step.
+- Today the page shows the notebook, goes to sessions and starts them, puts the projects in order, ticks steps and
+  reminders, and marks as done a thread whose steps all are. Changing the rest from there is planned: the other
+  statuses, parents, priorities and ideas.
+- No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,
+  where the question is with what led to it.
 - No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent.
 - The terms are those of `GLOSSARY.md`, and never the ones it says to avoid.
 - Every text exists in English and in French, from `src/strings/`. English is the reference.

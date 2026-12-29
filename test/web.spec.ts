@@ -18,6 +18,7 @@ import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { kindOf, kindsOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
+import { movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
@@ -183,6 +184,25 @@ test("a thread whose steps are all done is the person's to move, until they say 
   assert.deepEqual(newlyYours(new Map([["all", "active"]]), new Map([["all", "complete"]])), [
     "all",
   ]);
+});
+
+test("a thread is gone back to in its session, or starts one when none can be resumed", () => {
+  const thread = card("a"),
+    over = parse("## Steps\n- [x] One", "a"),
+    session = uuid(1);
+  const moves = (one: Card, kind: Kind, state?: "open" | "closed"): object[] =>
+    movesOf(one, kind, wayOf(one, [one]), {
+      main: state ? { a: session } : {},
+      sessions: state ? { [session]: { is: state, busy: false, until: null } } : {},
+    });
+  assert.deepEqual(moves(thread, "active", "open"), [{ is: "go", session }]);
+  assert.deepEqual(moves(thread, "active", "closed"), [{ is: "resume", session }]);
+  for (const kind of ["active", "waiting", "idea", "paused", "dormant"] as const)
+    assert.deepEqual(moves(thread, kind), [{ is: "start" }], kind);
+  for (const kind of ["epic", "done"] as const) assert.deepEqual(moves(thread, kind), [], kind);
+  assert.deepEqual(moves(over, "complete", "closed"), [{ is: "end" }, { is: "resume", session }]);
+  assert.deepEqual(moves(over, "busy", "open"), [{ is: "go", session }]);
+  assert.deepEqual(moves(over, "complete"), [{ is: "end" }]);
 });
 
 test("a thread calls for the person when it starts to wait, not as long as it does", () => {

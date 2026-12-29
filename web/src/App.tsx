@@ -13,10 +13,19 @@ import { goTo, usePlace } from "./address.ts";
 import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
-import { placeProject, setDone, showSession, tick, useConnection } from "./connection.ts";
-import { isOver, kindsOf } from "./kind.ts";
+import {
+  placeProject,
+  setDone,
+  showSession,
+  startSession,
+  tick,
+  useConnection,
+} from "./connection.ts";
+import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
 import { noteOwnChange } from "./motion.ts";
+import { movesOf } from "./moves.ts";
+import type { Move } from "./moves.ts";
 import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
@@ -37,7 +46,7 @@ function Notebook({ now }: { now: Snapshot }) {
   const { web, cli } = useWords(),
     [folds, fold] = useState<Folds>(new Map()),
     [reached, reach] = useState<string | null>(null), // the last thread that was chosen
-    [opening, setOpening] = useState<string | null>(null), // the id of a session
+    [opening, setOpening] = useState<string | null>(null), // the id of a session, or of a card to start one from
     [reply, setReply] = useState<Outcome | null>(null),
     [query, look] = useState(""),
     [density, keepDensity] = useDensity(),
@@ -79,13 +88,15 @@ function Notebook({ now }: { now: Snapshot }) {
   }
   const select = (id: string): void =>
     goTo({ view: "project", project: spotOf(trees, id)?.project?.id ?? null, card: id });
-  async function show(id: string, session: string): Promise<void> {
+  async function open(what: string, ask: () => Promise<Reply | null>): Promise<void> {
     if (opening !== null) return;
-    setOpening(session);
+    setOpening(what);
     setReply(null);
-    setReply((await showSession(id, session)) ?? { ok: false, said: web.noAnswer });
+    setReply((await ask()) ?? { ok: false, said: web.noAnswer });
     setOpening(null);
   }
+  const show = (id: string, session: string): void =>
+    void open(session, () => showSession(id, session));
   async function put(id: string, before: string | null): Promise<void> {
     const ids = trees.flatMap((one) => one.project?.id ?? []),
       next = putBefore(ids, id, before);
@@ -111,6 +122,17 @@ function Notebook({ now }: { now: Snapshot }) {
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
   const end = (id: string, done: boolean): void =>
     void change(setDone(id, done), () => end(id, !done));
+  function act(id: string, move: Move): void {
+    switch (move.is) {
+      case "end":
+        return end(id, true);
+      case "go":
+      case "resume":
+        return show(id, move.session);
+      case "start":
+        return void open(id, () => startSession(id));
+    }
+  }
   function moveInFound(by: number): void {
     const at = found?.findIndex((one) => one.card.id === card) ?? -1,
       next = found?.[at < 0 ? 0 : at + by];
@@ -126,8 +148,9 @@ function Notebook({ now }: { now: Snapshot }) {
       spot,
       going: {
         ...{ card: shown, now, opening, way },
-        show: (id: string) => void show(shown.id, id),
-        end: isOver(shown, way) && kind !== "busy" ? () => end(shown.id, true) : null,
+        moves: movesOf(shown, kind, way, now),
+        act: (move: Move) => act(shown.id, move),
+        show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },
     };
@@ -215,7 +238,6 @@ function Notebook({ now }: { now: Snapshot }) {
           ) : at ? (
             <CardView
               {...at.going}
-              kind={at.kind}
               project={at.spot.project}
               {...{ select, choose, see }}
               close={() =>

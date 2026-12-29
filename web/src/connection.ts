@@ -57,6 +57,8 @@ async function ask(path: string, what: object): Promise<Reply | null> {
 // Goes to a session in Rex, or opens it there.
 export const showSession = (card: string, session: string): Promise<Reply | null> =>
   ask("/api/show", { card, session });
+// Starts a session from a card.
+export const startSession = (card: string): Promise<Reply | null> => ask("/api/start", { card });
 // Puts a project before another, or last.
 export const placeProject = (project: string, before: string | null): Promise<Reply | null> =>
   ask("/api/order", { project, before });

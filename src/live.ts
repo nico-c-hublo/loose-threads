@@ -20,9 +20,16 @@ import type { PanelStrings } from "./strings/index.ts";
 
 type Followed = { notebook: Notebook; store: Store; tabs: Tabs; strings: PanelStrings };
 
-function stateOf(session: Session, store: Store, open: OpenSession[]): SessionState {
+// One whose tab has just been opened is open too, although Claude Code doesn't say so yet.
+function stateOf(
+  session: Session,
+  { store, tabs }: Pick<Followed, "store" | "tabs">,
+  open: OpenSession[],
+): SessionState {
   const found = store.resumable(session),
-    running = open.find(({ id }) => id === session.id);
+    running =
+      open.find(({ id }) => id === session.id) ??
+      (tabs.isStarting(session.id) ? { busy: false } : null);
   if (!found.ok && (found.why === "outside" || !running)) return { is: "lost", why: found.why };
   if (running) return { is: "open", busy: running.busy };
   return { is: "closed", until: found.ok && found.until ? dayOf(found.until) : null };
@@ -46,7 +53,9 @@ export function follow(
       cards,
       projects: store.loadProjects(),
       order: store.loadOrder(),
-      sessions: Object.fromEntries(sessions.map((one) => [one.id, stateOf(one, store, open)])),
+      sessions: Object.fromEntries(
+        sessions.map((one) => [one.id, stateOf(one, { store, tabs }, open)]),
+      ),
       folders: Object.fromEntries(
         sessions.flatMap(({ id, cwd }) => (cwd ? [[id, shorten(cwd)]] : [])),
       ),

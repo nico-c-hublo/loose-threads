@@ -53,7 +53,7 @@ async function served(context: TestContext, refuses = false) {
   writeOpen(claudeDir, uuid(1));
   write(inside(page, "index.html"), "<p>the page</p>");
   write(inside(page, "assets", "a.js"), "1;");
-  const { asked } = fakeRex(folder(root, "bin"), {
+  const { asked, closeTab } = fakeRex(folder(root, "bin"), {
     panes: { "block:a": process.pid },
     refuses,
   });
@@ -79,7 +79,7 @@ async function served(context: TestContext, refuses = false) {
     ask("/api/order", { method: "POST", body: JSON.stringify(what), origin });
   const post = (path: string, what: unknown, origin = `http://${ours}`) =>
     ask(path, { method: "POST", body: JSON.stringify(what), origin });
-  return { notebook, claudeDir, page, card, ours, asked, ask, show, place, post };
+  return { notebook, claudeDir, page, card, ours, asked, closeTab, ask, show, place, post };
 }
 type Asked = { method?: string; body?: string; host?: string; origin?: string };
 
@@ -303,6 +303,52 @@ test("asked twice for a session that is closed, one tab opens", within, async (c
     "open -a Rex",
   ]);
 });
+
+test(
+  "a session starts from its card, with its prompt filled, and in one tab",
+  within,
+  async (context) => {
+    const { card, ours, asked, closeTab, post } = await served(context),
+      start = async (): Promise<unknown> =>
+        JSON.parse((await post("/api/start", { card: "ci" })).text);
+    write(card, "---\ntitle: Slow CI\nstatus: active\n---\n");
+    const [one, two] = await Promise.all([start(), start()]);
+    assert.deepEqual(one, { ok: true, said: "Typed into Claude's tab. Sending it is up to you." });
+    assert.deepEqual(two, one);
+    const [tab = "", ...then] = asked(),
+      id = /--session-id (\S+) --prefill=/.exec(tab)?.[1] ?? "";
+    assert.ok(tab.endsWith(`--prefill=Read the card ${card} and let's pick this up.`), tab);
+    assert.deepEqual(then, [SHOWN, "open -a Rex"]);
+    // It is the one to go to at once, although Claude Code hasn't listed it.
+    const now = await told(ours, ({ main }) => main["ci"] === id);
+    assert.deepEqual(now.sessions, { [id]: { is: "open", busy: false } });
+    assert.deepEqual(await start(), { ok: true, said: "Already open: Slow CI" });
+    closeTab();
+    await start();
+    assert.equal(asked().filter((line) => line.startsWith("rex window new")).length, 2);
+    assert.equal(readFileSync(card, "utf8").match(/ · Slow CI · /g)?.length, 2);
+  },
+);
+
+test(
+  "a session starts from a card of the notebook, and from the page alone",
+  within,
+  async (context) => {
+    const { notebook, post, asked } = await served(context),
+      outside = write(inside(notebook.home, "outside.md"), "status: idea\n");
+    for (const origin of ["http://evil.example", "null", ""])
+      assert.equal((await post("/api/start", { card: "ci" }, origin)).status, 403, origin);
+    for (const wrong of [null, {}, { card: 1 }, { card: ["ci"] }])
+      assert.equal((await post("/api/start", wrong)).status, 400);
+    for (const card of ["../outside", "gone", "--help"])
+      assert.deepEqual(JSON.parse((await post("/api/start", { card, text: "rm" })).text), {
+        ok: false,
+        said: "This card is no longer in the notebook.",
+      });
+    assert.equal(readFileSync(outside, "utf8"), "status: idea\n");
+    assert.deepEqual(asked(), []);
+  },
+);
 
 test("a card, a project or a session that changes is told at once", within, async (context) => {
   const { ours, notebook, card, claudeDir } = await served(context);

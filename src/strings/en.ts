@@ -1,6 +1,7 @@
 // The English table: the reference, which gives the other languages their type. The mod uses this module too,
 // and has no Node.
 import type { Standing, Type } from "../card.ts";
+import { uncapped } from "../plain.ts";
 
 export const en = {
   // What the panel says.
@@ -198,7 +199,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     resumeOne: "Resume",
     isOpen: "Open",
     working: "Claude is working",
-    noSession: "No session yet.",
+    newSession: "New session",
+    latest: (why: string) => `Latest session: ${uncapped(why)}`,
     under: "Threads under it",
     noAnswer: "The notebook's server doesn't answer.",
     lost: "The notebook's server has stopped. To start it again: loose-threads web",

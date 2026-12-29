@@ -6,7 +6,6 @@ import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
 import type { Project } from "../../src/card.ts";
 import type { Way } from "../../src/steps.ts";
-import type { Kind } from "./kind.ts";
 import { useComeIn, useLight } from "./motion.ts";
 import { Reminders } from "./Reminders.tsx";
 import { Said } from "./Said.tsx";
@@ -40,7 +39,6 @@ const SOME = 5,
 
 type Shown = Going & {
   project: Project | null;
-  kind: Kind;
   way: Way | null;
   select: (card: string) => void;
   tick: Tick;
@@ -48,9 +46,9 @@ type Shown = Going & {
   see: (part: Part) => void;
   close: () => void; // on a narrow screen, where the card is over the list
 };
-export function CardView({ project, kind, way, choose, see, close, ...going }: Shown) {
+export function CardView({ project, way, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
-    { card, select, tick, end } = going,
+    { card, select, tick, moves } = going,
     box = useRef<HTMLElement>(null);
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -88,7 +86,7 @@ export function CardView({ project, kind, way, choose, see, close, ...going }: S
               </p>
             </>
           )}
-          {kind !== "epic" && <SessionButton {...going} />}
+          <SessionButton {...going} />
           <Drift card={card} now={going.now} />
           {card.where && (
             <section ref={lights.where} className="where">
@@ -109,7 +107,7 @@ export function CardView({ project, kind, way, choose, see, close, ...going }: S
                 <Steps
                   key={card.id}
                   shown={near.shown}
-                  isOver={end !== null}
+                  isOver={moves[0]?.is === "end"}
                   {...{ way, select, tick }}
                 />
                 {near.later > 0 && (

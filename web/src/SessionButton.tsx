@@ -1,15 +1,16 @@
-// To the session of a thread that is open, or else to its latest. Without one that can be resumed, why. Once all the
-// steps of the thread are done, saying that it is too comes first.
+// What can be done with a thread: a yellow button, and what else there is beside it.
 import type { Card, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
+import type { Move } from "./moves.ts";
 import { useDay, useWords } from "./words.ts";
 
 export type Going = {
   card: Card;
   now: Snapshot;
-  opening: string | null; // the id of the session that was asked for, until it is there
+  moves: Move[];
+  act: (move: Move) => void;
   show: (session: string) => void;
-  end: (() => void) | null; // says that the thread is done, when it is time to
+  opening: string | null; // the session that was asked for, or the card to start one from, until its tab is there
 };
 
 // What there is to say of a session: that it is open, that it goes away soon, or why it can't be resumed.
@@ -31,35 +32,36 @@ export function useNote(now: Snapshot): (session: Session) => string {
   };
 }
 
-export function SessionButton({ card, now, opening, show, end }: Going) {
+export function SessionButton({ card, now, moves, act, opening }: Omit<Going, "show">) {
   const { web, panel } = useWords(),
     note = useNote(now),
-    [latest] = card.sessions,
-    main = card.sessions.find(({ id }) => id === now.main[card.id]),
-    isOpen = main !== undefined && now.sessions[main.id]?.is === "open",
-    nameOf = (id: string): string =>
-      opening === id ? panel.opening : isOpen ? web.goTo : web.resumeLatest;
-  if (end)
-    return (
-      <div className="go">
-        <button className="main" onClick={end}>
-          {web.end}
-        </button>
-        {main && (
-          <button className="link" aria-disabled={opening !== null} onClick={() => show(main.id)}>
-            {nameOf(main.id)}
-          </button>
-        )}
-      </div>
-    );
-  if (!main) return <p className="go small">{latest ? note(latest) : web.noSession}</p>;
-  const soon = isOpen ? "" : note(main);
+    [first, ...others] = moves,
+    [latest] = card.sessions;
+  if (!first) return null;
+  const nameOf = (move: Move): string => {
+    if (move.is === "end") return web.end;
+    if (opening === ("session" in move ? move.session : card.id)) return panel.opening;
+    if (move.is === "start") return latest ? web.newSession : panel.start;
+    return move.is === "go" ? web.goTo : web.resumeLatest;
+  };
+  const button = (move: Move, className: string) => (
+    <button
+      key={className}
+      className={className}
+      aria-disabled={move.is !== "end" && opening !== null}
+      onClick={() => act(move)}
+    >
+      {nameOf(move)}
+    </button>
+  );
+  // Why it starts a new one rather than resume the latest, or that the one it resumes goes away soon.
+  const resumed = card.sessions.find((one) => first.is === "resume" && one.id === first.session),
+    said = resumed ? note(resumed) : first.is === "start" && latest && web.latest(note(latest));
   return (
     <div className="go">
-      <button className="main" aria-disabled={opening !== null} onClick={() => show(main.id)}>
-        {nameOf(main.id)}
-      </button>
-      {soon && <small>{soon}</small>}
+      {button(first, "main")}
+      {others.map((move) => button(move, "link"))}
+      {said && <small>{said}</small>}
     </div>
   );
 }
