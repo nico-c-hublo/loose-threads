@@ -1,5 +1,6 @@
-// The timeline: one line for each project, which chooses it.
+// The timeline: one line for each project, which chooses it. Folded, the projects only.
 import type { CSSProperties } from "react";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import type { Timeline } from "./timeline.ts";
 import { useDay, useWords } from "./words.ts";
 
@@ -8,13 +9,58 @@ type Shown = {
   project: string | null; // the id of the one chosen, null for the threads that are in none
   colorOf: (project: string | null) => CSSProperties;
   choose: (project: string | null) => void;
+  folded: boolean;
+  fold: (folded: boolean) => void;
 };
 export function TimelineView({ timeline: { from, strands, weeks }, project, ...rest }: Shown) {
   const { web, cli } = useWords(),
     day = useDay();
+  if (rest.folded)
+    return (
+      <section>
+        <div className="top">
+          <h2>{web.projects}</h2>
+          <button className="button" aria-expanded={false} onClick={() => rest.fold(false)}>
+            <ChevronsUpDown aria-hidden="true" />
+            {web.unfoldTimeline}
+          </button>
+        </div>
+        <div className="projects">
+          {strands.map(({ project: one, count }) => {
+            const id = one?.id ?? null;
+            return (
+              <button
+                key={id}
+                className="button"
+                style={rest.colorOf(id)}
+                aria-pressed={id === project}
+                onClick={() => rest.choose(id)}
+              >
+                <i aria-hidden="true" />
+                {one?.title ?? cli.noProject}
+                <span className="count" title={web.sessions(count)}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
   return (
     <section>
-      <h2>{web.since(day(from))}</h2>
+      <div className="top">
+        <h2>{web.since(day(from))}</h2>
+        <button
+          className="button"
+          aria-expanded
+          aria-label={`${web.foldSide}, ${web.since(day(from))}`}
+          onClick={() => rest.fold(true)}
+        >
+          <ChevronsDownUp aria-hidden="true" />
+          {web.foldSide}
+        </button>
+      </div>
       <p className="small">{web.marks}</p>
       <div className="timeline">
         {strands.map(({ project: one, marks, count }) => {

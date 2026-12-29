@@ -38,7 +38,7 @@ const COLORS = [
   "#7b7f8a",
 ];
 
-// Whether the column on the left is folded. On a narrow screen, it is at first.
+// Whether the column on the left, or the timeline, is folded. On a narrow screen, they are at first.
 const NARROW = 760; // px
 const readFolded = (kept: string | null): "yes" | "no" =>
   (kept === null ? innerWidth <= NARROW : kept === "yes") ? "yes" : "no";
@@ -86,6 +86,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
     [sideFolded, foldSide] = useKept("side-folded", readFolded),
+    [timelineFolded, foldTimeline] = useKept("timeline-folded", readFolded),
     [query, look] = useState(""),
     [large, enlarge] = useState(false); // the card, in a window of its own
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
@@ -147,7 +148,11 @@ function Notebook({ now }: { now: Snapshot }) {
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
   const threads = (
     <>
-      <TimelineView {...{ timeline, project, colorOf, choose }} />
+      <TimelineView
+        folded={timelineFolded === "yes"}
+        fold={(next) => foldTimeline(next ? "yes" : "no")}
+        {...{ timeline, project, colorOf, choose }}
+      />
       <section style={colorOf(project)}>
         <div className="head">
           <h2>{title}</h2>

@@ -34,7 +34,8 @@ What changes in the notebook shows at once.
 
 - On the left, whichever the project: the three places, what waits for you, and the threads in progress with
   nothing new for a week. The column folds, and stays as you left it.
-- At the top, the sessions of the last six weeks at most, by project and by day. A click chooses the project.
+- In the middle, the sessions of the last six weeks at most, by project and by day. A click chooses the project.
+  Folded, the projects only.
 - Below, its threads, each under its parent. The arrows go from one to the next, `→` and `←` unfold and fold.
   “Go to it” beside a thread means that one of its sessions is open, and goes there; its terminal is red while
   Claude works.
