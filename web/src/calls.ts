@@ -1,12 +1,11 @@
-// The threads that have just started to wait for the person: the one thing on the page that calls for their eyes.
+// The threads that have just become the person's to move: the one thing on the page that calls for their eyes.
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { isYours } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
 
 // One that the page didn't know calls too: it may be new.
-export const startedToWait = (before: Kinds, now: Kinds): string[] =>
-  [...now].flatMap(([id, kind]) =>
-    kind === "waiting" && before.get(id) !== "waiting" ? [id] : [],
-  );
+export const newlyYours = (before: Kinds, now: Kinds): string[] =>
+  [...now].flatMap(([id, kind]) => (isYours(kind) && before.get(id) !== kind ? [id] : []));
 
 const SHOWN = 1500, // ms: longer than what it draws, so that a sign that comes later doesn't call again
   // When Claude ends a reply, the card has its former question until the mod has brought it up to date, two or three
@@ -20,7 +19,7 @@ export function useCallsOf(kinds: Kinds): ReadonlySet<string> {
   useEffect(() => {
     const before = last.current;
     last.current = kinds;
-    const started = startedToWait(before, kinds),
+    const started = newlyYours(before, kinds),
       after = started.filter((id) => before.get(id) === "busy"),
       atOnce = started.filter((id) => !after.includes(id));
     const add = (ids: string[]): void => {
@@ -28,7 +27,7 @@ export function useCallsOf(kinds: Kinds): ReadonlySet<string> {
     };
     add(atOnce);
     if (after.length)
-      setTimeout(() => add(after.filter((id) => last.current.get(id) === "waiting")), SETTLED);
+      setTimeout(() => add(after.filter((id) => isYours(last.current.get(id)))), SETTLED);
   }, [kinds]);
   useEffect(() => {
     if (!calls.size) return;

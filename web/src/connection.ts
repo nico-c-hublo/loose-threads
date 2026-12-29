@@ -1,6 +1,7 @@
 // What the server says of the notebook, and what the page asks of it.
 import { useSyncExternalStore } from "react";
 import { isNews, isReply } from "../../src/snapshot.ts";
+import type { Tickable } from "../../src/card.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
 
 // `news` is the last that was told, null before the first. `lost` when the server no longer answers.
@@ -59,3 +60,9 @@ export const showSession = (card: string, session: string): Promise<Reply | null
 // Puts a project before another, or last.
 export const placeProject = (project: string, before: string | null): Promise<Reply | null> =>
   ask("/api/order", { project, before });
+// Ticks a step or a reminder of a card, or no longer.
+export const tick = (card: string, what: Tickable, done: boolean): Promise<Reply | null> =>
+  ask("/api/tick", { card, ...what, done });
+// Says that a thread is done, or that it goes on.
+export const setDone = (card: string, done: boolean): Promise<Reply | null> =>
+  ask("/api/done", { card, done });

@@ -100,6 +100,9 @@ export type Project = {
   description: string;
 };
 
+// What can be ticked on a card, by its name as it is written there.
+export type Tickable = { step: string } | { reminder: string };
+
 // What a session changes on its card. What isn't given stays as it is, and what is given empty goes.
 export type Change = {
   where?: string | undefined;

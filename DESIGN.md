@@ -154,8 +154,8 @@ Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), o
 The page stays on a second screen all day: what moves says that something has changed, once, and then rests. Nothing
 moves when the page opens, under the pointer or in a loop, and nothing has to end before the page can be used.
 
-**The One Call Rule.** Only a thread that starts to wait for the person calls for their eyes: a ring leaves its sign,
-for 1.2s. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
+**The One Call Rule.** Only a thread that becomes the person's to move calls for their eyes, because Claude asks something or
+its last step is done: a ring leaves its sign, for 1.2s. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
 else may use a ring, or be as strong.
 
 - **Claude starts or ends**: the color of the sign fades, for 600ms. When Claude ends, the call waits four seconds,
@@ -166,7 +166,8 @@ else may use a ring, or be as strong.
 - **A step ends**: the marker goes to the next stop, for 900ms, and the name of the new step fades in. On the card, the
   steps slide, for 400ms. A marker that pulsed all day was tried, and would have weakened the ring.
 - **Another card**: it comes in from the side of the list, for 300ms, except when the arrows go through many.
-- **The card changes**: the part that did lights up, for two seconds. It is behind the text, which stays readable.
+- **The card changes**: the part that did lights up, for two seconds. It is behind the text, which stays readable. What the
+  person has just ticked doesn't: they know.
 - **A message or a window**: it fades in, for 250ms.
 
 For those who asked their system for less motion, nothing slides or fades in, a marker is at its new stop at once, and there
@@ -210,13 +211,14 @@ scale never starts lower than six sessions, so that a quiet week doesn't look li
 
 What it takes to go back, and the first five reminders. They go beside the rest when the card has 50rem, under it
 otherwise. The other ones, those that are done and those that were set aside are in the window. A reminder has a box
-with corners: it isn't a stop.
+with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
 
 ### The steps
 
 The way of a thread, on its card: a line that goes down, 4px wide, soft behind the thread and track ahead of it. The
 step it is at is the largest stop, a white ring, in bold, with what is written under it. Neither yellow nor blue: a
-step is nobody's move. The short card shows the last one that is done, that one and those that come next, then two
+step is nobody's move. Once they are all done, the line ends with a yellow flag, the sign of the thread is one too, and
+the main button marks it as done: that is the person's move. The short card shows the last one that is done, that one and those that come next, then two
 reminders; under one another, the steps come before where the person was, since they say where to go on from.
 
 ### Buttons
@@ -225,6 +227,7 @@ reminders; under one another, the steps come before where the person was, since 
   pressed, at 60% while a session opens.
 - **Others**: underlined text. An icon alone is for closing, for the settings and for resizing, with its name for
   those who don't see it.
+- A message that says what was changed has a button to undo it, when what was changed is no longer in sight.
 - What has the keyboard has a 3px ring of ink around it.
 
 ### Windows

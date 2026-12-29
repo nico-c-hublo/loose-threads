@@ -4,18 +4,19 @@ import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
 import type { Card, Project } from "../src/card.ts";
 import { inOrder, putBefore } from "../src/order.ts";
-import { wayOf } from "../src/steps.ts";
+import type { Snapshot } from "../src/snapshot.ts";
+import { wayOf, waysOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
-import { startedToWait } from "../web/src/calls.ts";
+import { newlyYours } from "../web/src/calls.ts";
 import { beforeWhich } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
-import { kindOf } from "../web/src/kind.ts";
+import { kindOf, kindsOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
@@ -145,6 +146,45 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
   });
 });
 
+test("a thread whose steps are all done is the person's to move, until they say that it is done", () => {
+  const plan = (id: string, last: string, front: string[] = [], more: string[] = []): Card =>
+    parse(
+      ["---", `date: ${TODAY}`, ...front, "---", "## Steps", "- [x] One", last, ...more].join("\n"),
+      id,
+    );
+  const cards = [
+      plan("all", "- [x] Two"),
+      plan("some", "- [ ] Two"),
+      plan("asks", "- [x] Two", [], ["## Claude asks", "Which?"]), // to be answered first
+      plan("paused", "- [x] Two", ["status: paused"]),
+      plan("old", "- [x] Two", ["date: 2026-11-01"]),
+      plan("over", "- [x] Two", ["status: done"]),
+      plan("umbrella", "- [x] Two"),
+      card("under", ["parent: umbrella", "status: done"]),
+    ],
+    trees = treeOf(cards, []),
+    kinds = kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards));
+  assert.deepEqual(Object.fromEntries(kinds), {
+    all: "complete",
+    some: "active",
+    asks: "waiting",
+    paused: "paused",
+    old: "dormant",
+    over: "done",
+    umbrella: "complete",
+    under: "done",
+  });
+  const { groups } = resumeOf(trees, kinds);
+  assert.deepEqual(groups.flatMap(({ threads }) => threads.map((one) => one.card.id)).toSorted(), [
+    "all",
+    "asks",
+    "umbrella",
+  ]);
+  assert.deepEqual(newlyYours(new Map([["all", "active"]]), new Map([["all", "complete"]])), [
+    "all",
+  ]);
+});
+
 test("a thread calls for the person when it starts to wait, not as long as it does", () => {
   const before = new Map<string, Kind>([
       ["still", "waiting"],
@@ -159,8 +199,8 @@ test("a thread calls for the person when it starts to wait, not as long as it do
       ["quiet", "active"],
       ["new", "waiting"],
     ]);
-  assert.deepEqual(startedToWait(before, now), ["starts", "new"]);
-  assert.deepEqual(startedToWait(now, now), []);
+  assert.deepEqual(newlyYours(before, now), ["starts", "new"]);
+  assert.deepEqual(newlyYours(now, now), []);
 });
 
 test("an umbrella has threads under it and no session of its own", () => {
@@ -306,10 +346,8 @@ test("what to go back to starts with the three places, then what waits this week
     card("quiet", [], [TODAY]),
     card("top", ["date: 2026-11-01", "project: app"]),
   ];
-  const resume = resumeOf(treeOf(cards, [project("empty"), project("app")]), {
-      today: TODAY,
-      sessions: {},
-    }),
+  const trees = treeOf(cards, [project("empty"), project("app")]),
+    resume = resumeOf(trees, kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards))),
     ids = (placed: Placed[]) => placed.map((one) => one.card.id);
   assert.deepEqual(ids(resume.first), ["second"]); // and not again below
   assert.deepEqual(titled(resume.groups), [
@@ -334,18 +372,17 @@ test("a thread that Claude is working on keeps its place, and is no longer the p
     one("open", 2),
     one("closed", 3, ["date: 2026-12-27"]),
   ];
-  const resume = resumeOf(treeOf(cards, []), {
-    today: TODAY,
-    sessions: {
+  const trees = treeOf(cards, []),
+    sessions: Snapshot["sessions"] = {
       [uuid(1)]: { is: "open", busy: true },
       [uuid(2)]: { is: "open", busy: false },
       [uuid(3)]: { is: "closed", until: null },
     },
-  });
+    resume = resumeOf(trees, kindsOf(trees, { today: TODAY, sessions }, waysOf(cards)));
   assert.deepEqual(titled(resume.groups), [[undefined, ["open", "closed", "works"]]]);
   assert.deepEqual(resume.dormant, []);
   assert.deepEqual(
-    toGoBackTo(resume).map((thread) => [thread.card.id, thread.busy]),
+    toGoBackTo(resume).map((thread) => [thread.card.id, thread.kind === "busy"]),
     [
       ["open", false],
       ["closed", false],

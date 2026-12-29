@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
-import type { AbsolutePath } from "./card.ts";
+import type { AbsolutePath, Card, Tickable } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
@@ -112,6 +112,26 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     }
   }
 
+  // What the page changes on a card: what is ticked, and whether the thread is done. Only on one of the notebook.
+  function change(id: string, act: (card: Card) => string): Reply {
+    try {
+      const card = store.load().find((one) => one.id === id);
+      return card ? { ok: true, said: act(card) } : { ok: false, said: strings.web.noCard };
+    } catch (error) {
+      return { ok: false, said: strings.web.notChanged(messageOf(error)) };
+    }
+  }
+  const tick = (id: string, what: Tickable, done: boolean): Reply =>
+    change(id, () => {
+      store.tick(id, what, done);
+      return "reminder" in what && done ? strings.web.ticked(what.reminder) : ""; // it is no longer in sight
+    });
+  const setDone = (id: string, done: boolean): Reply =>
+    change(id, ({ title }) => {
+      store.setStatus(id, done ? "done" : "active");
+      return done ? strings.web.ended(title) : strings.web.goesOn(title);
+    });
+
   function sendFile(response: ServerResponse, ...path: string[]): void {
     const file = inside(page, ...path);
     let content: Buffer;
@@ -148,6 +168,17 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         const { project, before } = fieldsOf(await bodyOf(request));
         if (!isText(project) || !(before === null || isText(before))) return answer(response, 400);
         return answer(response, 200, place(project, before));
+      }
+      case "POST /api/tick": {
+        const { card, step, reminder, done } = fieldsOf(await bodyOf(request)),
+          what = isText(step) ? { step } : isText(reminder) ? { reminder } : null;
+        if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
+        return answer(response, 200, tick(card, what, done));
+      }
+      case "POST /api/done": {
+        const { card, done } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || typeof done !== "boolean") return answer(response, 400);
+        return answer(response, 200, setDone(card, done));
       }
     }
     if (request.method === "GET" && asset) return sendFile(response, "assets", asset);

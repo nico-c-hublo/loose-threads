@@ -30,7 +30,7 @@ export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
     const state = sessions[id];
     return state?.is === "open" && state.busy;
   });
-// What became of a request: to go to a session, or to put a project in its place.
+// What became of a request: to go to a session, or to change something. `said` is empty when it shows by itself.
 export type Reply = { ok: boolean; said: string };
 
 // Both ends come from this repository: seeing which case it is tells the rest.

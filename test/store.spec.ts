@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import type { Tickable } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
@@ -184,6 +185,49 @@ test("a reminder that is set aside stays so, and isn't noted again", () => {
   assert.deepEqual(parse(get("aside"), "aside").aside, ["Two"]);
   store.update("aside", { done: ["Two"], add: ["two"] });
   assert.match(get("aside"), /goes on\n- \[-\] Two\n\n## My own notes/);
+});
+
+test("ticking touches the line of that step or reminder only, and can be undone", () => {
+  const text = [
+    "## Steps",
+    "",
+    "- [x] One",
+    "- [ ] Two [[other]]",
+    "  - [ ] Three",
+    "* Four",
+    "",
+    "## To do",
+    "",
+    "- [ ] Three",
+    "- [-] Four",
+    "- [X] `Five`",
+    "",
+  ].join("\r\n");
+  const after = (what: Tickable, done: boolean, from = text): string => {
+    put("ticks", from);
+    store.tick("ticks", what, done);
+    return get("ticks");
+  };
+  assert.equal(after({ step: "Two" }, true), text.replace("- [ ] Two", "- [x] Two"));
+  assert.equal(after({ step: "One" }, false), text.replace("- [x] One", "- [ ] One"));
+  assert.equal(after({ step: "Four" }, true), text.replace("* Four", "* [x] Four"));
+  assert.equal(after({ step: "One" }, true), text); // it was already
+  const ticked = after({ reminder: "Three" }, true);
+  assert.equal(ticked, text.replace("\r\n- [ ] Three", "\r\n- [x] Three"));
+  assert.equal(after({ reminder: "Three" }, false, ticked), text);
+  assert.equal(after({ reminder: "`Five`" }, false), text.replace("[X]", "[ ]"));
+  // What is under a step isn't one, and what is set aside isn't ticked.
+  assert.throws(() => after({ step: "Three" }, true), /no longer on the card: Three/);
+  assert.throws(() => after({ reminder: "Four" }, true), /no longer on the card: Four/);
+  assert.equal(get("ticks"), text);
+});
+
+test("of two reminders that have the same name, one is ticked at a time", () => {
+  put("twice", "## To do\n\n- [ ] Same\n- [ ] Same\n");
+  store.tick("twice", { reminder: "Same" }, true);
+  assert.equal(get("twice"), "## To do\n\n- [x] Same\n- [ ] Same\n");
+  store.tick("twice", { reminder: "Same" }, true);
+  assert.equal(get("twice"), "## To do\n\n- [x] Same\n- [x] Same\n");
 });
 
 test("what a model writes can't break the card", () => {

@@ -10,7 +10,7 @@ import type {
   Session,
   Start,
   Status,
-  Step,
+  Tickable,
   Type,
 } from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
@@ -98,31 +98,32 @@ const isAside = (item: string): boolean => item.startsWith("[-]");
 const unboxed = (item: string): string => item.replace(/^\[[ x-]\]\s*/i, "");
 // The steps of a plan, one for each dash. What is further in, dashes included, says more about the step above it.
 const LINK = /\s*\[\[([^[\]]+)\]\]\s*$/; // "Sort the sessions [[the-card-that-does-it]]"
-function stepsIn(lines: string[]): { steps: Step[]; aside: string[] } {
-  const found: { said: string; detail: string[] }[] = [];
+type WrittenStep = Item & { detail: string[] };
+function stepsAt(lines: string[]): WrittenStep[] {
+  const found: WrittenStep[] = [];
   let margin = 0;
-  for (const line of lines.filter((one) => one.trim())) {
+  for (const [at, line] of lines.entries()) {
+    if (!line.trim()) continue;
     const [, before = "", item] = /^(\s*)[-*] +(.*)$/.exec(line) ?? [],
+      text = (item ?? line).trim(),
       last = found.at(-1);
     if (last && (item === undefined || before.length > margin)) {
-      last.detail.push((item ?? line).trim());
+      last.detail.push(text);
+      last.last = at;
       continue;
     }
     if (!last) margin = before.length;
-    found.push({ said: (item ?? line).trim(), detail: [] });
+    found.push({ text, detail: [], first: at, last: at });
   }
-  return {
-    steps: found
-      .filter(({ said }) => !isAside(said))
-      .map(({ said, detail }) => ({
-        name: unboxed(said).replace(LINK, ""),
-        detail: detail.join(" "),
-        done: isDone(said),
-        thread: LINK.exec(said)?.[1]?.trim() ?? null,
-      })),
-    aside: found.filter(({ said }) => isAside(said)).map(({ said }) => unboxed(said)),
-  };
+  return found;
 }
+const stepNamed = (text: string): string => unboxed(text).replace(LINK, "");
+// Ticks a line, or no longer.
+const boxed = (line: string, done: boolean): string =>
+  line.replace(
+    /^(\s*[-*] +)?(\[[ x]\]\s*)?/i,
+    (_, dash: string | undefined) => `${dash ?? "- "}[${done ? "x" : " "}] `,
+  );
 // "2026-12-26 · Mac · Title · `uuid` · ~/projects/thing"
 function sessionsIn(lines: string[]): Session[] {
   const isPath = (part: string): boolean => /^[~/]/.test(part);
@@ -175,9 +176,21 @@ export function parse(text: string, id: string): Card {
         card[section] = paragraph(lines);
         break;
       case "steps": {
-        const { steps, aside } = stepsIn(lines);
-        card.steps = steps;
-        card.aside.push(...aside);
+        const written = stepsAt(lines);
+        card.steps = written
+          .filter(({ text: said }) => !isAside(said))
+          .map(({ text: said, detail }) => ({
+            name: stepNamed(said),
+            detail: detail.join(" "),
+            done: isDone(said),
+            thread: LINK.exec(said)?.[1]?.trim() ?? null,
+          }));
+        card.aside.push(
+          ...written
+            .map((step) => step.text)
+            .filter(isAside)
+            .map(unboxed),
+        );
         break;
       }
       case "todo":
@@ -255,13 +268,27 @@ function setReminders(text: string, done: string[], more: string[]): string {
       )
       .map((item) => from + item.first),
   );
-  const tick = (line: string): string =>
-    line.replace(
-      /^(\s*[-*] +)?(\[ \]\s*)?/,
-      (_, dash: string | undefined) => `${dash ?? "- "}[x] `,
-    );
-  const lines = text.split(/\r?\n/).map((line, at) => (ticked.has(at) ? tick(line) : line));
+  const lines = text.split(/\r?\n/).map((line, at) => (ticked.has(at) ? boxed(line, true) : line));
   lines.splice(from + last.last + 1, 0, ...added);
+  return lines.join(eolOf(text));
+}
+
+// Ticks a step or a reminder, or no longer. Of two that have the same name, the first that isn't so already.
+function withTick(text: string, what: Tickable, done: boolean): string {
+  const isStep = "step" in what,
+    name = isStep ? what.step : what.reminder,
+    part = splitSections(text).find(
+      ({ title }) => sectionOf(title) === (isStep ? "steps" : "todo"),
+    ),
+    named = (isStep ? stepsAt : itemsAt)(part?.lines ?? []).filter(
+      (item) => !isAside(item.text) && (isStep ? stepNamed : unboxed)(item.text) === name,
+    );
+  if (!part || !named.length) throw new Error(`no longer on the card: ${name}`);
+  const item = named.find((one) => isDone(one.text) !== done);
+  if (!item) return text;
+  const lines = text.split(/\r?\n/),
+    at = part.at + 1 + item.first;
+  lines[at] = boxed(lines[at] ?? "", done);
   return lines.join(eolOf(text));
 }
 
@@ -420,6 +447,8 @@ export function openStore(notebook: Notebook) {
       change(id, (text) => setFront(text, "type", type)),
     setStatus: (id: string, status: Status): void =>
       change(id, (text) => setFront(text, "status", status)),
+    tick: (id: string, what: Tickable, done: boolean): void =>
+      change(id, (text) => withTick(text, what, done)),
     // The branch the work is on, and the worktree that holds it.
     setWork: (id: string, work: Work): void =>
       change(id, (text) => withWork(text, work.dir, work.branch)),

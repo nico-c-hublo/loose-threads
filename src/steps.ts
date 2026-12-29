@@ -29,5 +29,7 @@ export const waysOf = (cards: Card[]): Ways =>
       return way ? [[card.id, way] as const] : [];
     }),
   );
+// All the steps are done: it is for the person to say that the thread is too.
+export const isAtEnd = (way: Way | null): boolean => way !== null && way.at === way.steps.length;
 // The one it is at, null when there are no steps or when they are all done.
 export const stepAt = (way: Way | null): Stage | null => way?.steps[way.at] ?? null;

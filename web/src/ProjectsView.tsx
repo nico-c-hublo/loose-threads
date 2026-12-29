@@ -16,7 +16,7 @@ function Row({ project, count, resume }: RowShown) {
   const { web, cli } = useWords(),
     calls = useCalls(),
     here = toGoBackTo(resume, project?.id ?? null),
-    yours = here.filter(({ busy }) => !busy),
+    yours = here.filter(({ kind }) => kind !== "busy"),
     isCalling = yours.some(({ card }) => calls.has(card.id));
   return (
     <>

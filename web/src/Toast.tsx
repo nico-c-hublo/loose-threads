@@ -1,4 +1,4 @@
-// What became of what was asked. A failure stays until it is closed.
+// What became of what was asked, and how to go back on it. A failure stays until it is closed.
 import { useEffect, useEffectEvent } from "react";
 import { X } from "lucide-react";
 import type { Reply } from "../../src/snapshot.ts";
@@ -6,8 +6,9 @@ import { useWords } from "./words.ts";
 
 const SHOWN = 6000; // ms
 
-export function Toast({ reply, close }: { reply: Reply | null; close: () => void }) {
-  const { panel } = useWords();
+export type Outcome = Reply & { undo?: () => void };
+export function Toast({ reply, close }: { reply: Outcome | null; close: () => void }) {
+  const { web, panel } = useWords();
   const leave = useEffectEvent(close);
   useEffect(() => {
     if (!reply?.ok) return;
@@ -19,6 +20,11 @@ export function Toast({ reply, close }: { reply: Reply | null; close: () => void
       {reply && (
         <div className={reply.ok ? "toast" : "toast failed"}>
           {reply.said}
+          {reply.undo && (
+            <button className="undo" onClick={reply.undo}>
+              {web.undo}
+            </button>
+          )}
           <button className="dismiss" aria-label={panel.close} onClick={close}>
             <X />
           </button>

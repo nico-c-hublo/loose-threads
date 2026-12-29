@@ -116,6 +116,13 @@ export function useComeIn(box: RefObject<HTMLElement | null>, card: string): voi
   }, [box, card]);
 }
 
+// What the person has just changed doesn't light up: they know. The server tells it a moment later.
+const OWN = 1000; // ms
+let changed = -OWN;
+export function noteOwnChange(): void {
+  changed = performance.now();
+}
+
 // A part of a card lights up when what it says has changed, but not when it is another card's.
 export function useLight<Part extends HTMLElement>(
   card: string,
@@ -127,6 +134,7 @@ export function useLight<Part extends HTMLElement>(
     const before = last.current;
     last.current = { card, said };
     if (before.card !== card || before.said === said) return;
+    if (performance.now() - changed < OWN) return;
     const lit = "var(--lit)",
       around = "0 0 0 0.625rem";
     part.current?.animate(

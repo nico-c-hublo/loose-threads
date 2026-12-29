@@ -13,9 +13,10 @@ import { goTo, usePlace } from "./address.ts";
 import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
-import { placeProject, showSession, useConnection } from "./connection.ts";
-import { kindsOf } from "./kind.ts";
+import { placeProject, setDone, showSession, tick, useConnection } from "./connection.ts";
+import { isOver, kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
+import { noteOwnChange } from "./motion.ts";
 import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
@@ -27,7 +28,9 @@ import { ThreadTree } from "./ThreadTree.tsx";
 import type { Folds } from "./ThreadTree.tsx";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
+import type { Tick } from "./TickBox.tsx";
 import { Toast } from "./Toast.tsx";
+import type { Outcome } from "./Toast.tsx";
 import { Words, useWords } from "./words.ts";
 
 function Notebook({ now }: { now: Snapshot }) {
@@ -35,7 +38,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [folds, fold] = useState<Folds>(new Map()),
     [reached, reach] = useState<string | null>(null), // the last thread that was chosen
     [opening, setOpening] = useState<string | null>(null), // the id of a session
-    [reply, setReply] = useState<Reply | null>(null),
+    [reply, setReply] = useState<Outcome | null>(null),
     [query, look] = useState(""),
     [density, keepDensity] = useDensity(),
     [isSetting, set] = useState(false),
@@ -48,9 +51,9 @@ function Notebook({ now }: { now: Snapshot }) {
       [now, order],
     ),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
-    kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
-    resume = useMemo(() => resumeOf(trees, now), [trees, now]),
     ways = useMemo(() => waysOf(now.cards), [now.cards]),
+    kinds = useMemo(() => kindsOf(trees, now, ways), [trees, now, ways]),
+    resume = useMemo(() => resumeOf(trees, kinds), [trees, kinds]),
     calls = useCallsOf(kinds),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
@@ -94,18 +97,39 @@ function Notebook({ now }: { now: Snapshot }) {
     setPlaced(null);
     setReply(answer);
   }
+  // What changes on a card shows once the server has told it.
+  async function change(asked: Promise<Reply | null>, undo: () => void): Promise<void> {
+    noteOwnChange();
+    setReply(null);
+    const answer = (await asked) ?? { ok: false, said: web.noAnswer };
+    if (!answer.ok) setReply(answer);
+    else if (answer.said) setReply({ ...answer, undo });
+  }
+  const tickOn =
+    (id: string): Tick =>
+    (what, done) =>
+      void change(tick(id, what, done), () => tickOn(id)(what, !done));
+  const end = (id: string, done: boolean): void =>
+    void change(setDone(id, done), () => end(id, !done));
   function moveInFound(by: number): void {
     const at = found?.findIndex((one) => one.card.id === card) ?? -1,
       next = found?.[at < 0 ? 0 : at + by];
     if (next) select(next.card.id);
   }
   const choose = (id: string | null): void => goTo({ view: "project", project: id, card: null });
+  const kind = shown && (kinds.get(shown.id) ?? shown.status),
+    way = (shown && ways.get(shown.id)) ?? null;
   const at = shown &&
+    kind &&
     spot && {
-      kind: kinds.get(shown.id) ?? shown.status,
-      way: ways.get(shown.id) ?? null,
-      going: { card: shown, now, opening, show: (id: string) => void show(shown.id, id) },
+      kind,
       spot,
+      going: {
+        ...{ card: shown, now, opening, way },
+        show: (id: string) => void show(shown.id, id),
+        end: isOver(shown, way) && kind !== "busy" ? () => end(shown.id, true) : null,
+        tick: tickOn(shown.id),
+      },
     };
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
@@ -192,7 +216,6 @@ function Notebook({ now }: { now: Snapshot }) {
             <CardView
               {...at.going}
               kind={at.kind}
-              way={at.way}
               project={at.spot.project}
               {...{ select, choose, see }}
               close={() =>
@@ -217,7 +240,6 @@ function Notebook({ now }: { now: Snapshot }) {
             {...at.going}
             {...{ kinds, select, part: whole }}
             spot={at.spot}
-            way={at.way}
             choose={(id) => {
               see(null);
               choose(id);

@@ -16,6 +16,7 @@ import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
 import { StepCount, Steps } from "./Steps.tsx";
+import type { Tick } from "./TickBox.tsx";
 import { saidOf } from "./way.ts";
 import { useDay, useWords } from "./words.ts";
 
@@ -47,7 +48,7 @@ function Kept({ card, title, count, said, children }: Told) {
   );
 }
 
-function Sessions({ card, now, opening, show }: Going) {
+function Sessions({ card, now, opening, show }: Omit<Going, "end">) {
   const { web } = useWords(),
     day = useDay(),
     note = useNote(now);
@@ -104,10 +105,11 @@ type Shown = Going &
   Pick<Named, "kinds" | "select"> & {
     spot: Spot;
     way: Way | null;
+    tick: Tick;
     choose: (project: string | null) => void;
     part: Part;
   };
-export function WholeCard({ spot, way, kinds, select, choose, part, ...going }: Shown) {
+export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     day = useDay(),
     nameOf = useKindName(),
@@ -167,7 +169,7 @@ export function WholeCard({ spot, way, kinds, select, choose, part, ...going }: 
                 count={<StepCount way={way} />}
                 said={saidOf(way)}
               >
-                <Steps key={card.id} way={way} select={select} />
+                <Steps key={card.id} isOver={going.end !== null} {...{ way, select, tick }} />
               </Kept>
             )}
           </div>
@@ -177,7 +179,7 @@ export function WholeCard({ spot, way, kinds, select, choose, part, ...going }: 
               title={panel.todo}
               said={[...card.todo, "", ...card.done, "", ...card.aside].join("\n").trim()}
             >
-              <Reminders {...card} />
+              <Reminders {...card} tick={tick} />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

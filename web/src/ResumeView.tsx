@@ -16,10 +16,12 @@ const SOME = 3; // threads of a project, before the rest is asked for
 type Choice = { today: string; selected: string | null; select: (card: string) => void };
 type StopShown = Choice & { thread: Placed; said?: string };
 // It says how old it is, unless there is better to say.
-function Stop({ thread: { card, busy }, said, today, selected, select }: StopShown) {
-  const { web, panel } = useWords();
+function Stop({ thread: { card, kind }, said, today, selected, select }: StopShown) {
+  const { web, panel } = useWords(),
+    isBusy = kind === "busy",
+    age = panel.age(daysBetween(card.date, today));
   return (
-    <li className={busy ? "busy" : undefined}>
+    <li className={isBusy ? "busy" : undefined}>
       <button
         className="stop"
         aria-current={card.id === selected || undefined}
@@ -29,7 +31,9 @@ function Stop({ thread: { card, busy }, said, today, selected, select }: StopSho
           <Ring card={card.id} />
         </i>
         <b>{card.title}</b>
-        <small>{busy ? web.working : (said ?? panel.age(daysBetween(card.date, today)))}</small>
+        <small>
+          {isBusy ? web.working : (said ?? (kind === "complete" ? web.kinds.complete : age))}
+        </small>
       </button>
     </li>
   );
@@ -52,7 +56,7 @@ function Threads({ threads, ...choice }: Pick<Group, "threads"> & Choice) {
   const { web } = useWords(),
     start = startOf(threads, SOME),
     // What Claude is working on is never left out.
-    brief = threads.filter((one) => one.busy || start.includes(one)),
+    brief = threads.filter((one) => one.kind === "busy" || start.includes(one)),
     rest = threads.filter((one) => !brief.includes(one)),
     [whole, setWhole] = useUnfold(
       choice.selected,

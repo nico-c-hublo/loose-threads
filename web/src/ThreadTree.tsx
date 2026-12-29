@@ -6,7 +6,7 @@ import type { Card } from "../../src/card.ts";
 import type { Way, Ways } from "../../src/steps.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
-import { KINDS, isTask, useKindName } from "./kind.ts";
+import { KINDS, isTask, isYours, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { MiniWay } from "./MiniWay.tsx";
@@ -91,7 +91,7 @@ function ThreadRow({ row, kinds, ways }: RowShown) {
     kind = kinds.get(card.id) ?? card.status,
     way = (kind !== "done" && ways.get(card.id)) || null;
   const below = idsIn(row.under),
-    yours = below.filter((id) => kinds.get(id) === "waiting"),
+    yours = below.filter((id) => isYours(kinds.get(id))),
     said = [below.length && web.below(below.length), yours.length && web.toYou(yours.length)];
   const under = { count: below.length, yours, said: said.filter(Boolean).join(", ") };
   return (

@@ -2,6 +2,7 @@
 import {
   Check,
   Ellipsis,
+  Flag,
   Layers,
   Lightbulb,
   MessageCircleQuestionMark,
@@ -16,6 +17,7 @@ import type { Kind } from "./kind.ts";
 
 const ICONS = {
   waiting: MessageCircleQuestionMark,
+  complete: Flag,
   busy: SquareTerminal,
   active: Ellipsis,
   umbrella: Layers,
@@ -25,7 +27,7 @@ const ICONS = {
   done: Check,
 } satisfies Record<Kind, unknown>;
 
-// Drawn once around the sign of a thread that starts to wait.
+// Drawn once around the sign of a thread that becomes the person's to move.
 export function Ring({ card }: { card: string }) {
   return useCalls().has(card) && <i className="ring" />;
 }

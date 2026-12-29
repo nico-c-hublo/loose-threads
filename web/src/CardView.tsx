@@ -14,6 +14,7 @@ import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
 import { startOf } from "./start.ts";
 import { StepCount, Steps } from "./Steps.tsx";
+import type { Tick } from "./TickBox.tsx";
 import { nearby, saidOf } from "./way.ts";
 import { useWords } from "./words.ts";
 
@@ -42,13 +43,14 @@ type Shown = Going & {
   kind: Kind;
   way: Way | null;
   select: (card: string) => void;
+  tick: Tick;
   choose: (project: string | null) => void;
   see: (part: Part) => void;
   close: () => void; // on a narrow screen, where the card is over the list
 };
-export function CardView({ project, kind, way, select, choose, see, close, ...going }: Shown) {
+export function CardView({ project, kind, way, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
-    { card } = going,
+    { card, select, tick, end } = going,
     box = useRef<HTMLElement>(null);
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -104,7 +106,12 @@ export function CardView({ project, kind, way, select, choose, see, close, ...go
                 <h3>
                   {panel.steps} <StepCount way={way} />
                 </h3>
-                <Steps key={card.id} way={way} shown={near.shown} select={select} />
+                <Steps
+                  key={card.id}
+                  shown={near.shown}
+                  isOver={end !== null}
+                  {...{ way, select, tick }}
+                />
                 {near.later > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("steps")}>
                     {web.more(near.later)}
@@ -115,7 +122,7 @@ export function CardView({ project, kind, way, select, choose, see, close, ...go
             {next.length > 0 && (
               <section ref={lights.todo} className="next">
                 <h3>{panel.todo}</h3>
-                <Reminders todo={next} />
+                <Reminders todo={next} tick={tick} />
                 {left > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("todo")}>
                     {web.more(left)}

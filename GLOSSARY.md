@@ -98,6 +98,11 @@ _Avoid_: task, stage, milestone
 The steps of a thread, and the one that it is at: the first that isn't done.
 _Avoid_: progress
 
+**Complete**:
+Said of an active thread whose steps are all done, with no ask. It isn't a status: only the person says that a thread
+is done.
+_Avoid_: done, finished
+
 **Reminder**:
 Something small not to forget, on a card, under To do. In no order, and it may no longer matter one day.
 _Avoid_: task, step
@@ -148,16 +153,16 @@ On the page, the sessions of the last weeks: one line for each project, one mark
 _Avoid_: chart, history
 
 **Pick up**:
-The list of what to go back to: the three places, then what is waiting and what Claude is working on in each
-project.
+The list of what to go back to: the three places, then what is waiting or complete and what Claude is working on in
+each project.
 _Avoid_: inbox, queue, home
 
 **Kind**:
-What the page says a thread is, by one sign: an umbrella, busy, dormant, or else its standing.
+What the page says a thread is, by one sign: an umbrella, busy, dormant, complete, or else its standing.
 _Avoid_: type, which is what the thread is for; state
 
 **Call**:
-What the page does, once, when a thread starts to wait: a ring leaves its sign, or the number that counts it lights up.
+What the page does, once, when a thread starts to wait or is complete: a ring leaves its sign, or the number that counts it lights up.
 _Avoid_: alert, notification
 
 **CLI**:

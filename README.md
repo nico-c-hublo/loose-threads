@@ -39,8 +39,9 @@ What changes in the notebook shows at once.
   more sessions there were, and how many threads are yours to move. Drag a project to put it where it matters to
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
   each under its parent.
-- “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer,
-  in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones are behind a link.
+- “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer or
+  whose steps are all done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
+  are behind a link.
 - On the right, the thread that is chosen: what Claude asks, a button, where you were, and the first five things
   left to do. The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the
   front. What can't be resumed says why. “See everything” opens the whole card in a window: its edges set its
@@ -48,13 +49,15 @@ What changes in the notebook shows at once.
 - When the thread has steps, its card shows the last one that is done, the one it is at, with what says when it is
   done, and those that come next. The name of a step that became a thread leads to it. In the tree, a small line under
   its title says how far it is, and the name of its step.
-- In a project, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
-  Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
+- A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
+  thread is done when that thread is. Once they all are, the button says “Mark as done”: a thread is never done by itself.
+- In a project, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, whose
+  steps are all done, that Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
   circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`
   and `←` unfold and fold. The done ones are behind a link.
 - A branch where everything is dormant or paused is folded at first. One that is folded says how many threads are in
   it, in yellow when one of them waits for your answer.
-- What moves says what has changed: a ring leaves the sign of a thread that starts to wait for you, and the part of a
+- What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 - The button at the top right opens the settings: “Compact” for more threads at once, “Large” to read from a
@@ -65,8 +68,8 @@ when it wasn't.
 
 The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
 one port for each notebook; it refuses any other host name, and any request to open or change something that
-another site makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. The order of
-the projects is all that the page changes in the notebook.
+another site makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. What the page changes
+in the notebook is the order of the projects, the boxes that you tick, and the status of a thread that you mark as done.
 
 ## From a terminal
 

@@ -77,7 +77,9 @@ async function served(context: TestContext, refuses = false) {
     ask("/api/show", { method: "POST", body: JSON.stringify(what), origin });
   const place = (what: unknown, origin = `http://${ours}`) =>
     ask("/api/order", { method: "POST", body: JSON.stringify(what), origin });
-  return { notebook, claudeDir, page, card, ours, asked, ask, show, place };
+  const post = (path: string, what: unknown, origin = `http://${ours}`) =>
+    ask(path, { method: "POST", body: JSON.stringify(what), origin });
+  return { notebook, claudeDir, page, card, ours, asked, ask, show, place, post };
 }
 type Asked = { method?: string; body?: string; host?: string; origin?: string };
 
@@ -224,6 +226,65 @@ test("only the ids of projects are taken, and from the page alone", within, asyn
     assert.match(String(said), /^The project went back to its place: no such project/);
   }
   assert.equal(existsSync(inside(notebook.home, "order")), false);
+});
+
+test("what the page ticks is written on the card, and told", within, async (context) => {
+  const { card, ours, post } = await served(context),
+    text =
+      "---\ntitle: CI\nstatus: active\n---\n\n## Steps\n\n- [ ] One\n\n## To do\n\n- [ ] Two\n";
+  write(card, text);
+  const said = async (path: string, what: unknown) => {
+    const { status, text: answer } = await post(path, what);
+    return [status, answer ? fieldsOf(JSON.parse(answer)) : null];
+  };
+  await told(
+    ours,
+    ({ cards }) => cards[0]?.steps[0]?.done === true,
+    () => void post("/api/tick", { card: "ci", step: "One", done: true }),
+  );
+  assert.deepEqual(await said("/api/tick", { card: "ci", reminder: "Two", done: true }), [
+    200,
+    { ok: true, said: "Ticked: Two" },
+  ]);
+  assert.equal(readFileSync(card, "utf8"), text.replaceAll("[ ]", "[x]"));
+  assert.deepEqual(await said("/api/tick", { card: "ci", step: "Gone", done: true }), [
+    200,
+    { ok: false, said: "The card stays as it was: no longer on the card: Gone" },
+  ]);
+  assert.deepEqual(await said("/api/done", { card: "ci", done: true }), [
+    200,
+    { ok: true, said: "“CI” is done." },
+  ]);
+  assert.match(readFileSync(card, "utf8"), /^status: done$/m);
+  await post("/api/done", { card: "ci", done: false });
+  assert.equal(readFileSync(card, "utf8"), text.replaceAll("[ ]", "[x]"));
+});
+
+test("only a card of the notebook is changed, and from the page alone", within, async (context) => {
+  const { card, notebook, post } = await served(context),
+    text = "## Steps\n\n- [ ] One\n",
+    outside = write(inside(notebook.home, "outside.md"), text);
+  write(card, text);
+  for (const origin of ["http://evil.example", "null", ""]) {
+    const tick = await post("/api/tick", { card: "ci", step: "One", done: true }, origin),
+      done = await post("/api/done", { card: "ci", done: true }, origin);
+    assert.deepEqual([tick.status, done.status], [403, 403], origin);
+  }
+  for (const wrong of [null, {}, { card: "ci", done: true }, { card: "ci", step: 1, done: true }])
+    assert.equal((await post("/api/tick", wrong)).status, 400);
+  for (const wrong of [null, { card: "ci" }, { card: 1, done: true }, { card: "ci", done: "yes" }])
+    assert.equal((await post("/api/done", wrong)).status, 400);
+  for (const [path, more] of [
+    ["/api/tick", { step: "One" }],
+    ["/api/done", {}],
+  ] as const) {
+    const { text: answer } = await post(path, { card: "../outside", done: true, ...more });
+    assert.deepEqual(fieldsOf(JSON.parse(answer)), {
+      ok: false,
+      said: "This card is no longer in the notebook.",
+    });
+  }
+  assert.deepEqual([readFileSync(card, "utf8"), readFileSync(outside, "utf8")], [text, text]);
 });
 
 test("asked twice for a session that is closed, one tab opens", within, async (context) => {
