@@ -46,7 +46,8 @@ and without having to remember what was in progress.
 
 ## Capabilities and Constraints
 
-- Today the page shows the notebook and opens sessions. Changing it from there is planned: statuses, parents,
+- Today the page shows the notebook, opens sessions and puts the projects in order. Changing the rest from there is
+  planned: statuses, parents,
   priorities, ideas, replies to Claude, and starting the next step.
 - No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent.
 - The terms are those of `GLOSSARY.md`, and never the ones it says to avoid.

@@ -1,41 +1,92 @@
-// Every project: its name and what is to be done there on the left, its days on the right, on the same rows.
+// Every project: its name and what is to be done there on the left, its days on the right, on the same rows. The
+// person drags a project to its place.
+import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
+import { GripVertical } from "lucide-react";
+import type { Project } from "../../src/card.ts";
+import { beforeWhich } from "./drop.ts";
 import { toGoBackTo } from "./resume.ts";
 import type { Resume } from "./resume.ts";
 import type { Timeline } from "../../src/timeline.ts";
 import { useDay, useWords } from "./words.ts";
 
 type Choose = (project: string | null) => void;
-type Shown = { timeline: Timeline; resume: Resume; choose: Choose };
-export function ProjectsView({ timeline: { strands }, resume, choose }: Shown) {
-  const { web, cli } = useWords();
+type RowShown = { project: Project | null; count: number; resume: Resume };
+function Row({ project, count, resume }: RowShown) {
+  const { web, cli } = useWords(),
+    here = toGoBackTo(resume, project?.id ?? null),
+    yours = here.filter(({ busy }) => !busy).length;
   return (
-    <ul className="projects">
-      {strands.map(({ project, count }) => {
-        const id = project?.id ?? null,
-          here = toGoBackTo(resume, id),
-          yours = here.filter(({ busy }) => !busy).length;
-        return (
-          <li key={id}>
-            <button onClick={() => choose(id)}>
-              <span>{project?.title ?? cli.noProject}</span>
-              {yours > 0 ? (
-                <small className="yours">{web.toYou(yours)}</small>
-              ) : (
-                here.length > 0 && <small>{web.kinds.busy}</small>
-              )}
-              <span className="unseen">{web.sessions(count)}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <span className="name">{project?.title ?? cli.noProject}</span>
+      {yours > 0 ? (
+        <small className="yours">{web.toYou(yours)}</small>
+      ) : (
+        here.length > 0 && <small>{web.kinds.busy}</small>
+      )}
+      <span className="unseen">{web.sessions(count)}</span>
+    </>
+  );
+}
+
+type Shown = {
+  timeline: Timeline;
+  resume: Resume;
+  choose: Choose;
+  put: (project: string, before: string | null) => void;
+};
+export function ProjectsView({ timeline: { strands }, resume, choose, put }: Shown) {
+  const { web } = useWords(),
+    rows = strands.flatMap(({ project, count }) =>
+      project ? [{ id: project.id, project, count }] : [],
+    ),
+    loose = strands.find(({ project }) => !project); // it stays last
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
+    getDropOperation: () => "move",
+    onReorder({ keys: [moved], target: { key, dropPosition } }) {
+      const to = beforeWhich(
+        rows.map(({ id }) => id),
+        String(moved),
+        String(key),
+        dropPosition === "after",
+      );
+      if (to !== undefined) put(String(moved), to);
+    },
+  });
+  return (
+    <div className="projects">
+      <GridList
+        aria-label={web.projects}
+        items={rows}
+        dependencies={[resume]}
+        dragAndDropHooks={dragAndDropHooks}
+        onAction={(id) => choose(String(id))}
+      >
+        {({ id, ...row }) => (
+          <GridListItem id={id} textValue={row.project.title} className="one">
+            <Button slot="drag" className="grip">
+              <GripVertical aria-hidden="true" />
+            </Button>
+            <Row {...row} resume={resume} />
+          </GridListItem>
+        )}
+      </GridList>
+      {loose && (
+        <button className="one" onClick={() => choose(null)}>
+          <Row {...loose} resume={resume} />
+        </button>
+      )}
+    </div>
   );
 }
 
 const SCALE = 6; // sessions in a day, at least, for the tallest mark: one or two must not look like many
 
 // The names on the left say the rest to those who don't see it.
-export function DaysView({ timeline: { strands, weeks }, choose }: Omit<Shown, "resume">) {
+export function DaysView({
+  timeline: { strands, weeks },
+  choose,
+}: Pick<Shown, "timeline" | "choose">) {
   const { web } = useWords(),
     day = useDay(),
     counts = strands.flatMap(({ marks }) => marks.map(({ count }) => count)),

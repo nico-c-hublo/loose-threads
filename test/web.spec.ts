@@ -3,11 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
 import type { Card, Project } from "../src/card.ts";
-import { inOrder } from "../src/order.ts";
+import { inOrder, putBefore } from "../src/order.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
+import { beforeWhich } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
@@ -189,6 +190,20 @@ test("projects are in the person's order, then by their sessions, and what is in
     "empty",
     undefined,
   ]);
+});
+
+test("a project goes where it is dropped, on either side of another", () => {
+  const ids = ["a", "b", "c"];
+  const drop = (moved: string, target: string, isAfter: boolean): string => {
+    const before = beforeWhich(ids, moved, target, isAfter);
+    return before === undefined ? "stays" : putBefore(ids, moved, before).join("");
+  };
+  assert.deepEqual(
+    [drop("c", "a", false), drop("c", "a", true), drop("a", "c", true), drop("a", "b", true)],
+    ["cab", "acb", "bca", "bac"],
+  );
+  assert.deepEqual([drop("a", "b", false), drop("b", "a", true)], ["abc", "abc"]);
+  assert.deepEqual([drop("b", "b", false), drop("b", "b", true)], ["stays", "stays"]);
 });
 
 test("the timeline goes back six weeks at most, and stands with no session at all", () => {

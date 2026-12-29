@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import type { Project, WrittenPath } from "./card.ts";
 import { isWritten } from "./card.ts";
 import { isMissing } from "./errors.ts";
-import { openFolder } from "./files.ts";
+import { openFolder, replaceFile } from "./files.ts";
 import { listed, readFront, setFront, valuesIn } from "./front.ts";
 import type { Notebook } from "./notebook.ts";
 import { expand, inside } from "./paths.ts";
@@ -48,6 +48,8 @@ export function openProjects({ home, projectsDir, owns }: Where) {
       throw error;
     } // none was put in place yet
   }
-  return { load, add, loadOrder };
+  const saveOrder = (order: string[]): void =>
+    replaceFile(home, ORDER, order.map((id) => `${id}\n`).join(""));
+  return { load, add, loadOrder, saveOrder };
 }
 type NewProject = { title: string; dirs?: WrittenPath[]; description?: string };

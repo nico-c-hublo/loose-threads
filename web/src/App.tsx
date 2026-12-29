@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
-import { inOrder } from "../../src/order.ts";
+import { inOrder, putBefore } from "../../src/order.ts";
 import { search } from "../../src/search.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
@@ -11,7 +11,7 @@ import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
 import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
-import { showSession, useConnection } from "./connection.ts";
+import { placeProject, showSession, useConnection } from "./connection.ts";
 import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
 import { WholeCard } from "./WholeCard.tsx";
@@ -35,10 +35,13 @@ function Notebook({ now }: { now: Snapshot }) {
     [query, look] = useState(""),
     [density, keepDensity] = useDensity(),
     [isSetting, set] = useState(false),
-    [whole, see] = useState<Part | null>(null); // the card, in a window of its own
+    [whole, see] = useState<Part | null>(null), // the card, in a window of its own
+    // The order just chosen, until the server tells what the notebook holds from then on.
+    [placed, setPlaced] = useState<{ after: Snapshot; order: string[] } | null>(null),
+    order = placed?.after === now ? placed.order : now.order;
   const trees = useMemo(
-      () => inOrder(treeOf(now.cards, now.projects), now.order, now.today),
-      [now],
+      () => inOrder(treeOf(now.cards, now.projects), order, now.today),
+      [now, order],
     ),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
@@ -72,6 +75,17 @@ function Notebook({ now }: { now: Snapshot }) {
     setReply(null);
     setReply((await showSession(id, session)) ?? { ok: false, said: web.noAnswer });
     setOpening(null);
+  }
+  async function put(id: string, before: string | null): Promise<void> {
+    const ids = trees.flatMap((one) => one.project?.id ?? []),
+      next = putBefore(ids, id, before);
+    if (next.every((one, n) => one === ids[n])) return;
+    setPlaced({ after: now, order: next });
+    setReply(null);
+    const answer = (await placeProject(id, before)) ?? { ok: false, said: web.noAnswer };
+    if (answer.ok) return;
+    setPlaced(null);
+    setReply(answer);
   }
   function moveInFound(by: number): void {
     const at = found?.findIndex((one) => one.card.id === card) ?? -1,
@@ -117,7 +131,9 @@ function Notebook({ now }: { now: Snapshot }) {
         resume={resume}
       />
     ) : (
-      inProject || <ProjectsView {...{ timeline, resume, choose }} />
+      inProject || (
+        <ProjectsView {...{ timeline, resume, choose }} put={(id, to) => void put(id, to)} />
+      )
     );
   // Going elsewhere leaves the search.
   const tab = (to: Place, name: string) => (

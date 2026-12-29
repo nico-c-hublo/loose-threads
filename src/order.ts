@@ -16,3 +16,10 @@ export function inOrder(trees: Tree[], order: string[], today: string): Tree[] {
   const count = ({ project }: Tree): number => counts.get(project?.id) ?? 0;
   return trees.toSorted((a, b) => (rank(a) === rank(b) ? count(b) - count(a) : rank(a) - rank(b)));
 }
+
+// Puts a project before another, or last when `before` is null.
+export function putBefore(order: string[], id: string, before: string | null): string[] {
+  const others = order.filter((one) => one !== id),
+    at = before === null ? -1 : others.indexOf(before);
+  return at < 0 ? [...others, id] : others.toSpliced(at, 0, id);
+}

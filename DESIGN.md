@@ -162,6 +162,11 @@ The threads of a project. Threads side by side share a line, which leaves their 
 is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
 idea, pale for what is dormant, paused or done.
 
+### The projects
+
+One row for each, in the person's order. The handle that drags one is in the margin, and shows on the row that has
+the pointer or the keyboard. A line of ink says where it will go. What is in no project stays last.
+
 ### The days
 
 One mark for each day, taller when there were more sessions, on a scale that is the same for every project. The

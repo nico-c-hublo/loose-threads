@@ -4,7 +4,7 @@ import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { createServer } from "node:net";
-import { rmSync, utimesSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
@@ -75,7 +75,9 @@ async function served(context: TestContext, refuses = false) {
     });
   const show = (what: unknown, origin = `http://${ours}`) =>
     ask("/api/show", { method: "POST", body: JSON.stringify(what), origin });
-  return { notebook, claudeDir, page, card, ours, asked, ask, show };
+  const place = (what: unknown, origin = `http://${ours}`) =>
+    ask("/api/order", { method: "POST", body: JSON.stringify(what), origin });
+  return { notebook, claudeDir, page, card, ours, asked, ask, show, place };
 }
 type Asked = { method?: string; body?: string; host?: string; origin?: string };
 
@@ -163,6 +165,47 @@ test(
     assert.ok(!asked().includes("open -a Rex"));
   },
 );
+
+test(
+  "a project put before another is written in the notebook, and told",
+  within,
+  async (context) => {
+    const { ours, notebook, place, card } = await served(context),
+      order = inside(notebook.home, "order");
+    for (const id of ["a", "b"]) write(inside(notebook.projectsDir, `${id}.md`), "");
+    write(card, "---\nproject: unwritten\n---\n");
+    const done = { status: 200, text: JSON.stringify({ ok: true, said: "" }) };
+    assert.deepEqual(await place({ project: "unwritten", before: "a" }), done);
+    assert.equal(readFileSync(order, "utf8"), "unwritten\na\nb\n");
+    write(order, "b\ngone\na\n"); // by hand, with one that may come back
+    await told(
+      ours,
+      (now) => now.order.join() === "gone,a,unwritten,b",
+      () => void place({ project: "b", before: null }),
+    );
+  },
+);
+
+test("only the ids of projects are taken, and from the page alone", within, async (context) => {
+  const { notebook, place, ask } = await served(context);
+  write(inside(notebook.projectsDir, "a.md"), "");
+  const what = { project: "a", before: null };
+  for (const origin of ["http://evil.example", "null", ""])
+    assert.equal((await place(what, origin)).status, 403, origin);
+  assert.equal((await ask("/api/order", { method: "POST" })).status, 403);
+  for (const wrong of [null, {}, { project: "a" }, { project: 1, before: null }, ["a"]])
+    assert.equal((await place(wrong)).status, 400);
+  for (const [project, before] of [
+    ["../a", null],
+    ["a", "b"],
+    ["a\nb", null],
+  ]) {
+    const { ok, said } = fieldsOf(JSON.parse((await place({ project, before })).text));
+    assert.equal(ok, false);
+    assert.match(String(said), /^The project went back to its place: no such project/);
+  }
+  assert.equal(existsSync(inside(notebook.home, "order")), false);
+});
 
 test("asked twice for a session that is closed, one tab opens", within, async (context) => {
   const { show, asked } = await served(context),

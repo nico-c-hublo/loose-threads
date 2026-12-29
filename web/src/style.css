@@ -274,7 +274,7 @@ main {
 }
 
 /* every project, and its days on the same rows: both start under a line of the same height */
-.projects button,
+.projects .one,
 .strand {
   display: flex;
   gap: 1.25rem;
@@ -289,15 +289,57 @@ main {
   white-space: nowrap;
   cursor: pointer;
 }
-.projects button > span:first-child {
+.projects .one .name {
   overflow: hidden;
   font-size: var(--name);
   text-overflow: ellipsis;
 }
-.projects button:hover > span:first-child {
+.projects .one:hover .name {
   text-decoration: underline;
   text-decoration-color: var(--edge);
   text-underline-offset: 4px;
+}
+/* What drags a project is beside its name, in the margin. */
+.projects .one {
+  position: relative;
+}
+.projects [role="gridcell"] {
+  display: contents;
+}
+.grip {
+  position: absolute;
+  left: -2rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--soft);
+  opacity: 0;
+  cursor: grab;
+}
+.one:is(:hover, [data-focus-visible], [data-focus-visible-within]) .grip,
+.grip[data-focus-visible] {
+  opacity: 1;
+}
+.one[data-dragging] {
+  opacity: 0.5;
+}
+.projects .react-aria-DropIndicator[data-drop-target] {
+  position: relative;
+  z-index: 1;
+  outline: 0;
+}
+.projects .react-aria-DropIndicator[data-drop-target]::after {
+  position: absolute;
+  inset: -1.5px 0 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+  content: "";
 }
 .projects .yours {
   color: var(--yours);
@@ -1075,6 +1117,10 @@ section p {
   }
   .threads {
     padding-inline: 1.25rem;
+  }
+  .grip {
+    left: -1.25rem;
+    width: 1.25rem;
   }
   .tools {
     position: fixed;

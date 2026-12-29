@@ -1,5 +1,6 @@
-// The server of the web interface, for one notebook. It can open sessions, so it answers this computer only, a
-// page of its own only, and takes nothing but the ids of a card and of a session: never a command nor a path.
+// The server of the web interface, for one notebook. It can open sessions and change the order of the projects, so
+// it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
+// of a project: never a command nor a path.
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
 import type { AbsolutePath } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
-import { fieldsOf } from "./json.ts";
+import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
 import type { Notebook } from "./notebook.ts";
 import { inside } from "./paths.ts";
@@ -99,6 +100,16 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     return asked;
   }
 
+  // A project goes before another, or last.
+  function place(project: string, before: string | null): Reply {
+    try {
+      store.placeProject(project, before);
+      return { ok: true, said: "" };
+    } catch (error) {
+      return { ok: false, said: strings.web.notPlaced(messageOf(error)) };
+    }
+  }
+
   function sendFile(response: ServerResponse, ...path: string[]): void {
     const file = inside(page, ...path);
     let content: Buffer;
@@ -130,6 +141,11 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       case "POST /api/show": {
         const { card, session } = fieldsOf(await bodyOf(request));
         return answer(response, 200, await showOnce(card, session));
+      }
+      case "POST /api/order": {
+        const { project, before } = fieldsOf(await bodyOf(request));
+        if (!isText(project) || !(before === null || isText(before))) return answer(response, 400);
+        return answer(response, 200, place(project, before));
       }
     }
     if (request.method === "GET" && asset) return sendFile(response, "assets", asset);

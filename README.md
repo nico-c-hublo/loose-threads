@@ -42,7 +42,8 @@ What changes in the notebook shows at once.
   front. What can't be resumed says why. “See everything” opens the whole card in a window: its edges set its
   size, which this browser remembers.
 - “Projects” gives each project a line, over the last six weeks at most, with a mark for each day: the taller it
-  is, the more sessions there were. A click opens the threads of a project, each under its parent.
+  is, the more sessions there were. Drag a project, or its handle, to put it where it matters to you: “Pick up”
+  follows. With the keyboard, go to the handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens the threads of a project, each under its parent.
 - There, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
   Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
   circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`
@@ -56,7 +57,8 @@ when it wasn't.
 
 The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
 one port for each notebook; it refuses any other host name, and any request to open something that another site
-makes; and it takes the ids of a card and of its session, never a command nor a path.
+makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. The order of
+the projects is all that the page changes in the notebook.
 
 ## From a terminal
 

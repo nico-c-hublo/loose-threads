@@ -10,10 +10,11 @@ import { openFolder } from "./files.ts";
 import { eolOf, listed, readFront, setFront, valuesIn } from "./front.ts";
 import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
+import { inOrder, putBefore } from "./order.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { openProjects } from "./projects.ts";
-import { wouldLoop } from "./tree.ts";
+import { treeOf, wouldLoop } from "./tree.ts";
 import type { Work } from "./worktree.ts";
 
 const UUID = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/;
@@ -342,12 +343,23 @@ export function openStore(notebook: Notebook) {
     change(id, (text) => setFront(text, "priority", priority === null ? null : String(priority)));
   }
 
+  // Every project is written down from then on, so that the others stay where they were seen.
+  function placeProject(id: string, before: string | null): void {
+    const order = projects.loadOrder(),
+      trees = inOrder(treeOf(load(), projects.load()), order, today()),
+      known = trees.flatMap(({ project }) => project?.id ?? []);
+    for (const name of [id, before])
+      if (name !== null && !known.includes(name)) throw new Error(`no such project: ${name}`);
+    if (id !== before)
+      projects.saveOrder(putBefore([...new Set([...order, ...known])], id, before));
+  }
   return {
     trouble,
     pathOf,
     load,
     loadProjects: projects.load,
     loadOrder: projects.loadOrder,
+    placeProject,
     addProject: projects.add,
     move,
     setNeeds,

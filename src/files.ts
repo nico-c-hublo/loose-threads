@@ -16,6 +16,13 @@ export function isFolder(path: AbsolutePath): boolean {
   }
 }
 
+// In one step: a reader never sees half a file.
+export function replaceFile(dir: AbsolutePath, name: string, text: string): void {
+  const draft = inside(dir, `.${name}.${process.pid}.tmp`);
+  writeFileSync(draft, text);
+  renameSync(draft, inside(dir, name));
+}
+
 export function openFolder(dir: AbsolutePath) {
   const pathOf = (id: string): AbsolutePath => inside(dir, `${id}.md`);
   function read(id: string): string | null {
@@ -35,13 +42,9 @@ export function openFolder(dir: AbsolutePath) {
         return text === null ? [] : [{ id, text }];
       });
   function change(id: string, edit: (text: string) => string): void {
-    const path = pathOf(id),
-      draft = inside(dir, `.${id}.${process.pid}.tmp`),
-      before = readFileSync(path, "utf8"),
+    const before = readFileSync(pathOf(id), "utf8"),
       after = edit(before);
-    if (after === before) return;
-    writeFileSync(draft, after);
-    renameSync(draft, path); // in one step: a reader never sees half a file
+    if (after !== before) replaceFile(dir, `${id}.md`, after);
   }
   // The file is named after its title, or `fallback` when nothing of it can go in a name.
   function create(title: string, fallback: string, text: string): string {

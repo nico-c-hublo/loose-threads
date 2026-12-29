@@ -29,16 +29,19 @@ const subscribe = (listener: () => void): (() => void) => {
 };
 export const useConnection = (): Connection => useSyncExternalStore(subscribe, () => connection);
 
-// Goes to a session in Rex, or opens it there. null when the server doesn't answer.
-export async function showSession(card: string, session: string): Promise<Reply | null> {
+// null when the server doesn't answer.
+async function ask(path: string, what: object): Promise<Reply | null> {
   try {
-    const answer = await fetch("/api/show", {
-        method: "POST",
-        body: JSON.stringify({ card, session }),
-      }),
+    const answer = await fetch(path, { method: "POST", body: JSON.stringify(what) }),
       reply: unknown = await answer.json();
     return isReply(reply) ? reply : null;
   } catch {
     return null; // the server has stopped
   }
 }
+// Goes to a session in Rex, or opens it there.
+export const showSession = (card: string, session: string): Promise<Reply | null> =>
+  ask("/api/show", { card, session });
+// Puts a project before another, or last.
+export const placeProject = (project: string, before: string | null): Promise<Reply | null> =>
+  ask("/api/order", { project, before });
