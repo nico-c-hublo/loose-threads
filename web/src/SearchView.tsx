@@ -1,4 +1,4 @@
-// The threads that a search finds, in place of the timeline and of the tree.
+// The threads that a search finds, in place of the list.
 import { markedIn } from "../../src/search.ts";
 import type { Found } from "../../src/search.ts";
 import type { Project } from "../../src/card.ts";
@@ -35,11 +35,11 @@ export function SearchView({ found, kinds, selected, select, projectOf }: Shown)
                     <Marked parts={markedIn(card.title, words)} />
                   </b>
                   <small>
+                    {project?.title ?? cli.noProject}, {day(card.date)}
+                  </small>
+                  <small>
                     <Marked parts={excerptOf(excerpt, words)} />
                   </small>
-                </span>
-                <span className="meta">
-                  {project?.title ?? cli.noProject} · {day(card.date)}
                 </span>
               </button>
             </li>
