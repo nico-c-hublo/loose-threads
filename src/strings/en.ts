@@ -208,6 +208,25 @@ Notebook: ${home}. It depends on the folder you are in.`,
     underThread: "Under a thread",
     atRoot: "At the root of a project",
     sameProject: "its project",
+    noteUnder: "Note an idea under it…",
+    note: "Note an idea",
+    noteThis: (title: string) => `Note the idea “${title}”`,
+    noteIt: "Note",
+    idea: "An idea",
+    // Where it goes: under a thread, or at the root of a project, or of none.
+    goesTo: (isUnder: boolean, name: string | null) =>
+      name === null
+        ? "In no project"
+        : isUnder
+          ? `Under “${name}”`
+          : `At the root of the project “${name}”`,
+    noted: (isUnder: boolean, name: string | null) =>
+      name === null
+        ? "Idea noted, in no project."
+        : isUnder
+          ? `Idea noted under “${name}”.`
+          : `Idea noted at the root of the project “${name}”.`,
+    notNoted: (why: string) => `The idea wasn't noted: ${why}`,
     rootOf: (project: string) => `At the root of the project “${project}”`,
     dropForRoot: "drop here for the root",
     andBelow: (count: number) => `and ${count} below`,

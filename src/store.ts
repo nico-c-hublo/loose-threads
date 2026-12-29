@@ -393,17 +393,15 @@ type NewCard = Start & {
   session: NewSession;
 };
 
-// Where a card goes in the tree: under another one, or at the root of a project, or of none.
-
-// What a change wrote at the top of a card, to take it back.
-export type Written = { id: string; before: string; after: string };
+// What a change wrote at the top of a card, to take it back. `before` is null for a card that it made.
+export type Written = { id: string; before: string | null; after: string };
 
 export type Store = ReturnType<typeof openStore>;
 export function openStore(notebook: Notebook) {
   const { dir, claudeDir, machine, owns } = notebook;
   mkdirSync(dir, { recursive: true });
   const { keepDays, trouble } = readKeepDays(claudeDir);
-  const { pathOf, read, readAll, change, create } = openFolder(dir);
+  const { pathOf, read, readAll, change, create, remove } = openFolder(dir);
   const newCard = (title: string, status: Status, edit = (text: string): string => text): string =>
     create(
       title,
@@ -428,32 +426,41 @@ export function openStore(notebook: Notebook) {
     return { id, before, after };
   }
   // Puts back the lines at the top of each card, or of none when one of them has changed again. The rest of a card
-  // stays as it is by then: Claude may have written there.
+  // stays as it is by then: Claude may have written there. A card that was made is deleted, if nothing at all was
+  // written on it since.
   function undo(written: Written[]): void {
-    for (const { id, after } of written)
-      if (frontOf(read(id) ?? "") !== frontOf(after)) throw new Error(`"${id}" has changed since`);
+    for (const { id, before, after } of written) {
+      const now = read(id) ?? "",
+        isSame = before === null ? now === after : frontOf(now) === frontOf(after);
+      if (!isSame) throw new Error(`"${id}" has changed since`);
+    }
     for (const { id, before, after } of written)
-      change(id, (text) => frontOf(before) + text.slice(frontOf(after).length));
+      if (before === null) remove(id);
+      else change(id, (text) => frontOf(before) + text.slice(frontOf(after).length));
   }
 
-  function move(id: string, to: Destination): Written[] {
-    const cards = load();
+  // Writes where a card is, once it is known that there is such a place.
+  function placing(cards: Card[], to: Destination): (text: string) => string {
     if ("parent" in to) {
-      const { parent } = to;
-      mustHave(cards, parent);
-      if (wouldLoop(cards, "parent", id, parent))
-        throw new Error(`"${id}" can't go under "${parent}": that would be under itself`);
-      return [
-        changeFront(id, (text) => setFront(setFront(text, "project", null), "parent", parent)),
-      ];
+      mustHave(cards, to.parent);
+      return (text) => setFront(setFront(text, "project", null), "parent", to.parent);
     }
     const { project } = to,
       known = [...projects.load().map((written) => written.id), ...cards.map((c) => c.project)];
     if (project !== null && !known.includes(project))
       throw new Error(`no such project: ${project}`);
-    return [
-      changeFront(id, (text) => setFront(setFront(text, "parent", null), "project", project)),
-    ];
+    return (text) => setFront(setFront(text, "parent", null), "project", project);
+  }
+  function move(id: string, to: Destination): Written[] {
+    const cards = load(),
+      place = placing(cards, to);
+    if ("parent" in to && wouldLoop(cards, "parent", id, to.parent))
+      throw new Error(`"${id}" can't go under "${to.parent}": that would be under itself`);
+    return [changeFront(id, place)];
+  }
+  function noteIdea(title: string, to: Destination): Written[] {
+    const id = newCard(title, "idea", placing(load(), to));
+    return [{ id, before: null, after: read(id) ?? "" }];
   }
   // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
   function setNeeds(id: string, needs: string[]): void {
@@ -522,6 +529,7 @@ export function openStore(notebook: Notebook) {
       change(id, (text) => withSession(text, session)),
     update: (id: string, what: Change): void => change(id, (text) => withChange(text, what)),
     addIdea: (title: string): string => newCard(title, "idea"),
+    noteIdea,
     addCard: ({
       title,
       question = "",

@@ -20,11 +20,19 @@ export function Window({ label, name, close, children, back, box }: Shown) {
     held = box ?? own,
     isBeside = useRef(false); // where the pointer was pressed
   // Before what it holds takes the keyboard.
+  const giveBack = useRef(back);
   useLayoutEffect(() => {
+    const had = document.activeElement;
+    giveBack.current ??= () => had instanceof HTMLElement && had.focus();
     if (!held.current?.open) held.current?.showModal();
   }, [held]);
-  const giveBack = useRef(back);
-  useEffect(() => () => giveBack.current?.(), []); // once it has left the page: under it, nothing takes the keyboard
+  // Once it has left the page: under it, nothing takes the keyboard. Closed by the browser, it has given it back.
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body) giveBack.current?.();
+    },
+    [],
+  );
   return (
     <dialog
       ref={held}

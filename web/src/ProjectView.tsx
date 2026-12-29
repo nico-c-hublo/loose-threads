@@ -20,12 +20,18 @@ type Shown = {
   folds: Folds;
   fold: (folds: Folds) => void;
   move: (card: string, to: Destination) => void;
+  note: () => void; // asks for an idea, for the root of the project
 };
-export function ProjectView({ tree: { project, roots }, move, ...tree }: Shown) {
+export function ProjectView({ tree: { project, roots }, move, note, ...tree }: Shown) {
   const { web, cli } = useWords(),
     [dragged, drag] = useState<string | null>(null),
     title = project?.title ?? cli.noProject,
     canGoToRoot = dragged !== null && !roots.some(({ card }) => card.id === dragged);
+  const noteOne = (
+    <button className="link" onClick={note}>
+      {web.note}
+    </button>
+  );
   return (
     <section className={dragged === null ? "" : "dragging"}>
       <Name
@@ -33,9 +39,14 @@ export function ProjectView({ tree: { project, roots }, move, ...tree }: Shown) 
         drop={canGoToRoot ? () => move(dragged, { project: project?.id ?? null }) : null}
       />
       {roots.length ? (
-        <ThreadTree label={web.threadsOf(title)} {...{ roots, dragged, drag, move }} {...tree} />
+        <ThreadTree label={web.threadsOf(title)} {...{ roots, dragged, drag, move }} {...tree}>
+          {noteOne}
+        </ThreadTree>
       ) : (
-        <p>{web.emptyProject}</p>
+        <>
+          <p>{web.emptyProject}</p>
+          <div className="after">{noteOne}</div>
+        </>
       )}
     </section>
   );

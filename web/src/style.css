@@ -782,8 +782,13 @@ main {
 .row:is(.dormant, .paused, .idea) .marker {
   background: var(--soft);
 }
-.ended {
-  margin: 1.25rem 0 0;
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin-top: 1.25rem;
+}
+.after .link {
   color: var(--soft);
 }
 
@@ -850,6 +855,25 @@ main {
 }
 .finder .search input {
   background: var(--bg);
+}
+.noting {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.noting input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.noting input::placeholder {
+  color: var(--soft);
+  opacity: 1;
 }
 /* The window keeps its height while something is typed. */
 .offered {
@@ -962,6 +986,30 @@ main {
 .results button:hover,
 .results button[aria-pressed="true"] {
   background: var(--pale);
+}
+/* nothing was found: what was typed may be an idea */
+.nothing {
+  display: flex;
+  gap: 0.875rem;
+  align-items: start;
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.nothing b {
+  display: block;
+  font-size: var(--name);
+  font-weight: 400;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.nothing:hover b {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
 }
 .text {
   flex: 1;

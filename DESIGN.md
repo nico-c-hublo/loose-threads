@@ -242,6 +242,9 @@ reminders; under one another, the steps come before where the person was, since 
 - **Finder**: the window that asks where to put a thread. Its title names the thread, a line says where it is and how many
   follow it. A field, then what can be chosen, in rows as those of a menu, under a name for each group. The first one that
   matches is ready for `⏎`. Its height doesn't change while something is typed.
+- **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. It says where the idea
+  goes, and stays open, with what was typed, when it can't be noted. A search that finds nothing offers the same, as a row
+  with the sign of an idea.
 - **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
   decides about it, with a line between the two. It offers only what makes sense for that thread, and nothing that the
   yellow button does already. Raised night over the page, and one shade lighter over a window. What the pointer or the

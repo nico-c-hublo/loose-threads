@@ -1,6 +1,6 @@
 // What the server says of the notebook, and what the page asks of it.
 import { useSyncExternalStore } from "react";
-import { isNews, isReply } from "../../src/snapshot.ts";
+import { LONGEST, isNews, isReply } from "../../src/snapshot.ts";
 import type { Decision, Destination, Priority, Tickable } from "../../src/card.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
 
@@ -73,6 +73,8 @@ export const setStatus = (card: string, status: Decision): Promise<Reply | null>
 // Puts a thread, with those under it, under another or at the root of a project.
 export const moveThread = (card: string, to: Destination): Promise<Reply | null> =>
   ask("/api/move", { card, ...to });
+export const noteIdea = (title: string, to: Destination): Promise<Reply | null> =>
+  ask("/api/idea", { title: title.slice(0, LONGEST), ...to });
 // Puts a thread in one of the three places, or in none.
 export const setPriority = (card: string, place: Priority | null): Promise<Reply | null> =>
   ask("/api/priority", { card, place });

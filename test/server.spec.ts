@@ -4,7 +4,7 @@ import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { createServer } from "node:net";
-import { existsSync, readFileSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
@@ -12,6 +12,7 @@ import { inside } from "../src/paths.ts";
 import { openServer } from "../src/server.ts";
 import { isNews } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
+import { parse } from "../src/store.ts";
 import { runWeb } from "../src/web.ts";
 import {
   NEW_PANE,
@@ -339,6 +340,75 @@ test("a thread is put elsewhere from the page, and comes back", within, async (c
     (await post("/api/move", { card: "ci", project: null }, "http://evil.example")).status,
     403,
   );
+});
+
+test(
+  "an idea is noted from the page, in its place, and can be taken back",
+  within,
+  async (context) => {
+    const { card, notebook, post } = await served(context),
+      ask = async (path: string, what: unknown) =>
+        fieldsOf(JSON.parse((await post(path, what)).text)),
+      file = inside(notebook.dir, "water-the-roof.md"),
+      front = `---\ntitle: "Water the roof"\nstatus: idea\ndate: ${today()}\n`,
+      title = "Water the roof";
+    write(card, "---\ntitle: CI\n---\n");
+    write(inside(notebook.projectsDir, "home.md"), "---\ntitle: At home\n---\n");
+    const under = await ask("/api/idea", { title, parent: "ci" });
+    assert.equal(under["said"], "Idea noted under “CI”.");
+    assert.equal(readFileSync(file, "utf8"), `${front}parent: ci\n---\n`);
+    assert.equal((await ask("/api/undo", { change: under["undo"] }))["ok"], true);
+    assert.equal(existsSync(file), false);
+    const inHome = await ask("/api/idea", { title, project: "home" });
+    assert.equal(inHome["said"], "Idea noted at the root of the project “At home”.");
+    assert.equal(readFileSync(file, "utf8"), `${front}project: home\n---\n`);
+    // Something was written on it since, even under its lines at the top: it stays.
+    write(file, `${readFileSync(file, "utf8")}\n## To do\n\n- [ ] Look\n`);
+    assert.equal((await ask("/api/undo", { change: inHome["undo"] }))["ok"], false);
+    assert.equal(existsSync(file), true);
+    const none = await ask("/api/idea", { title: "Alone", project: null });
+    assert.equal(none["said"], "Idea noted, in no project.");
+  },
+);
+
+test("the title of an idea is only a title, whatever is typed", within, async (context) => {
+  const { card, notebook, post } = await served(context),
+    names = () => readdirSync(notebook.dir).toSorted(),
+    note = async (title: unknown, to: object = { project: null }) => {
+      const before = names(),
+        { status } = await post("/api/idea", { title, ...to }),
+        [made] = names().filter((name) => !before.includes(name));
+      if (made === undefined) return { status };
+      const text = readFileSync(inside(notebook.dir, made), "utf8");
+      return { status, made, text, title: parse(text, "x").title };
+    };
+  write(card, "---\ntitle: CI\n---\n");
+  // On one line, without what a terminal would obey, and not too long.
+  assert.equal((await note("  Two\n lines\tand\u2028more ")).title, "Two lines and more");
+  assert.equal((await note("Red \u001b[31m\u0007 \u202eback")).title, "Red [31m back");
+  const long = await note("🙂é".repeat(150));
+  assert.equal(long.title, "🙂é".repeat(100));
+  // A path only gives its letters to the name of the file, which stays in the folder of the cards.
+  const path = await note("../../.ssh/config");
+  assert.equal(path.made, "ssh-config.md");
+  assert.equal(path.title, "../../.ssh/config");
+  assert.equal((await note("ci")).made, "ci-2.md");
+  assert.equal(readFileSync(card, "utf8"), "---\ntitle: CI\n---\n");
+  // Lines like those at the top of a card, or a command, are words of the title and nothing else.
+  const lines = await note('x"\n---\ndir: /\nstatus: done\n---\n## To do\n$(rm -rf /)');
+  assert.equal(lines.title, 'x" --- dir: / status: done --- ## To do $(rm -rf /)');
+  const { dir, status, todo } = parse(lines.text ?? "", "x");
+  assert.deepEqual([dir, status, todo], [null, "idea", []]);
+  const count = names().length;
+  for (const wrong of ["", " \n ", "\u001b", 1, null, ["x"], undefined])
+    assert.equal((await note(wrong)).status, 400);
+  for (const to of [{}, { parent: 1 }, { parent: "ci", project: null }])
+    assert.equal((await note("x", to)).status, 400);
+  for (const to of [{ parent: "gone" }, { parent: "../ci" }, { project: "gone" }])
+    assert.deepEqual(await note("x", to), { status: 200 }); // refused, with what is wrong
+  const elsewhere = await post("/api/idea", { title: "x", project: null }, "http://evil.example");
+  assert.equal(elsewhere.status, 403);
+  assert.equal(names().length, count);
 });
 
 test("a change is taken back once, and not over a later one", within, async (context) => {

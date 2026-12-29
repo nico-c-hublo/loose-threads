@@ -1,6 +1,14 @@
 // Folders: whether one is there, and those of Markdown files, each known by its name without .md, such as the
 // cards.
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import type { AbsolutePath } from "./card.ts";
 import { codeOf, isMissing, isOutOfReach } from "./errors.ts";
 import { inside } from "./paths.ts";
@@ -65,5 +73,6 @@ export function openFolder(dir: AbsolutePath) {
       } // taken: try the next
     }
   }
-  return { pathOf, read, readAll, change, create };
+  const remove = (id: string): void => unlinkSync(pathOf(id));
+  return { pathOf, read, readAll, change, create, remove };
 }

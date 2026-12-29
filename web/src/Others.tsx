@@ -71,10 +71,20 @@ type Shown = Places & {
   decisions: Decision[];
   decide: (status: Decision) => void;
   moveElsewhere: Asking;
+  noteUnder: Asking;
 };
-export function Others({ start, edit, decisions, decide, moveElsewhere, ...places }: Shown) {
+export function Others({
+  start,
+  edit,
+  decisions,
+  decide,
+  moveElsewhere,
+  noteUnder,
+  ...places
+}: Shown) {
   const { web, panel } = useWords(),
-    dots = useRef<HTMLButtonElement>(null);
+    dots = useRef<HTMLButtonElement>(null),
+    back = (): void => dots.current?.focus();
   const names: Record<Decision, string> = {
     active: places.card.status === "idea" ? web.begin : web.goOn,
     paused: web.pause,
@@ -101,9 +111,8 @@ export function Others({ start, edit, decisions, decide, moveElsewhere, ...place
             {places.card.status !== "done" && <PriorityMenu {...places} />}
           </MenuSection>
           <Separator />
-          <MenuItem onAction={() => moveElsewhere(() => dots.current?.focus())}>
-            {web.move}
-          </MenuItem>
+          <MenuItem onAction={() => moveElsewhere(back)}>{web.move}</MenuItem>
+          <MenuItem onAction={() => noteUnder(back)}>{web.noteUnder}</MenuItem>
         </Menu>
       </Popover>
     </MenuTrigger>

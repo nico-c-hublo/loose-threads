@@ -61,8 +61,11 @@ What changes in the notebook shows at once.
   title, under another thread. Those that are under it follow.
 - In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
   the keyboard, go to its handle with `→`, then `⏎`, the arrows or `Tab`, and `⏎` again.
-- “Undo” takes a change of status, of place or of priority back, for a few seconds, unless the lines at the top of the
-  card have changed again.
+- Note an idea where it belongs: under a thread from its three dots, or at the root of a project from the link under its
+  tree. It only takes a title, and the page stays on the thread you were on. From the search, when nothing fits, `⏎`
+  notes what you typed, in the project you are in.
+- “Undo” takes back a change of status, of priority or of place, or an idea, for a few seconds, unless the lines
+  at the top of the card have changed since.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is. Once they all are, the button says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,
@@ -82,8 +85,16 @@ when it wasn't.
 
 The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
 one port for each notebook; it refuses any other host name, and any request to open or change something that
-another site makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. What the page changes
-in the notebook is the order of the projects, the boxes that you tick, the status of a thread, the three places, and where a thread is in the tree.
+another site makes.
+
+It takes the ids of a card, of its session and of a project, and one text: the title of an idea. The server puts it on
+one line, without control characters and 200 letters long at most, and only writes it on a card. It reaches Claude as any
+title does: in a prompt that you send yourself, and among the titles of your cards that Haiku reads when you type
+`/thread`. It never takes a command nor a path.
+
+What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, the
+three places, where a thread is in the tree, and the ideas that you note. The only card it can delete is an idea that
+it has just noted, when you undo it and nothing was written on it since.
 
 ## From a terminal
 

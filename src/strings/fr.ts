@@ -199,6 +199,24 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     underThread: "Sous un fil",
     atRoot: "À la racine d'un projet",
     sameProject: "son projet",
+    noteUnder: "Noter une idée dessous…",
+    note: "Noter une idée",
+    noteThis: (title) => `Noter l'idée « ${title} »`,
+    noteIt: "Noter",
+    idea: "Une idée",
+    goesTo: (isUnder, name) =>
+      name === null
+        ? "Hors projet"
+        : isUnder
+          ? `Sous « ${name} »`
+          : `À la racine du projet « ${name} »`,
+    noted: (isUnder, name) =>
+      name === null
+        ? "Idée notée, hors projet."
+        : isUnder
+          ? `Idée notée sous « ${name} ».`
+          : `Idée notée à la racine du projet « ${name} ».`,
+    notNoted: (why) => `L'idée n'a pas été notée : ${why}`,
     rootOf: (project) => `À la racine du projet « ${project} »`,
     dropForRoot: "déposer ici pour la racine",
     andBelow: (count) => `et ${count} dessous`,

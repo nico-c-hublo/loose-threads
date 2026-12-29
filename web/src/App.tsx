@@ -17,6 +17,7 @@ import type { Part } from "./CardView.tsx";
 import {
   editCard,
   moveThread,
+  noteIdea,
   placeProject,
   setPriority,
   setStatus,
@@ -35,6 +36,7 @@ import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
+import { IdeaWindow } from "./IdeaWindow.tsx";
 import { MoveWindow } from "./MoveWindow.tsx";
 import { ProjectView } from "./ProjectView.tsx";
 import { SearchField } from "./SearchField.tsx";
@@ -59,6 +61,9 @@ function Notebook({ now }: { now: Snapshot }) {
     [isSetting, set] = useState(false),
     [whole, see] = useState<Part | null>(null), // the card, in a window of its own
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
+    [noting, askIdea] = useState<{ to: Destination; back?: () => void } | null>(null), // where the next idea goes
+    // What was noted from the search, until the server tells what the notebook holds from then on.
+    [searched, setSearched] = useState<{ after: Snapshot; query: string } | null>(null),
     // The order just chosen, until the server tells what the notebook holds from then on.
     [placed, setPlaced] = useState<{ after: Snapshot; order: string[] } | null>(null),
     order = placed?.after === now ? placed.order : now.order;
@@ -142,15 +147,42 @@ function Notebook({ now }: { now: Snapshot }) {
     void change(setStatus(id, status));
   }
   // Where a thread arrives, it shows: its new parent unfolds, and those above it. The page stays where it is.
-  function move(id: string, to: Destination): void {
+  function uncover(to: Destination): void {
     stay();
-    if ("parent" in to) {
-      const above = spotOf(trees, to.parent)?.above ?? [],
-        open = [to.parent, ...above.map((one) => one.id)];
-      fold(new Map([...folds, ...open.map((one) => [one, false] as const)]));
-    }
+    if (!("parent" in to)) return;
+    const above = spotOf(trees, to.parent)?.above ?? [],
+      open = [to.parent, ...above.map((one) => one.id)];
+    fold(new Map([...folds, ...open.map((one) => [one, false] as const)]));
+  }
+  function move(id: string, to: Destination): void {
+    uncover(to);
     void change(moveThread(id, to));
   }
+  async function note(title: string, to: Destination): Promise<Reply> {
+    const answer = (await noteIdea(title, to)) ?? noAnswer;
+    if (!answer.ok) return answer;
+    uncover(to);
+    tell(answer);
+    return answer;
+  }
+  // What nothing was found for, as an idea in the project that shows, or in none.
+  const here: Destination = { project: tree ? project : null };
+  async function noteSearched(): Promise<void> {
+    const isNoted = searched?.after === now && searched.query === query;
+    if (!query.trim() || found?.length || isNoted) return;
+    setSearched({ after: now, query });
+    const answer = await note(query, here);
+    if (answer.ok) return;
+    setSearched(null);
+    tell(answer);
+  }
+  const placeName = (to: Destination): string =>
+    "parent" in to
+      ? web.goesTo(true, now.cards.find(({ id }) => id === to.parent)?.title ?? to.parent)
+      : web.goesTo(
+          false,
+          trees.find((one) => one.project?.id === to.project)?.project?.title ?? to.project,
+        );
   function act(move: Move): void {
     if (move.is === "end") return decide(move.card, "done");
     if ("session" in move && move.session !== null) return show(move.card, move.session);
@@ -182,6 +214,7 @@ function Notebook({ now }: { now: Snapshot }) {
           void change(setPriority(shown.id, to));
         },
         moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),
+        noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },
@@ -193,6 +226,7 @@ function Notebook({ now }: { now: Snapshot }) {
       key={project}
       selected={card}
       {...{ tree, kinds, ways, select, folds, fold, move }}
+      note={() => askIdea({ to: here })}
     />
   );
   const isEvery = !found && place.view !== "resume" && !tree; // the project may be gone
@@ -234,7 +268,9 @@ function Notebook({ now }: { now: Snapshot }) {
             <SearchView
               selected={card}
               projectOf={(id) => spotOf(trees, id)?.project ?? null}
-              {...{ found, kinds, select }}
+              {...{ found, kinds, select, query }}
+              note={() => void noteSearched()}
+              place={placeName(here)}
             />
           ) : (
             list
@@ -242,7 +278,11 @@ function Notebook({ now }: { now: Snapshot }) {
         </div>
         <main className={asked === null ? "unasked" : ""}>
           <div className="tools">
-            <SearchField query={query} look={look} move={moveInFound} />
+            <SearchField
+              {...{ query, look }}
+              move={moveInFound}
+              enter={() => void noteSearched()}
+            />
             <button
               aria-label={web.settings}
               title={web.settings}
@@ -290,6 +330,14 @@ function Notebook({ now }: { now: Snapshot }) {
         </LargeCard>
       ) : (
         toast
+      )}
+      {noting && (
+        <IdeaWindow
+          place={placeName(noting.to)}
+          note={(title) => note(title, noting.to)}
+          close={() => askIdea(null)}
+          back={noting.back}
+        />
       )}
       {moving && moved && (
         <MoveWindow

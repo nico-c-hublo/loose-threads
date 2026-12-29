@@ -1,5 +1,6 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Button,
   Collection,
@@ -186,8 +187,9 @@ type Shown = {
   dragged: string | null; // the thread that is on its way elsewhere
   drag: (card: string | null) => void;
   move: (card: string, to: Destination) => void;
+  children: ReactNode; // what comes under it, beside the done ones
 };
-export function ThreadTree(shown: Shown) {
+export function ThreadTree({ children, ...shown }: Shown) {
   const { label, roots, kinds, ways, selected, select, folds, fold, dragged, drag, move } = shown,
     { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
@@ -255,11 +257,14 @@ export function ThreadTree(shown: Shown) {
       >
         {(row) => <ThreadRow {...{ row, moved, kinds, ways }} />}
       </Tree>
-      {done > 0 && (
-        <button className="link ended" aria-expanded={whole} onClick={() => showDone(!whole)}>
-          {whole ? web.hideDone : web.done(done)}
-        </button>
-      )}
+      <div className="after">
+        {done > 0 && (
+          <button className="link" aria-expanded={whole} onClick={() => showDone(!whole)}>
+            {whole ? web.hideDone : web.done(done)}
+          </button>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

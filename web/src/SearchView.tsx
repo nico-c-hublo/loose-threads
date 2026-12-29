@@ -14,9 +14,13 @@ type Shown = {
   selected: string | null;
   select: (card: string) => void;
   projectOf: (card: string) => Project | null;
+  query: string;
+  note: () => void; // what was typed, as an idea
+  place: string; // where it would go
 };
-export function SearchView({ found, kinds, selected, select, projectOf }: Shown) {
-  const { web, panel, cli } = useWords(),
+export function SearchView(shown: Shown) {
+  const { found, kinds, selected, select, projectOf, query, note, place } = shown,
+    { web, panel, cli } = useWords(),
     day = useDay();
   return (
     <section aria-live="polite">
@@ -44,6 +48,15 @@ export function SearchView({ found, kinds, selected, select, projectOf }: Shown)
           );
         })}
       </ul>
+      {!found.length && (
+        <button className="nothing" onClick={note}>
+          <Knot kind="idea" />
+          <span>
+            <b>{web.noteThis(query.trim())}</b>
+            <small>{place}</small>
+          </span>
+        </button>
+      )}
     </section>
   );
 }

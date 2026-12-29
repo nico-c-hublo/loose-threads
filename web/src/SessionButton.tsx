@@ -16,6 +16,7 @@ export type Going = {
   decide: (status: Decision) => void;
   prioritize: (place: Priority | null) => void;
   moveElsewhere: Asking;
+  noteUnder: Asking;
   show: (session: string) => void;
   opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };

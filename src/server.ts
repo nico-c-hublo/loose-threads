@@ -1,6 +1,6 @@
 // The server of the web interface, for one notebook. It can open sessions and change what the notebook holds, so
 // it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
-// of a project: never a command nor a path.
+// of a project, and one text, the title of an idea, which is only ever written on a card: never a command nor a path.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -16,6 +16,7 @@ import { follow } from "./live.ts";
 import type { Notebook } from "./notebook.ts";
 import { inside } from "./paths.ts";
 import { bringForward } from "./rex.ts";
+import { LONGEST } from "./snapshot.ts";
 import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
@@ -63,6 +64,19 @@ function destinationIn({ parent, project }: Record<string, unknown>): Destinatio
   if (isText(parent)) return project === undefined ? { parent } : null;
   return parent === undefined && (project === null || isText(project)) ? { project } : null;
 }
+
+// The title of an idea, the one text that is written as it was typed: on one line, not too long, and with nothing in it
+// that a terminal would obey or that would turn the text around.
+const titleIn = (text: string): string =>
+  Array.from(
+    text
+      .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
+    .slice(0, LONGEST)
+    .join("")
+    .trimEnd();
 
 const replyOf = (shown: Shown): Reply =>
   shown.ok
@@ -154,8 +168,8 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     }
   }
 
-  // What the page changes on a card, only on one of the notebook: what is ticked, and the status of the thread. What
-  // was written at its top can be taken back.
+  // What the page changes on a card, only on one of the notebook: what is ticked, and the lines at its top, which can
+  // be taken back.
   type Done = { said: string; written?: Written[] };
   function change(id: string, act: (card: Card, cards: Card[]) => Done): Reply {
     try {
@@ -181,16 +195,30 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       return { written, said: strings.web.now[status](title, left, before === "idea") };
     });
 
+  // The title of the thread or of the project where one goes, null for no project.
+  function nameOf(to: Destination): string | null {
+    if ("parent" in to)
+      return store.load().find((card) => card.id === to.parent)?.title ?? to.parent;
+    return store.loadProjects().find((one) => one.id === to.project)?.title ?? to.project;
+  }
   const move = (id: string, to: Destination): Reply =>
-    change(id, ({ title }, cards) => {
-      const written = store.move(id, to);
-      if ("parent" in to) {
-        const parent = cards.find((card) => card.id === to.parent);
-        return { written, said: strings.web.movedUnder(title, parent?.title ?? to.parent) };
-      }
-      const project = store.loadProjects().find((one) => one.id === to.project);
-      return { written, said: strings.web.movedToRoot(title, project?.title ?? to.project) };
+    change(id, ({ title }) => {
+      const written = store.move(id, to),
+        name = nameOf(to);
+      const said =
+        "parent" in to
+          ? strings.web.movedUnder(title, name ?? to.parent)
+          : strings.web.movedToRoot(title, name);
+      return { written, said };
     });
+  function noteIdea(title: string, to: Destination): Reply {
+    try {
+      const made = keep(store.noteIdea(title, to));
+      return { ok: true, said: strings.web.noted("parent" in to, nameOf(to)), undo: made };
+    } catch (error) {
+      return { ok: false, said: strings.web.notNoted(messageOf(error)) };
+    }
+  }
 
   const setPriority = (id: string, place: Priority | null): Reply =>
     change(id, (card, cards) => {
@@ -261,6 +289,13 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
           to = destinationIn(where);
         if (!isText(card) || !to) return answer(response, 400);
         return answer(response, 200, move(card, to));
+      }
+      case "POST /api/idea": {
+        const { title: typed, ...where } = fieldsOf(await bodyOf(request)),
+          title = isText(typed) ? titleIn(typed) : "",
+          to = destinationIn(where);
+        if (!title || !to) return answer(response, 400);
+        return answer(response, 200, noteIdea(title, to));
       }
       case "POST /api/priority": {
         const { card, place: to } = fieldsOf(await bodyOf(request));

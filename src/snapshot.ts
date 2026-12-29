@@ -34,6 +34,8 @@ export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
 // `undo` names what was changed, for the page to ask that it be taken back.
 export type Reply = { ok: boolean; said: string; undo?: string };
 
+export const LONGEST = 200; // letters in the title of an idea that is noted from the page
+
 // Both ends come from this repository: seeing which case it is tells the rest.
 export const isNews = (json: unknown): json is News => typeof fieldsOf(json)["ok"] === "boolean";
 export const isReply = (json: unknown): json is Reply =>
