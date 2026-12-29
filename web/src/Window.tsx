@@ -1,6 +1,6 @@
 // A window over the page. Escape, its cross or a click beside it closes it, and the keyboard goes back to where
 // it was.
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { UNSAFE_PortalProvider } from "react-aria";
 import { X } from "lucide-react";
@@ -11,9 +11,10 @@ type Shown = {
   name: string; // of its styles
   close: () => void;
   children: ReactNode;
+  back?: () => void; // for the one opened from a menu: what had the keyboard is gone once it is closed
   box?: RefObject<HTMLDialogElement | null>; // for the one that changes its size
 };
-export function Window({ label, name, close, children, box }: Shown) {
+export function Window({ label, name, close, children, back, box }: Shown) {
   const { panel } = useWords(),
     own = useRef<HTMLDialogElement>(null),
     held = box ?? own,
@@ -22,6 +23,8 @@ export function Window({ label, name, close, children, box }: Shown) {
   useLayoutEffect(() => {
     if (!held.current?.open) held.current?.showModal();
   }, [held]);
+  const giveBack = useRef(back);
+  useEffect(() => () => giveBack.current?.(), []); // once it has left the page: under it, nothing takes the keyboard
   return (
     <dialog
       ref={held}

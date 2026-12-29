@@ -7,7 +7,7 @@ import { search } from "../../src/search.ts";
 import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
-import type { Decision, Priority } from "../../src/card.ts";
+import type { Decision, Destination, Priority } from "../../src/card.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
@@ -16,6 +16,7 @@ import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import {
   editCard,
+  moveThread,
   placeProject,
   setPriority,
   setStatus,
@@ -34,6 +35,7 @@ import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
+import { MoveWindow } from "./MoveWindow.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
 import { Settings, useDensity } from "./Settings.tsx";
@@ -56,6 +58,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [density, keepDensity] = useDensity(),
     [isSetting, set] = useState(false),
     [whole, see] = useState<Part | null>(null), // the card, in a window of its own
+    [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     // The order just chosen, until the server tells what the notebook holds from then on.
     [placed, setPlaced] = useState<{ after: Snapshot; order: string[] } | null>(null),
     order = placed?.after === now ? placed.order : now.order;
@@ -81,7 +84,8 @@ function Notebook({ now }: { now: Snapshot }) {
     [first] = (found ?? [...next, ...(tree ? tree.roots : [])]).map((one) => one.card),
     card = asked ?? (found || place.view !== "projects" ? (first?.id ?? null) : null),
     spot = card === null ? null : spotOf(trees, card),
-    shown = now.cards.find(({ id }) => id === card);
+    shown = now.cards.find(({ id }) => id === card),
+    moved = now.cards.find(({ id }) => id === moving?.card);
 
   // A thread that is chosen, here, from elsewhere or by the address, shows in its tree: those above it unfold, and
   // stay so once another is chosen.
@@ -137,6 +141,16 @@ function Notebook({ now }: { now: Snapshot }) {
     stay(id);
     void change(setStatus(id, status));
   }
+  // Where a thread arrives, it shows: its new parent unfolds, and those above it. The page stays where it is.
+  function move(id: string, to: Destination): void {
+    stay(id);
+    if ("parent" in to) {
+      const above = spotOf(trees, to.parent)?.above ?? [],
+        open = [to.parent, ...above.map((one) => one.id)];
+      fold(new Map([...folds, ...open.map((one) => [one, false] as const)]));
+    }
+    void change(moveThread(id, to));
+  }
   function act(move: Move): void {
     if (move.is === "end") return decide(move.card, "done");
     if ("session" in move && move.session !== null) return show(move.card, move.session);
@@ -167,6 +181,7 @@ function Notebook({ now }: { now: Snapshot }) {
           stay(shown.id);
           void change(setPriority(shown.id, to));
         },
+        moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },
@@ -288,6 +303,16 @@ function Notebook({ now }: { now: Snapshot }) {
         </LargeCard>
       ) : (
         toast
+      )}
+      {moving && moved && (
+        <MoveWindow
+          card={moved}
+          cards={now.cards}
+          {...{ trees, kinds }}
+          move={(to) => move(moved.id, to)}
+          close={() => askWhere(null)}
+          back={moving.back}
+        />
       )}
     </Calls>
   );

@@ -763,6 +763,63 @@ main {
 .tools button:hover {
   background: var(--pale);
 }
+/* where to put a thread */
+.window.finder {
+  width: 34rem;
+  padding: 2rem 2.25rem 1.5rem;
+}
+.finder h2 {
+  margin-bottom: 0.25rem;
+  padding-right: 3rem;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.finder > p {
+  margin-bottom: 1.25rem;
+  color: var(--soft);
+}
+.finder .search {
+  display: block;
+}
+.finder .search input {
+  background: var(--bg);
+}
+/* The window keeps its height while something is typed. */
+.offered {
+  height: 21rem;
+  margin: 0.75rem -0.875rem 0;
+  overflow: auto;
+  outline: 0;
+}
+.offered[data-empty] {
+  padding: 0.5rem 0.875rem;
+  color: var(--soft);
+}
+.offered header {
+  margin: 0.75rem 0.875rem 0.125rem;
+  font-weight: 600;
+}
+.offered [role="option"] {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.875rem;
+  border-radius: 7px;
+  outline-offset: -3px;
+  cursor: pointer;
+}
+.offered [role="option"]:is(:hover, [data-focused]) {
+  background: #ffffff14;
+}
+.offered [role="option"] > span:not(.knot) {
+  flex: 1;
+}
+.offered .knot {
+  --knot: 1.375rem;
+  --deep: var(--raised);
+}
 .window.settings {
   width: 35rem;
   padding: 2.25rem 2.5rem 2.5rem;

@@ -230,6 +230,9 @@ reminders; under one another, the steps come before where the person was, since 
   is open, start the next step, resume the latest session, or else start one.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for resizing and for the menu of a card, with its name for those who don't see it.
+- **Finder**: the window that asks where to put a thread. Its title names the thread, a line says where it is and how many
+  follow it. A field, then what can be chosen, in rows as those of a menu, under a name for each group. The first one that
+  matches is ready for `⏎`. Its height doesn't change while something is typed.
 - **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
   decides about it, with a line between the two. It offers only what makes sense for that thread, and nothing that the
   yellow button does already. Raised night over the page, and one shade lighter over a window. What the pointer or the

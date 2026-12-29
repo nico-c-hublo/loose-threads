@@ -193,6 +193,27 @@ Notebook: ${home}. It depends on the folder you are in.`,
     priority: "Priority",
     free: "Free",
     noPlace: "None",
+    move: "Move elsewhere…",
+    moveOne: (title: string) => `Move “${title}”`,
+    isNow: (parent: string | null, project: string | null) =>
+      parent !== null
+        ? `It is under “${parent}”.`
+        : project !== null
+          ? `It is at the root of the project “${project}”.`
+          : "It is in no project.",
+    willFollow: (count: number) =>
+      count > 1 ? `${count} threads will follow it.` : "1 thread will follow it.",
+    threadOrProject: "A thread or a project",
+    destinations: "Where to move it",
+    underThread: "Under a thread",
+    atRoot: "At the root of a project",
+    sameProject: "its project",
+    noDestination: "No thread nor project has this name.",
+    movedUnder: (title: string, parent: string) => `“${title}” is now under “${parent}”.`,
+    movedToRoot: (title: string, project: string | null) =>
+      project === null
+        ? `“${title}” is no longer in a project.`
+        : `“${title}” is now at the root of the project “${project}”.`,
     begin: "Put in progress",
     goOn: "Put back in progress",
     // `left` is how many threads under it aren't done.

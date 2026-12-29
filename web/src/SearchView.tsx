@@ -5,10 +5,8 @@ import type { Project } from "../../src/card.ts";
 import { excerptOf } from "./excerpt.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
+import { Marked } from "./Marked.tsx";
 import { useDay, useWords } from "./words.ts";
-
-const Marked = ({ parts }: { parts: ReturnType<typeof markedIn> }) =>
-  parts.map(({ text, marked }, n) => (marked ? <mark key={n}>{text}</mark> : text));
 
 type Shown = {
   found: Found[];

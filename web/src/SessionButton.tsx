@@ -3,6 +3,7 @@ import type { Card, Decision, Priority, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import type { Move } from "./moves.ts";
 import { Others } from "./Others.tsx";
+import type { Asking } from "./Others.tsx";
 import { useDay, useWords } from "./words.ts";
 
 export type Going = {
@@ -14,6 +15,7 @@ export type Going = {
   decisions: Decision[]; // that the menu offers
   decide: (status: Decision) => void;
   prioritize: (place: Priority | null) => void;
+  moveElsewhere: Asking;
   show: (session: string) => void;
   opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };

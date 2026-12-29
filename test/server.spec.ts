@@ -308,6 +308,39 @@ test("a thread is put in one of the three places from the page", within, async (
   );
 });
 
+test("a thread is put elsewhere from the page, and comes back", within, async (context) => {
+  const { card, notebook, post } = await served(context),
+    text = "---\ntitle: CI\nproject: app\nbranch: x\n---\n",
+    ask = async (path: string, what: unknown) =>
+      fieldsOf(JSON.parse((await post(path, what)).text)),
+    move = (to: object) => ask("/api/move", { card: "ci", ...to }),
+    read = (): string => readFileSync(card, "utf8");
+  write(card, text);
+  write(inside(notebook.dir, "costs.md"), "---\ntitle: Costs\n---\n");
+  write(inside(notebook.dir, "below.md"), "---\nparent: ci\n---\n");
+  write(inside(notebook.dir, "..", "projects", "home.md"), "---\ntitle: At home\n---\n");
+  const under = await move({ parent: "costs" });
+  assert.equal(under["said"], "“CI” is now under “Costs”.");
+  assert.equal(read(), "---\ntitle: CI\nbranch: x\nparent: costs\n---\n");
+  await ask("/api/undo", { change: under["undo"] });
+  assert.equal(read(), text);
+  assert.equal(
+    (await move({ project: "home" }))["said"],
+    "“CI” is now at the root of the project “At home”.",
+  );
+  assert.equal((await move({ project: null }))["said"], "“CI” is no longer in a project.");
+  assert.equal(read(), "---\ntitle: CI\nbranch: x\n---\n");
+  for (const to of [{ parent: "below" }, { parent: "ci" }, { parent: "../ci" }, { project: "/" }])
+    assert.equal((await move(to))["ok"], false);
+  assert.equal(read(), "---\ntitle: CI\nbranch: x\n---\n");
+  for (const to of [{}, { parent: null }, { project: 1 }, { parent: "costs", project: null }])
+    assert.equal((await post("/api/move", { card: "ci", ...to })).status, 400);
+  assert.equal(
+    (await post("/api/move", { card: "ci", project: null }, "http://evil.example")).status,
+    403,
+  );
+});
+
 test("a change is taken back once, and not over a later one", within, async (context) => {
   const { card, post } = await served(context),
     ask = async (path: string, what: unknown) =>

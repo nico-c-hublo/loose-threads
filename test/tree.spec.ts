@@ -120,6 +120,19 @@ test("moving a card changes where it is, and nothing else", () => {
   assert.deepEqual(treeIn(store), ["p: a(c)", "-: b"]);
 });
 
+test("a card that was moved can go back to where it was", () => {
+  const { store } = notebookOf({
+      a: ["project: p"],
+      b: ["parent: a", "branch: x"],
+      c: ["project: q"],
+    }),
+    before = [get(store, "b"), get(store, "c")];
+  const moves = [store.move("c", { parent: "b" }), store.move("b", { project: "p" })];
+  assert.deepEqual(treeIn(store), ["p: a b(c)"]);
+  for (const written of moves) store.undo(written);
+  assert.deepEqual([get(store, "b"), get(store, "c")], before);
+});
+
 test("a move that makes no sense is refused, and writes nothing", () => {
   const { store } = notebookOf({ a: [], b: ["parent: a"], c: ["parent: b"] });
   assert.throws(() => store.move("a", { parent: "a" }), /under itself/);

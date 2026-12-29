@@ -22,15 +22,20 @@ const fields = (card: Card): string[] =>
     card.dir ?? "",
   ].filter((text) => text.trim());
 
+export const wordsIn = (query: string): string[] => plain(query).split(/\s+/).filter(Boolean);
+export const holds = (text: string, words: string[]): boolean => {
+  const all = plain(text);
+  return words.every((word) => all.includes(word));
+};
+
 // The cards holding every word of the query, accents and case aside: title matches first, then the most recent.
 export function search(cards: Card[], query: string): Found[] {
-  const words = plain(query).split(/\s+/).filter(Boolean),
+  const words = wordsIn(query),
     count = (text: string) => words.filter((word) => plain(text).includes(word)).length;
   return cards
     .flatMap((card) => {
-      const texts = fields(card),
-        all = plain(texts.join("\n"));
-      if (!words.every((word) => all.includes(word))) return [];
+      const texts = fields(card);
+      if (!holds(texts.join("\n"), words)) return [];
       const excerpt = words.length
         ? texts.slice(1).toSorted((a, b) => count(b) - count(a))[0]
         : card.where;

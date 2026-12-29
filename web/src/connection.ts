@@ -1,7 +1,7 @@
 // What the server says of the notebook, and what the page asks of it.
 import { useSyncExternalStore } from "react";
 import { isNews, isReply } from "../../src/snapshot.ts";
-import type { Decision, Priority, Tickable } from "../../src/card.ts";
+import type { Decision, Destination, Priority, Tickable } from "../../src/card.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
 
 // `news` is the last that was told, null before the first. `lost` when the server no longer answers.
@@ -70,6 +70,9 @@ export const tick = (card: string, what: Tickable, done: boolean): Promise<Reply
 // Says that a thread is done, paused or in progress.
 export const setStatus = (card: string, status: Decision): Promise<Reply | null> =>
   ask("/api/status", { card, status });
+// Puts a thread, with those under it, under another or at the root of a project.
+export const moveThread = (card: string, to: Destination): Promise<Reply | null> =>
+  ask("/api/move", { card, ...to });
 // Puts a thread in one of the three places, or in none.
 export const setPriority = (card: string, place: Priority | null): Promise<Reply | null> =>
   ask("/api/priority", { card, place });

@@ -9,7 +9,7 @@ import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
 import type { Shown } from "./claude.ts";
 import { isDecision, isPriority } from "./card.ts";
-import type { AbsolutePath, Card, Decision, Priority, Tickable } from "./card.ts";
+import type { AbsolutePath, Card, Decision, Destination, Priority, Tickable } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
@@ -56,6 +56,12 @@ async function bodyOf(request: IncomingMessage): Promise<unknown> {
   } catch {
     return null; // not JSON
   }
+}
+
+// Where a card is to go: one of the two is given, not both.
+function destinationIn({ parent, project }: Record<string, unknown>): Destination | null {
+  if (isText(parent)) return project === undefined ? { parent } : null;
+  return parent === undefined && (project === null || isText(project)) ? { project } : null;
 }
 
 const replyOf = (shown: Shown): Reply =>
@@ -175,6 +181,17 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       return { written, said: strings.web.now[status](title, left, before === "idea") };
     });
 
+  const move = (id: string, to: Destination): Reply =>
+    change(id, ({ title }, cards) => {
+      const written = store.move(id, to);
+      if ("parent" in to) {
+        const parent = cards.find((card) => card.id === to.parent);
+        return { written, said: strings.web.movedUnder(title, parent?.title ?? to.parent) };
+      }
+      const project = store.loadProjects().find((one) => one.id === to.project);
+      return { written, said: strings.web.movedToRoot(title, project?.title ?? to.project) };
+    });
+
   const setPriority = (id: string, place: Priority | null): Reply =>
     change(id, (card, cards) => {
       const had = place === null ? null : prioritiesOf(cards)[place - 1],
@@ -238,6 +255,12 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         const { card, status } = fieldsOf(await bodyOf(request));
         if (!isText(card) || !isDecision(status)) return answer(response, 400);
         return answer(response, 200, setStatus(card, status));
+      }
+      case "POST /api/move": {
+        const { card, ...where } = fieldsOf(await bodyOf(request)),
+          to = destinationIn(where);
+        if (!isText(card) || !to) return answer(response, 400);
+        return answer(response, 200, move(card, to));
       }
       case "POST /api/priority": {
         const { card, place: to } = fieldsOf(await bodyOf(request));

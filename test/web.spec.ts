@@ -11,6 +11,7 @@ import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
+import { destinationsFor } from "../web/src/destinations.ts";
 import { beforeWhich } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
@@ -209,6 +210,31 @@ test("a thread is gone back to in its session, or starts one when none can be re
   assert.deepEqual(moves(over, "complete", "closed"), [end, resume]);
   assert.deepEqual(moves(over, "busy", "open"), [go]);
   assert.deepEqual(moves(over, "complete"), [end]);
+});
+
+test("a thread can go where it isn't yet, and never under itself nor under a done one", () => {
+  const cards = [
+      card("top", ["title: Garden", "project: p"]),
+      card("it", ["title: Water the garden", ...under("top")]),
+      card("below", ["title: Garden hose", ...under("it")]),
+      card("over", ["title: Old garden", "project: p", "status: done"]),
+      card("old", ["title: Jardin d'été, GÁRDEN", "project: p", "date: 2026-01-01"]),
+      card("far", ["title: A garden far away", "project: q"]),
+      card("other", ["title: Bread", "project: q"]),
+    ],
+    trees = treeOf(cards, [project("q"), project("p")]);
+  const to = (id: string, query: string) => {
+    const { threads, projects } = destinationsFor(trees, id, query, "None");
+    return [threads.map((one) => one.card.id), projects.map((one) => one?.id ?? null)];
+  };
+  // Nothing typed: its own project first, then the others in their order, and none.
+  assert.deepEqual(to("it", " "), [[], ["p", "q", null]]);
+  assert.deepEqual(to("top", ""), [[], ["q", null]]); // it is at the root of its own already
+  // The threads of its project come first. Its parent isn't offered.
+  assert.deepEqual(to("it", "garden"), [["old", "far"], []]);
+  assert.deepEqual(to("below", "GARDEN"), [["top", "old", "far"], []]);
+  assert.deepEqual(to("it", "away far"), [["far"], []]);
+  assert.deepEqual(to("it", "non"), [[], [null]]);
 });
 
 test("the menu offers the statuses that make sense, and not what the yellow button does", () => {

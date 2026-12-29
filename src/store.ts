@@ -6,6 +6,7 @@ import type {
   AbsolutePath,
   Card,
   Change,
+  Destination,
   Planned,
   Priority,
   Session,
@@ -393,7 +394,6 @@ type NewCard = Start & {
 };
 
 // Where a card goes in the tree: under another one, or at the root of a project, or of none.
-export type Place = { parent: string } | { project: string | null };
 
 // What a change wrote at the top of a card, to take it back.
 export type Written = { id: string; before: string; after: string };
@@ -436,20 +436,24 @@ export function openStore(notebook: Notebook) {
       change(id, (text) => frontOf(before) + text.slice(frontOf(after).length));
   }
 
-  function move(id: string, to: Place): void {
+  function move(id: string, to: Destination): Written[] {
     const cards = load();
     if ("parent" in to) {
       const { parent } = to;
       mustHave(cards, parent);
       if (wouldLoop(cards, "parent", id, parent))
         throw new Error(`"${id}" can't go under "${parent}": that would be under itself`);
-      return change(id, (text) => setFront(setFront(text, "project", null), "parent", parent));
+      return [
+        changeFront(id, (text) => setFront(setFront(text, "project", null), "parent", parent)),
+      ];
     }
     const { project } = to,
       known = [...projects.load().map((written) => written.id), ...cards.map((c) => c.project)];
     if (project !== null && !known.includes(project))
       throw new Error(`no such project: ${project}`);
-    change(id, (text) => setFront(setFront(text, "parent", null), "project", project));
+    return [
+      changeFront(id, (text) => setFront(setFront(text, "parent", null), "project", project)),
+    ];
   }
   // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
   function setNeeds(id: string, needs: string[]): void {

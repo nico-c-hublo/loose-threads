@@ -185,6 +185,26 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     priority: "Priorité",
     free: "Libre",
     noPlace: "Aucune",
+    move: "Ranger ailleurs…",
+    moveOne: (title) => `Ranger « ${title} »`,
+    isNow: (parent, project) =>
+      parent !== null
+        ? `Aujourd'hui sous « ${parent} ».`
+        : project !== null
+          ? `Aujourd'hui à la racine du projet « ${project} ».`
+          : "Aujourd'hui hors projet.",
+    willFollow: (count) => (count > 1 ? `${count} fils le suivront.` : "1 fil le suivra."),
+    threadOrProject: "Un fil ou un projet",
+    destinations: "Où le ranger",
+    underThread: "Sous un fil",
+    atRoot: "À la racine d'un projet",
+    sameProject: "son projet",
+    noDestination: "Aucun fil ni projet de ce nom.",
+    movedUnder: (title, parent) => `« ${title} » est maintenant sous « ${parent} ».`,
+    movedToRoot: (title, project) =>
+      project === null
+        ? `« ${title} » n'est plus dans un projet.`
+        : `« ${title} » est maintenant à la racine du projet « ${project} ».`,
     begin: "Mettre en cours",
     goOn: "Remettre en cours",
     now: {

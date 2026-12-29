@@ -1,4 +1,5 @@
 // What else can be done with a thread, behind three dots: open it elsewhere, or say where it stands.
+import { useRef } from "react";
 import {
   Button,
   Menu,
@@ -62,14 +63,18 @@ function PriorityMenu({ card, cards, prioritize }: Places) {
   );
 }
 
+// Opens a window, which gives the keyboard back once it is closed.
+export type Asking = (back: () => void) => void;
 type Shown = Places & {
   start: (() => void) | null; // null when it is beside the menu already
   edit: () => void;
   decisions: Decision[];
   decide: (status: Decision) => void;
+  moveElsewhere: Asking;
 };
-export function Others({ start, edit, decisions, decide, ...places }: Shown) {
-  const { web, panel } = useWords();
+export function Others({ start, edit, decisions, decide, moveElsewhere, ...places }: Shown) {
+  const { web, panel } = useWords(),
+    dots = useRef<HTMLButtonElement>(null);
   const names: Record<Decision, string> = {
     active: places.card.status === "idea" ? web.begin : web.goOn,
     paused: web.pause,
@@ -77,7 +82,7 @@ export function Others({ start, edit, decisions, decide, ...places }: Shown) {
   };
   return (
     <MenuTrigger>
-      <Button className="others" aria-label={web.others}>
+      <Button ref={dots} className="others" aria-label={web.others}>
         <Ellipsis />
       </Button>
       <Popover className="menu" placement="bottom start" offset={6}>
@@ -95,6 +100,10 @@ export function Others({ start, edit, decisions, decide, ...places }: Shown) {
             ))}
             {places.card.status !== "done" && <PriorityMenu {...places} />}
           </MenuSection>
+          <Separator />
+          <MenuItem onAction={() => moveElsewhere(() => dots.current?.focus())}>
+            {web.move}
+          </MenuItem>
         </Menu>
       </Popover>
     </MenuTrigger>
