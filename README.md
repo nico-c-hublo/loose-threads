@@ -207,7 +207,10 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
   changes nothing on the card.
 - Haiku writes the update, on the session's own Claude plan, from the card, your last messages and the
   reply. Keys and passwords it recognises are masked first.
-- It takes two or three seconds. Leave Claude sooner than that after a reply, and that reply isn't on the card.
+- When you approve a plan that Claude proposes, give one or ask for one more step, it notes the steps on the card. What
+  Claude proposes and you haven't answered is never noted, and a plan that is done at once isn't either. It misses some,
+  rather than note one you didn't decide on: you can always write them yourself.
+- It takes two or three seconds, twice that for a plan. Leave Claude sooner than that after a reply, and that reply isn't on the card.
 - The notebooks stay separate: a session that runs in one's folder with the other's Claude is on neither.
 
 ## Filling it from past sessions

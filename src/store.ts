@@ -6,6 +6,7 @@ import type {
   AbsolutePath,
   Card,
   Change,
+  Planned,
   Priority,
   Session,
   Start,
@@ -273,6 +274,25 @@ function setReminders(text: string, { done, aside, add }: Reminders): string {
   return lines.join(eolOf(text));
 }
 
+// Puts new steps after the others.
+function withPlan(text: string, plan: Planned[]): string {
+  const part = splitSections(text).find(({ title }) => sectionOf(title) === "steps"),
+    written = stepsAt(part?.lines ?? []),
+    last = written.at(-1),
+    known = new Set(written.map((step) => plain(stepNamed(step.text)))),
+    added: string[] = [];
+  for (const { name, done } of plan)
+    if (!known.has(plain(name))) {
+      known.add(plain(name));
+      added.push(`- [${done ? "x" : " "}] ${name}`);
+    }
+  if (!added.length) return text;
+  if (!part || !last) return setSection(text, "steps", added);
+  const lines = text.split(/\r?\n/);
+  lines.splice(part.at + 1 + last.last + 1, 0, ...added);
+  return lines.join(eolOf(text));
+}
+
 // Ticks a step or a reminder, or no longer. Of two that have the same name, the first that isn't so already.
 function withTick(text: string, what: Tickable, done: boolean): string {
   const isStep = "step" in what,
@@ -294,7 +314,7 @@ function withTick(text: string, what: Tickable, done: boolean): string {
 
 function withChange(
   text: string,
-  { where = "", asks, blocked, steps = [], done = [], aside = [], add = [] }: Change,
+  { where = "", asks, blocked, steps = [], plan = [], done = [], aside = [], add = [] }: Change,
 ): string {
   const now = parse(text, ""),
     said = {
@@ -312,6 +332,10 @@ function withChange(
   for (const step of steps)
     if (now.steps.some(({ name, done: isTicked }) => name === step && !isTicked))
       changed = withTick(changed, { step }, true);
+  changed = withPlan(
+    changed,
+    plan.map((step) => ({ ...step, name: oneLine(step.name, 120) })).filter(({ name }) => name),
+  );
   return setReminders(changed, {
     done,
     aside,

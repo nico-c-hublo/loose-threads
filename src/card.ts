@@ -103,12 +103,14 @@ export type Project = {
 // What can be ticked on a card, by its name as it is written there.
 export type Tickable = { step: string } | { reminder: string };
 
+export type Planned = Pick<Step, "name" | "done">;
 // What a session changes on its card. What isn't given stays as it is, and what is given empty goes.
 export type Change = {
   where?: string | undefined;
   asks?: string | undefined;
   blocked?: string | undefined;
   steps?: string[]; // the steps to tick, by their names
+  plan?: Planned[]; // new ones, in their order
   done?: string[]; // the reminders to tick, as they are on the card
   aside?: string[]; // those to set aside
   add?: string[]; // new ones

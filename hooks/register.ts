@@ -17,12 +17,19 @@ import {
 } from "./notebook.ts";
 import type { $ } from "./notebook.ts";
 import { afterExchange, fromConversation } from "./summary.ts";
-import type { Opening } from "./summary.ts";
+import type { Exchange, Opening } from "./summary.ts";
 
 const onCard = atom({ plugin: "loose-threads", key: "onCard" } as const, null);
 
 // What the developer said since the card was last updated, an interrupted turn's messages included.
 let said: string[] = [];
+// What Claude said last: "ok" means nothing without it. null until it is known, for a session that is resumed.
+let last: string | null = null;
+// An exchange that isn't on the card counts at the next reply. Its messages still answer what came before them.
+function takeBack({ before, messages, answer }: Exchange): void {
+  said = [...messages, ...said];
+  if (last === answer) last = before;
+}
 // When the last reply came: a branch made since then is this session's work.
 let replied = 0;
 // One update at a time, in the order of the turns: each starts from the card the last one wrote.
@@ -38,24 +45,19 @@ async function show($: $, lang: Lang, card: CardForMod | null) {
 const failed = (error: unknown) => stringsFor("en").mod.failed(messageOf(error));
 
 async function showCard($: $, session: RunningSession) {
-  const { lang, card } = await findCard($, session);
-  await show($, lang, card);
+  const found = await findCard($, session);
+  if (!found.mismatched) last ??= found.last ?? null;
+  await show($, found.lang, found.card);
 }
 
-async function updateCard(
-  $: $,
-  session: RunningSession,
-  messages: string[],
-  answer: string,
-  since: number,
-) {
-  const { lang, today, card } = await cardAfterReply($, session, answer, since);
+async function updateCard($: $, session: RunningSession, exchange: Exchange, since: number) {
+  const { lang, today, card } = await cardAfterReply($, session, exchange.answer, since);
   await show($, lang, card);
   if (!card) return;
   try {
-    await changeCard($, session, card.id, await afterExchange($, today, card, messages, answer));
+    await changeCard($, session, card.id, await afterExchange($, today, card, exchange));
   } catch (error) {
-    said = [...messages, ...said];
+    takeBack(exchange);
     $.ui.status(stringsFor(lang).mod.late(card.title));
     $.ui.log(`card "${card.id}" not updated: ${messageOf(error)}`, { to: "debug" });
   }
@@ -115,7 +117,12 @@ async function keepSession($: $, title: string): Promise<string> {
   if (!kept.card) return strings.notKept;
   await show($, lang, kept.card);
   if (joins && past.reply)
-    await updateCard($, session, past.prompts.slice(-3), past.reply, await $.clock.now());
+    await updateCard(
+      $,
+      session,
+      { before: "", messages: past.prompts.slice(-3), answer: past.reply },
+      await $.clock.now(),
+    );
   return strings.kept(kept.card.title, kept.card.path);
 }
 
@@ -164,17 +171,17 @@ export const register: Register = (on) => {
   on("turn.complete", async ($, event, next) => {
     const result = await next(event);
     if (event.agentId || event.reason !== "answer" || !event.answer.trim()) return result;
-    const messages = said;
+    const exchange = { before: last ?? "", messages: said, answer: event.answer };
     said = [];
+    last = event.answer;
     const session = await thisSession($);
     const since = replied;
     replied = await $.clock.now();
-    const { answer } = event;
     $.clock.after(0, () => {
       updates = updates
-        .then(() => updateCard($, session, messages, answer, since))
+        .then(() => updateCard($, session, exchange, since))
         .catch((error) => {
-          said = [...messages, ...said];
+          takeBack(exchange);
           $.ui.status(failed(error));
         });
     });
@@ -186,6 +193,7 @@ export const register: Register = (on) => {
     await Promise.race([updates, $.clock.sleep(1000)]);
     if (event.reason === "clear") {
       said = [];
+      last = null;
       await show($, "en", null);
     }
     return next(event);

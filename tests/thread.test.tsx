@@ -56,6 +56,7 @@ type World = {
   mismatched: boolean;
   failure: string | null; // what the notebook says when it fails
   node: string;
+  last: string | undefined; // what Claude had said before the session was resumed
   haiku: object | null; // null when it is out of reach
   choice: string; // what the person picks when asked
   requests: Request[];
@@ -72,6 +73,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     mismatched: false,
     failure: null,
     node: "v26.10.0",
+    last: undefined,
     haiku: SAID,
     choice: "",
     requests: [],
@@ -93,6 +95,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
   function answerTo(request: Request): Answer {
     const context = { lang: "en", today: "Monday 2026-12-28" } as const;
     if (world.mismatched) return { ...context, mismatched: true, card: null };
+    if (request.do === "find") return { ...context, card: world.card, last: world.last };
     return { ...context, card: world.card, ...(request.do === "read" ? world.past : {}) };
   }
   on("process.run", (_, event) => {
@@ -185,6 +188,7 @@ test("a reply updates the card the session is on", async ($, on) => {
     what: {
       where: "A part is drawn.",
       asks: "",
+      plan: [],
       steps: ["Draw a part"],
       done: ["Try a part"],
       aside: ["Ask Paul"],
@@ -213,6 +217,76 @@ test("a session on no card costs no model call", async ($, on) => {
   expect(world.prompts).toEqual([]);
   await (await $.ui.mount(HINT)).unmount();
   expect(world.tail).toBeUndefined();
+});
+
+const PROPOSED = "Here is how:\n1. Draw it\n2. Print it\n3. Paint it\nShall I start?";
+const planned = (world: World) => {
+  const update = last(world, "update");
+  return update?.do === "update" ? update.what.plan : null;
+};
+
+test("a plan that the person approves is noted, and what Claude proposes next isn't shown to it", async ($, on) => {
+  const world = setUp(on, {
+      card: { ...CARD, steps: [] },
+      haiku: { ...SAID, steps: [1], plan: ["Draw it", "Print it", "Paint it"] },
+    }),
+    clock = mock.clock(on);
+  await $.prompt.submit(typed("How would you do it?"));
+  await $.turn.complete(ended(PROPOSED));
+  await clock.settle();
+  expect(world.prompts).toHaveLength(1); // the answer to a question without a plan costs one call
+  expect(planned(world)).toEqual([]);
+  await $.prompt.submit(typed("ok for all"));
+  await $.turn.complete(ended("Drawn. I could also:\n1. Sell it\n2. Lend it\nShall I?"));
+  await clock.settle();
+  const [, asked, updated] = world.prompts;
+  expect(asked).toContain("3. Paint it");
+  expect(asked).toContain("ok for all");
+  expect(asked).not.toContain("Sell it");
+  expect(updated).toContain("1. Draw it\n2. Print it\n3. Paint it\nOpen tasks:");
+  expect(planned(world)).toEqual([
+    { name: "Draw it", done: true },
+    { name: "Print it", done: false },
+    { name: "Paint it", done: false },
+  ]);
+});
+
+test("a plan of which one step is left isn't noted, unless the card has steps", async ($, on) => {
+  const world = setUp(on, {
+      card: { ...CARD, steps: [] },
+      haiku: { ...SAID, steps: [1], plan: ["Draw it", "Print it"] },
+    }),
+    clock = mock.clock(on);
+  await $.turn.complete(ended(PROPOSED));
+  await $.prompt.submit(typed("go"));
+  await $.turn.complete(ended("Drawn."));
+  await clock.settle();
+  expect(planned(world)).toEqual([]);
+  world.card = CARD;
+  world.haiku = { ...SAID, steps: [], plan: ["Paint it"] };
+  await $.prompt.submit(typed("Add a step: paint it"));
+  await $.turn.complete(ended("Noted."));
+  await clock.settle();
+  expect(planned(world)).toEqual([{ name: "Paint it", done: false }]);
+});
+
+test("a plan approved after the session is resumed, or before an update that failed, is known", async ($, on) => {
+  const world = setUp(on, { last: PROPOSED, haiku: null }),
+    clock = mock.clock(on);
+  await $.session.start({ cwd: "/work", surface: "terminal", isInteractive: true });
+  await clock.settle();
+  await $.prompt.submit(typed("ok"));
+  await $.turn.complete(ended("Drawn.\n1. Sell it\n2. Lend it"));
+  await clock.settle();
+  expect(world.prompts.at(-1)).toContain("3. Paint it");
+  world.haiku = SAID;
+  await $.prompt.submit(typed("thanks"));
+  await $.turn.complete(ended("You're welcome."));
+  await clock.settle();
+  const asked = world.prompts.at(-2);
+  expect(asked).toContain("3. Paint it");
+  expect(asked).toContain("ok\n---\nthanks");
+  expect(asked).not.toContain("Sell it");
 });
 
 test("an interrupted turn and a subagent change nothing; what was said then counts at the next reply", async ($, on) => {

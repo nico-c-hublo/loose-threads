@@ -72,7 +72,9 @@ test("a session kept from the terminal gets a card, then finds it again", () => 
     readFileSync(inside(PERSO, `${card.id}.md`), "utf8"),
     /\ndir: ~\/perso\/cad\n[\s\S]*## Sessions\n\n- \S+ · Mac · CAD with Claude · `3b5452ce\S+` · ~\/perso\/cad\n$/,
   );
-  assert.deepEqual(bridge({ do: "find", ...running }).card, card);
+  const again = bridge({ do: "find", ...running });
+  assert.deepEqual(again.card, card);
+  assert.equal(again.mismatched ? null : again.last, "Yes. Which printer?");
   assert.equal(bridge({ do: "keep", ...running, title: "Twice", what: {} }).card?.id, card.id);
 });
 

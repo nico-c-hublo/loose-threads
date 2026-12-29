@@ -210,6 +210,32 @@ test("an update ticks the steps that are done, and sets aside what no longer mat
   assert.deepEqual(parse(get("way"), "way").todo, ["Six"]);
 });
 
+test("new steps go after the others, once each", () => {
+  put("plan", "## To do\n\n- [ ] Two\n");
+  store.update("plan", {
+    plan: [
+      { name: "One", done: true },
+      { name: "Two\n## Sessions", done: false },
+    ],
+  });
+  assert.equal(
+    get("plan"),
+    `---\ndate: ${today()}\n---\n\n## Steps\n\n- [x] One\n- [ ] Two ## Sessions\n\n## To do\n\n- [ ] Two\n`,
+  );
+  put("plan", "## Steps\n\n- [ ] One [[other]]\n  Done when it runs.\n\n## To do\n");
+  store.update("plan", {
+    plan: [
+      { name: "one", done: true },
+      { name: "Three", done: false },
+      { name: "Three", done: false },
+    ],
+  });
+  assert.match(
+    get("plan"),
+    /\n- \[ \] One \[\[other\]\]\n {2}Done when it runs\.\n- \[ \] Three\n\n## To do/,
+  );
+});
+
 test("ticking touches the line of that step or reminder only, and can be undone", () => {
   const text = [
     "## Steps",

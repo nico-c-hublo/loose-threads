@@ -46,7 +46,7 @@ function handle(store: Store): Found | (Found & Past) {
 
   switch (request.do) {
     case "find":
-      return found(linked);
+      return { ...found(linked), last: linked && readPast().replies.at(-1) };
     case "replied": {
       const work = linked && workFor(linked, { said: request.said, since: request.since });
       if (work) store.setWork(linked.id, work);

@@ -24,7 +24,8 @@ export type CardForMod = Pick<
 > & { path: WrittenPath };
 
 // The card the session is on once the request is done.
-export type Found = { mismatched?: false; card: CardForMod | null };
+// `last` is what Claude said last, and is only given to `find`.
+export type Found = { mismatched?: false; card: CardForMod | null; last?: string | undefined };
 // What `read` gets as well: what was said so far, and the cards it could be about, latest first.
 export type Past = { title: string; prompts: string[]; reply: string; cards: CardForMod[] };
 // A mismatched session is on neither notebook, whatever it asks.
@@ -45,12 +46,16 @@ function textIn(json: unknown, name: string): string {
 const given = (json: unknown): string | undefined => (isText(json) ? json : undefined);
 
 function changeIn(json: unknown): Change {
-  const { where, asks, blocked, steps, done, aside, add } = fieldsOf(json);
+  const { where, asks, blocked, steps, plan, done, aside, add } = fieldsOf(json);
   return {
     where: given(where),
     asks: given(asks),
     blocked: given(blocked),
     steps: listOf(steps).filter(isText),
+    plan: listOf(plan).map((step) => ({
+      name: textIn(step, "name"),
+      done: fieldsOf(step)["done"] === true,
+    })),
     done: listOf(done).filter(isText),
     aside: listOf(aside).filter(isText),
     add: listOf(add).filter(isText),
@@ -115,11 +120,11 @@ function cardIn(json: unknown): CardForMod {
 }
 
 export function readAnswer(json: unknown): Answer {
-  const { lang, card, mismatched } = fieldsOf(json),
+  const { lang, card, last, mismatched } = fieldsOf(json),
     context = { lang: langOf(lang), today: textIn(json, "today") };
   return mismatched === true
     ? { ...context, mismatched, card: null }
-    : { ...context, card: card ? cardIn(card) : null };
+    : { ...context, card: card ? cardIn(card) : null, last: given(last) };
 }
 
 export function readPast(json: unknown): Answer<Found & Past> {
