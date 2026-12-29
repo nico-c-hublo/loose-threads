@@ -2,7 +2,7 @@
 // written by hand too, so what they say may not hold together: one whose parent is gone, or that is under
 // itself, goes to the root. This module has no Node: the web interface will use it.
 import { PRIORITIES, latestFirst } from "./card.ts";
-import type { Card, Project } from "./card.ts";
+import type { Card, Priority, Project } from "./card.ts";
 
 export type TreeNode = { card: Card; under: TreeNode[] };
 // A thread with no session of its own, there for those under it.
@@ -97,3 +97,6 @@ export const prioritiesOf = (cards: Card[]): (Card | null)[] =>
         .filter(({ priority, status }) => priority === place && status !== "done")
         .toSorted(latestFirst)[0] ?? null,
   );
+// The place that a card has, not only the one that is written on it.
+export const placeOf = (cards: Card[], card: Card): Priority | null =>
+  PRIORITIES[prioritiesOf(cards).indexOf(card)] ?? null;

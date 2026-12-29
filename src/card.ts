@@ -47,6 +47,8 @@ export type Type = (typeof TYPES)[number];
 // The three places for the threads that the person puts first.
 export const PRIORITIES = [1, 2, 3] as const;
 export type Priority = (typeof PRIORITIES)[number];
+export const isPriority = (place: unknown): place is Priority =>
+  PRIORITIES.some((one) => one === place);
 
 export type Session = {
   id: string;

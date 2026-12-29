@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
 import type { Shown } from "./claude.ts";
-import { isDecision } from "./card.ts";
-import type { AbsolutePath, Card, Decision, Tickable } from "./card.ts";
+import { isDecision, isPriority } from "./card.ts";
+import type { AbsolutePath, Card, Decision, Priority, Tickable } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
@@ -20,7 +20,7 @@ import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
-import { allUnder } from "./tree.ts";
+import { allUnder, prioritiesOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
 const LARGEST = 4096; // of a request, in bytes: two ids are far less
@@ -175,6 +175,16 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       return { written, said: strings.web.now[status](title, left, before === "idea") };
     });
 
+  const setPriority = (id: string, place: Priority | null): Reply =>
+    change(id, (card, cards) => {
+      const had = place === null ? null : prioritiesOf(cards)[place - 1],
+        before = had && had.id !== id ? had.title : null;
+      return {
+        written: store.setPriority(id, place),
+        said: strings.cli.placed(card.title, place, before),
+      };
+    });
+
   function sendFile(response: ServerResponse, ...path: string[]): void {
     const file = inside(page, ...path);
     let content: Buffer;
@@ -228,6 +238,11 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         const { card, status } = fieldsOf(await bodyOf(request));
         if (!isText(card) || !isDecision(status)) return answer(response, 400);
         return answer(response, 200, setStatus(card, status));
+      }
+      case "POST /api/priority": {
+        const { card, place: to } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !(to === null || isPriority(to))) return answer(response, 400);
+        return answer(response, 200, setPriority(card, to));
       }
       case "POST /api/undo": {
         const { change: id } = fieldsOf(await bodyOf(request));

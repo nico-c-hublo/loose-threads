@@ -16,7 +16,7 @@ import { openStore } from "./store.ts";
 import type { Store } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
 import type { CliStrings, PanelStrings } from "./strings/index.ts";
-import { prioritiesOf, spotOf, treeOf } from "./tree.ts";
+import { placeOf, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
 import { runWeb } from "./web.ts";
 
@@ -79,11 +79,6 @@ const pickProject = ({ trees, words, home }: Context, name: string): Project =>
     words.unknownProject(name, `${home}/projects/`),
   );
 
-// The place that a card has, not only the one that is written on it.
-const placeOf = (cards: Card[], card: Card): number | null => {
-  const at = prioritiesOf(cards).indexOf(card);
-  return PRIORITIES[at] ?? null;
-};
 function lineOf(cards: Card[], card: Card): string {
   const place = placeOf(cards, card);
   return `${STANDINGS[standingOf(card)].sign} ${place ? `[${place}] ` : ""}${card.title}  ${dim(card.id)}`;

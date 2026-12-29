@@ -7,7 +7,7 @@ import { search } from "../../src/search.ts";
 import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
-import type { Decision } from "../../src/card.ts";
+import type { Decision, Priority } from "../../src/card.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
@@ -17,6 +17,7 @@ import type { Part } from "./CardView.tsx";
 import {
   editCard,
   placeProject,
+  setPriority,
   setStatus,
   showSession,
   startSession,
@@ -128,9 +129,12 @@ function Notebook({ now }: { now: Snapshot }) {
     (id: string): Tick =>
     (what, done) =>
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
-  // What is changed on the thread that shows by itself, because it comes first, is changed on that one: it stays.
-  function decide(id: string, status: Decision): void {
+  // The thread that shows by itself, because it comes first, stays when it is changed: another may come first then.
+  function stay(id: string): void {
     if (chosen === null && place.view !== "projects") goTo({ ...place, card: id });
+  }
+  function decide(id: string, status: Decision): void {
+    stay(id);
     void change(setStatus(id, status));
   }
   function act(move: Move): void {
@@ -159,6 +163,10 @@ function Notebook({ now }: { now: Snapshot }) {
         edit: () => void open("editor", () => editCard(shown.id)),
         decisions: decisionsFor(shown, spot.under, moves),
         decide: (status: Decision) => decide(shown.id, status),
+        prioritize: (to: Priority | null) => {
+          stay(shown.id);
+          void change(setPriority(shown.id, to));
+        },
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },

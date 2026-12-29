@@ -285,6 +285,29 @@ test(
   },
 );
 
+test("a thread is put in one of the three places from the page", within, async (context) => {
+  const { card, notebook, post } = await served(context),
+    other = write(inside(notebook.dir, "other.md"), "---\ntitle: Other\npriority: 2\n---\n"),
+    ask = async (path: string, what: unknown) =>
+      fieldsOf(JSON.parse((await post(path, what)).text)),
+    read = () => [readFileSync(card, "utf8"), readFileSync(other, "utf8")];
+  write(card, "---\ntitle: CI\n---\n");
+  const before = read(),
+    { said, undo } = await ask("/api/priority", { card: "ci", place: 2 });
+  assert.equal(said, "“CI” is priority 2, instead of “Other”.");
+  assert.deepEqual(read(), ["---\ntitle: CI\npriority: 2\n---\n", "---\ntitle: Other\n---\n"]);
+  await ask("/api/undo", { change: undo });
+  assert.deepEqual(read(), before);
+  const none = await ask("/api/priority", { card: "other", place: null });
+  assert.equal(none["said"], "“Other” is no longer a priority.");
+  for (const place of [0, 4, "1", undefined, [1]])
+    assert.equal((await post("/api/priority", { card: "ci", place })).status, 400);
+  assert.equal(
+    (await post("/api/priority", { card: "ci", place: 1 }, "http://evil.example")).status,
+    403,
+  );
+});
+
 test("a change is taken back once, and not over a later one", within, async (context) => {
   const { card, post } = await served(context),
     ask = async (path: string, what: unknown) =>

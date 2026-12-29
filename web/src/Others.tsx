@@ -7,22 +7,71 @@ import {
   MenuTrigger,
   Popover,
   Separator,
+  SubmenuTrigger,
 } from "react-aria-components";
-import { Ellipsis } from "lucide-react";
-import type { Card, Decision } from "../../src/card.ts";
+import { Check, ChevronRight, Ellipsis } from "lucide-react";
+import { PRIORITIES, isPriority } from "../../src/card.ts";
+import type { Card, Decision, Priority } from "../../src/card.ts";
+import { placeOf, prioritiesOf } from "../../src/tree.ts";
 import { useWords } from "./words.ts";
 
-type Shown = {
-  card: Card;
+// The three places, each with the thread that has it: choosing one that is taken puts this thread there instead.
+type Places = { card: Card; cards: Card[]; prioritize: (place: Priority | null) => void };
+function PriorityMenu({ card, cards, prioritize }: Places) {
+  const { web } = useWords(),
+    held = prioritiesOf(cards),
+    mine = placeOf(cards, card);
+  return (
+    <SubmenuTrigger>
+      <MenuItem textValue={[web.priority, mine].filter(Boolean).join(" ")}>
+        {web.priority}
+        <small>{mine}</small>
+        <ChevronRight aria-hidden="true" />
+      </MenuItem>
+      <Popover className="menu places" offset={2} crossOffset={-6}>
+        <Menu
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[mine ?? 0]}
+          onSelectionChange={(keys) => {
+            const [place] = keys === "all" ? [] : keys;
+            if (place !== (mine ?? 0)) prioritize(isPriority(place) ? place : null);
+          }}
+        >
+          <MenuSection aria-label={web.priority}>
+            {PRIORITIES.map((place) => {
+              const title = held[place - 1]?.title;
+              return (
+                <MenuItem key={place} id={place} textValue={`${place}, ${title ?? web.free}`}>
+                  <strong>{place}</strong>
+                  <span className={title === undefined ? "free" : ""}>{title ?? web.free}</span>
+                  {place === mine && <Check aria-hidden="true" />}
+                </MenuItem>
+              );
+            })}
+          </MenuSection>
+          {mine !== null && (
+            <>
+              <Separator />
+              <MenuItem id={0}>{web.noPlace}</MenuItem>
+            </>
+          )}
+        </Menu>
+      </Popover>
+    </SubmenuTrigger>
+  );
+}
+
+type Shown = Places & {
   start: (() => void) | null; // null when it is beside the menu already
   edit: () => void;
   decisions: Decision[];
   decide: (status: Decision) => void;
 };
-export function Others({ card, start, edit, decisions, decide }: Shown) {
+export function Others({ start, edit, decisions, decide, ...places }: Shown) {
   const { web, panel } = useWords();
   const names: Record<Decision, string> = {
-    active: card.status === "idea" ? web.begin : web.goOn,
+    active: places.card.status === "idea" ? web.begin : web.goOn,
     paused: web.pause,
     done: web.end,
   };
@@ -37,18 +86,15 @@ export function Others({ card, start, edit, decisions, decide }: Shown) {
             {start && <MenuItem onAction={start}>{web.newSession}</MenuItem>}
             <MenuItem onAction={edit}>{web.edit}</MenuItem>
           </MenuSection>
-          {decisions.length > 0 && (
-            <>
-              <Separator />
-              <MenuSection aria-label={panel.status}>
-                {decisions.map((one) => (
-                  <MenuItem key={one} onAction={() => decide(one)}>
-                    {names[one]}
-                  </MenuItem>
-                ))}
-              </MenuSection>
-            </>
-          )}
+          <Separator />
+          <MenuSection aria-label={panel.status}>
+            {decisions.map((one) => (
+              <MenuItem key={one} onAction={() => decide(one)}>
+                {names[one]}
+              </MenuItem>
+            ))}
+            {places.card.status !== "done" && <PriorityMenu {...places} />}
+          </MenuSection>
         </Menu>
       </Popover>
     </MenuTrigger>

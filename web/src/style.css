@@ -1000,8 +1000,9 @@ section p {
 .window .menu [role="separator"] {
   background: var(--edge);
 }
-.menu [role="menuitem"] {
+.menu :is([role="menuitem"], [role="menuitemradio"]) {
   display: flex;
+  gap: 0.75rem;
   align-items: center;
   min-height: 2.75rem;
   padding: 0.375rem 0.875rem;
@@ -1009,8 +1010,33 @@ section p {
   outline-offset: 0;
   cursor: pointer;
 }
-.menu [role="menuitem"]:is(:hover, [data-focus-visible]) {
+.menu :is([role="menuitem"], [role="menuitemradio"]):is(:hover, [data-focused], [data-open]) {
   background: #ffffff14;
+}
+/* What a line leads to is at its end. */
+.menu [data-has-submenu] small {
+  margin-left: auto;
+}
+.menu [data-has-submenu] svg {
+  margin-right: -0.375rem;
+  color: var(--soft);
+}
+.places {
+  width: 24rem;
+  max-width: calc(100vw - 2rem);
+}
+.places strong {
+  width: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.places span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.places .free {
+  color: var(--soft);
 }
 .main {
   min-height: 3.375rem;

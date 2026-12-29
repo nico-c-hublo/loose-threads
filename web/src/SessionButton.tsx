@@ -1,5 +1,5 @@
 // What can be done with a thread: a yellow button, and what else there is beside it.
-import type { Card, Decision, Session } from "../../src/card.ts";
+import type { Card, Decision, Priority, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import type { Move } from "./moves.ts";
 import { Others } from "./Others.tsx";
@@ -13,6 +13,7 @@ export type Going = {
   edit: () => void; // opens the card in the person's editor
   decisions: Decision[]; // that the menu offers
   decide: (status: Decision) => void;
+  prioritize: (place: Priority | null) => void;
   show: (session: string) => void;
   opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };
@@ -82,6 +83,7 @@ export function SessionButton({ card, now, moves, act, opening, ...rarer }: Omit
         {others.map((move) => button(move, "link"))}
         <Others
           card={card}
+          cards={now.cards}
           start={startsHere ? null : () => act({ is: "start", card: card.id })}
           {...rarer}
         />

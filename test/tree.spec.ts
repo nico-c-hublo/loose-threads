@@ -175,6 +175,30 @@ test("each of the three places has one card, and a done one leaves it", () => {
   assert.deepEqual(places(), [null, "a", null]);
 });
 
+test("a place that was taken can be given back, to both cards or to none", () => {
+  const lines = {
+    a: ["priority: 1", "branch: x"],
+    b: ["priority: 2"],
+    c: ["status: done", "priority: 1"],
+  };
+  const { store } = notebookOf(lines);
+  const all = () => Object.keys(lines).map((id) => get(store, id)),
+    before = all();
+  const written = store.setPriority("b", 1);
+  assert.deepEqual(all(), [
+    text("a", ["branch: x"]),
+    text("b", ["priority: 1"]),
+    text("c", ["status: done"]),
+  ]);
+  const given = get(store, "a");
+  store.setPriority("a", 3);
+  assert.throws(() => store.undo(written), /"a" has changed since/);
+  assert.equal(get(store, "b"), text("b", ["priority: 1"]));
+  write(store.pathOf("a"), given);
+  store.undo(written);
+  assert.deepEqual(all(), before);
+});
+
 test("of two cards written in the same place, the latest has it", () => {
   const { store } = notebookOf({
     old: ["priority: 1", "date: 2026-12-01"],

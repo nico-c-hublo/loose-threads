@@ -55,8 +55,9 @@ What changes in the notebook shows at once.
   thread, and its prompt names both cards; if Claude is there already, it is gone to. When a session of the thread is open, going to it comes first.
 - The three dots hold what is rarer: “New session”, even when there is one to resume, and “Open the card in the editor”,
   the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, or put it
-  back in progress, which dates it from today. The threads under it stay as they are. “Undo” takes it back, for a few
-  seconds, unless the lines at the top of the card have changed again.
+  back in progress, which dates it from today. The threads under it stay as they are. “Priority” shows the three places
+  and the thread that has each: choose one, and this thread takes it. “Undo” takes any of this back, for a few seconds,
+  unless the lines at the top of the card have changed again.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is. Once they all are, the button says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,
@@ -77,7 +78,7 @@ when it wasn't.
 The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
 one port for each notebook; it refuses any other host name, and any request to open or change something that
 another site makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. What the page changes
-in the notebook is the order of the projects, the boxes that you tick, and the status of a thread.
+in the notebook is the order of the projects, the boxes that you tick, the status of a thread and the three places.
 
 ## From a terminal
 

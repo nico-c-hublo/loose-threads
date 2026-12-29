@@ -464,16 +464,18 @@ export function openStore(notebook: Notebook) {
     change(id, (text) => setFront(text, "needs", line));
   }
   // There is one card in each place: whichever was there loses it.
-  function setPriority(id: string, priority: Priority | null): void {
-    const cards = load();
-    if (priority !== null) {
-      if (cards.some((card) => card.id === id && card.status === "done"))
-        throw new Error(`"${id}" is done: it can't be a priority`);
-      for (const card of cards)
-        if (card.priority === priority && card.id !== id)
-          change(card.id, (text) => setFront(text, "priority", null));
-    }
-    change(id, (text) => setFront(text, "priority", priority === null ? null : String(priority)));
+  function setPriority(id: string, priority: Priority | null): Written[] {
+    const cards = load(),
+      others = cards.filter(
+        (card) => priority !== null && card.priority === priority && card.id !== id,
+      );
+    if (priority !== null && cards.some((card) => card.id === id && card.status === "done"))
+      throw new Error(`"${id}" is done: it can't be a priority`);
+    const place = priority === null ? null : String(priority);
+    return [
+      ...others.map((card) => changeFront(card.id, (text) => setFront(text, "priority", null))),
+      changeFront(id, (text) => setFront(text, "priority", place)),
+    ];
   }
 
   // Every project is written down from then on, so that the others stay where they were seen.
