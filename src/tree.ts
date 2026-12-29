@@ -1,0 +1,70 @@
+// How the threads relate: the tree they make in each project, and the ones that come first. Cards are
+// written by hand too, so what they say may not hold together: one whose parent is gone, or that is under
+// itself, goes to the root. This module has no Node: the web interface will use it.
+import { PRIORITIES, latestFirst } from "./card.ts";
+import type { Card, Project } from "./card.ts";
+
+export type TreeNode = { card: Card; under: TreeNode[] };
+// `project` is null for the threads that are in none.
+export type Tree = { project: Project | null; roots: TreeNode[] };
+
+// The cards that a card names, by each of the two links that must not loop.
+const NAMED = {
+  parent: ({ parent }: Card): string[] => (parent === null ? [] : [parent]),
+  needs: ({ needs }: Card): string[] => needs,
+} as const;
+type Link = keyof typeof NAMED;
+
+const byId = (cards: Card[]): Map<string, Card> => new Map(cards.map((card) => [card.id, card]));
+// All that one leads to when following a link again and again.
+function reached(cards: Map<string, Card>, link: Link, from: string): Set<string> {
+  const found = new Set<string>(),
+    left = [from];
+  for (let id = left.pop(); id !== undefined; id = left.pop()) {
+    const card = cards.get(id);
+    for (const named of card ? NAMED[link](card) : [])
+      if (!found.has(named)) {
+        found.add(named);
+        left.push(named);
+      }
+  }
+  return found;
+}
+// Whether naming `to` on the card `from` would lead back to that card.
+export const wouldLoop = (cards: Card[], link: Link, from: string, to: string): boolean =>
+  from === to || reached(byId(cards), link, to).has(from);
+
+// A project that cards name can do without a file.
+const unwritten = (id: string): Project => ({ id, title: id, dirs: [], description: "" });
+
+// Every project with its threads, in the order given, those without a file next, then what is in none. A card
+// under another is in that one's project, whatever its own `project` says.
+export function treeOf(cards: Card[], projects: Project[]): Tree[] {
+  const known = byId(cards);
+  const children = Map.groupBy(cards, ({ id, parent }) =>
+    parent !== null && known.has(parent) && !reached(known, "parent", id).has(id) ? parent : null,
+  );
+  const grow = (card: Card): TreeNode => ({ card, under: (children.get(card.id) ?? []).map(grow) });
+  const roots = Map.groupBy(children.get(null) ?? [], (card) => card.project);
+  const treeIn = (project: Project | null): Tree => ({
+    project,
+    roots: (roots.get(project?.id ?? null) ?? []).map(grow),
+  });
+  const written = new Set(projects.map(({ id }) => id)),
+    others = [...roots.keys()].filter((id) => id !== null && !written.has(id));
+  return [
+    ...projects.map(treeIn),
+    ...others.flatMap((id) => (id === null ? [] : [treeIn(unwritten(id))])),
+    ...(roots.has(null) ? [treeIn(null)] : []),
+  ];
+}
+
+// The thread in each of the three places. A done one leaves its place free, and of two written by hand in the
+// same place, the latest has it.
+export const prioritiesOf = (cards: Card[]): (Card | null)[] =>
+  PRIORITIES.map(
+    (place) =>
+      cards
+        .filter(({ priority, status }) => priority === place && status !== "done")
+        .toSorted(latestFirst)[0] ?? null,
+  );

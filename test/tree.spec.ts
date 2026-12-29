@@ -1,0 +1,192 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import type { AbsolutePath, Card } from "../src/card.ts";
+import { openNotebook } from "../src/notebook.ts";
+import { inside, shorten } from "../src/paths.ts";
+import { openStore, parse } from "../src/store.ts";
+import type { Store } from "../src/store.ts";
+import { prioritiesOf, treeOf, wouldLoop } from "../src/tree.ts";
+import type { TreeNode } from "../src/tree.ts";
+import { folder, tempHome, write } from "./helpers.ts";
+
+const HOME = tempHome();
+let made = 0;
+// A notebook of its own, whose cards have these lines at their top.
+function notebookOf(cards: Record<string, string[]>): { store: Store; root: AbsolutePath } {
+  const root = folder(HOME, `n${++made}`);
+  folder(root, ".loose-threads");
+  const notebook = openNotebook(root, {});
+  for (const [id, lines] of Object.entries(cards))
+    write(inside(notebook.dir, `${id}.md`), text(id, lines));
+  return { store: openStore(notebook), root };
+}
+const text = (id: string, lines: string[]) =>
+  ["---", `title: "${id}"`, "mine: kept", ...lines, "---", "", "By hand.", ""].join("\n");
+const get = (store: Store, id: string) => readFileSync(store.pathOf(id), "utf8");
+
+// "project: root(child child(grandchild))", a line for each project.
+const drawn = ({ card, under }: TreeNode): string =>
+  card.id + (under.length ? `(${under.map(drawn).join(" ")})` : "");
+const treeIn = (store: Store): string[] =>
+  treeOf(
+    store.load().toSorted((a, b) => a.id.localeCompare(b.id)),
+    store.loadProjects(),
+  ).map(({ project, roots }) => `${project?.title ?? "-"}: ${roots.map(drawn).join(" ")}`.trim());
+
+test("a card says its project, its parent, what it needs and its priority", () => {
+  const links = ({ project, parent, needs, priority }: Card) => [project, parent, needs, priority];
+  assert.deepEqual(
+    links(parse(text("a", ["project: p", "parent: b", "needs: c, d", "priority: 2"]), "a")),
+    ["p", "b", ["c", "d"], 2],
+  );
+  assert.deepEqual(links(parse(text("a", ['needs: [c, "d"]', "priority: 4"]), "a")), [
+    null,
+    null,
+    ["c", "d"],
+    null,
+  ]);
+  assert.deepEqual(links(parse(text("a", ["project:", "parent:", "needs:", "priority:"]), "a")), [
+    null,
+    null,
+    [],
+    null,
+  ]);
+});
+
+test("a tree has every project, and a card is in the one of its parent", () => {
+  const { store } = notebookOf({
+    a: ["project: loose-threads"],
+    b: ["parent: a"],
+    c: ["parent: b", "project: ignored"],
+    d: ["project: homelab"],
+    e: [],
+  });
+  assert.deepEqual(treeIn(store), ["loose-threads: a(b(c))", "homelab: d", "-: e"]);
+  assert.equal(store.addProject({ title: "Loose threads" }), "loose-threads");
+  store.addProject({ title: "Nothing yet" });
+  assert.deepEqual(treeIn(store).toSorted(), [
+    "-: e",
+    "Loose threads: a(b(c))",
+    "Nothing yet:",
+    "homelab: d",
+  ]);
+});
+
+test("a card whose parent is gone, or that is under itself, is at the root and keeps its lines", () => {
+  const { store } = notebookOf({
+    gone: ["parent: nowhere", "project: p"],
+    x: ["parent: y"],
+    y: ["parent: x"],
+    z: ["parent: y"],
+    self: ["parent: self"],
+  });
+  assert.deepEqual(treeIn(store), ["p: gone", "-: self x y(z)"]);
+  store.setStatus("gone", "paused");
+  assert.equal(
+    get(store, "gone"),
+    text("gone", ["parent: nowhere", "project: p", "status: paused"]),
+  );
+});
+
+test("moving a card changes where it is, and nothing else", () => {
+  const { store } = notebookOf({
+    a: ["project: p"],
+    b: ["project: q", "branch: fix/x"],
+    c: ["parent: b"],
+  });
+  store.move("b", { parent: "a" });
+  assert.equal(get(store, "b"), text("b", ["branch: fix/x", "parent: a"]));
+  assert.equal(get(store, "c"), text("c", ["parent: b"]));
+  assert.deepEqual(treeIn(store), ["p: a(b(c))"]);
+  store.move("c", { parent: "a" });
+  assert.equal(get(store, "c"), text("c", ["parent: a"]));
+  store.move("b", { project: "p" });
+  assert.equal(get(store, "b"), text("b", ["branch: fix/x", "project: p"]));
+  store.move("b", { project: null });
+  assert.equal(get(store, "b"), text("b", ["branch: fix/x"]));
+  assert.deepEqual(treeIn(store), ["p: a(c)", "-: b"]);
+});
+
+test("a move that makes no sense is refused, and writes nothing", () => {
+  const { store } = notebookOf({ a: [], b: ["parent: a"], c: ["parent: b"] });
+  assert.throws(() => store.move("a", { parent: "a" }), /under itself/);
+  assert.throws(() => store.move("a", { parent: "c" }), /under itself/);
+  assert.throws(() => store.move("a", { parent: "nowhere" }), /no such card: nowhere/);
+  assert.throws(() => store.move("a", { project: "p\nstatus: done" }), /no such project/);
+  assert.equal(get(store, "a"), text("a", []));
+  assert.equal(wouldLoop(store.load(), "parent", "a", "c"), true);
+  assert.equal(wouldLoop(store.load(), "parent", "c", "a"), false);
+});
+
+test("cards can't wait for each other", () => {
+  const { store } = notebookOf({ a: [], b: ["needs: gone"], c: [], "d, e": [] });
+  store.setNeeds("a", ["b", "c", "b"]);
+  assert.equal(get(store, "a"), text("a", ["needs: b, c"]));
+  assert.throws(() => store.setNeeds("c", ["a"]), /wait for each other/);
+  assert.throws(() => store.setNeeds("c", ["nowhere"]), /no such card/);
+  assert.throws(() => store.setNeeds("c", ["d, e"]), /comma/);
+  store.setNeeds("b", ["gone", "c"]); // the one that went away was there already
+  assert.equal(get(store, "b"), text("b", ["needs: gone, c"]));
+  store.setNeeds("a", []);
+  assert.equal(get(store, "a"), text("a", []));
+});
+
+test("each of the three places has one card, and a done one leaves it", () => {
+  const { store } = notebookOf({ a: ["priority: 1"], b: ["priority: 2"], c: [] });
+  const places = () => prioritiesOf(store.load()).map((card) => card?.id ?? null);
+  assert.deepEqual(places(), ["a", "b", null]);
+  store.setPriority("c", 1);
+  assert.deepEqual(places(), ["c", "b", null]);
+  assert.equal(get(store, "a"), text("a", []));
+  store.setStatus("b", "done");
+  assert.deepEqual(places(), ["c", null, null]);
+  assert.throws(() => store.setPriority("b", 1), /done/);
+  store.setPriority("a", 2);
+  store.setStatus("b", "active"); // too late: its place was taken
+  assert.deepEqual(places(), ["c", "a", null]);
+  store.setPriority("c", null);
+  assert.deepEqual(places(), [null, "a", null]);
+});
+
+test("of two cards written in the same place, the latest has it", () => {
+  const { store } = notebookOf({
+    old: ["priority: 1", "date: 2026-12-01"],
+    new: ["priority: 1", "date: 2026-12-02"],
+  });
+  assert.deepEqual(
+    prioritiesOf(store.load()).map((card) => card?.id ?? null),
+    ["new", null, null],
+  );
+});
+
+test("a link taken from a card keeps its Windows line ends, and its last line", () => {
+  const { store } = notebookOf({ a: [], b: [] });
+  const only = "---\r\nparent: b\r\n---\r\n\r\nBy hand.\r\n";
+  write(store.pathOf("a"), only);
+  store.setPriority("a", 3);
+  store.setPriority("a", null);
+  assert.equal(get(store, "a"), only);
+  store.move("a", { project: null });
+  assert.equal(get(store, "a"), "---\r\n---\r\n\r\nBy hand.\r\n");
+  store.move("a", { parent: "b" });
+  assert.equal(get(store, "a"), only);
+});
+
+test("a project is a file beside the cards, without the folders of another notebook", () => {
+  const { store, root } = notebookOf({}),
+    app = shorten(folder(root, "app")),
+    other = shorten(HOME),
+    file = inside(root, ".loose-threads", "projects", "mods.md");
+  assert.equal(existsSync(inside(file, "..")), false);
+  assert.deepEqual(store.loadProjects(), []);
+  store.addProject({ title: "Mods", dirs: [app, other], description: "Mods\n\nand skills" });
+  assert.equal(
+    readFileSync(file, "utf8"),
+    `---\ntitle: "Mods"\ndirs: ${app}, ${other}\n---\n\nMods\n\nand skills\n`,
+  );
+  assert.deepEqual(store.loadProjects(), [
+    { id: "mods", title: "Mods", dirs: [app], description: "Mods\n\nand skills" },
+  ]);
+  assert.equal(store.addProject({ title: "Mods" }), "mods-2");
+});

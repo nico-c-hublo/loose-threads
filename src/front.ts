@@ -25,10 +25,28 @@ export function readFront(text: string): { fields: Record<string, string>; body:
   return { fields, body: text.slice(front.length) };
 }
 
-export function setFront(text: string, key: string, value: string): string {
+// Several values on one line: `a, b`, or `[a, b]` as YAML has it.
+export const valuesIn = (field = ""): string[] =>
+  field
+    .replace(/^\[(.*)\]$/, "$1")
+    .split(",")
+    .map((value) => unquoted(value.trim()))
+    .filter(Boolean);
+export function listed(values: string[]): string {
+  const cut = values.find((value) => value.includes(","));
+  if (cut !== undefined) throw new Error(`"${cut}" can't go on a list: it has a comma`);
+  return values.join(", ");
+}
+
+// null takes the line away.
+export function setFront(text: string, key: string, value: string | null): string {
   const front = FRONT.exec(text)?.[0],
     line = `${key}: ${value}`,
     eol = eolOf(text);
+  if (value === null)
+    return front === undefined
+      ? text
+      : front.replace(new RegExp(`^${key}:.*\r?\n`, "gm"), "") + text.slice(front.length);
   if (front === undefined) return ["---", line, "---", "", text].join(eol);
   const old = new RegExp(`^${key}:.*$`, "m"),
     end = front.lastIndexOf("---");

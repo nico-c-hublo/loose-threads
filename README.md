@@ -60,6 +60,10 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
     branch: fix/slow-ci      (if its work is on one)
+    parent: ci-costs         (the card it came out of, or is a part of)
+    needs: node-26, cache    (the cards that must be done first)
+    project: app             (if it has no parent: under one, a card is in its parent's project)
+    priority: 1              (1, 2 or 3, with one card in each place)
     ---
 
     ## Question              what started it
@@ -77,8 +81,26 @@ With `branch`, `dir` is the worktree the work is in. Worktrees get reused: when 
 branch, or is gone, the card says so, and names the worktree that holds the branch. Nothing is changed for
 you, and `⏎` still resumes a session in the folder it ran in.
 
+`parent` and `needs` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
+A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A done
+card leaves its priority to another. The panel shows none of this yet.
+
 Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise. The card stays,
 and tells you when a session is about to go.
+
+## A project
+
+`projects/<name>.md`, beside `threads/`. The text says what the project is:
+
+    ---
+    title: "Claude Code plugins"
+    dirs: ~/code/plugins, ~/code/shell-lens
+    ---
+
+    Mods and skills for Claude Code.
+
+`dirs` leaves out the worktrees, which git knows. A card can name a project that has no file: it is then
+called as the card has it.
 
 ## Kept up to date by Claude Code
 
@@ -111,16 +133,17 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 ## Code
 
 `src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses
-there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and
-`src/front.ts` for the lines at their top, `src/search.ts` finds them, `src/claude.ts` opens the
-tabs, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
-`src/field.ts` edits the text fields, `src/strings/` holds what the panel and the mod say, one table per
-language, `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps
-them, `src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes
-from `~/app` to the whole path and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON
-written elsewhere, `src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which reaches
-the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which branch a
-session works on. `src/tui/` comes from `rex-pr-radar`.
+there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and `src/front.ts`
+for the lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards
+under one another, `src/search.ts` finds them, `src/claude.ts` opens the tabs, `src/ui.ts` holds the state
+of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields,
+`src/strings/` holds what the panel and the mod say, one table per language, `src/transcripts.ts` reads past
+sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts` compares a card's branch
+with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path and back,
+`src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts`
+reads JSON written elsewhere, `src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which
+reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which
+branch a session works on. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook, `tests/` for the mod). `pnpm format` does the formatting.

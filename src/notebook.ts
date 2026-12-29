@@ -20,6 +20,7 @@ export type Notebook = {
   root: AbsolutePath | null; // the folder that has it, null for the default notebook
   home: AbsolutePath; // where its settings are
   dir: AbsolutePath; // where its cards are
+  projectsDir: AbsolutePath;
   cwd: AbsolutePath;
   claudeDir: AbsolutePath;
   claudeIsUsual: boolean;
@@ -107,6 +108,7 @@ export function openNotebook(
     root,
     home,
     dir: inside(home, "threads"),
+    projectsDir: inside(home, "projects"),
     cwd: real(cwd),
     claudeDir,
     claudeIsUsual: claudeDir === usual,

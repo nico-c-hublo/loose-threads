@@ -26,6 +26,24 @@ _Avoid_: conversation, chat
 The file in which Claude Code keeps a session, and deletes it after a while. The card outlives it.
 _Avoid_: history, log
 
+### How threads relate
+
+**Project**:
+What several threads work towards: a name, a description and folders. A thread is in one at most.
+_Avoid_: group, category
+
+**Parent**:
+The thread that this one came out of, or is a part of. A thread has one at most, and is in its project.
+_Avoid_: epic, group
+
+**Tree**:
+The threads of a project, each under its parent.
+_Avoid_: hierarchy, graph
+
+**Needs**:
+The threads that must be done before this one can go on.
+_Avoid_: waits, dependency
+
 ### Where a thread stands
 
 **Status**:
@@ -50,7 +68,20 @@ _Avoid_: group
 
 **Blocked by**:
 What keeps the thread from moving and that neither the person nor Claude can settle in the conversation.
+When it is another thread, that is Needs.
 _Avoid_: waiting
+
+**Priority**:
+One of the three places for the threads that the person puts first.
+_Avoid_: focus, pinned
+
+**Next step**:
+The first task still to do on a card.
+_Avoid_: next
+
+**Dormant**:
+Said of an active thread with nothing new for 7 days. It isn't a status.
+_Avoid_: stale, sleeping
 
 ### When things no longer match
 
@@ -59,7 +90,7 @@ A card's folder is on another branch than the card's, or is gone.
 _Avoid_: moved, stale
 
 **Gone**:
-Said of a card's folder that no longer exists.
+Said of a card's folder, or of a card that another one names, that no longer exists.
 _Avoid_: deleted, missing
 
 **Deleted**:

@@ -1,4 +1,4 @@
-// What a card holds, and where its thread stands. The mod uses this module too, and has no Node.
+// What a card and a project hold, and where a thread stands. The mod uses this module too, and has no Node.
 
 // A path as written on a card (`~/app`), and as the system takes it (`/Users/me/app`): two types, so that
 // neither passes for the other. src/paths.ts goes from one to the other.
@@ -27,6 +27,10 @@ export const standingsInOrder: Standing[] = Object.keys(STANDINGS).filter(isStan
 export const standingOf = ({ status, asks }: Pick<Card, "status" | "asks">): Standing =>
   status === "active" && asks ? "waiting" : status;
 
+// The three places for the threads that the person puts first.
+export const PRIORITIES = [1, 2, 3] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
 export type Session = {
   id: string;
   date: string; // as written: by hand, it can be anything
@@ -45,6 +49,10 @@ export type Card = {
   date: string; // YYYY-MM-DD
   dir: WrittenPath | null;
   branch: string | null;
+  project: string | null; // the id of a project, for a card that is under no other
+  parent: string | null; // the id of the card it is under, which may be gone
+  needs: string[]; // the ids of the cards that must be done first, which may be gone too
+  priority: Priority | null;
   question: string;
   where: string;
   asks: string;
@@ -54,6 +62,16 @@ export type Card = {
   known: string[];
   sessions: Session[]; // latest first
   notes: Note[]; // the sections that aren't any of the above
+};
+
+export const latestFirst = (a: Card, b: Card): number =>
+  b.date.localeCompare(a.date) || a.title.localeCompare(b.title);
+
+export type Project = {
+  id: string; // the name of its file, without .md
+  title: string;
+  dirs: WrittenPath[]; // its folders, without the worktrees: git knows those
+  description: string;
 };
 
 // What a session changes on its card. What isn't given stays as it is, and what is given empty goes.

@@ -1,17 +1,19 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { isStatus, isWritten } from "./card.ts";
-import type { AbsolutePath, Card, Change, Session, Start, Status } from "./card.ts";
+import { PRIORITIES, isStatus, isWritten } from "./card.ts";
+import type { AbsolutePath, Card, Change, Priority, Session, Start, Status } from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { openFolder } from "./files.ts";
-import { eolOf, readFront, setFront } from "./front.ts";
+import { eolOf, listed, readFront, setFront, valuesIn } from "./front.ts";
 import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
+import { openProjects } from "./projects.ts";
+import { wouldLoop } from "./tree.ts";
 import type { Work } from "./worktree.ts";
 
 const UUID = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/;
@@ -97,7 +99,7 @@ function sessionsIn(lines: string[]): Session[] {
 
 export function parse(text: string, id: string): Card {
   const { fields, body } = readFront(text),
-    { title, status, date = "", dir, branch } = fields;
+    { title, status, date = "", dir, branch, project, parent, needs, priority } = fields;
   const card: Card = {
     id,
     title: title || id,
@@ -105,6 +107,10 @@ export function parse(text: string, id: string): Card {
     date: isDay(date) ? date : today(),
     dir: isWritten(dir) ? dir : null,
     branch: branch || null,
+    project: project || null,
+    parent: parent || null,
+    needs: valuesIn(needs),
+    priority: PRIORITIES.find((place) => String(place) === priority) ?? null,
     question: "",
     where: "",
     asks: "",
@@ -240,6 +246,10 @@ function withSession(text: string, { id, date, machine, title, cwd }: NewSession
   return `${dated.slice(0, at)}${line}\n${dated.slice(at)}`;
 }
 
+function mustHave(cards: Card[], id: string): void {
+  if (!cards.some((card) => card.id === id)) throw new Error(`no such card: ${id}`);
+}
+
 // How many days Claude Code keeps a transcript. Settings that can't be read only cost the date a session
 // goes away: the cards are shown all the same, and `trouble` says why.
 function readKeepDays(claudeDir: AbsolutePath): { keepDays: number; trouble: string | null } {
@@ -269,8 +279,12 @@ type NewCard = Start & {
   session: NewSession;
 };
 
+// Where a card goes in the tree: under another one, or at the root of a project, or of none.
+export type Place = { parent: string } | { project: string | null };
+
 export type Store = ReturnType<typeof openStore>;
-export function openStore({ dir, claudeDir, machine, owns }: Notebook) {
+export function openStore(notebook: Notebook) {
+  const { dir, claudeDir, machine, owns } = notebook;
   mkdirSync(dir, { recursive: true });
   const { keepDays, trouble } = readKeepDays(claudeDir);
   const { pathOf, readAll, change, create } = openFolder(dir);
@@ -280,15 +294,62 @@ export function openStore({ dir, claudeDir, machine, owns }: Notebook) {
       "idea",
       edit(`---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\ndate: ${today()}\n---\n`),
     );
+  const projects = openProjects(notebook);
+  // A card about a folder that belongs to another notebook isn't shown here.
+  const load = (): Card[] =>
+    readAll()
+      .map(({ id, text }) => parse(text, id))
+      .filter((card) => !card.dir || owns(expand(card.dir)));
+
+  function move(id: string, to: Place): void {
+    const cards = load();
+    if ("parent" in to) {
+      const { parent } = to;
+      mustHave(cards, parent);
+      if (wouldLoop(cards, "parent", id, parent))
+        throw new Error(`"${id}" can't go under "${parent}": that would be under itself`);
+      return change(id, (text) => setFront(setFront(text, "project", null), "parent", parent));
+    }
+    const { project } = to,
+      known = [...projects.load().map((written) => written.id), ...cards.map((c) => c.project)];
+    if (project !== null && !known.includes(project))
+      throw new Error(`no such project: ${project}`);
+    change(id, (text) => setFront(setFront(text, "parent", null), "project", project));
+  }
+  // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
+  function setNeeds(id: string, needs: string[]): void {
+    const cards = load(),
+      already = cards.find((card) => card.id === id)?.needs ?? [];
+    for (const need of needs.filter((name) => !already.includes(name))) {
+      mustHave(cards, need);
+      if (wouldLoop(cards, "needs", id, need))
+        throw new Error(`"${id}" can't need "${need}": they would wait for each other`);
+    }
+    const line = needs.length ? listed([...new Set(needs)]) : null;
+    change(id, (text) => setFront(text, "needs", line));
+  }
+  // There is one card in each place: whichever was there loses it.
+  function setPriority(id: string, priority: Priority | null): void {
+    const cards = load();
+    if (priority !== null) {
+      if (cards.some((card) => card.id === id && card.status === "done"))
+        throw new Error(`"${id}" is done: it can't be a priority`);
+      for (const card of cards)
+        if (card.priority === priority && card.id !== id)
+          change(card.id, (text) => setFront(text, "priority", null));
+    }
+    change(id, (text) => setFront(text, "priority", priority === null ? null : String(priority)));
+  }
 
   return {
     trouble,
     pathOf,
-    // A card about a folder that belongs to another notebook isn't shown here.
-    load: (): Card[] =>
-      readAll()
-        .map(({ id, text }) => parse(text, id))
-        .filter((card) => !card.dir || owns(expand(card.dir))),
+    load,
+    loadProjects: projects.load,
+    addProject: projects.add,
+    move,
+    setNeeds,
+    setPriority,
     setStatus: (id: string, status: Status): void =>
       change(id, (text) => setFront(text, "status", status)),
     // The branch the work is on, and the worktree that holds it.

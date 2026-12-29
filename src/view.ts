@@ -12,7 +12,7 @@ import type { Checked } from "./branch.ts";
 import { search } from "./search.ts";
 import { visible } from "./field.ts";
 import type { Field } from "./field.ts";
-import { STANDINGS, standingOf, standingsInOrder } from "./card.ts";
+import { STANDINGS, latestFirst, standingOf, standingsInOrder } from "./card.ts";
 import type { AbsolutePath, Card, Session, Standing } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { DAY, isDay, noon } from "./dates.ts";
@@ -105,8 +105,6 @@ function addEntry(
   places.set(id, { from, to: lines.length });
 }
 
-const latestFirst = (a: Card, b: Card): number =>
-  b.date.localeCompare(a.date) || a.title.localeCompare(b.title);
 const byStanding = (cards: Card[]): { standing: Standing; members: Card[] }[] =>
   standingsInOrder
     .map((standing) => ({
