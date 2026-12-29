@@ -99,6 +99,8 @@ export function follow(
     ...watched(notebook.home, ORDER),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),
   ];
+  // They take a few milliseconds to start, and say nothing of what changes meanwhile.
+  soon = setTimeout(refresh, 120);
   // A process that ends without a word, a branch that changes and a new day touch none of those files.
   const again = setInterval(refresh, 30_000);
 
