@@ -199,6 +199,11 @@ test("a card, a project or a session that changes is told at once", within, asyn
     ({ projects }) => projects[0]?.id === "app",
     () => write(inside(notebook.projectsDir, "app.md"), ""),
   );
+  await told(
+    ours,
+    ({ order }) => order[0] === "app",
+    () => write(inside(notebook.home, "order"), "app\n"),
+  );
   write(card, `---\ntitle: CI\n---\n\n## Sessions\n\n- a · b · c · ${uuid(1)} · ${notebook.cwd}\n`);
   const busyNow = ({ sessions }: Snapshot) => fieldsOf(sessions[uuid(1)])["busy"] === true;
   await told(ours, busyNow, () => writeOpen(claudeDir, uuid(1), process.pid, "busy"));

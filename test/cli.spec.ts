@@ -64,6 +64,15 @@ test("tree shows every thread under its parent, with where it stands", () => {
   assert.ok(!run(book, "tree", "app").out.includes("Énigme"));
 });
 
+test("tree puts the projects in the person's order", () => {
+  const book = notebookOf({ a: ["project: one"], b: ["project: two"], c: ["project: three"] });
+  write(inside(book.root, ".loose-threads", "order"), "three\r\n\ngone\ntwo\n");
+  const projects = listOf(JSON.parse(run(book, "tree", "--json").out)).map(
+    (tree) => fieldsOf(fieldsOf(tree)["project"])["id"],
+  );
+  assert.deepEqual(projects, ["three", "two", "one"]);
+});
+
 test("show says what is around a card, then the card as it is written", () => {
   const book = sample();
   run(book, "needs", "ci", "node-26");

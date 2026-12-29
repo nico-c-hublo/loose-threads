@@ -16,6 +16,7 @@ export type Snapshot = {
   today: string;
   cards: Card[]; // latest first
   projects: Project[];
+  order: string[]; // the projects that the person put in place, by their ids
   sessions: Record<string, SessionState>; // by the id of the session
   folders: Record<string, WrittenPath>; // where each session ran
   main: Record<string, string>; // the session to go to, by the id of the card

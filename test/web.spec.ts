@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
 import type { Card, Project } from "../src/card.ts";
+import { inOrder } from "../src/order.ts";
 import { parse } from "../src/store.ts";
+import { timelineOf } from "../src/timeline.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
@@ -17,7 +19,6 @@ import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { startOf } from "../web/src/start.ts";
-import { timelineOf } from "../web/src/timeline.ts";
 import { uuid } from "./helpers.ts";
 
 const TODAY = "2026-12-29";
@@ -153,6 +154,7 @@ test("the timeline counts sessions by day, those under a thread too, from the fi
   assert.deepEqual(
     strands.map((strand) => [strand.project?.id, strand.count, strand.marks]),
     [
+      ["empty", 0, []],
       [
         "app",
         3,
@@ -162,12 +164,30 @@ test("the timeline counts sessions by day, those under a thread too, from the fi
         ],
       ],
       [undefined, 1, [{ day: "2026-12-29", count: 1, at: 100 }]],
-      ["empty", 0, []],
     ],
   );
   assert.deepEqual(weeks, [
     { day: "2026-12-22", at: 30 },
     { day: "2026-12-29", at: 100 },
+  ]);
+});
+
+test("projects are in the person's order, then by their sessions, and what is in none comes last", () => {
+  const cards = [
+      card("a", ["project: few"], [TODAY]),
+      card("b", ["project: many"], [TODAY, TODAY]),
+      card("c", [], [TODAY, TODAY, TODAY]),
+      card("d", ["project: unwritten"]),
+    ],
+    trees = treeOf(cards, [project("empty"), project("few"), project("many")]);
+  const names = (order: string[]) => inOrder(trees, order, TODAY).map((tree) => tree.project?.id);
+  assert.deepEqual(names([]), ["many", "few", "empty", "unwritten", undefined]);
+  assert.deepEqual(names(["unwritten", "gone", "few"]), [
+    "unwritten",
+    "few",
+    "many",
+    "empty",
+    undefined,
   ]);
 });
 

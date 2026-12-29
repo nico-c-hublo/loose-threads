@@ -2,7 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
+import { inOrder } from "../../src/order.ts";
 import { search } from "../../src/search.ts";
+import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
@@ -20,7 +22,6 @@ import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
 import { Settings, useDensity } from "./Settings.tsx";
 import { ThreadTree } from "./ThreadTree.tsx";
-import { timelineOf } from "./timeline.ts";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
 import { Toast } from "./Toast.tsx";
@@ -35,7 +36,10 @@ function Notebook({ now }: { now: Snapshot }) {
     [density, keepDensity] = useDensity(),
     [isSetting, set] = useState(false),
     [whole, see] = useState<Part | null>(null); // the card, in a window of its own
-  const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
+  const trees = useMemo(
+      () => inOrder(treeOf(now.cards, now.projects), now.order, now.today),
+      [now],
+    ),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
     resume = useMemo(() => resumeOf(trees, now), [trees, now]),

@@ -5,8 +5,10 @@ import { basename } from "node:path";
 import { parseArgs, styleText } from "node:util";
 import { PRIORITIES, STANDINGS, TYPES, latestFirst, standingOf, standingsInOrder } from "./card.ts";
 import type { Card, Project } from "./card.ts";
+import { today } from "./dates.ts";
 import { messageOf } from "./errors.ts";
 import { openNotebook } from "./notebook.ts";
+import { inOrder } from "./order.ts";
 import { shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { search } from "./search.ts";
@@ -285,7 +287,7 @@ export async function runCli(args: string[]): Promise<void> {
     const context = {
       store,
       cards,
-      trees: treeOf(cards, store.loadProjects()),
+      trees: inOrder(treeOf(cards, store.loadProjects()), store.loadOrder(), today()),
       words: strings.cli,
       standing: strings.panel.standing,
       noMatch: strings.panel.noMatch,

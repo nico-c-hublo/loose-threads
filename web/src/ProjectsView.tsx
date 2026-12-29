@@ -1,7 +1,7 @@
 // Every project: its name and what is to be done there on the left, its days on the right, on the same rows.
 import { toGoBackTo } from "./resume.ts";
 import type { Resume } from "./resume.ts";
-import type { Timeline } from "./timeline.ts";
+import type { Timeline } from "../../src/timeline.ts";
 import { useDay, useWords } from "./words.ts";
 
 type Choose = (project: string | null) => void;

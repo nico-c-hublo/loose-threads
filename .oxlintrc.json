@@ -117,9 +117,11 @@
                   "!../../src/card.ts",
                   "!../../src/dates.ts",
                   "!../../src/errors.ts",
+                  "!../../src/order.ts",
                   "!../../src/search.ts",
                   "!../../src/snapshot.ts",
                   "!../../src/strings",
+                  "!../../src/timeline.ts",
                   "!../../src/tree.ts"
                 ],
                 "message": "The web interface reaches the rest of src through the server."

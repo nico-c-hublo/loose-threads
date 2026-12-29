@@ -1,7 +1,7 @@
-// The sessions of the last weeks, by project and by day.
-import type { Project } from "../../src/card.ts";
-import { daysBefore, daysBetween, isDay } from "../../src/dates.ts";
-import type { Tree, TreeNode } from "../../src/tree.ts";
+// The sessions of the last weeks, by project and by day. This module has no Node: the web interface uses it too.
+import type { Project } from "./card.ts";
+import { daysBefore, daysBetween, isDay } from "./dates.ts";
+import type { Tree, TreeNode } from "./tree.ts";
 
 const LONGEST = 42; // days
 
@@ -17,8 +17,8 @@ const daysIn = (nodes: TreeNode[]): string[] =>
     ...daysIn(under),
   ]);
 
-// It starts at the first session, but not too far back. The projects with the most sessions come first; the
-// others are there too, as this is also where a project is chosen.
+// It starts at the first session, but not too far back. The projects without any are there too, as this is also
+// where a project is chosen.
 export function timelineOf(trees: Tree[], today: string): Timeline {
   const all = trees.map(({ project, roots }) => ({ project, days: daysIn(roots).toSorted() })),
     [first = today] = all.flatMap(({ days }) => days).toSorted(),
@@ -37,7 +37,7 @@ export function timelineOf(trees: Tree[], today: string): Timeline {
   );
   return {
     from,
-    strands: strands.toSorted((a, b) => b.count - a.count),
+    strands,
     weeks: weeks.toReversed().map((day) => ({ day, at: at(day) })),
   };
 }

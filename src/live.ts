@@ -13,6 +13,7 @@ import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import type { OpenSession } from "./open-sessions.ts";
 import { shorten } from "./paths.ts";
+import { ORDER } from "./projects.ts";
 import type { News, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
@@ -44,6 +45,7 @@ export function follow(
       today: today(),
       cards,
       projects: store.loadProjects(),
+      order: store.loadOrder(),
       sessions: Object.fromEntries(sessions.map((one) => [one.id, stateOf(one, store, open)])),
       folders: Object.fromEntries(
         sessions.flatMap(({ id, cwd }) => (cwd ? [[id, shorten(cwd)]] : [])),
@@ -77,10 +79,10 @@ export function follow(
     last = next;
     tell(next);
   }
-  function watched(dir: AbsolutePath, extension: string): FSWatcher[] {
+  function watched(dir: AbsolutePath, ending: string): FSWatcher[] {
     try {
       const watcher = watch(dir, (_, file) => {
-        if (file && !file.endsWith(extension)) return;
+        if (file && !file.endsWith(ending)) return;
         clearTimeout(soon);
         soon = setTimeout(refresh, 120);
       });
@@ -94,6 +96,7 @@ export function follow(
   const watchers = [
     ...watched(notebook.dir, ".md"),
     ...watched(notebook.projectsDir, ".md"),
+    ...watched(notebook.home, ORDER),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),
   ];
   // A process that ends without a word, a branch that changes and a new day touch none of those files.

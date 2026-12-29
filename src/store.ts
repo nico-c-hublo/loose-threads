@@ -347,6 +347,7 @@ export function openStore(notebook: Notebook) {
     pathOf,
     load,
     loadProjects: projects.load,
+    loadOrder: projects.loadOrder,
     addProject: projects.add,
     move,
     setNeeds,

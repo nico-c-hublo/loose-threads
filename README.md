@@ -165,6 +165,10 @@ and tells you when a session is about to go.
 `dirs` leaves out the worktrees, which git knows. A card can name a project that has no file: it is then
 called as the card has it.
 
+`order`, beside `projects/`, puts the projects in your order: one name of a file on each line, without `.md`, the
+first one first. Those it leaves out come next, those with the most sessions in the last six weeks first. The web
+interface and `loose-threads tree` follow it.
+
 ## Kept up to date by Claude Code
 
 This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
@@ -195,22 +199,22 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 
 ## Code
 
-`src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses
-there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and `src/front.ts`
-for the lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards
-under one another, `src/search.ts` finds them, `src/claude.ts` goes to a session or starts one, with
-`src/open-sessions.ts` for those that are open and `src/rex.ts` to talk to Rex, `src/ui.ts` holds the state
-of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields,
-`src/cli.ts` answers the commands, `src/web.ts` starts the web interface: `src/server.ts` is its server,
-`src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, and `web/` is the page. `src/strings/`
-holds what the panel, the commands, the web interface and the mod say, one table per language,
-`src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them,
-`src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from
-`~/app` to the whole path and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and
-capitals off a text, `src/json.ts` reads JSON written elsewhere, `src/run.ts` runs another program,
-`src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which reaches the cards through
-`src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which branch a session works on.
-`src/tui/` comes from `rex-pr-radar`.
+`src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses there
+are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and `src/front.ts` for the
+lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards under one
+another, `src/order.ts` puts the projects in order, `src/timeline.ts` counts their sessions by day,
+`src/search.ts` finds them, `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for
+those that are open and `src/rex.ts` to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts`
+draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields, `src/cli.ts` answers the
+commands, `src/web.ts` starts the web interface: `src/server.ts` is its server, `src/live.ts` tells what
+changes, in the terms of `src/snapshot.ts`, and `web/` is the page. `src/strings/` holds what the panel, the
+commands, the web interface and the mod say, one table per language, `src/transcripts.ts` reads past sessions,
+`src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts` compares a card's branch with its
+folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path and back, `src/dates.ts`
+from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON written
+elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error. `hooks/` is
+the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts`
+tells which branch a session works on. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the
