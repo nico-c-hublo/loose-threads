@@ -1,10 +1,10 @@
 // The panel's colors, taken from the terminal's own theme so it fits whatever Rex shows, light or
-// dark. The terminal is asked for its text and background colors (OSC 10 and 11) and for six of
+// dark. The terminal is asked for its text and background colors (OSC 10 and 11) and for five of
 // its palette's colors (OSC 4); everything else is mixed from those.
 import { ESC, ST } from "./codes.ts";
 
 export type Color = readonly [red: number, green: number, blue: number];
-const PALETTE = { red: 1, green: 2, yellow: 3, blue: 4, magenta: 5, cyan: 6 };
+const PALETTE = { red: 1, green: 2, yellow: 3, blue: 4, magenta: 5 };
 type Name = "fg" | "bg" | keyof typeof PALETTE;
 // What the terminal answered; null for a color it didn't tell.
 export type Colors = Record<Name, Color | null>;
@@ -46,7 +46,6 @@ function parseThemeReply(raw: string): Colors {
     yellow: named("yellow"),
     blue: named("blue"),
     magenta: named("magenta"),
-    cyan: named("cyan"),
   };
 }
 
@@ -89,7 +88,6 @@ const FALLBACK: Record<Name, Color> = {
   yellow: [249, 226, 175],
   blue: [137, 180, 250],
   magenta: [203, 166, 247],
-  cyan: [148, 226, 213],
 };
 
 export function makeTheme(colors: Partial<Colors> = {}): Theme {

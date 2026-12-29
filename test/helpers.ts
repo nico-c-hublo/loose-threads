@@ -36,7 +36,7 @@ export function write(file: AbsolutePath, text: string): AbsolutePath {
 }
 
 // Neither the person's git configuration nor their hooks have a say in the tests' repositories.
-export const GIT_ALONE = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const GIT_ALONE = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 const gitWith =
   (env: Record<string, string>) =>
   (dir: AbsolutePath, ...args: string[]): void => {
