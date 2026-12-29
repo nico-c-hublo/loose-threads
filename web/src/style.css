@@ -15,12 +15,13 @@
   --bad: #ff9d8a;
 
   /* what the density changes */
-  --side: 310px; /* the columns */
-  --pane: 420px;
+  --list: clamp(26rem, 39vw, 40rem); /* the room for the threads */
+  --edge-in: clamp(1.5rem, 5vw, 5rem); /* from its side to the card */
+  --stop: 3.375rem; /* the height of a thread in a list */
+  --name: 1.3125rem; /* the letters of its title */
+  --title: 2.5rem;
   --pad: 22px; /* above and below what a column holds */
   --block: 28px; /* between two parts of it */
-  --entry: 8px; /* above and below a line that can be chosen */
-  --said: 3; /* lines at most, for what is said of a thread */
   --strand: 36px; /* a line of the timeline, and its marks */
   --run: 26px;
   --row: 8px; /* the tree: above a knot, a knot, and from a thread to those under it */
@@ -29,12 +30,12 @@
 }
 /* More threads at once. The text keeps its size: only the room around it goes, and the questions. */
 :root[data-density="compact"] {
-  --side: 305px;
-  --pane: 400px;
+  --list: clamp(23rem, 34vw, 36rem);
+  --stop: 2.375rem;
+  --name: 1.125rem;
+  --title: 1.875rem;
   --pad: 12px;
   --block: 16px;
-  --entry: 4px;
-  --said: 1;
   --strand: 25px;
   --run: 20px;
   --row: 3px;
@@ -44,11 +45,8 @@
 /* To read from a distance. */
 :root[data-density="large"] {
   font-size: 118.75%;
-  --side: 370px;
-  --pane: 500px;
   --pad: 26px;
   --block: 34px;
-  --entry: 10px;
   --strand: 44px;
   --run: 32px;
   --row: 10px;
@@ -64,7 +62,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    1rem/1.5 "Cabin Variable",
+    1.125rem/1.5 "Cabin Variable",
     system-ui,
     sans-serif;
 }
@@ -84,20 +82,6 @@ h1 {
   line-height: 1.1;
 }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  align-items: center;
-  padding: 14px 24px;
-  background: var(--deep);
-  color: var(--ink);
-}
-header p {
-  flex: 1 1 260px;
-  font-size: 0.875rem;
-  opacity: 0.85;
-}
 .notice {
   padding: 10px 24px;
   background: var(--raised);
@@ -168,11 +152,177 @@ svg {
 }
 small,
 .small {
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: var(--soft);
 }
-.middle {
-  padding: var(--pad) 24px;
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* the two zones */
+.page {
+  display: grid;
+  grid-template-columns: var(--list) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.threads {
+  display: flex;
+  flex-direction: column;
+  padding: 0 2.5rem 2.25rem 2.75rem;
+  background: var(--deep);
+}
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 1.75rem;
+  margin-inline: -1rem;
+  padding: 1.75rem 1rem 1.25rem;
+  background: var(--deep);
+}
+.tabs + * {
+  margin-top: 2.5rem;
+}
+.tabs a {
+  padding-bottom: 5px;
+  border-bottom: 3px solid transparent;
+  color: var(--soft);
+  text-decoration: none;
+}
+.tabs a:hover {
+  color: var(--ink);
+}
+.tabs [aria-current] {
+  border-color: var(--yours);
+  color: var(--ink);
+  font-weight: 600;
+}
+main {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 1.5rem 4rem 0.5rem var(--edge-in);
+}
+
+/* the threads to go back to, as the stops of a line. `--x` is the middle of the line, `--thick` its width */
+.route,
+.turn {
+  --x: 1.75rem;
+  --thick: 6px;
+}
+.route.yours {
+  --c: var(--yours);
+}
+.route.busy {
+  --c: var(--claude);
+}
+.turn + .route {
+  --x: 4.5rem;
+}
+.route li {
+  position: relative;
+}
+.route li::before {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--x) - var(--thick) / 2);
+  width: var(--thick);
+  background: var(--c);
+  content: "";
+}
+.route li:first-child::before {
+  top: 50%;
+}
+.route li:last-child::before {
+  bottom: calc(var(--stop) / 2);
+}
+.turn + .route li:first-child::before {
+  top: 0;
+}
+.turn {
+  width: 2.75rem;
+  height: 5.625rem;
+  margin: calc(var(--stop) / -2) 0 calc(var(--stop) / 2 - 2.625rem) var(--x);
+  overflow: visible;
+  fill: none;
+  stroke: var(--claude);
+  stroke-width: var(--thick);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.stop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.25rem;
+  align-items: center;
+  width: 100%;
+  min-height: var(--stop);
+  padding: 0.25rem 0 0.25rem calc(var(--x, -2.125rem) + 2.125rem);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+.stop b {
+  font-size: var(--name);
+  font-weight: 400;
+  line-height: 1.15;
+}
+.route.busy .stop b {
+  font-size: 1.125rem;
+}
+.stop:hover b {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+.stop[aria-current] b {
+  font-weight: 700;
+}
+.stop.more {
+  color: var(--soft);
+}
+.dot {
+  position: absolute;
+  top: 50%;
+  left: var(--x);
+  width: 18px;
+  height: 18px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--deep);
+  transform: translate(-50%, -50%);
+}
+.stop[aria-current] .dot {
+  width: 31px;
+  height: 31px;
+  border: 7px solid var(--c, var(--ink));
+  background: var(--ink);
+}
+.dormant {
+  margin-top: 2.5rem;
+}
+.dormant > .link {
+  color: var(--soft);
+}
+.dormant ul {
+  margin-top: 0.75rem;
+}
+.dormant .dot {
+  display: none;
 }
 
 /* the timeline */
@@ -442,15 +592,6 @@ small,
   gap: 7px;
   align-items: center;
 }
-main {
-  display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr) var(--pane);
-  align-items: start;
-}
-main.slim {
-  grid-template-columns: 68px minmax(0, 1fr) var(--pane);
-}
-
 .density {
   display: flex;
   margin: 0;
@@ -527,7 +668,7 @@ main.slim {
   gap: 10px;
   align-items: start;
   width: 100%;
-  padding: var(--entry) 10px calc(var(--entry) + 1px);
+  padding: 8px 10px calc(8px + 1px);
   border: 0;
   border-radius: 9px;
   background: none;
@@ -544,121 +685,6 @@ mark {
   border-radius: 3px;
   background: #5b4a12;
   color: inherit;
-}
-
-/* what deserves attention */
-.side {
-  position: relative;
-  display: grid;
-  gap: var(--block);
-  align-content: start;
-  align-self: stretch;
-  padding: var(--pad) 24px;
-  border-right: 1px solid var(--line);
-}
-.side h2 {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-}
-.side h2 svg {
-  color: var(--soft);
-}
-.side .count {
-  font-weight: 500;
-  color: var(--soft);
-}
-.side ul,
-.places {
-  margin: 8px 0 4px;
-}
-.places {
-  display: grid;
-  gap: var(--entry);
-  padding: 0;
-  list-style: none;
-}
-.places p {
-  padding: calc(var(--entry) + 2px) 12px;
-  border: 1.5px dashed var(--line);
-  border-radius: 9px;
-  font-size: 0.875rem;
-  color: var(--soft);
-}
-.entry {
-  display: block;
-  width: calc(100% + 20px);
-  margin-inline: -10px;
-  padding: var(--entry) 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  line-height: 1.35;
-  text-align: left;
-}
-.entry:hover {
-  background: var(--pale);
-}
-.entry b {
-  display: block;
-  font-weight: 600;
-}
-.entry small {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--said);
-}
-.places .entry {
-  width: 100%;
-  margin: 0;
-  padding: calc(var(--entry) + 2px) 12px calc(var(--entry) + 2px) 20px;
-  background: var(--pale);
-}
-/* on the line of the first title */
-.side .fold {
-  position: absolute;
-  top: var(--pad);
-  right: 24px;
-}
-.fold + section h2 {
-  min-height: 2.25rem;
-}
-.rail-only {
-  gap: 6px;
-  padding: 16px 10px;
-}
-.rail-only button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--soft);
-}
-.rail-only button:hover {
-  background: var(--pale);
-  color: var(--ink);
-}
-.rail-only b {
-  position: absolute;
-  top: 3px;
-  right: 0;
-  min-width: 19px;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: var(--pale);
-  color: var(--ink);
-  font-size: 0.75rem;
-  line-height: 19px;
-}
-.rail-only .hot b {
-  background: var(--yours);
-  color: var(--on);
 }
 
 /* the card */
@@ -691,7 +717,8 @@ pre {
   white-space: pre-wrap;
 }
 .card {
-  --gutter: 24px;
+  --gutter: var(--edge-in);
+  flex: 1;
   container-type: inline-size;
   padding: 0 var(--gutter) var(--pad);
   overflow: auto;
@@ -702,13 +729,6 @@ pre {
 .card p,
 .card li {
   max-width: 75ch;
-}
-.pane {
-  position: sticky;
-  top: 0;
-  align-self: stretch;
-  max-height: 100vh;
-  border-left: 1px solid var(--line);
 }
 /* With enough room, what is around the thread goes beside what it says. */
 @container (min-width: 52rem) {
@@ -986,67 +1006,26 @@ pre {
   background: none;
 }
 
-@media (max-width: 1500px) {
-  :root[data-density="large"] {
-    --side: 330px;
-    --pane: 400px;
+/* On a narrow screen, the card comes over the bottom of the list. */
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-@media (max-width: 1180px) {
+  .threads {
+    padding-inline: 1.25rem;
+  }
   main {
-    grid-template-columns: var(--side) minmax(0, 1fr);
-  }
-  main.slim {
-    grid-template-columns: 68px minmax(0, 1fr);
-  }
-  .pane {
     position: fixed;
     inset: auto 0 0;
     z-index: 5;
-    max-height: 72vh;
-    border: 0;
+    height: 60vh;
     border-top: 3px solid var(--yours);
     background: var(--bg);
-    box-shadow: 0 -10px 40px #0004;
   }
-  .pane.unasked,
-  .pane:has(.hint) {
+  main.unasked {
+    height: auto;
+  }
+  main.unasked .card {
     display: none;
-  }
-}
-@media (max-width: 760px) {
-  main,
-  main.slim {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .side {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .rail-only {
-    display: flex;
-    padding-block: 6px;
-  }
-  .search {
-    flex-basis: 100%;
-  }
-}
-@media (max-width: 620px) {
-  header,
-  .side,
-  .middle {
-    padding-inline: 16px;
-  }
-  .card {
-    --gutter: 16px;
-  }
-  .strand,
-  .weeks {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 1.625rem;
-    gap: 8px;
-    font-size: 0.875rem;
-  }
-  button {
-    min-height: 44px;
   }
 }

@@ -13,8 +13,8 @@ import { excerptOf } from "../web/src/excerpt.ts";
 import { parentsIn, rowsOf } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
-import { sideOf } from "../web/src/side.ts";
-import type { Placed } from "../web/src/side.ts";
+import { resumeOf } from "../web/src/resume.ts";
+import type { Placed } from "../web/src/resume.ts";
 import { timelineOf } from "../web/src/timeline.ts";
 import { uuid } from "./helpers.ts";
 
@@ -147,7 +147,7 @@ test("a card's text keeps its lists, its code and its links", () => {
   ]);
 });
 
-test("the side shows what is first, what waits this week and what sleeps, umbrellas aside", () => {
+test("what to go back to starts with the three places, then what waits this week", () => {
   const asks = ["", "## Claude asks", "", "Which?"].join("\n");
   const waiting = (id: string, date: string, more: string[] = []): Card => ({
     ...card(id, [`date: ${date}`, ...more], [TODAY]),
@@ -155,18 +155,44 @@ test("the side shows what is first, what waits this week and what sleeps, umbrel
   });
   const cards = [
     waiting("new", "2026-12-28", ["parent: top"]),
-    waiting("newer", "2026-12-29", ["priority: 2"]),
+    waiting("newer", "2026-12-29"),
     waiting("old", "2026-12-01"),
     waiting("paused", "2026-12-28", ["status: paused"]),
     card("older", ["date: 2026-11-01"], [TODAY]),
+    card("second", ["date: 2026-11-01", "priority: 2"], [TODAY]), // neither what it asks nor its age counts
+    card("quiet", [], [TODAY]),
     card("top", ["date: 2026-11-01", "project: app"]),
   ];
-  const { first, waiting: now, dormant } = sideOf(treeOf(cards, [project("app")]), TODAY),
-    ids = (placed: (Placed | null)[]) => placed.map((one) => one?.card.id ?? null);
-  assert.deepEqual(ids(first), [null, "newer", null]);
-  assert.deepEqual(ids(now), ["newer", "new"]);
-  assert.equal(now[1]?.project?.id, "app"); // the one above it says so
+  const { yours, busy, dormant } = resumeOf(treeOf(cards, [project("app")]), {
+      today: TODAY,
+      sessions: {},
+    }),
+    ids = (placed: Placed[]) => placed.map((one) => one.card.id);
+  assert.deepEqual(ids(yours), ["second", "newer", "new"]);
+  assert.equal(yours[2]?.project?.id, "app"); // the one above it says so
+  assert.deepEqual(ids(busy), []);
   assert.deepEqual(ids(dormant), ["older", "old"]); // the longest asleep first
+});
+
+test("a thread that Claude is working on is no longer the person's to move", () => {
+  const one = (id: string, n: number, more: string[] = []): Card => ({
+    ...card(id, more),
+    asks: "Which?",
+    sessions: [{ id: uuid(n), date: TODAY, machine: "Mac", title: "S", cwd: null }],
+  });
+  const cards = [one("works", 1, ["priority: 1"]), one("open", 2), one("closed", 3)];
+  const { yours, busy } = resumeOf(treeOf(cards, []), {
+    today: TODAY,
+    sessions: {
+      [uuid(1)]: { is: "open", busy: true },
+      [uuid(2)]: { is: "open", busy: false },
+      [uuid(3)]: { is: "closed", until: null },
+    },
+  });
+  assert.deepEqual(
+    [yours, busy].map((placed) => placed.map((thread) => thread.card.id)),
+    [["open", "closed"], ["works"]],
+  );
 });
 
 test("an excerpt starts a little before the word that was searched for", () => {
@@ -200,11 +226,15 @@ test("the window's edge follows the pointer, and it is never too small to read",
 
 test("the address brings back what was shown, whatever its name", () => {
   const places: Place[] = [
-    { card: "ci" },
-    { card: "é & 100%#" },
-    { project: "a b" },
-    { project: null },
+    { view: "resume", card: null },
+    { view: "resume", card: "é & 100%#" },
+    { view: "projects" },
+    { view: "project", project: "a b", card: null },
+    { view: "project", project: "a&card=b", card: "ci" },
+    { view: "project", project: null, card: null },
+    { view: "project", project: null, card: "project=x" },
   ];
   for (const place of places) assert.deepEqual(readPlace(writePlace(place)), place);
-  for (const hash of ["", "#", "#card", "#card=%", "#other=x"]) assert.equal(readPlace(hash), null);
+  for (const hash of ["", "#", "#card", "#card=%", "#other=x", "#projects=x"])
+    assert.deepEqual(readPlace(hash), { view: "resume", card: null }, hash);
 });

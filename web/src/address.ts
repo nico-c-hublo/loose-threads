@@ -7,7 +7,7 @@ const subscribe = (listener: () => void): (() => void) => {
   addEventListener("hashchange", listener);
   return () => removeEventListener("hashchange", listener);
 };
-export const usePlace = (): Place | null =>
+export const usePlace = (): Place =>
   readPlace(useSyncExternalStore(subscribe, () => location.hash));
 // Going through the tree with the arrows leaves one step for the Back button, not one for each thread.
 const PASSING = 800; // ms

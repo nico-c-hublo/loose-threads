@@ -1,9 +1,9 @@
-// The page: what the server tells of the notebook, or why it tells nothing.
+// The page: a list of threads on the left, the one that is chosen on the right. Or why there is nothing to show.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { I18nProvider } from "react-aria-components";
 import { Search } from "lucide-react";
 import { search } from "../../src/search.ts";
-import { prioritiesOf, spotOf, treeOf } from "../../src/tree.ts";
+import { spotOf, treeOf } from "../../src/tree.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
@@ -12,19 +12,14 @@ import { showSession, useConnection } from "./connection.ts";
 import { DensityChoice } from "./DensityChoice.tsx";
 import { useKept } from "./kept.ts";
 import { LargeCard } from "./LargeCard.tsx";
+import { resumeOf } from "./resume.ts";
+import { ResumeView } from "./ResumeView.tsx";
 import { SearchView } from "./SearchView.tsx";
-import { sideOf } from "./side.ts";
-import { SideView } from "./SideView.tsx";
 import { Legend, ThreadTree } from "./ThreadTree.tsx";
 import { timelineOf } from "./timeline.ts";
 import { TimelineView } from "./TimelineView.tsx";
 import { Toast } from "./Toast.tsx";
 import { Words, useWords } from "./words.ts";
-
-// Whether the column on the left, or the timeline, is folded. On a narrow screen, they are at first.
-const NARROW = 760; // px
-const readFolded = (kept: string | null): "yes" | "no" =>
-  (kept === null ? innerWidth <= NARROW : kept === "yes") ? "yes" : "no";
 
 // Typing `/` outside of a field goes to the search, as in the panel. The arrows go through what is found, and
 // Escape leaves.
@@ -68,36 +63,36 @@ function Notebook({ now }: { now: Snapshot }) {
     [folded, fold] = useState<ReadonlySet<string>>(new Set()),
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
-    [sideFolded, foldSide] = useKept("side-folded", readFolded),
-    [timelineFolded, foldTimeline] = useKept("timeline-folded", readFolded),
+    [timelineFolded, foldTimeline] = useKept("timeline-folded", (kept) =>
+      kept === "yes" ? "yes" : "no",
+    ),
     [query, look] = useState(""),
     [large, enlarge] = useState(false); // the card, in a window of its own
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
-    side = useMemo(() => sideOf(trees, now.today), [trees, now.today]),
+    resume = useMemo(() => resumeOf(trees, now), [trees, now]),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
-  // Without a place in the address, the thread that comes first, or else the latest.
-  const asked = usePlace(),
-    first = prioritiesOf(now.cards).find((card) => card) ?? now.cards[0],
-    place = asked ?? (first ? { card: first.id } : { project: null });
-  const card = "card" in place ? place.card : null,
+  const place = usePlace(),
+    project = place.view === "project" ? place.project : null,
+    tree = place.view === "project" && trees.find((one) => (one.project?.id ?? null) === project);
+  // Until one is chosen, what comes first is shown.
+  const asked = place.view === "projects" ? null : place.card,
+    [first] = [...resume.yours, ...resume.busy],
+    card = asked ?? (place.view === "resume" ? (first?.card.id ?? null) : null),
     spot = card === null ? null : spotOf(trees, card),
-    project = "project" in place ? place.project : (spot?.project?.id ?? null),
-    tree = trees.find((one) => (one.project?.id ?? null) === project);
-
-  const title = tree?.project?.title ?? cli.noProject,
     shown = now.cards.find(({ id }) => id === card);
-  // A thread chosen from elsewhere shows in the tree, even when those above it are folded.
+
+  // A thread that is chosen from elsewhere shows in its tree, even when those above it are folded.
   function select(id: string): void {
-    const above = spotOf(trees, id)?.above.map((one) => one.id) ?? [];
+    const at = spotOf(trees, id),
+      above = at?.above.map((one) => one.id) ?? [];
     if (above.some((one) => folded.has(one)))
       fold(new Set([...folded].filter((one) => !above.includes(one))));
-    goTo({ card: id });
+    goTo({ view: "project", project: at?.project?.id ?? null, card: id });
   }
   async function show(id: string, session: string): Promise<void> {
     if (opening !== null) return;
-    if (id !== card) select(id);
     setOpening(session);
     setReply(null);
     setReply((await showSession(id, session)) ?? { ok: false, said: web.noAnswer });
@@ -108,11 +103,7 @@ function Notebook({ now }: { now: Snapshot }) {
       next = found?.[at < 0 ? 0 : at + by];
     if (next) select(next.card.id);
   }
-  // Going elsewhere from what was found leaves the search.
-  const choose = (id: string | null): void => {
-    look("");
-    goTo({ project: id });
-  };
+  const choose = (id: string | null): void => goTo({ view: "project", project: id, card: null });
   const drawn = (isLarge: boolean) =>
     shown && spot ? (
       <CardView
@@ -120,83 +111,106 @@ function Notebook({ now }: { now: Snapshot }) {
         large={isLarge}
         {...{ spot, now, opening, select, choose, enlarge }}
         show={(session) => void show(shown.id, session)}
-        close={() => goTo({ project })}
+        close={() =>
+          goTo(place.view === "project" ? { ...place, card: null } : { view: "resume", card: null })
+        }
       />
     ) : null;
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
-  const threads = (
-    <>
-      <TimelineView
-        folded={timelineFolded === "yes"}
-        fold={(next) => foldTimeline(next ? "yes" : "no")}
-        {...{ timeline, project, choose }}
+  const title = tree ? (tree.project?.title ?? cli.noProject) : "";
+  const list =
+    place.view === "resume" ? (
+      <ResumeView
+        today={now.today}
+        selected={card}
+        select={(id) => goTo({ view: "resume", card: id })}
+        resume={resume}
       />
-      <section>
-        <div className="head">
-          <h2>{title}</h2>
-          <p className="small">{tree?.project?.description}</p>
-        </div>
-        {tree?.roots.length ? (
-          <ThreadTree
-            key={project}
-            label={web.threadsOf(title)}
-            roots={tree.roots}
+    ) : (
+      <>
+        <TimelineView
+          folded={timelineFolded === "yes"}
+          fold={(next) => foldTimeline(next ? "yes" : "no")}
+          {...{ timeline, project, choose }}
+        />
+        {tree && (
+          <section>
+            <div className="head">
+              <h2>{title}</h2>
+              <p className="small">{tree.project?.description}</p>
+            </div>
+            {tree.roots.length ? (
+              <ThreadTree
+                key={project}
+                label={web.threadsOf(title)}
+                roots={tree.roots}
+                selected={card}
+                show={(id, session) => void show(id, session)}
+                {...{ now, opening, select, folded, fold }}
+              />
+            ) : (
+              <p>{web.emptyProject}</p>
+            )}
+            <Legend />
+          </section>
+        )}
+      </>
+    );
+  // Going elsewhere leaves the search.
+  const tab = (view: "resume" | "projects", name: string) => {
+    const isHere = view === "resume" ? place.view === "resume" : place.view !== "resume";
+    return (
+      <a
+        href={view === "resume" ? "#" : "#projects"}
+        aria-current={isHere && !found ? "page" : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          look("");
+          goTo(view === "resume" ? { view, card: null } : { view });
+        }}
+      >
+        {name}
+      </a>
+    );
+  };
+  return (
+    <div className="page">
+      <div className="threads">
+        <h1 className="unseen">Loose threads</h1>
+        <nav className="tabs">
+          {tab("resume", web.resume)}
+          {tab("projects", web.projects)}
+        </nav>
+        {found ? (
+          <SearchView
+            today={now.today}
             selected={card}
-            show={(id, session) => void show(id, session)}
-            {...{ now, opening, select, folded, fold }}
+            projectOf={(id) => spotOf(trees, id)?.project ?? null}
+            {...{ found, select }}
           />
         ) : (
-          <p>{web.emptyProject}</p>
+          list
         )}
-        <Legend />
-      </section>
-    </>
-  );
-  return (
-    <>
-      <header>
-        <h1>Loose threads</h1>
-        <p>{now.home}</p>
-        <DensityChoice />
-        <SearchField query={query} look={look} move={moveInFound} />
-      </header>
-      <main className={sideFolded === "yes" ? "slim" : ""}>
-        <SideView
-          folded={sideFolded === "yes"}
-          fold={(next) => foldSide(next ? "yes" : "no")}
-          today={now.today}
-          side={side}
-          select={(id) => {
-            look("");
-            select(id);
-          }}
-        />
-        <div className="middle">
-          {found ? (
-            <SearchView
-              today={now.today}
-              selected={card}
-              projectOf={(id) => spotOf(trees, id)?.project ?? null}
-              {...{ found, select }}
-            />
-          ) : (
-            threads
-          )}
+      </div>
+      <main className={asked === null ? "unasked" : ""}>
+        <div className="tools">
+          <DensityChoice />
+          <SearchField query={query} look={look} move={moveInFound} />
         </div>
-        <aside className={asked ? "card pane" : "card pane unasked"}>
-          {drawn(false) ?? <p className="small hint">{web.chooseThread}</p>}
-        </aside>
-        {large && shown ? (
-          <LargeCard label={shown.title} close={() => enlarge(false)}>
-            {drawn(true)}
-            {toast}
-          </LargeCard>
-        ) : (
-          toast
-        )}
+        <article className="card">
+          {drawn(false) ?? <p className="hint">{web.chooseThread}</p>}
+        </article>
       </main>
-    </>
+      {large && shown ? (
+        <LargeCard label={shown.title} close={() => enlarge(false)}>
+          {drawn(true)}
+          {toast}
+        </LargeCard>
+      ) : (
+        toast
+      )}
+    </div>
   );
 }
 

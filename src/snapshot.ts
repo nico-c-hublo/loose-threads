@@ -23,6 +23,12 @@ export type Snapshot = {
   trouble: string | null;
 };
 export type News = { ok: true; snapshot: Snapshot } | { ok: false; why: string };
+// Whether Claude is working on a thread, in one of its sessions.
+export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
+  card.sessions.some(({ id }) => {
+    const state = sessions[id];
+    return state?.is === "open" && state.busy;
+  });
 // What became of a request to go to a session.
 export type Reply = { ok: boolean; said: string };
 
