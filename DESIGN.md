@@ -139,7 +139,7 @@ everything 118.75% as big, for a screen that is read from a distance.
 
 ## Elevation & Depth
 
-Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), over a veil (`#060b1fb8`).
+Depth is a lighter blue. Only a window and a menu have a shadow (`0 24px 70px #03071880`), over a veil (`#060b1fb8`).
 
 ## Shapes
 
@@ -224,11 +224,12 @@ reminders; under one another, the steps come before where the person was, since 
 ### Buttons
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
-  pressed, at 60% while a session opens.
-  What it does is the likeliest move: say that the thread is done, go to the session that is open, start the next step,
-  resume the latest session, or else start one.
-- **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for the settings and for resizing, with its name for
-  those who don't see it.
+  pressed, at 60% while a session opens. It is the likeliest move: say that the thread is done, go to the session that
+  is open, start the next step, resume the latest session, or else start one.
+- **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
+  the settings, for resizing and for the menu of a card, with its name for those who don't see it.
+- **Menu**: behind three dots, at the end of the row, what is rarer. Raised night over the page, and one shade lighter
+  over a window. What the pointer or the keyboard is on is lighter.
 - A message that says what was changed has a button to undo it, when what was changed is no longer in sight.
 - What has the keyboard has a 3px ring of ink around it.
 

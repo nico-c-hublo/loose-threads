@@ -14,6 +14,7 @@ import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import {
+  editCard,
   placeProject,
   setDone,
   showSession,
@@ -144,6 +145,7 @@ function Notebook({ now }: { now: Snapshot }) {
         ...{ card: shown, now, opening, way },
         moves: movesOf(shown, kind, ways, now),
         act,
+        edit: () => void open("editor", () => editCard(shown.id)),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },

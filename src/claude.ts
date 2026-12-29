@@ -173,7 +173,17 @@ export function createTabs({
     return started;
   }
 
-  return { mainSession, isStarting, show, start };
+  async function edit(card: Card): Promise<Shown> {
+    const title = strings.card(card.title),
+      editor = (process.env["EDITOR"] || "vi").split(" ");
+    const tab = await newTab(
+      tabArgs(notebook, title, notebook.dir, [...editor, store.pathOf(card.id)]),
+    );
+    if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
+    return { ...(await inFront(tab.pane, strings.opened(title))), said: strings.edited };
+  }
+
+  return { mainSession, isStarting, show, start, edit };
 }
 
 type Surroundings = Place & { say: (text: string, tone?: Tone) => void };
@@ -182,7 +192,7 @@ type Wanted = { text?: string; session?: Session | null };
 
 export function createLauncher({ notebook, store, strings, say }: Surroundings) {
   const tabs = createTabs({ notebook, store, strings });
-  const { REX_BLOCK, EDITOR } = process.env;
+  const { REX_BLOCK } = process.env;
 
   // Goes to one of the thread's sessions, or starts one from the card.
   async function openClaude(card: Card, { text = "", session = null }: Wanted = {}): Promise<void> {
@@ -210,17 +220,10 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
   }
 
   async function openEditor(card: Card): Promise<void> {
-    const path = store.pathOf(card.id);
-    if (!REX_BLOCK) return say(path);
-    const tab = await newTab(
-      tabArgs(notebook, strings.card(card.title), notebook.dir, [
-        ...(EDITOR || "vi").split(" "),
-        path,
-      ]),
-    );
-    if (!tab.ok) return say(tab.why || strings.noTab, "failed");
-    const lost = await showInApp(tab.pane);
-    say(lost ? strings.notShown(lost) : strings.edited, lost ? "failed" : "ok");
+    if (!REX_BLOCK) return say(store.pathOf(card.id));
+    const shown = await tabs.edit(card);
+    if (!shown.ok) return say(shown.why, "failed");
+    say(shown.trouble ?? shown.said, shown.trouble ? "failed" : "ok");
   }
   return { openClaude, openEditor };
 }

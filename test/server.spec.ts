@@ -345,25 +345,41 @@ test("the step that a thread is at is in the prompt, on one line", within, async
   ]);
 });
 
-test(
-  "a session starts from a card of the notebook, and from the page alone",
-  within,
-  async (context) => {
-    const { notebook, post, asked } = await served(context),
-      outside = write(inside(notebook.home, "outside.md"), "status: idea\n");
+test("a card opens in the person's editor, in a tab", within, async (context) => {
+  const { card, asked, post } = await served(context),
+    before = readFileSync(card, "utf8"),
+    usual = process.env["EDITOR"];
+  context.after(() => {
+    if (usual === undefined) delete process.env["EDITOR"];
+    else process.env["EDITOR"] = usual;
+  });
+  process.env["EDITOR"] = "code --wait";
+  const { text } = await post("/api/edit", { card: "ci" });
+  assert.deepEqual(JSON.parse(text), { ok: true, said: "Card opened in a tab." });
+  const [tab = "", ...then] = asked();
+  assert.match(tab, /^rex window new Card Slow CI /);
+  assert.ok(tab.endsWith(` -- code --wait ${card}`), tab);
+  assert.deepEqual(then, [SHOWN, "open -a Rex"]);
+  assert.equal(readFileSync(card, "utf8"), before);
+});
+
+test("a tab opens for a card of the notebook, and from the page alone", within, async (context) => {
+  const { notebook, post, asked } = await served(context),
+    outside = write(inside(notebook.home, "outside.md"), "status: idea\n");
+  for (const path of ["/api/start", "/api/edit"]) {
     for (const origin of ["http://evil.example", "null", ""])
-      assert.equal((await post("/api/start", { card: "ci" }, origin)).status, 403, origin);
+      assert.equal((await post(path, { card: "ci" }, origin)).status, 403, origin);
     for (const wrong of [null, {}, { card: 1 }, { card: ["ci"] }])
-      assert.equal((await post("/api/start", wrong)).status, 400);
+      assert.equal((await post(path, wrong)).status, 400);
     for (const card of ["../outside", "gone", "--help"])
-      assert.deepEqual(JSON.parse((await post("/api/start", { card, text: "rm" })).text), {
+      assert.deepEqual(JSON.parse((await post(path, { card, text: "rm" })).text), {
         ok: false,
         said: "This card is no longer in the notebook.",
       });
-    assert.equal(readFileSync(outside, "utf8"), "status: idea\n");
-    assert.deepEqual(asked(), []);
-  },
-);
+  }
+  assert.equal(readFileSync(outside, "utf8"), "status: idea\n");
+  assert.deepEqual(asked(), []);
+});
 
 test("a card, a project or a session that changes is told at once", within, async (context) => {
   const { ours, notebook, card, claudeDir } = await served(context);

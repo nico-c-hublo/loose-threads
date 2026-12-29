@@ -2,6 +2,7 @@
 // it was.
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
+import { UNSAFE_PortalProvider } from "react-aria";
 import { X } from "lucide-react";
 import { useWords } from "./words.ts";
 
@@ -15,7 +16,8 @@ type Shown = {
 export function Window({ label, name, close, children, box }: Shown) {
   const { panel } = useWords(),
     own = useRef<HTMLDialogElement>(null),
-    held = box ?? own;
+    held = box ?? own,
+    isBeside = useRef(false); // where the pointer was pressed
   // Before what it holds takes the keyboard.
   useLayoutEffect(() => {
     if (!held.current?.open) held.current?.showModal();
@@ -26,11 +28,17 @@ export function Window({ label, name, close, children, box }: Shown) {
       className={`window ${name}`}
       aria-label={label}
       onClose={close}
+      // Pressed on something that opens a menu over itself, or at the start of a selection, and released elsewhere, it
+      // clicks on the window too.
+      onPointerDown={(event) => {
+        isBeside.current = event.target === held.current;
+      }}
       onClick={(event) => {
-        if (event.target === held.current) held.current.close();
+        if (isBeside.current && event.target === held.current) held.current.close();
       }}
     >
-      {children}
+      {/* A menu goes in the window too: under it, it couldn't be seen nor reached. */}
+      <UNSAFE_PortalProvider getContainer={() => held.current}>{children}</UNSAFE_PortalProvider>
       <button
         className="cross"
         aria-label={panel.close}

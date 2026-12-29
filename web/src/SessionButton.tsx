@@ -2,6 +2,7 @@
 import type { Card, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import type { Move } from "./moves.ts";
+import { Others } from "./Others.tsx";
 import { useDay, useWords } from "./words.ts";
 
 export type Going = {
@@ -9,8 +10,9 @@ export type Going = {
   now: Snapshot;
   moves: Move[];
   act: (move: Move) => void;
+  edit: () => void; // opens the card in the person's editor
   show: (session: string) => void;
-  opening: string | null; // the session that was asked for, or the card to start one from, until its tab is there
+  opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };
 
 // What is said to be opening once it is asked for.
@@ -35,12 +37,14 @@ export function useNote(now: Snapshot): (session: Session) => string {
   };
 }
 
-export function SessionButton({ card, now, moves, act, opening }: Omit<Going, "show">) {
+export function SessionButton({ card, now, moves, act, edit, opening }: Omit<Going, "show">) {
   const { web, panel } = useWords(),
     note = useNote(now),
     [first, ...others] = moves,
-    [latest] = card.sessions;
-  if (!first) return null;
+    [latest] = card.sessions,
+    startsHere = moves.some(
+      (move) => (move.is === "start" || move.is === "next") && move.card === card.id,
+    );
   const nameOf = (move: Move): string => {
     if (move.is !== "end" && opening === askedBy(move)) return panel.opening;
     switch (move.is) {
@@ -67,12 +71,13 @@ export function SessionButton({ card, now, moves, act, opening }: Omit<Going, "s
     </button>
   );
   // Why it starts a new one rather than resume the latest, or that the one it resumes goes away soon.
-  const resumed = card.sessions.find((one) => first.is === "resume" && one.id === first.session),
-    said = resumed ? note(resumed) : first.is === "start" && latest && web.latest(note(latest));
+  const resumed = card.sessions.find((one) => first?.is === "resume" && one.id === first.session),
+    said = resumed ? note(resumed) : first?.is === "start" && latest && web.latest(note(latest));
   return (
     <div className="go">
-      {button(first, "main")}
+      {first && button(first, "main")}
       {others.map((move) => button(move, "link"))}
+      <Others start={startsHere ? null : () => act({ is: "start", card: card.id })} edit={edit} />
       {said && <small>{said}</small>}
     </div>
   );
