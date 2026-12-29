@@ -1,17 +1,22 @@
 // The page: what the server tells of the notebook, or why it tells nothing.
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { I18nProvider } from "react-aria-components";
-import { X } from "lucide-react";
+import { Search } from "lucide-react";
+import { search } from "../../src/search.ts";
 import { prioritiesOf, spotOf, treeOf } from "../../src/tree.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
 import { CardView } from "./CardView.tsx";
 import { showSession, useConnection } from "./connection.ts";
+import { SearchView } from "./SearchView.tsx";
+import { sideOf } from "./side.ts";
+import { SideView } from "./SideView.tsx";
 import { Legend, ThreadTree } from "./ThreadTree.tsx";
 import { timelineOf } from "./timeline.ts";
 import { TimelineView } from "./TimelineView.tsx";
+import { Toast } from "./Toast.tsx";
 import { Words, useWords } from "./words.ts";
 
 // One for each project, in the order of their files, then of those that have none. No red: it is for what waits
@@ -30,13 +35,67 @@ const COLORS = [
   "#7b7f8a",
 ];
 
+// Whether the column on the left is folded: the choice is kept. On a narrow screen, it is at first.
+const FOLDED = "side-folded",
+  NARROW = 760; // px
+function useFoldedSide(): [boolean, (folded: boolean) => void] {
+  const kept = localStorage.getItem(FOLDED),
+    [folded, setFolded] = useState(kept === null ? innerWidth <= NARROW : kept === "yes");
+  const fold = (next: boolean): void => {
+    localStorage.setItem(FOLDED, next ? "yes" : "no");
+    setFolded(next);
+  };
+  return [folded, fold];
+}
+
+// Typing `/` outside of a field goes to the search, as in the panel. The arrows go through what is found, and
+// Escape leaves.
+type Searching = { query: string; look: (query: string) => void; move: (by: number) => void };
+function SearchField({ query, look, move }: Searching) {
+  const { panel } = useWords(),
+    field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "/" || event.target instanceof HTMLInputElement) return;
+      event.preventDefault();
+      field.current?.focus();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <label className="search">
+      <Search size={18} aria-hidden="true" />
+      <input
+        ref={field}
+        type="search"
+        aria-label={panel.find}
+        placeholder={panel.hint}
+        value={query}
+        onChange={(event) => look(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") look("");
+          else if (event.key === "ArrowDown") move(1);
+          else if (event.key === "ArrowUp") move(-1);
+          else return;
+          event.preventDefault();
+        }}
+      />
+    </label>
+  );
+}
+
 function Notebook({ now }: { now: Snapshot }) {
   const { web, cli } = useWords(),
     [folded, fold] = useState<ReadonlySet<string>>(new Set()),
     [opening, setOpening] = useState<string | null>(null), // the id of a session
-    [reply, setReply] = useState<Reply | null>(null);
+    [reply, setReply] = useState<Reply | null>(null),
+    [sideFolded, foldSide] = useFoldedSide(),
+    [query, look] = useState("");
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
-    timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]);
+    timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
+    side = useMemo(() => sideOf(trees, now.today), [trees, now.today]),
+    found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
   // Without a place in the address, the thread that comes first, or else the latest.
   const asked = usePlace(),
@@ -67,77 +126,86 @@ function Notebook({ now }: { now: Snapshot }) {
     setReply((await showSession(shown.id, session)) ?? { ok: false, said: web.noAnswer });
     setOpening(null);
   }
-  return (
-    <main>
-      <div className="middle">
-        <TimelineView
-          timeline={timeline}
-          project={project}
-          colorOf={colorOf}
-          choose={(id) => goTo({ project: id })}
-        />
-        <section style={colorOf(project)}>
-          <div className="head">
-            <h2>{title}</h2>
-            <p className="small">{tree?.project?.description}</p>
-          </div>
-          {tree?.roots.length ? (
-            <ThreadTree
-              key={project}
-              label={web.threadsOf(title)}
-              roots={tree.roots}
-              now={now}
-              selected={card}
-              select={select}
-              folded={folded}
-              fold={fold}
-            />
-          ) : (
-            <p>{web.emptyProject}</p>
-          )}
-          <Legend />
-        </section>
-      </div>
-      <aside className={asked ? "card" : "card unasked"} style={colorOf(project)}>
-        {shown && spot ? (
-          <CardView
-            key={shown.id}
-            card={shown}
-            {...{ spot, now, opening, select }}
-            show={(session) => void show(session)}
-            choose={(id) => goTo({ project: id })}
-            close={() => goTo({ project })}
+  function moveInFound(by: number): void {
+    const at = found?.findIndex((one) => one.card.id === card) ?? -1,
+      next = found?.[at < 0 ? 0 : at + by];
+    if (next) select(next.card.id);
+  }
+  // Going elsewhere from what was found leaves the search.
+  const choose = (id: string | null): void => {
+    look("");
+    goTo({ project: id });
+  };
+  const threads = (
+    <>
+      <TimelineView {...{ timeline, project, colorOf, choose }} />
+      <section style={colorOf(project)}>
+        <div className="head">
+          <h2>{title}</h2>
+          <p className="small">{tree?.project?.description}</p>
+        </div>
+        {tree?.roots.length ? (
+          <ThreadTree
+            key={project}
+            label={web.threadsOf(title)}
+            roots={tree.roots}
+            selected={card}
+            {...{ now, select, folded, fold }}
           />
         ) : (
-          <p className="small hint">{web.chooseThread}</p>
+          <p>{web.emptyProject}</p>
         )}
-      </aside>
-      <Toast reply={reply} close={() => setReply(null)} />
-    </main>
+        <Legend />
+      </section>
+    </>
   );
-}
-
-// What became of what was asked. A failure stays until it is closed.
-const SHOWN = 6000; // ms
-function Toast({ reply, close }: { reply: Reply | null; close: () => void }) {
-  const { panel } = useWords();
-  const leave = useEffectEvent(close);
-  useEffect(() => {
-    if (!reply?.ok) return;
-    const timer = setTimeout(() => leave(), SHOWN);
-    return () => clearTimeout(timer);
-  }, [reply]);
   return (
-    <div role="status">
-      {reply && (
-        <div className={reply.ok ? "toast" : "toast failed"}>
-          {reply.said}
-          <button className="bare" aria-label={panel.close} onClick={close}>
-            <X size={18} />
-          </button>
+    <>
+      <header>
+        <h1>Loose threads</h1>
+        <p>{now.home}</p>
+        <SearchField query={query} look={look} move={moveInFound} />
+      </header>
+      <main className={sideFolded ? "slim" : ""}>
+        <SideView
+          folded={sideFolded}
+          fold={foldSide}
+          today={now.today}
+          {...{ side, colorOf }}
+          select={(id) => {
+            look("");
+            select(id);
+          }}
+        />
+        <div className="middle">
+          {found ? (
+            <SearchView
+              today={now.today}
+              selected={card}
+              projectOf={(id) => spotOf(trees, id)?.project ?? null}
+              {...{ found, select, colorOf }}
+            />
+          ) : (
+            threads
+          )}
         </div>
-      )}
-    </div>
+        <aside className={asked ? "card" : "card unasked"} style={colorOf(project)}>
+          {shown && spot ? (
+            <CardView
+              key={shown.id}
+              card={shown}
+              {...{ spot, now, opening, select }}
+              show={(session) => void show(session)}
+              choose={choose}
+              close={() => goTo({ project })}
+            />
+          ) : (
+            <p className="small hint">{web.chooseThread}</p>
+          )}
+        </aside>
+        <Toast reply={reply} close={() => setReply(null)} />
+      </main>
+    </>
   );
 }
 
@@ -149,10 +217,6 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
   return (
     <I18nProvider locale={words.panel.locale}>
       <Words value={words}>
-        <header>
-          <h1>Loose threads</h1>
-          <p>{now.home}</p>
-        </header>
         {lost && (
           <p className="notice" role="alert">
             {words.web.lost}

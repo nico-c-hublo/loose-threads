@@ -36,3 +36,19 @@ export function search(cards: Card[], query: string): Found[] {
     })
     .sort((a, b) => b.score - a.score || b.card.date.localeCompare(a.card.date));
 }
+
+// The text, cut where one of the words starts or ends, to make them stand out.
+export function markedIn(text: string, words: string[]): { text: string; marked: boolean }[] {
+  const letters = Array.from(text),
+    searched = plain(text),
+    marked = letters.map(() => false),
+    parts: { text: string; marked: boolean }[] = [];
+  for (const word of words)
+    for (let i = searched.indexOf(word); i >= 0; i = searched.indexOf(word, i + 1))
+      marked.fill(true, i, i + word.length);
+  for (let from = 0, to = 0; from < letters.length; from = to) {
+    while (to < letters.length && marked[to] === marked[from]) to++;
+    parts.push({ text: letters.slice(from, to).join(""), marked: marked[from] === true });
+  }
+  return parts;
+}

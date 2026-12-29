@@ -8,8 +8,11 @@ import { isUmbrella, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
+import { excerptOf } from "../web/src/excerpt.ts";
 import { parentsIn, rowsOf } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
+import { sideOf } from "../web/src/side.ts";
+import type { Placed } from "../web/src/side.ts";
 import { timelineOf } from "../web/src/timeline.ts";
 import { uuid } from "./helpers.ts";
 
@@ -140,6 +143,40 @@ test("a card's text keeps its lists, its code and its links", () => {
   assert.deepEqual(spansOf("javascript:alert(1) `"), [
     { is: "text", text: "javascript:alert(1) `" },
   ]);
+});
+
+test("the side shows what is first, what waits this week and what sleeps, umbrellas aside", () => {
+  const asks = ["", "## Claude asks", "", "Which?"].join("\n");
+  const waiting = (id: string, date: string, more: string[] = []): Card => ({
+    ...card(id, [`date: ${date}`, ...more], [TODAY]),
+    asks,
+  });
+  const cards = [
+    waiting("new", "2026-12-28", ["parent: top"]),
+    waiting("newer", "2026-12-29", ["priority: 2"]),
+    waiting("old", "2026-12-01"),
+    waiting("paused", "2026-12-28", ["status: paused"]),
+    card("older", ["date: 2026-11-01"], [TODAY]),
+    card("top", ["date: 2026-11-01", "project: app"]),
+  ];
+  const { first, waiting: now, dormant } = sideOf(treeOf(cards, [project("app")]), TODAY),
+    ids = (placed: (Placed | null)[]) => placed.map((one) => one?.card.id ?? null);
+  assert.deepEqual(ids(first), [null, "newer", null]);
+  assert.deepEqual(ids(now), ["newer", "new"]);
+  assert.equal(now[1]?.project?.id, "app"); // the one above it says so
+  assert.deepEqual(ids(dormant), ["older", "old"]); // the longest asleep first
+});
+
+test("an excerpt starts a little before the word that was searched for", () => {
+  const shown = (text: string, ...words: string[]) =>
+    excerptOf(text, words)
+      .map((part) => (part.marked ? `[${part.text}]` : part.text))
+      .join("");
+  assert.equal(shown("Une clé\n  ici", "cle"), "Une [clé] ici");
+  assert.equal(shown("aucun mot"), "aucun mot");
+  const long = `${"avant ".repeat(40)}cible ${"apres ".repeat(60)}`;
+  assert.match(shown(long, "cible"), /^…(avant ){9,10}\[cible\] (apres )+.*…$/);
+  assert.match(shown(`${"x".repeat(100)}cible`, "cible"), /\[cible\]$/);
 });
 
 test("the address brings back what was shown, whatever its name", () => {

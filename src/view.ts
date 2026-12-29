@@ -8,14 +8,13 @@ import type { Style } from "./tui/canvas.ts";
 import { width, fit, wrap } from "./tui/text.ts";
 import { mix } from "./tui/theme.ts";
 import type { Color, Theme } from "./tui/theme.ts";
-import { search } from "./search.ts";
+import { markedIn, search } from "./search.ts";
 import { visible } from "./field.ts";
 import type { Field } from "./field.ts";
 import { STANDINGS, latestFirst, standingOf, standingsInOrder } from "./card.ts";
 import type { AbsolutePath, Card, Checked, Session, Standing } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { DAY, isDay, noon } from "./dates.ts";
-import { plain } from "./plain.ts";
 import type { Resumable } from "./store.ts";
 import { shorten } from "./paths.ts";
 import { driftText } from "./strings/index.ts";
@@ -121,16 +120,8 @@ function highlight(
   style: Style,
   strong: Style,
 ): PanelLine {
-  const letters = Array.from(text),
-    searched = plain(text),
-    marked = letters.map(() => false);
-  for (const word of words)
-    for (let i = searched.indexOf(word); i >= 0; i = searched.indexOf(word, i + 1))
-      marked.fill(true, i, i + word.length);
-  for (let from = 0, to = 0; from < letters.length; from = to) {
-    while (to < letters.length && marked[to] === marked[from]) to++;
-    line.add(letters.slice(from, to).join(""), marked[from] ? strong : style);
-  }
+  for (const { text: part, marked } of markedIn(text, words))
+    line.add(part, marked ? strong : style);
   return line;
 }
 
