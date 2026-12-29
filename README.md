@@ -36,9 +36,10 @@ What changes in the notebook shows at once.
   nothing new for a week. The column folds, and stays as you left it.
 - At the top, the sessions of the last six weeks at most, by project and by day. A click chooses the project.
 - Below, its threads, each under its parent. The arrows go from one to the next, `→` and `←` unfold and fold.
-  A terminal beside a thread means that one of its sessions is open; it is red while Claude works.
-- On the right, the card, whole, and the way to its sessions: a click goes to the tab of the one that is open,
-  or resumes the latest, and Rex comes to the front. What can't be resumed says why.
+  “Go to it” beside a thread means that one of its sessions is open, and goes there; its terminal is red while
+  Claude works.
+- On the right, the card, whole. What can be done from it stays at the top: a click goes to the tab of the
+  session that is open, or resumes the latest, and Rex comes to the front. What can't be resumed says why.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says

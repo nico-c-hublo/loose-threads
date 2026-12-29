@@ -19,7 +19,7 @@ export function Toast({ reply, close }: { reply: Reply | null; close: () => void
       {reply && (
         <div className={reply.ok ? "toast" : "toast failed"}>
           {reply.said}
-          <button className="bare" aria-label={panel.close} onClick={close}>
+          <button className="dismiss" aria-label={panel.close} onClick={close}>
             <X size={18} />
           </button>
         </div>

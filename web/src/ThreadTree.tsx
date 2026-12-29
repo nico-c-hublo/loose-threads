@@ -1,5 +1,5 @@
 // The threads of a project, each under its parent.
-import { useEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
 import { ChevronRight, SquareTerminal } from "lucide-react";
 import { STANDINGS } from "../../src/card.ts";
@@ -11,6 +11,11 @@ import { Knot, KnotOf } from "./Knot.tsx";
 import { parentsIn, rowsOf } from "./rows.ts";
 import type { Row } from "./rows.ts";
 import { useDay, useWords } from "./words.ts";
+
+// `opening` is the session that was asked for, until it is there. The rows get this from the context: React Aria
+// keeps a row as it was drawn as long as its thread is the same.
+type Going = { opening: string | null; show: (card: string, session: string) => void };
+const GoingContext = createContext<Going>({ opening: null, show: () => {} });
 
 const STEP = 38, // from a thread to those under it, in pixels
   LINE = 13; // from the start of a row to the middle of its knot
@@ -30,14 +35,26 @@ function Lines({ rails, holds }: { rails: boolean[]; holds: boolean }) {
   );
 }
 
-function OpenSign({ card, now }: { card: Card; now: Snapshot }) {
+// For a thread with a session that is open: straight to its tab.
+function GoButton({ card, now }: { card: Card; now: Snapshot }) {
   const { web } = useWords(),
-    open = card.sessions.map(({ id }) => now.sessions[id]).filter((one) => one?.is === "open");
-  if (!open.length) return null;
-  const busy = open.some((one) => one?.is === "open" && one.busy);
+    { opening, show } = useContext(GoingContext),
+    open = card.sessions.map(({ id }) => now.sessions[id]).filter((one) => one?.is === "open"),
+    session = now.main[card.id];
+  if (!open.length || session === undefined) return null;
+  const busy = open.some((one) => one.busy),
+    state = busy ? web.busy : web.open;
   return (
-    <span className={busy ? "open busy" : "open"} title={busy ? web.busy : web.open}>
-      <SquareTerminal size={15} aria-label={busy ? web.busy : web.open} />
+    <span title={state}>
+      <Button
+        className={busy ? "button go busy" : "button go"}
+        aria-label={`${web.goTo}. ${state}`}
+        isPending={opening !== null}
+        onPress={() => show(card.id, session)}
+      >
+        <SquareTerminal size={15} aria-hidden="true" />
+        {web.goToOne}
+      </Button>
     </span>
   );
 }
@@ -59,7 +76,7 @@ function ThreadRow({ row, now }: { row: Row; now: Snapshot }) {
               {card.question && <small>{card.question}</small>}
             </span>
             <span className="meta">
-              <OpenSign card={card} now={now} />
+              <GoButton card={card} now={now} />
               {card.sessions.length > 1 && `${web.sessions(card.sessions.length)} · `}
               {day(card.date)}
             </span>
@@ -76,7 +93,7 @@ function ThreadRow({ row, now }: { row: Row; now: Snapshot }) {
   );
 }
 
-type Shown = {
+type Shown = Going & {
   label: string;
   roots: TreeNode[];
   now: Snapshot;
@@ -85,7 +102,8 @@ type Shown = {
   folded: ReadonlySet<string>; // the threads whose own are hidden
   fold: (folded: ReadonlySet<string>) => void;
 };
-export function ThreadTree({ label, roots, now, selected, select, folded, fold }: Shown) {
+export function ThreadTree(shown: Shown) {
+  const { label, roots, now, selected, select, folded, fold, opening, show } = shown;
   const box = useRef<HTMLDivElement>(null),
     rows = useMemo(() => rowsOf(roots), [roots]),
     parents = useMemo(() => parentsIn(roots), [roots]);
@@ -94,28 +112,30 @@ export function ThreadTree({ label, roots, now, selected, select, folded, fold }
     box.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   return (
-    <div ref={box}>
-      <Tree
-        aria-label={label}
-        className="tree"
-        items={rows}
-        selectionMode="single"
-        selectionBehavior="replace"
-        disallowEmptySelection
-        selectedKeys={selected === null ? [] : [selected]}
-        onSelectionChange={(keys) => {
-          const [key] = keys === "all" ? [] : keys;
-          if (key !== undefined) select(String(key));
-        }}
-        expandedKeys={parents.filter((id) => !folded.has(id))}
-        onExpandedChange={(keys) => {
-          const others = [...folded].filter((id) => !parents.includes(id));
-          fold(new Set([...others, ...parents.filter((id) => !keys.has(id))]));
-        }}
-      >
-        {(row) => <ThreadRow row={row} now={now} />}
-      </Tree>
-    </div>
+    <GoingContext value={{ opening, show }}>
+      <div ref={box}>
+        <Tree
+          aria-label={label}
+          className="tree"
+          items={rows}
+          selectionMode="single"
+          selectionBehavior="replace"
+          disallowEmptySelection
+          selectedKeys={selected === null ? [] : [selected]}
+          onSelectionChange={(keys) => {
+            const [key] = keys === "all" ? [] : keys;
+            if (key !== undefined) select(String(key));
+          }}
+          expandedKeys={parents.filter((id) => !folded.has(id))}
+          onExpandedChange={(keys) => {
+            const others = [...folded].filter((id) => !parents.includes(id));
+            fold(new Set([...others, ...parents.filter((id) => !keys.has(id))]));
+          }}
+        >
+          {(row) => <ThreadRow row={row} now={now} />}
+        </Tree>
+      </div>
+    </GoingContext>
   );
 }
 

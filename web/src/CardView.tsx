@@ -1,4 +1,4 @@
-// A card, and the way to its sessions.
+// A card, and what can be done from it: these actions stay in sight, however long the card is.
 import type { ReactNode } from "react";
 import {
   Bookmark,
@@ -93,7 +93,7 @@ function Sessions({ card, now, opening, show }: Pick<Shown, "card" | "now" | "op
             <span>{title}</span>
             <small className={state}>{about.join(" · ")}</small>
             {state !== "lost" && (
-              <button aria-disabled={opening !== null} onClick={() => show(id)}>
+              <button className="button" aria-disabled={opening !== null} onClick={() => show(id)}>
                 {state === "open" ? <SquareTerminal size={16} /> : <History size={16} />}
                 {state === "open" ? web.goToOne : web.resumeOne}
               </button>
@@ -121,7 +121,7 @@ function MainButton({
   const isOpen = now.sessions[main.id]?.is === "open",
     Icon = isOpen ? SquareTerminal : History;
   return (
-    <button className="main" aria-disabled={opening !== null} onClick={() => show(main.id)}>
+    <button className="button main" aria-disabled={opening !== null} onClick={() => show(main.id)}>
       <Icon size={20} aria-hidden="true" />
       <span>{opening === main.id ? panel.opening : isOpen ? web.goTo : web.resumeLatest}</span>
       <small>{note(main) || now.folders[main.id]}</small>
@@ -134,8 +134,8 @@ function Links({ cards, now, select }: { cards: Card[]; now: Snapshot; select: S
     <ul className="links">
       {cards.map((card) => (
         <li key={card.id}>
-          <button className="bare" onClick={() => select(card.id)}>
-            <Knot standing={standingNow(card, now.today)} />
+          <Knot standing={standingNow(card, now.today)} />
+          <button className="link" onClick={() => select(card.id)}>
             {card.title}
           </button>
         </li>
@@ -155,21 +155,29 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
   const umbrella = isUmbrella({ card, under });
   return (
     <>
+      <div className="actions" role="group" aria-label={web.actions}>
+        {!umbrella && <MainButton {...{ card, now, opening, show }} />}
+        <button
+          className="button only"
+          aria-label={panel.close}
+          title={panel.close}
+          onClick={close}
+        >
+          <X size={18} />
+        </button>
+      </div>
       <nav>
-        <button className="bare" onClick={() => choose(spot.project?.id ?? null)}>
+        <button className="link" onClick={() => choose(spot.project?.id ?? null)}>
           {spot.project?.title ?? cli.noProject}
         </button>
         {spot.above.map((one) => (
           <span key={one.id}>
             {" › "}
-            <button className="bare" onClick={() => select(one.id)}>
+            <button className="link" onClick={() => select(one.id)}>
               {one.title}
             </button>
           </span>
         ))}
-        <button className="bare close" aria-label={panel.close} title={panel.close} onClick={close}>
-          <X size={18} />
-        </button>
       </nav>
       <h2>{card.title}</h2>
       <p className="standing">
@@ -180,11 +188,6 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
         <p>
           <Said text={card.question} />
         </p>
-      )}
-      {!umbrella && (
-        <div className="go">
-          <MainButton {...{ card, now, opening, show }} />
-        </div>
       )}
       {(card.dir || card.branch) && (
         <p className="small place">{[card.dir, card.branch].filter(Boolean).join(" · ")}</p>

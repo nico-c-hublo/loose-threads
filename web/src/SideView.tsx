@@ -42,7 +42,7 @@ function List({
         ))}
       </ul>
       {all.length > some && (
-        <button className="bare small" onClick={() => setWhole(!whole)}>
+        <button className="button" aria-expanded={whole} onClick={() => setWhole(!whole)}>
           {whole ? web.fewer : web.more(all.length - some)}
         </button>
       )}
@@ -109,7 +109,7 @@ export function SideView({ side, today, folded, fold, select, colorOf }: Shown) 
   const nameOf = ({ project }: Placed): string => project?.title ?? cli.noProject;
   return (
     <aside className="side">
-      <button className="bare small fold" aria-expanded onClick={() => fold(true)}>
+      <button className="button fold" aria-expanded onClick={() => fold(true)}>
         <PanelLeftClose size={18} aria-hidden="true" />
         {web.foldSide}
       </button>

@@ -119,11 +119,12 @@ function Notebook({ now }: { now: Snapshot }) {
       fold(new Set([...folded].filter((one) => !above.includes(one))));
     goTo({ card: id });
   }
-  async function show(session: string): Promise<void> {
-    if (!shown || opening !== null) return;
+  async function show(id: string, session: string): Promise<void> {
+    if (opening !== null) return;
+    if (id !== card) select(id);
     setOpening(session);
     setReply(null);
-    setReply((await showSession(shown.id, session)) ?? { ok: false, said: web.noAnswer });
+    setReply((await showSession(id, session)) ?? { ok: false, said: web.noAnswer });
     setOpening(null);
   }
   function moveInFound(by: number): void {
@@ -150,7 +151,8 @@ function Notebook({ now }: { now: Snapshot }) {
             label={web.threadsOf(title)}
             roots={tree.roots}
             selected={card}
-            {...{ now, select, folded, fold }}
+            show={(id, session) => void show(id, session)}
+            {...{ now, opening, select, folded, fold }}
           />
         ) : (
           <p>{web.emptyProject}</p>
@@ -195,7 +197,7 @@ function Notebook({ now }: { now: Snapshot }) {
               key={shown.id}
               card={shown}
               {...{ spot, now, opening, select }}
-              show={(session) => void show(session)}
+              show={(session) => void show(shown.id, session)}
               choose={choose}
               close={() => goTo({ project })}
             />
