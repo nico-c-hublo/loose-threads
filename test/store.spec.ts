@@ -127,6 +127,27 @@ test("a session is linked first in the list, or in a new section", () => {
   assert.deepEqual(parse(get(id), id).sessions, [session]);
 });
 
+test("a change at the top of a card is taken back to the letter", () => {
+  const bare = "No lines at the top.\n",
+    windows = "---\r\ntitle: T\r\nmine: kept\r\n---\r\nText\r\n";
+  for (const text of [bare, windows, CARD, "---\n---\n", "---\nstatus: idea\n---"]) {
+    put("back", text);
+    for (const act of [
+      () => store.setStatus("back", "paused"),
+      () => store.goOn("back"),
+      () => store.move("back", { parent: "c" }),
+      () => store.setPriority("back", 1),
+    ]) {
+      const written = act();
+      assert.notEqual(get("back"), text);
+      store.undo(written);
+      assert.equal(get("back"), text);
+    }
+  }
+  rmSync(inside(DIR, "back.md"));
+  assert.throws(() => store.undo([{ id: "back", before: "x", after: CARD }]), /has changed since/);
+});
+
 test("search ignores accents and case, and wants every word", () => {
   const cards = [
     parse('---\ntitle: "Énigme"\n---\n## What we know\n- Clé USB', "a"),

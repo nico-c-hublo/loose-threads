@@ -140,7 +140,7 @@ function Notebook({ now }: { now: Snapshot }) {
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
   // The thread that shows by itself, because it comes first, stays when one is changed: another may come first then.
   function stay(): void {
-    if (chosen === null && place.view !== "projects") goTo({ ...place, card });
+    if (chosen === null && card !== null && place.view !== "projects") goTo({ ...place, card });
   }
   function decide(id: string, status: Decision): void {
     stay();
@@ -152,7 +152,7 @@ function Notebook({ now }: { now: Snapshot }) {
     if (!("parent" in to)) return;
     const above = spotOf(trees, to.parent)?.above ?? [],
       open = [to.parent, ...above.map((one) => one.id)];
-    fold(new Map([...folds, ...open.map((one) => [one, false] as const)]));
+    fold((before) => new Map([...before, ...open.map((one) => [one, false] as const)]));
   }
   function move(id: string, to: Destination): void {
     uncover(to);

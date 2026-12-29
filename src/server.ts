@@ -24,7 +24,7 @@ import { stringsFor } from "./strings/index.ts";
 import { allUnder, prioritiesOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
-const LARGEST = 4096; // of a request, in bytes: two ids are far less
+const LARGEST = 4096; // of a request: two ids, or one and a title, are far less
 const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

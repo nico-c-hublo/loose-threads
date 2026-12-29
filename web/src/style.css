@@ -487,7 +487,7 @@ main {
 .dragging .legend {
   opacity: 0.35;
 }
-.row[data-drop-target]::before {
+.dragging .row[data-drop-target]::before {
   position: absolute;
   inset: 1px -0.5rem 1px 0;
   border-radius: 8px;
@@ -850,6 +850,9 @@ main {
   margin-bottom: 1.25rem;
   color: var(--soft);
 }
+.finder > [role="alert"] {
+  color: var(--ink);
+}
 .finder .search {
   display: block;
 }
@@ -900,7 +903,11 @@ main {
   outline-offset: -3px;
   cursor: pointer;
 }
-.offered [role="option"]:is(:hover, [data-focused]) {
+/* The one that Enter chooses, and more faintly the one under the pointer. */
+.offered [role="option"]:hover {
+  background: #ffffff0a;
+}
+.offered [role="option"][data-focused] {
   background: #ffffff14;
 }
 .offered [role="option"] > span:not(.knot) {
@@ -1738,6 +1745,11 @@ h3 > span {
   }
   .page:has(main:not(.unasked)) .thread {
     scroll-margin-bottom: calc(60vh + 1.25rem);
+  }
+  /* There is no room beside the menu: it goes over it. */
+  .places {
+    right: 1rem !important;
+    left: auto !important;
   }
   .grip {
     left: -1.25rem;

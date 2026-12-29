@@ -436,7 +436,10 @@ export function openStore(notebook: Notebook) {
     }
     for (const { id, before, after } of written)
       if (before === null) remove(id);
-      else change(id, (text) => frontOf(before) + text.slice(frontOf(after).length));
+      else
+        change(id, (text) =>
+          text === after ? before : frontOf(before) + text.slice(frontOf(after).length),
+        );
   }
 
   // Writes where a card is, once it is known that there is such a place.

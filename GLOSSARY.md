@@ -49,6 +49,10 @@ _Avoid_: hierarchy, graph
 A thread with no session of its own, there for those under it: a broad question that several threads answer.
 _Avoid_: umbrella, group, folder
 
+**Destination**:
+Where a thread is put: under a parent, or at the root of a project, or of none.
+_Avoid_: place, which is for the three priorities; target
+
 **Needs**:
 The threads that must be done before this one can go on.
 _Avoid_: waits, dependency
