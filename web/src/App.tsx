@@ -10,14 +10,16 @@ import { goTo, usePlace } from "./address.ts";
 import { CardView } from "./CardView.tsx";
 import { showSession, useConnection } from "./connection.ts";
 import { DensityChoice } from "./DensityChoice.tsx";
-import { useKept } from "./kept.ts";
+import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
+import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { SearchView } from "./SearchView.tsx";
-import { Legend, ThreadTree } from "./ThreadTree.tsx";
+import { ThreadTree } from "./ThreadTree.tsx";
 import { timelineOf } from "./timeline.ts";
-import { TimelineView } from "./TimelineView.tsx";
+import { writePlace } from "./place.ts";
+import type { Place } from "./place.ts";
 import { Toast } from "./Toast.tsx";
 import { Words, useWords } from "./words.ts";
 
@@ -63,23 +65,24 @@ function Notebook({ now }: { now: Snapshot }) {
     [folded, fold] = useState<ReadonlySet<string>>(new Set()),
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
-    [timelineFolded, foldTimeline] = useKept("timeline-folded", (kept) =>
-      kept === "yes" ? "yes" : "no",
-    ),
     [query, look] = useState(""),
     [large, enlarge] = useState(false); // the card, in a window of its own
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
+    kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
     resume = useMemo(() => resumeOf(trees, now), [trees, now]),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
   const place = usePlace(),
     project = place.view === "project" ? place.project : null,
     tree = place.view === "project" && trees.find((one) => (one.project?.id ?? null) === project);
-  // Until one is chosen, what comes first is shown.
+  // Until one is chosen, what comes first is shown: in a project, what is to go back to there.
   const asked = place.view === "projects" ? null : place.card,
-    [first] = [...resume.yours, ...resume.busy],
-    card = asked ?? (place.view === "resume" ? (first?.card.id ?? null) : null),
+    toGoBackTo = [...resume.yours, ...resume.busy].filter(
+      (one) => place.view === "resume" || (one.project?.id ?? null) === project,
+    ),
+    first = toGoBackTo[0]?.card ?? (tree ? tree.roots[0]?.card : undefined),
+    card = asked ?? (place.view === "projects" ? null : (first?.id ?? null)),
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card);
 
@@ -109,7 +112,7 @@ function Notebook({ now }: { now: Snapshot }) {
       <CardView
         card={shown}
         large={isLarge}
-        {...{ spot, now, opening, select, choose, enlarge }}
+        {...{ spot, now, kinds, opening, select, choose, enlarge }}
         show={(session) => void show(shown.id, session)}
         close={() =>
           goTo(place.view === "project" ? { ...place, card: null } : { view: "resume", card: null })
@@ -119,6 +122,26 @@ function Notebook({ now }: { now: Snapshot }) {
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
   const title = tree ? (tree.project?.title ?? cli.noProject) : "";
+  const inProject = tree && (
+    <>
+      <div className="project">
+        <h2 title={tree.project?.description}>{title}</h2>
+        <a href={writePlace({ view: "projects" })}>{web.allProjects}</a>
+      </div>
+      {tree.roots.length ? (
+        <ThreadTree
+          key={project}
+          label={web.threadsOf(title)}
+          roots={tree.roots}
+          selected={card}
+          {...{ kinds, select, folded, fold }}
+        />
+      ) : (
+        <p>{web.emptyProject}</p>
+      )}
+    </>
+  );
+  const isEvery = !found && place.view !== "resume" && !tree; // the project may be gone
   const list =
     place.view === "resume" ? (
       <ResumeView
@@ -128,80 +151,51 @@ function Notebook({ now }: { now: Snapshot }) {
         resume={resume}
       />
     ) : (
-      <>
-        <TimelineView
-          folded={timelineFolded === "yes"}
-          fold={(next) => foldTimeline(next ? "yes" : "no")}
-          {...{ timeline, project, choose }}
-        />
-        {tree && (
-          <section>
-            <div className="head">
-              <h2>{title}</h2>
-              <p className="small">{tree.project?.description}</p>
-            </div>
-            {tree.roots.length ? (
-              <ThreadTree
-                key={project}
-                label={web.threadsOf(title)}
-                roots={tree.roots}
-                selected={card}
-                show={(id, session) => void show(id, session)}
-                {...{ now, opening, select, folded, fold }}
-              />
-            ) : (
-              <p>{web.emptyProject}</p>
-            )}
-            <Legend />
-          </section>
-        )}
-      </>
+      inProject || <ProjectsView {...{ timeline, resume, choose }} />
     );
   // Going elsewhere leaves the search.
-  const tab = (view: "resume" | "projects", name: string) => {
-    const isHere = view === "resume" ? place.view === "resume" : place.view !== "resume";
-    return (
-      <a
-        href={view === "resume" ? "#" : "#projects"}
-        aria-current={isHere && !found ? "page" : undefined}
-        onClick={(event) => {
-          event.preventDefault();
-          look("");
-          goTo(view === "resume" ? { view, card: null } : { view });
-        }}
-      >
-        {name}
-      </a>
-    );
-  };
+  const tab = (to: Place, name: string) => (
+    <a
+      href={writePlace(to)}
+      aria-current={(place.view === "resume") === (to.view === "resume") ? "page" : undefined}
+      onClick={() => look("")}
+    >
+      {name}
+    </a>
+  );
   return (
-    <div className="page">
-      <div className="threads">
-        <h1 className="unseen">Loose threads</h1>
-        <nav className="tabs">
-          {tab("resume", web.resume)}
-          {tab("projects", web.projects)}
-        </nav>
-        {found ? (
-          <SearchView
-            today={now.today}
-            selected={card}
-            projectOf={(id) => spotOf(trees, id)?.project ?? null}
-            {...{ found, select }}
-          />
-        ) : (
-          list
-        )}
-      </div>
-      <main className={asked === null ? "unasked" : ""}>
-        <div className="tools">
-          <DensityChoice />
-          <SearchField query={query} look={look} move={moveInFound} />
+    <>
+      <div className={isEvery ? "page every" : "page"}>
+        <div className="threads">
+          <h1 className="unseen">Loose threads</h1>
+          <nav className="tabs">
+            {tab({ view: "resume", card: null }, web.resume)}
+            {tab({ view: "projects" }, web.projects)}
+          </nav>
+          {found ? (
+            <SearchView
+              selected={card}
+              projectOf={(id) => spotOf(trees, id)?.project ?? null}
+              {...{ found, kinds, select }}
+            />
+          ) : (
+            list
+          )}
         </div>
-        <article className="card">
-          {drawn(false) ?? <p className="hint">{web.chooseThread}</p>}
-        </article>
-      </main>
+        <main className={asked === null ? "unasked" : ""}>
+          <div className="tools">
+            <DensityChoice />
+            <SearchField query={query} look={look} move={moveInFound} />
+          </div>
+          {isEvery ? (
+            <DaysView {...{ timeline, choose }} />
+          ) : (
+            <article className="card">
+              {drawn(false) ?? <p className="hint">{web.chooseThread}</p>}
+            </article>
+          )}
+        </main>
+      </div>
       {large && shown ? (
         <LargeCard label={shown.title} close={() => enlarge(false)}>
           {drawn(true)}
@@ -210,7 +204,7 @@ function Notebook({ now }: { now: Snapshot }) {
       ) : (
         toast
       )}
-    </div>
+    </>
   );
 }
 

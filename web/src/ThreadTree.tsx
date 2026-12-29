@@ -1,78 +1,51 @@
-// The threads of a project, each under its parent.
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+// The threads of a project, each under its parent, as the stops of a line and of its branches.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
-import { ChevronRight, SquareTerminal } from "lucide-react";
-import { STANDINGS } from "../../src/card.ts";
-import type { Card } from "../../src/card.ts";
-import type { Snapshot } from "../../src/snapshot.ts";
-import { isUmbrella } from "../../src/tree.ts";
+import { ChevronRight } from "lucide-react";
 import type { TreeNode } from "../../src/tree.ts";
-import { Knot, KnotOf } from "./Knot.tsx";
-import { parentsIn, rowsOf } from "./rows.ts";
+import { KINDS, useKindName } from "./kind.ts";
+import type { Kind } from "./kind.ts";
+import { Knot } from "./Knot.tsx";
+import { idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
-import { useDay, useWords } from "./words.ts";
+import { useWords } from "./words.ts";
 
-// `opening` is the session that was asked for, until it is there. The rows get this from the context: React Aria
-// keeps a row as it was drawn as long as its thread is the same.
-type Going = { opening: string | null; show: (card: string, session: string) => void };
-const GoingContext = createContext<Going>({ opening: null, show: () => {} });
-
-// Down from each ancestor whose line goes on, and across from the parent to this row's knot.
-function Lines({ rails, holds }: { rails: boolean[]; holds: boolean }) {
+// The lines that pass on their way down, then this thread's own: from the one before it on the same line, or
+// from its parent when it is the first, and down to the next.
+function Lines({ row: { first, goesOn }, holds }: { row: Row; holds: boolean }) {
+  const depth = goesOn.length - 1;
   return (
     <>
-      {rails.map((goesOn, n) => goesOn && <i key={n} className="rail" style={{ "--n": n }} />)}
-      {rails.length > 0 && <i className="elbow" style={{ "--n": rails.length - 1 }} />}
-      {holds && <i className="stem" style={{ "--n": rails.length }} />}
+      {goesOn.map((passes, n) => {
+        const kind = n < depth ? "" : first ? " down" : passes ? "" : " up";
+        return (
+          (passes || (n === depth && !first)) && (
+            <i key={n} className={`rail${kind}`} style={{ "--n": n }} />
+          )
+        );
+      })}
+      {first && depth > 0 && <i className="branch" style={{ "--n": depth - 1 }} />}
+      {holds && <i className="rail stem" style={{ "--n": depth }} />}
     </>
   );
 }
 
-// For a thread with a session that is open: straight to its tab.
-function GoButton({ card, now }: { card: Card; now: Snapshot }) {
+type Kinds = Map<string, Kind>;
+function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
   const { web } = useWords(),
-    { opening, show } = useContext(GoingContext),
-    open = card.sessions.map(({ id }) => now.sessions[id]).filter((one) => one?.is === "open"),
-    session = now.main[card.id];
-  if (!open.length || session === undefined) return null;
-  const busy = open.some((one) => one.busy),
-    state = busy ? web.busy : web.open;
+    nameOf = useKindName(),
+    { card, goesOn, under } = row,
+    kind = kinds.get(card.id) ?? card.status;
   return (
-    <span title={state}>
-      <Button
-        className={busy ? "button go busy" : "button go"}
-        aria-label={`${web.goTo}. ${state}`}
-        isPending={opening !== null}
-        onPress={() => show(card.id, session)}
-      >
-        <SquareTerminal aria-hidden="true" />
-        {web.goToOne}
-      </Button>
-    </span>
-  );
-}
-
-function ThreadRow({ row, now }: { row: Row; now: Snapshot }) {
-  const { web } = useWords(),
-    day = useDay(),
-    { card, rails, under } = row,
-    kind = `${card.status}${isUmbrella(row) ? " umbrella" : ""}`;
-  return (
-    <TreeItem id={card.id} textValue={card.title} className={`row ${kind}`}>
+    <TreeItem id={card.id} textValue={`${card.title}, ${nameOf(kind)}`} className={`row ${kind}`}>
       <TreeItemContent>
         {({ hasChildItems, isExpanded }) => (
-          <div className="line" style={{ "--n": rails.length }}>
-            <Lines rails={rails} holds={hasChildItems && isExpanded} />
-            <KnotOf node={row} today={now.today} />
-            <span className="text">
-              <b>{card.title}</b>
-              {card.question && <small>{card.question}</small>}
+          <div className="thread" style={{ "--n": goesOn.length - 1 }}>
+            <Lines row={row} holds={hasChildItems && isExpanded} />
+            <span className="at" title={nameOf(kind)}>
+              <Knot kind={kind} />
             </span>
-            <span className="meta">
-              <GoButton card={card} now={now} />
-              {card.sessions.length > 1 && `${web.sessions(card.sessions.length)} · `}
-              {day(card.date)}
-            </span>
+            <b>{card.title}</b>
             {hasChildItems && (
               <Button slot="chevron" className="chevron" aria-label={web.fold(card.title)}>
                 <ChevronRight />
@@ -81,77 +54,80 @@ function ThreadRow({ row, now }: { row: Row; now: Snapshot }) {
           </div>
         )}
       </TreeItemContent>
-      <Collection items={under}>{(one) => <ThreadRow row={one} now={now} />}</Collection>
+      <Collection items={under}>{(one) => <ThreadRow row={one} kinds={kinds} />}</Collection>
     </TreeItem>
   );
 }
 
-type Shown = Going & {
+// What each sign means, for those that are there to be seen.
+function Legend({ kinds }: { kinds: Set<Kind | undefined> }) {
+  const nameOf = useKindName();
+  return (
+    <ul className="legend">
+      {KINDS.filter((kind) => kinds.has(kind)).map((kind) => (
+        <li key={kind}>
+          <Knot kind={kind} />
+          {nameOf(kind)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type Shown = {
   label: string;
   roots: TreeNode[];
-  now: Snapshot;
+  kinds: Kinds;
   selected: string | null;
   select: (card: string) => void;
   folded: ReadonlySet<string>; // the threads whose own are hidden
   fold: (folded: ReadonlySet<string>) => void;
 };
-export function ThreadTree(shown: Shown) {
-  const { label, roots, now, selected, select, folded, fold, opening, show } = shown;
-  const box = useRef<HTMLDivElement>(null),
-    rows = useMemo(() => rowsOf(roots), [roots]),
-    parents = useMemo(() => parentsIn(roots), [roots]);
-  // Chosen from elsewhere, it may be out of sight.
+export function ThreadTree({ label, roots, kinds, selected, select, folded, fold }: Shown) {
+  const { web } = useWords(),
+    box = useRef<HTMLDivElement>(null),
+    [asked, ask] = useState(false); // to see those that are done
+  const left = useMemo(() => unfinished(roots), [roots]),
+    all = useMemo(() => idsIn(roots), [roots]),
+    ids = useMemo(() => idsIn(left), [left]);
+  const done = all.length - ids.length,
+    // One that is chosen from elsewhere has to show.
+    whole = asked || (selected !== null && all.includes(selected) && !ids.includes(selected)),
+    nodes = whole ? roots : left;
+  const rows = useMemo(() => rowsOf(nodes), [nodes]),
+    parents = useMemo(() => parentsIn(nodes), [nodes]);
+  // It may also be out of sight.
   useEffect(() => {
     box.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   return (
-    <GoingContext value={{ opening, show }}>
-      <div ref={box}>
-        <Tree
-          aria-label={label}
-          className="tree"
-          items={rows}
-          selectionMode="single"
-          selectionBehavior="replace"
-          disallowEmptySelection
-          selectedKeys={selected === null ? [] : [selected]}
-          onSelectionChange={(keys) => {
-            const [key] = keys === "all" ? [] : keys;
-            if (key !== undefined) select(String(key));
-          }}
-          expandedKeys={parents.filter((id) => !folded.has(id))}
-          onExpandedChange={(keys) => {
-            const others = [...folded].filter((id) => !parents.includes(id));
-            fold(new Set([...others, ...parents.filter((id) => !keys.has(id))]));
-          }}
-        >
-          {(row) => <ThreadRow row={row} now={now} />}
-        </Tree>
-      </div>
-    </GoingContext>
-  );
-}
-
-export function Legend() {
-  const { web, panel } = useWords();
-  return (
-    <div className="legend">
-      <span>
-        <Knot standing="waiting" />
-        {web.waitingNow}
-      </span>
-      {(["active", "idea", "paused", "done"] as const satisfies (keyof typeof STANDINGS)[]).map(
-        (standing) => (
-          <span key={standing}>
-            <Knot standing={standing} />
-            {panel.standing[standing]}
-          </span>
-        ),
+    <div ref={box}>
+      <Legend kinds={new Set((whole ? all : ids).map((id) => kinds.get(id)))} />
+      <Tree
+        aria-label={label}
+        className="tree"
+        items={rows}
+        selectionMode="single"
+        selectionBehavior="replace"
+        disallowEmptySelection
+        selectedKeys={selected === null ? [] : [selected]}
+        onSelectionChange={(keys) => {
+          const [key] = keys === "all" ? [] : keys;
+          if (key !== undefined) select(String(key));
+        }}
+        expandedKeys={parents.filter((id) => !folded.has(id))}
+        onExpandedChange={(keys) => {
+          const others = [...folded].filter((id) => !parents.includes(id));
+          fold(new Set([...others, ...parents.filter((id) => !keys.has(id))]));
+        }}
+      >
+        {(row) => <ThreadRow row={row} kinds={kinds} />}
+      </Tree>
+      {done > 0 && (
+        <button className="link ended" aria-expanded={whole} onClick={() => ask(!whole)}>
+          {whole ? web.hideDone : web.done(done)}
+        </button>
       )}
-      <span>
-        <Knot standing="active" umbrella />
-        {web.umbrella}
-      </span>
     </div>
   );
 }

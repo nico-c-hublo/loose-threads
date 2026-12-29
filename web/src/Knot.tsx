@@ -1,34 +1,32 @@
-// The sign of where a thread stands.
-import { Check, Ellipsis, Layers, Lightbulb, MessageCircleQuestionMark, Pause } from "lucide-react";
-import { isDormant, standingOf } from "../../src/card.ts";
-import type { Card, Standing } from "../../src/card.ts";
-import { isUmbrella } from "../../src/tree.ts";
-import type { TreeNode } from "../../src/tree.ts";
+// The sign of what a thread is.
+import {
+  Check,
+  Ellipsis,
+  Layers,
+  Lightbulb,
+  MessageCircleQuestionMark,
+  Moon,
+  Pause,
+  SquareTerminal,
+} from "lucide-react";
+import type { Kind } from "./kind.ts";
 
 const ICONS = {
   waiting: MessageCircleQuestionMark,
+  busy: SquareTerminal,
   active: Ellipsis,
+  umbrella: Layers,
   idea: Lightbulb,
+  dormant: Moon,
   paused: Pause,
   done: Check,
-} satisfies Record<Standing, unknown>;
+} satisfies Record<Kind, unknown>;
 
-// What a dormant thread asks isn't shown as waiting: too many would be.
-export const standingNow = (card: Card, today: string): Standing =>
-  isDormant(card, today) ? card.status : standingOf(card);
-
-type Sign = { standing: Standing; umbrella?: boolean };
-export function Knot({ standing, umbrella = false }: Sign) {
-  const Icon = umbrella ? Layers : ICONS[standing];
+export function Knot({ kind }: { kind: Kind }) {
+  const Icon = ICONS[kind];
   return (
-    <span className={`knot ${umbrella ? "umbrella" : standing} ${standing}`} aria-hidden="true">
-      <Icon strokeWidth={2.75} />
+    <span className={`knot ${kind}`} aria-hidden="true">
+      <Icon strokeWidth={2.5} />
     </span>
   );
 }
-export const KnotOf = ({ node, today }: { node: TreeNode; today: string }) => (
-  <Knot
-    standing={isUmbrella(node) ? node.card.status : standingNow(node.card, today)}
-    umbrella={isUmbrella(node)}
-  />
-);

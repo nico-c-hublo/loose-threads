@@ -3,7 +3,8 @@ import { markedIn } from "../../src/search.ts";
 import type { Found } from "../../src/search.ts";
 import type { Project } from "../../src/card.ts";
 import { excerptOf } from "./excerpt.ts";
-import { Knot, standingNow } from "./Knot.tsx";
+import type { Kind } from "./kind.ts";
+import { Knot } from "./Knot.tsx";
 import { useDay, useWords } from "./words.ts";
 
 const Marked = ({ parts }: { parts: ReturnType<typeof markedIn> }) =>
@@ -11,12 +12,12 @@ const Marked = ({ parts }: { parts: ReturnType<typeof markedIn> }) =>
 
 type Shown = {
   found: Found[];
-  today: string;
+  kinds: Map<string, Kind>;
   selected: string | null;
   select: (card: string) => void;
   projectOf: (card: string) => Project | null;
 };
-export function SearchView({ found, today, selected, select, projectOf }: Shown) {
+export function SearchView({ found, kinds, selected, select, projectOf }: Shown) {
   const { web, panel, cli } = useWords(),
     day = useDay();
   return (
@@ -28,7 +29,7 @@ export function SearchView({ found, today, selected, select, projectOf }: Shown)
           return (
             <li key={card.id}>
               <button aria-pressed={card.id === selected} onClick={() => select(card.id)}>
-                <Knot standing={standingNow(card, today)} />
+                <Knot kind={kinds.get(card.id) ?? card.status} />
                 <span className="text">
                   <b>
                     <Marked parts={markedIn(card.title, words)} />

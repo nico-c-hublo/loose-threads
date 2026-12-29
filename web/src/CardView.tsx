@@ -25,9 +25,10 @@ import type { Card, Session } from "../../src/card.ts";
 import { isDay } from "../../src/dates.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
-import { isUmbrella } from "../../src/tree.ts";
 import type { Spot } from "../../src/tree.ts";
-import { Knot, standingNow } from "./Knot.tsx";
+import { useKindName } from "./kind.ts";
+import type { Kind } from "./kind.ts";
+import { Knot } from "./Knot.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { useDay, useWords } from "./words.ts";
 
@@ -35,6 +36,7 @@ type Shown = {
   card: Card;
   spot: Spot;
   now: Snapshot;
+  kinds: Map<string, Kind>;
   opening: string | null; // the id of the session that was asked for, until it is there
   show: (session: string) => void;
   select: (card: string) => void;
@@ -134,12 +136,13 @@ function MainButton({
   );
 }
 
-function Links({ cards, now, select }: { cards: Card[]; now: Snapshot; select: Shown["select"] }) {
+type Named = Pick<Shown, "kinds" | "select"> & { cards: Card[] };
+function Links({ cards, kinds, select }: Named) {
   return (
     <ul className="links">
       {cards.map((card) => (
         <li key={card.id}>
-          <Knot standing={standingNow(card, now.today)} />
+          <Knot kind={kinds.get(card.id) ?? card.status} />
           <button className="link" onClick={() => select(card.id)}>
             {card.title}
           </button>
@@ -149,9 +152,20 @@ function Links({ cards, now, select }: { cards: Card[]; now: Snapshot; select: S
   );
 }
 
-export function CardView({ card, spot, now, opening, show, select, choose, ...pane }: Shown) {
+export function CardView({
+  card,
+  spot,
+  now,
+  kinds,
+  opening,
+  show,
+  select,
+  choose,
+  ...pane
+}: Shown) {
   const { web, panel, cli } = useWords(),
     day = useDay(),
+    nameOf = useKindName(),
     actions = useRef<HTMLDivElement>(null);
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -160,13 +174,11 @@ export function CardView({ card, spot, now, opening, show, select, choose, ...pa
   const drift = now.drifts[card.id],
     needs = now.cards.filter(({ id }) => card.needs.includes(id)),
     neededBy = now.cards.filter((other) => other.needs.includes(card.id)),
-    under = spot.under.map((one) => ({ card: one, under: [] })),
-    standing = standingNow(card, now.today);
-  const umbrella = isUmbrella({ card, under });
+    kind = kinds.get(card.id) ?? card.status;
   return (
     <>
       <div ref={actions} className="actions" role="group" aria-label={web.actions}>
-        {!umbrella && <MainButton {...{ card, now, opening, show }} />}
+        {kind !== "umbrella" && <MainButton {...{ card, now, opening, show }} />}
         {pane.large ? (
           <button className="button last" onClick={() => pane.enlarge(false)}>
             <Minimize2 aria-hidden="true" />
@@ -209,8 +221,8 @@ export function CardView({ card, spot, now, opening, show, select, choose, ...pa
       </nav>
       <h2>{card.title}</h2>
       <p className="standing">
-        <Knot standing={standing} umbrella={umbrella} />
-        {umbrella ? web.umbrella : panel.standing[standing]}, {day(card.date)}
+        <Knot kind={kind} />
+        {nameOf(kind)}, {day(card.date)}
       </p>
       {card.question && (
         <p>
@@ -229,7 +241,7 @@ export function CardView({ card, spot, now, opening, show, select, choose, ...pa
       <div className="parts">
         <div className="here">
           {card.asks && (
-            <section className={standing === "waiting" ? "asks" : ""}>
+            <section className={kind === "waiting" ? "asks" : ""}>
               <h3>
                 <MessageCircleQuestionMark aria-hidden="true" />
                 {panel.asks}
@@ -279,17 +291,17 @@ export function CardView({ card, spot, now, opening, show, select, choose, ...pa
         <div className="around">
           {needs.length > 0 && (
             <Section icon={Hourglass} title={cli.needs}>
-              <Links cards={needs} now={now} select={select} />
+              <Links cards={needs} kinds={kinds} select={select} />
             </Section>
           )}
           {neededBy.length > 0 && (
             <Section icon={CircleQuestionMark} title={cli.neededBy}>
-              <Links cards={neededBy} now={now} select={select} />
+              <Links cards={neededBy} kinds={kinds} select={select} />
             </Section>
           )}
           {spot.under.length > 0 && (
             <Section icon={FolderTree} title={web.under}>
-              <Links cards={spot.under} now={now} select={select} />
+              <Links cards={spot.under} kinds={kinds} select={select} />
             </Section>
           )}
           {card.sessions.length > 0 && (

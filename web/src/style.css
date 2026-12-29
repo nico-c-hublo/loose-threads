@@ -11,7 +11,8 @@
   --track: #8495d6; /* the lines that join the threads */
   --yours: #ffb938; /* what waits for the person, and what they can do about it */
   --claude: #6ea0ff; /* what Claude works on */
-  --on: #17122b; /* on either of the two */
+  --idea: #6fe3c4;
+  --on: #17122b; /* on either of these two */
   --bad: #ff9d8a;
 
   /* what the density changes */
@@ -22,11 +23,8 @@
   --title: 2.5rem;
   --pad: 22px; /* above and below what a column holds */
   --block: 28px; /* between two parts of it */
-  --strand: 36px; /* a line of the timeline, and its marks */
-  --run: 26px;
-  --row: 8px; /* the tree: above a knot, a knot, and from a thread to those under it */
-  --knot: 24px;
-  --step: 38px;
+  --knot: 1.625rem; /* the sign of a thread */
+  --step: 2.75rem; /* from a line of the tree to the next */
 }
 /* More threads at once. The text keeps its size: only the room around it goes, and the questions. */
 :root[data-density="compact"] {
@@ -36,22 +34,14 @@
   --title: 1.875rem;
   --pad: 12px;
   --block: 16px;
-  --strand: 25px;
-  --run: 20px;
-  --row: 3px;
-  --knot: 20px;
-  --step: 32px;
+  --knot: 1.375rem;
+  --step: 2rem;
 }
 /* To read from a distance. */
 :root[data-density="large"] {
   font-size: 118.75%;
   --pad: 26px;
   --block: 34px;
-  --strand: 44px;
-  --run: 32px;
-  --row: 10px;
-  --knot: 30px;
-  --step: 46px;
 }
 * {
   box-sizing: border-box;
@@ -182,6 +172,7 @@ small,
   display: flex;
   gap: 1.75rem;
   margin-inline: -1rem;
+  height: 5.25rem;
   padding: 1.75rem 1rem 1.25rem;
   background: var(--deep);
 }
@@ -214,7 +205,8 @@ main {
   gap: 8px;
   align-items: center;
   justify-content: flex-end;
-  padding: 1.5rem 4rem 0.5rem var(--edge-in);
+  height: 5.25rem;
+  padding: 0 4rem 0 var(--edge-in);
 }
 
 /* the threads to go back to, as the stops of a line. `--x` is the middle of the line, `--thick` its width */
@@ -312,215 +304,298 @@ main {
   border: 7px solid var(--c, var(--ink));
   background: var(--ink);
 }
-.dormant {
+.asleep {
   margin-top: 2.5rem;
 }
-.dormant > .link {
+.asleep > .link {
   color: var(--soft);
 }
-.dormant ul {
+.asleep ul {
   margin-top: 0.75rem;
 }
-.dormant .dot {
+.asleep .dot {
   display: none;
 }
 
-/* the timeline */
-.top {
+/* every project, and its days on the same rows: both start under a line of the same height */
+.projects button,
+.strand {
   display: flex;
-  gap: 12px;
+  gap: 1.25rem;
   align-items: center;
   justify-content: space-between;
-}
-.projects {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: calc(var(--pad) * 0.5);
-}
-.projects .count {
-  font-variant-numeric: tabular-nums;
-  color: var(--soft);
-}
-.projects [aria-pressed="true"] {
-  border-color: var(--track);
-  background: var(--pale);
-  box-shadow: inset 0 0 0 1px var(--track);
-  font-weight: 700;
-}
-.timeline {
-  margin-top: calc(var(--pad) * 0.6);
-}
-.strand,
-.weeks {
-  display: grid;
-  grid-template-columns: 9.375rem minmax(0, 1fr) 2.125rem;
-  gap: 12px;
-  align-items: center;
-}
-.strand {
-  width: calc(100% + 20px);
-  min-height: var(--strand);
-  margin-inline: -10px;
-  padding: 0 10px;
+  width: 100%;
+  height: var(--stop);
+  padding: 0;
   border: 0;
-  border-radius: 8px;
   background: none;
   text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.strand:hover {
-  background: var(--pale);
+.projects button > span:first-child {
+  overflow: hidden;
+  font-size: var(--name);
+  text-overflow: ellipsis;
 }
-.strand[aria-pressed="true"] {
-  background: var(--pale);
-  font-weight: 700;
+.projects button:hover > span:first-child {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
 }
-.run {
-  position: relative;
-  height: var(--run);
+.projects .yours {
+  color: var(--yours);
 }
-.run .thread {
-  position: absolute;
-  top: calc(50% - 1px);
-  height: 2px;
-  background: var(--track);
-  opacity: 0.45;
+.every main {
+  position: static;
+  height: auto;
 }
-.run .mark {
-  position: absolute;
-  top: 50%;
-  width: 5px;
-  border-radius: 3px;
-  background: var(--track);
-  transform: translate(-50%, -50%);
+.days {
+  padding: 0 4rem 2.25rem calc(var(--edge-in) + 0.5rem);
 }
-.strand .count {
-  text-align: right;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+.dates {
+  display: flex;
+  gap: 1.5rem;
+  align-items: end;
+  height: 2.5rem;
   color: var(--soft);
 }
-.timeline {
-  container-type: inline-size;
-}
-@container (max-width: 30rem) {
-  .weeks em:nth-child(even) {
-    display: none; /* side by side, they would run into one another */
-  }
-}
-.weeks {
-  font-size: 0.8125rem;
-  color: var(--soft);
-}
-.weeks span {
+.dates > span,
+.strand > span {
   position: relative;
-  height: 20px;
+  flex: 1;
+  height: 100%;
 }
-.weeks em {
+.dates em {
   position: absolute;
+  top: 0;
+  font-size: 1rem;
   font-style: normal;
   white-space: nowrap;
   transform: translateX(-50%);
 }
-
-.head {
-  margin: var(--block) 0 calc(var(--pad) * 0.6);
-  padding-top: var(--pad);
-  border-top: 1px solid var(--line);
+.dates small {
+  align-self: start;
 }
-.head h2 {
-  font-size: 1.75rem;
-  line-height: 1.1;
+.days small {
+  width: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.strand > span::before {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  height: 2px;
+  background: var(--line);
+  content: "";
+}
+.strand:hover > span::before {
+  background: var(--track);
+}
+.week {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #1f2c60;
+}
+.mark {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+.mark::after {
+  position: absolute;
+  inset: -6px -4px; /* easier to point at than what shows */
+  content: "";
+}
+.days p {
+  margin-top: 1rem;
 }
 
-/* the tree: the lines, 2px wide, end on the middle of the knots. `--n` is how deep a thread is */
+/* the tree. A line ends on the middle of the stops, and leaves the one above it at 45 degrees. `--n` is how deep
+   a line is */
+.project {
+  display: flex;
+  gap: 0.875rem;
+  align-items: baseline;
+}
+.project h2 {
+  font-size: var(--name);
+}
+.project a {
+  color: var(--soft);
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.125rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 1rem;
+  color: var(--soft);
+}
+.legend li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.legend .knot {
+  --knot: 1.25rem;
+}
+.tree,
+.route {
+  --half: calc(var(--stop) / 2);
+}
 .row {
-  --in: calc(1px + var(--knot) / 2); /* from the left of a knot's column to its line */
-  --down: calc(var(--row) + var(--knot) / 2);
   position: relative;
-  border-radius: 9px;
   outline: 0;
   cursor: pointer;
 }
-.row:hover {
-  background: var(--pale);
-}
-.row[data-selected] {
-  background: var(--pale);
-  box-shadow: inset 0 0 0 2px var(--track);
-}
-.row[data-focus-visible] {
-  box-shadow: inset 0 0 0 3px var(--ink);
-}
-.line {
+.thread {
+  --x: calc(1.75rem + var(--n) * var(--step));
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: 0.5rem;
   align-items: start;
-  padding: var(--row) 10px calc(var(--row) + 1px) calc(var(--n) * var(--step));
+  min-height: var(--stop);
+  padding: calc(var(--half) - 0.6 * var(--name)) 0 0.25rem calc(var(--x) + 2.125rem);
 }
-.line i {
-  position: absolute;
-  left: calc(var(--n) * var(--step) + var(--in));
-  pointer-events: none;
+.thread b {
+  flex: 1;
+  font-size: var(--name);
+  font-weight: 400;
+  line-height: 1.2;
 }
 .rail,
-.stem {
+.thread > .branch {
+  --x: calc(1.75rem + var(--n) * var(--step));
+  position: absolute;
+  pointer-events: none;
+}
+.rail {
   top: 0;
   bottom: 0;
-  width: 2px;
+  left: calc(var(--x) - 3px);
+  width: 6px;
   background: var(--track);
 }
-.stem {
-  top: calc(var(--row) + var(--knot) - 2px);
+.rail.up {
+  bottom: auto;
+  height: var(--half);
 }
-.elbow {
-  top: 0;
-  width: calc(var(--step) + 2px - var(--in));
-  height: calc(var(--down) + 1px);
-  border: solid var(--track);
-  border-width: 0 0 2px 2px;
-  border-radius: 0 0 0 11px;
+.rail.down {
+  top: var(--half);
+}
+.rail.stem {
+  top: var(--half);
+  bottom: calc(var(--step) - var(--half));
+}
+.thread > .branch {
+  top: calc(var(--half) - var(--step) - 3px);
+  left: var(--x);
+  width: calc(var(--step) * 1.41422);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  transform: rotate(45deg);
+  transform-origin: 0 50%;
+}
+.at {
+  position: absolute;
+  top: calc(var(--half) - var(--knot) / 2);
+  left: calc(var(--x) - var(--knot) / 2);
+}
+.row:hover b {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+.row[data-selected] b {
+  font-weight: 700;
+}
+.row[data-selected] .at .knot {
+  box-shadow:
+    0 0 0 3px var(--deep),
+    0 0 0 6px var(--ink);
+}
+.row[data-focus-visible] b {
+  border-radius: 3px;
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.row:is(.done, .dormant, .paused):not([data-selected]) b {
+  color: var(--soft);
 }
 .knot {
-  position: relative;
-  z-index: 1;
   display: grid;
   flex: none;
   place-items: center;
   width: var(--knot);
   height: var(--knot);
-  margin-left: 2px;
-  border: 2px solid var(--track);
+  border: 2.5px solid var(--ink);
   border-radius: 50%;
-  background: var(--track);
-  color: #fff;
+  background: var(--deep);
+  color: var(--ink);
 }
 .knot svg {
-  width: 58%;
-  height: 58%;
-}
-.knot.umbrella {
-  border-radius: 7px;
-}
-.knot.paused,
-.knot.idea {
-  background: var(--bg);
-  color: var(--track);
-}
-.knot.idea {
-  border-style: dashed;
-}
-.knot.done {
-  border-color: var(--line);
-  background: var(--line);
-  color: var(--soft);
+  width: 66%;
+  height: 66%;
 }
 .knot.waiting {
   border-color: var(--yours);
   background: var(--yours);
   color: var(--on);
 }
+.knot.busy {
+  border-color: var(--claude);
+  background: var(--claude);
+  color: var(--on);
+}
+.knot.umbrella {
+  border-radius: 28%;
+  background: var(--ink);
+  color: var(--deep);
+}
+.knot.idea {
+  border-color: var(--idea);
+  border-style: dashed;
+  color: var(--idea);
+}
+.knot.dormant,
+.knot.paused {
+  border-color: var(--edge);
+  color: var(--soft);
+}
+.knot.done {
+  border-color: #34437d;
+  background: #34437d;
+  color: var(--soft);
+}
+.chevron {
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+.chevron svg {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.row[data-expanded] .chevron svg {
+  rotate: 90deg;
+}
+.ended {
+  margin: 1.25rem 0 0;
+  color: var(--soft);
+}
+
+/* what a search finds */
 .text {
   flex: 1;
 }
@@ -533,65 +608,13 @@ main {
   display: block;
   line-height: 1.4;
 }
-[data-density="compact"] .row .text small {
-  display: none;
-}
-.row.umbrella b {
-  font-size: 1.125rem;
-  line-height: 1.25;
-}
-.row.done b {
-  font-weight: 500;
-  color: var(--soft);
-}
 .meta {
   padding-top: 3px;
   font-size: 0.8125rem;
   white-space: nowrap;
   color: var(--soft);
 }
-.meta {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.button.go {
-  gap: 5px;
-  min-height: 1.75rem;
-  margin-block: -4px;
-  padding: 2px 9px;
-  font-size: 0.8125rem;
-}
-.button.go.busy svg {
-  color: var(--claude);
-}
-.chevron {
-  padding: 4px;
-  border: 0;
-  background: none;
-  color: var(--soft);
-}
-.chevron svg {
-  display: block;
-  width: 1rem;
-  height: 1rem;
-}
-.row[data-expanded] .chevron svg {
-  rotate: 90deg;
-}
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-top: 18px;
-  font-size: 0.875rem;
-  color: var(--soft);
-}
-.legend > span {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-}
+
 .density {
   display: flex;
   margin: 0;

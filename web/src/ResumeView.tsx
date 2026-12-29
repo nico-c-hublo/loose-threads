@@ -60,7 +60,7 @@ export function ResumeView({ resume: { yours, busy, dormant }, today, selected, 
         </>
       )}
       {dormant.length > 0 && (
-        <div className="dormant">
+        <div className="asleep">
           <button className="link" aria-expanded={awake} onClick={() => wake(!awake)}>
             {web.dormant(dormant.length)}
           </button>

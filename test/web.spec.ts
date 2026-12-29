@@ -10,7 +10,8 @@ import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
-import { parentsIn, rowsOf } from "../web/src/rows.ts";
+import { kindOf } from "../web/src/kind.ts";
+import { idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf } from "../web/src/resume.ts";
@@ -33,8 +34,8 @@ const card = (id: string, lines: string[] = [], days: string[] = []): Card =>
   );
 const project = (id: string): Project => ({ id, title: id, dirs: [], description: "" });
 
-test("a line goes down from a thread as long as others are left under it", () => {
-  const under = (parent: string): string[] => [`parent: ${parent}`];
+const under = (parent: string): string[] => [`parent: ${parent}`];
+test("a line goes on below a thread as long as others are left on it", () => {
   const cards = [
       card("a"),
       card("b", under("a")),
@@ -44,16 +45,70 @@ test("a line goes down from a thread as long as others are left under it", () =>
     ],
     [tree] = treeOf(cards, []),
     roots = tree?.roots ?? [];
-  const flat = (rows: Row[]): [string, boolean[]][] =>
-    rows.flatMap((row): [string, boolean[]][] => [[row.id, row.rails], ...flat(row.under)]);
+  const flat = (rows: Row[]): [string, boolean, boolean[]][] =>
+    rows.flatMap((row): [string, boolean, boolean[]][] => [
+      [row.id, row.first, row.goesOn],
+      ...flat(row.under),
+    ]);
   assert.deepEqual(flat(rowsOf(roots)), [
-    ["a", []],
-    ["b", [true]], // d is still to come under a
-    ["c", [true, false]],
-    ["d", [false]],
-    ["e", []],
+    ["a", true, [true]], // e is still to come beside a
+    ["b", true, [true, true]], // and d beside b
+    ["c", true, [true, true, false]],
+    ["d", false, [true, false]],
+    ["e", false, [false]],
   ]);
   assert.deepEqual(parentsIn(roots), ["a", "b"]);
+});
+
+test("a done thread is left out of the tree, unless there is still something to do under it", () => {
+  const done = "status: done";
+  const cards = [
+      card("a", [done]),
+      card("b", [...under("a"), done]),
+      card("c", under("a")),
+      card("d", [done]),
+      card("e", [...under("d"), done]),
+    ],
+    [tree] = treeOf(cards, []),
+    roots = tree?.roots ?? [];
+  assert.deepEqual(idsIn(roots), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(idsIn(unfinished(roots)), ["a", "c"]);
+});
+
+test("a thread is of one kind, and Claude working on it comes before the rest", () => {
+  const asks = ["", "## Claude asks", "", "Which?"].join("\n");
+  const one = (id: string, n: number, more: string[] = []): Card => ({
+    ...card(id, more),
+    asks,
+    sessions: [{ id: uuid(n), date: TODAY, machine: "Mac", title: "S", cwd: null }],
+  });
+  const cards = [
+    card("umbrella"),
+    { ...one("active", 1, under("umbrella")), asks: "" },
+    one("waiting", 2),
+    one("busy", 3, ["date: 2026-11-01"]),
+    one("dormant", 4, ["date: 2026-11-01"]),
+    one("paused", 5, ["status: paused"]),
+    card("idea", ["status: idea"]),
+    card("over", ["status: done"]),
+    card("last", [...under("over"), "status: done"]),
+  ];
+  const now = { today: TODAY, sessions: { [uuid(3)]: { is: "open", busy: true } } } as const,
+    [tree] = treeOf(cards, []),
+    kinds = tree?.roots
+      .flatMap((node) => [node, ...node.under])
+      .map((node) => [node.card.id, kindOf(node, now)]);
+  assert.deepEqual(Object.fromEntries(kinds ?? []), {
+    umbrella: "umbrella",
+    active: "active",
+    waiting: "waiting",
+    busy: "busy",
+    dormant: "dormant",
+    paused: "paused",
+    idea: "idea",
+    over: "done",
+    last: "done",
+  });
 });
 
 test("an umbrella has threads under it and no session of its own", () => {

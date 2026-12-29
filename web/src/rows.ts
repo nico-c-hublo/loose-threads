@@ -1,17 +1,27 @@
 // The threads of a project as the rows of the tree. React Aria's tree is flat on the page: the lines that join
-// a thread to its parent are drawn on each row, from what is known here.
+// a thread to the others are drawn on each row, from what is known here.
 import type { TreeNode } from "../../src/tree.ts";
 
-// `rails[n]` says whether the line that comes down from the ancestor at depth n goes on below this row. There is
-// one for each ancestor. By its `id`, React Aria knows a row from another when their order changes.
-export type Row = TreeNode & { id: string; rails: boolean[]; under: Row[] };
+// Threads side by side are on one line, which leaves from the thread above them. `goesOn[n]` says whether the
+// line at depth n goes on below this row, from the root's down to its own. By its `id`, React Aria knows a row
+// from another when their order changes.
+export type Row = TreeNode & { id: string; first: boolean; goesOn: boolean[]; under: Row[] };
 
-export const rowsOf = (nodes: TreeNode[], rails: boolean[] | null = null): Row[] =>
+export const rowsOf = (nodes: TreeNode[], above: boolean[] = []): Row[] =>
   nodes.map((node, n) => {
-    const own = rails ? [...rails, n < nodes.length - 1] : []; // a root hangs from nothing
-    return { ...node, id: node.card.id, rails: own, under: rowsOf(node.under, own) };
+    const goesOn = [...above, n < nodes.length - 1];
+    return { ...node, id: node.card.id, first: n === 0, goesOn, under: rowsOf(node.under, goesOn) };
   });
 
 // The ids of the threads that have others under them.
 export const parentsIn = (nodes: TreeNode[]): string[] =>
   nodes.flatMap(({ card, under }) => (under.length ? [card.id, ...parentsIn(under)] : []));
+
+// A done thread is left out, unless there is still something to do under it.
+export const unfinished = (nodes: TreeNode[]): TreeNode[] =>
+  nodes.flatMap(({ card, under }) => {
+    const left = unfinished(under);
+    return card.status === "done" && !left.length ? [] : [{ card, under: left }];
+  });
+export const idsIn = (nodes: TreeNode[]): string[] =>
+  nodes.flatMap(({ card, under }) => [card.id, ...idsIn(under)]);
