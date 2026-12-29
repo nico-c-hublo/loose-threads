@@ -146,6 +146,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     fold: (title) => `Plier ou déplier ce qui est sous « ${title} »`,
     open: "Ouverte dans Rex ou dans un terminal",
     busy: "Ouverte, et Claude travaille",
+    density: "Densité",
+    densities: { compact: "Compact", normal: "Normal", large: "Grand" },
     now: "En ce moment",
     freePlace: (place) =>
       `Une place est libre. Pour y mettre une fiche : loose-threads priority FICHE ${place}`,

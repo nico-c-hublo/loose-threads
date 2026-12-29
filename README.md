@@ -40,6 +40,8 @@ What changes in the notebook shows at once.
   Claude works.
 - On the right, the card, whole. What can be done from it stays at the top: a click goes to the tab of the
   session that is open, or resumes the latest, and Rex comes to the front. What can't be resumed says why.
+- At the top, how much shows at once: “Compact” for more threads, without their questions, “Large” to read from
+  a distance. This browser remembers it.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says

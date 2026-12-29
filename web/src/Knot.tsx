@@ -22,7 +22,7 @@ export function Knot({ standing, umbrella = false }: Sign) {
   const Icon = umbrella ? Layers : ICONS[standing];
   return (
     <span className={`knot ${umbrella ? "umbrella" : standing} ${standing}`} aria-hidden="true">
-      <Icon size={14} strokeWidth={2.75} />
+      <Icon strokeWidth={2.75} />
     </span>
   );
 }

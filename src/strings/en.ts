@@ -152,6 +152,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     fold: (title: string) => `Fold or unfold what is under “${title}”`,
     open: "Open in Rex or in a terminal",
     busy: "Open, and Claude is working",
+    density: "Density",
+    densities: { compact: "Compact", normal: "Normal", large: "Large" },
     now: "Right now",
     freePlace: (place: number) =>
       `A place is free. To put a card there: loose-threads priority CARD ${place}`,

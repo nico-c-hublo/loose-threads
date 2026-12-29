@@ -40,7 +40,10 @@ export function TimelineView({ timeline: { from, strands, weeks }, project, ...r
                   <i
                     key={mark.day}
                     className="mark"
-                    style={{ left: `${mark.at}%`, height: Math.min(26, 6 + mark.count * 3) }}
+                    style={{
+                      left: `${mark.at}%`,
+                      height: `${Math.min(100, 23 + mark.count * 11.5)}%`,
+                    }}
                     title={web.onDay(day(mark.day), web.sessions(mark.count))}
                   />
                 ))}

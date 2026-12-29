@@ -51,7 +51,7 @@ function Section({
   return (
     <section>
       <h3>
-        <Icon size={18} aria-hidden="true" />
+        <Icon aria-hidden="true" />
         {title}
       </h3>
       {children}
@@ -94,7 +94,7 @@ function Sessions({ card, now, opening, show }: Pick<Shown, "card" | "now" | "op
             <small className={state}>{about.join(" · ")}</small>
             {state !== "lost" && (
               <button className="button" aria-disabled={opening !== null} onClick={() => show(id)}>
-                {state === "open" ? <SquareTerminal size={16} /> : <History size={16} />}
+                {state === "open" ? <SquareTerminal /> : <History />}
                 {state === "open" ? web.goToOne : web.resumeOne}
               </button>
             )}
@@ -122,7 +122,7 @@ function MainButton({
     Icon = isOpen ? SquareTerminal : History;
   return (
     <button className="button main" aria-disabled={opening !== null} onClick={() => show(main.id)}>
-      <Icon size={20} aria-hidden="true" />
+      <Icon aria-hidden="true" />
       <span>{opening === main.id ? panel.opening : isOpen ? web.goTo : web.resumeLatest}</span>
       <small>{note(main) || now.folders[main.id]}</small>
     </button>
@@ -163,7 +163,7 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
           title={panel.close}
           onClick={close}
         >
-          <X size={18} />
+          <X />
         </button>
       </div>
       <nav>
@@ -194,14 +194,14 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
       )}
       {drift && (
         <p className="drift">
-          <TriangleAlert size={16} aria-hidden="true" />
+          <TriangleAlert aria-hidden="true" />
           {driftText(panel, card.branch ?? "", drift)}
         </p>
       )}
       {card.asks && (
         <section className={standing === "waiting" ? "asks" : ""}>
           <h3>
-            <MessageCircleQuestionMark size={18} aria-hidden="true" />
+            <MessageCircleQuestionMark aria-hidden="true" />
             {panel.asks}
           </h3>
           <p>
@@ -221,7 +221,7 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
           <ul className="tasks">
             {card.todo.map((task) => (
               <li key={task}>
-                <Square size={16} aria-hidden="true" />
+                <Square aria-hidden="true" />
                 <span>
                   <Said text={task} />
                 </span>
@@ -229,7 +229,7 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
             ))}
             {card.done.map((task) => (
               <li key={task} className="done">
-                <Check size={16} aria-hidden="true" />
+                <Check aria-hidden="true" />
                 <span>
                   <Said text={task} />
                 </span>

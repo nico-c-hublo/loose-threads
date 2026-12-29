@@ -1,8 +1,9 @@
-// The color of a project, which the styles use.
+// What the styles are told of an element: the color of its project, and how deep it is in the tree.
 import "react";
 
 declare module "react" {
   interface CSSProperties {
     "--c"?: string | undefined;
+    "--n"?: number | undefined;
   }
 }

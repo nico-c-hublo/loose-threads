@@ -17,20 +17,13 @@ import { useDay, useWords } from "./words.ts";
 type Going = { opening: string | null; show: (card: string, session: string) => void };
 const GoingContext = createContext<Going>({ opening: null, show: () => {} });
 
-const STEP = 38, // from a thread to those under it, in pixels
-  LINE = 13; // from the start of a row to the middle of its knot
-
 // Down from each ancestor whose line goes on, and across from the parent to this row's knot.
 function Lines({ rails, holds }: { rails: boolean[]; holds: boolean }) {
   return (
     <>
-      {rails.map(
-        (goesOn, n) => goesOn && <i key={n} className="rail" style={{ left: n * STEP + LINE }} />,
-      )}
-      {rails.length > 0 && (
-        <i className="elbow" style={{ left: (rails.length - 1) * STEP + LINE }} />
-      )}
-      {holds && <i className="stem" style={{ left: rails.length * STEP + LINE }} />}
+      {rails.map((goesOn, n) => goesOn && <i key={n} className="rail" style={{ "--n": n }} />)}
+      {rails.length > 0 && <i className="elbow" style={{ "--n": rails.length - 1 }} />}
+      {holds && <i className="stem" style={{ "--n": rails.length }} />}
     </>
   );
 }
@@ -52,7 +45,7 @@ function GoButton({ card, now }: { card: Card; now: Snapshot }) {
         isPending={opening !== null}
         onPress={() => show(card.id, session)}
       >
-        <SquareTerminal size={15} aria-hidden="true" />
+        <SquareTerminal aria-hidden="true" />
         {web.goToOne}
       </Button>
     </span>
@@ -68,7 +61,7 @@ function ThreadRow({ row, now }: { row: Row; now: Snapshot }) {
     <TreeItem id={card.id} textValue={card.title} className={`row ${kind}`}>
       <TreeItemContent>
         {({ hasChildItems, isExpanded }) => (
-          <div className="line" style={{ paddingLeft: rails.length * STEP }}>
+          <div className="line" style={{ "--n": rails.length }}>
             <Lines rails={rails} holds={hasChildItems && isExpanded} />
             <KnotOf node={row} today={now.today} />
             <span className="text">
@@ -82,7 +75,7 @@ function ThreadRow({ row, now }: { row: Row; now: Snapshot }) {
             </span>
             {hasChildItems && (
               <Button slot="chevron" className="chevron" aria-label={web.fold(card.title)}>
-                <ChevronRight size={16} />
+                <ChevronRight />
               </Button>
             )}
           </div>

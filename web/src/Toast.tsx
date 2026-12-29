@@ -20,7 +20,7 @@ export function Toast({ reply, close }: { reply: Reply | null; close: () => void
         <div className={reply.ok ? "toast" : "toast failed"}>
           {reply.said}
           <button className="dismiss" aria-label={panel.close} onClick={close}>
-            <X size={18} />
+            <X />
           </button>
         </div>
       )}

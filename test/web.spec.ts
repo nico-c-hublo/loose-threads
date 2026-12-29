@@ -6,6 +6,7 @@ import type { Card, Project } from "../src/card.ts";
 import { parse } from "../src/store.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
+import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
@@ -177,6 +178,11 @@ test("an excerpt starts a little before the word that was searched for", () => {
   const long = `${"avant ".repeat(40)}cible ${"apres ".repeat(60)}`;
   assert.match(shown(long, "cible"), /^…(avant ){9,10}\[cible\] (apres )+.*…$/);
   assert.match(shown(`${"x".repeat(100)}cible`, "cible"), /\[cible\]$/);
+});
+
+test("a density that isn't known is the normal one", () => {
+  assert.deepEqual(DENSITIES.map(readDensity), [...DENSITIES]);
+  for (const kept of [null, "", "huge"]) assert.equal(readDensity(kept), "normal");
 });
 
 test("the address brings back what was shown, whatever its name", () => {

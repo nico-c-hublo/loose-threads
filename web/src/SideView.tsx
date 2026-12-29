@@ -76,7 +76,7 @@ export function SideView({ side, today, folded, fold, select, colorOf }: Shown) 
     return (
       <aside className="side rail-only">
         <button aria-label={web.unfoldSide} title={web.unfoldSide} onClick={() => unfold()}>
-          <PanelLeftOpen size={20} />
+          <PanelLeftOpen />
         </button>
         {parts.map(({ box, Icon, title, count }) => (
           <button
@@ -86,7 +86,7 @@ export function SideView({ side, today, folded, fold, select, colorOf }: Shown) 
             title={title}
             onClick={() => unfold(box)}
           >
-            <Icon size={20} />
+            <Icon />
             <b>{count}</b>
           </button>
         ))}
@@ -95,7 +95,7 @@ export function SideView({ side, today, folded, fold, select, colorOf }: Shown) 
 
   const heading = ({ Icon, title, count }: (typeof parts)[number], counted = true) => (
     <h2>
-      <Icon size={18} aria-hidden="true" />
+      <Icon aria-hidden="true" />
       {title}
       {counted && <span className="count">{count}</span>}
     </h2>
@@ -110,7 +110,7 @@ export function SideView({ side, today, folded, fold, select, colorOf }: Shown) 
   return (
     <aside className="side">
       <button className="button fold" aria-expanded onClick={() => fold(true)}>
-        <PanelLeftClose size={18} aria-hidden="true" />
+        <PanelLeftClose aria-hidden="true" />
         {web.foldSide}
       </button>
       <section ref={first}>

@@ -10,6 +10,8 @@ import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
 import { CardView } from "./CardView.tsx";
 import { showSession, useConnection } from "./connection.ts";
+import { DensityChoice } from "./DensityChoice.tsx";
+import { useKept } from "./kept.ts";
 import { SearchView } from "./SearchView.tsx";
 import { sideOf } from "./side.ts";
 import { SideView } from "./SideView.tsx";
@@ -35,18 +37,10 @@ const COLORS = [
   "#7b7f8a",
 ];
 
-// Whether the column on the left is folded: the choice is kept. On a narrow screen, it is at first.
-const FOLDED = "side-folded",
-  NARROW = 760; // px
-function useFoldedSide(): [boolean, (folded: boolean) => void] {
-  const kept = localStorage.getItem(FOLDED),
-    [folded, setFolded] = useState(kept === null ? innerWidth <= NARROW : kept === "yes");
-  const fold = (next: boolean): void => {
-    localStorage.setItem(FOLDED, next ? "yes" : "no");
-    setFolded(next);
-  };
-  return [folded, fold];
-}
+// Whether the column on the left is folded. On a narrow screen, it is at first.
+const NARROW = 760; // px
+const readFolded = (kept: string | null): "yes" | "no" =>
+  (kept === null ? innerWidth <= NARROW : kept === "yes") ? "yes" : "no";
 
 // Typing `/` outside of a field goes to the search, as in the panel. The arrows go through what is found, and
 // Escape leaves.
@@ -65,7 +59,7 @@ function SearchField({ query, look, move }: Searching) {
   }, []);
   return (
     <label className="search">
-      <Search size={18} aria-hidden="true" />
+      <Search aria-hidden="true" />
       <input
         ref={field}
         type="search"
@@ -90,7 +84,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [folded, fold] = useState<ReadonlySet<string>>(new Set()),
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
-    [sideFolded, foldSide] = useFoldedSide(),
+    [sideFolded, foldSide] = useKept("side-folded", readFolded),
     [query, look] = useState("");
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
@@ -166,12 +160,13 @@ function Notebook({ now }: { now: Snapshot }) {
       <header>
         <h1>Loose threads</h1>
         <p>{now.home}</p>
+        <DensityChoice />
         <SearchField query={query} look={look} move={moveInFound} />
       </header>
-      <main className={sideFolded ? "slim" : ""}>
+      <main className={sideFolded === "yes" ? "slim" : ""}>
         <SideView
-          folded={sideFolded}
-          fold={foldSide}
+          folded={sideFolded === "yes"}
+          fold={(next) => foldSide(next ? "yes" : "no")}
           today={now.today}
           {...{ side, colorOf }}
           select={(id) => {
