@@ -4,6 +4,9 @@ import { isText } from "./json.ts";
 
 const FRONT = /^---\r?\n(?:[\s\S]*?\r?\n)??---(?:\r?\n|$)/;
 
+// The lines at the top, "" when there are none.
+export const frontOf = (text: string): string => FRONT.exec(text)?.[0] ?? "";
+
 export const eolOf = (text: string): string => (text.includes("\r\n") ? "\r\n" : "\n");
 
 function unquoted(value: string): string {
@@ -16,7 +19,7 @@ function unquoted(value: string): string {
   } // not JSON: kept as written
 }
 export function readFront(text: string): { fields: Record<string, string>; body: string } {
-  const front = FRONT.exec(text)?.[0] ?? "",
+  const front = frontOf(text),
     fields: Record<string, string> = {};
   for (const line of front.split(/\r?\n/)) {
     const [, key, value] = /^([\w-]+):\s*(.*?)\s*$/.exec(line) ?? [];

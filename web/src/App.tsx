@@ -7,6 +7,7 @@ import { search } from "../../src/search.ts";
 import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
+import type { Decision } from "../../src/card.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
@@ -16,16 +17,17 @@ import type { Part } from "./CardView.tsx";
 import {
   editCard,
   placeProject,
-  setDone,
+  setStatus,
   showSession,
   startSession,
   tick,
+  undo,
   useConnection,
 } from "./connection.ts";
 import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
 import { noteOwnChange } from "./motion.ts";
-import { movesOf } from "./moves.ts";
+import { decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
@@ -89,11 +91,17 @@ function Notebook({ now }: { now: Snapshot }) {
   }
   const select = (id: string): void =>
     goTo({ view: "project", project: spotOf(trees, id)?.project?.id ?? null, card: id });
+  // It says how to take most changes back, and `back` does it for the others.
+  function tell({ ok, said, undo: made }: Reply, back?: () => void): void {
+    const takeBack = made === undefined ? back : () => void change(undo(made));
+    setReply({ ok, said, ...(takeBack && { undo: takeBack }) });
+  }
+  const noAnswer: Reply = { ok: false, said: web.noAnswer };
   async function open(what: string, ask: () => Promise<Reply | null>): Promise<void> {
     if (opening !== null) return;
     setOpening(what);
     setReply(null);
-    setReply((await ask()) ?? { ok: false, said: web.noAnswer });
+    tell((await ask()) ?? noAnswer);
     setOpening(null);
   }
   const show = (id: string, session: string): void =>
@@ -104,27 +112,29 @@ function Notebook({ now }: { now: Snapshot }) {
     if (next.every((one, n) => one === ids[n])) return;
     setPlaced({ after: now, order: next });
     setReply(null);
-    const answer = (await placeProject(id, before)) ?? { ok: false, said: web.noAnswer };
+    const answer = (await placeProject(id, before)) ?? noAnswer;
     if (answer.ok) return;
     setPlaced(null);
-    setReply(answer);
+    tell(answer);
   }
   // What changes on a card shows once the server has told it.
-  async function change(asked: Promise<Reply | null>, undo: () => void): Promise<void> {
+  async function change(asked: Promise<Reply | null>, back?: () => void): Promise<void> {
     noteOwnChange();
     setReply(null);
-    const answer = (await asked) ?? { ok: false, said: web.noAnswer };
-    if (!answer.ok) setReply(answer);
-    else if (answer.said) setReply({ ...answer, undo });
+    const answer = (await asked) ?? noAnswer;
+    if (!answer.ok || answer.said) tell(answer, answer.ok ? back : undefined);
   }
   const tickOn =
     (id: string): Tick =>
     (what, done) =>
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
-  const end = (id: string, done: boolean): void =>
-    void change(setDone(id, done), () => end(id, !done));
+  // What is changed on the thread that shows by itself, because it comes first, is changed on that one: it stays.
+  function decide(id: string, status: Decision): void {
+    if (chosen === null && place.view !== "projects") goTo({ ...place, card: id });
+    void change(setStatus(id, status));
+  }
   function act(move: Move): void {
-    if (move.is === "end") return end(move.card, true);
+    if (move.is === "end") return decide(move.card, "done");
     if ("session" in move && move.session !== null) return show(move.card, move.session);
     void open(move.card, () => startSession(move.card));
   }
@@ -135,7 +145,8 @@ function Notebook({ now }: { now: Snapshot }) {
   }
   const choose = (id: string | null): void => goTo({ view: "project", project: id, card: null });
   const kind = shown && (kinds.get(shown.id) ?? shown.status),
-    way = (shown && ways.get(shown.id)) ?? null;
+    way = (shown && ways.get(shown.id)) ?? null,
+    moves = shown && kind ? movesOf(shown, kind, ways, now) : [];
   const at = shown &&
     kind &&
     spot && {
@@ -143,9 +154,11 @@ function Notebook({ now }: { now: Snapshot }) {
       spot,
       going: {
         ...{ card: shown, now, opening, way },
-        moves: movesOf(shown, kind, ways, now),
+        moves,
         act,
         edit: () => void open("editor", () => editCard(shown.id)),
+        decisions: decisionsFor(shown, spot.under, moves),
+        decide: (status: Decision) => decide(shown.id, status),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },

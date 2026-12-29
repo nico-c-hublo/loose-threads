@@ -21,6 +21,10 @@ export const STATUSES = {
 export const isStatus = (text: unknown): text is Status =>
   typeof text === "string" && Object.hasOwn(STATUSES, text);
 
+// What the person can make of a thread: it is an idea only until then.
+export type Decision = Exclude<Status, "idea">;
+export const isDecision = (text: unknown): text is Decision => isStatus(text) && text !== "idea";
+
 // Waiting isn't a status, but such threads are listed apart, and first.
 export const STANDINGS = { waiting: { sign: "●", tone: "pending" }, ...STATUSES } as const;
 export type Standing = keyof typeof STANDINGS;

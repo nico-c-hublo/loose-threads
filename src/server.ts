@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
 import type { Shown } from "./claude.ts";
-import type { AbsolutePath, Card, Tickable } from "./card.ts";
+import { isDecision } from "./card.ts";
+import type { AbsolutePath, Card, Decision, Tickable } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
@@ -17,10 +18,13 @@ import { inside } from "./paths.ts";
 import { bringForward } from "./rex.ts";
 import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
+import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
+import { allUnder } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
 const LARGEST = 4096; // of a request, in bytes: two ids are far less
+const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -123,11 +127,37 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     }
   }
 
-  // What the page changes on a card: what is ticked, and whether the thread is done. Only on one of the notebook.
-  function change(id: string, act: (card: Card) => string): Reply {
+  // What was changed, by an id of its own, the oldest first.
+  const undoable = new Map<string, Written[]>();
+  function keep(written: Written[]): string {
+    const id = randomUUID(),
+      [oldest] = undoable.keys();
+    if (undoable.size >= UNDOABLE && oldest !== undefined) undoable.delete(oldest);
+    undoable.set(id, written);
+    return id;
+  }
+  function undo(id: string): Reply {
+    const written = undoable.get(id);
+    if (!written) return { ok: false, said: strings.web.tooLate };
     try {
-      const card = store.load().find((one) => one.id === id);
-      return card ? { ok: true, said: act(card) } : { ok: false, said: strings.web.noCard };
+      store.undo(written);
+      undoable.delete(id);
+      return { ok: true, said: strings.web.undone };
+    } catch (error) {
+      return { ok: false, said: strings.web.notUndone(messageOf(error)) };
+    }
+  }
+
+  // What the page changes on a card, only on one of the notebook: what is ticked, and the status of the thread. What
+  // was written at its top can be taken back.
+  type Done = { said: string; written?: Written[] };
+  function change(id: string, act: (card: Card, cards: Card[]) => Done): Reply {
+    try {
+      const cards = store.load(),
+        card = cards.find((one) => one.id === id);
+      if (!card) return { ok: false, said: strings.web.noCard };
+      const { said, written } = act(card, cards);
+      return { ok: true, said, ...(written && { undo: keep(written) }) };
     } catch (error) {
       return { ok: false, said: strings.web.notChanged(messageOf(error)) };
     }
@@ -135,12 +165,14 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
   const tick = (id: string, what: Tickable, done: boolean): Reply =>
     change(id, () => {
       store.tick(id, what, done);
-      return "reminder" in what && done ? strings.web.ticked(what.reminder) : ""; // it is no longer in sight
+      const isHidden = "reminder" in what && done; // it is no longer in sight
+      return { said: isHidden ? strings.web.ticked(what.reminder) : "" };
     });
-  const setDone = (id: string, done: boolean): Reply =>
-    change(id, ({ title }) => {
-      store.setStatus(id, done ? "done" : "active");
-      return done ? strings.web.ended(title) : strings.web.goesOn(title);
+  const setStatus = (id: string, status: Decision): Reply =>
+    change(id, ({ title, status: before }, cards) => {
+      const written = status === "active" ? store.goOn(id) : store.setStatus(id, status),
+        left = allUnder(cards, id).filter((card) => card.status !== "done").length;
+      return { written, said: strings.web.now[status](title, left, before === "idea") };
     });
 
   function sendFile(response: ServerResponse, ...path: string[]): void {
@@ -192,10 +224,14 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
         return answer(response, 200, tick(card, what, done));
       }
-      case "POST /api/done": {
-        const { card, done } = fieldsOf(await bodyOf(request));
-        if (!isText(card) || typeof done !== "boolean") return answer(response, 400);
-        return answer(response, 200, setDone(card, done));
+      case "POST /api/status": {
+        const { card, status } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isDecision(status)) return answer(response, 400);
+        return answer(response, 200, setStatus(card, status));
+      }
+      case "POST /api/undo": {
+        const { change: id } = fieldsOf(await bodyOf(request));
+        return isText(id) ? answer(response, 200, undo(id)) : answer(response, 400);
       }
     }
     if (request.method === "GET" && asset) return sendFile(response, "assets", asset);

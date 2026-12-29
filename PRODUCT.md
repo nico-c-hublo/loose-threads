@@ -50,8 +50,8 @@ and without having to remember what was in progress.
 ## Capabilities and Constraints
 
 - Today the page shows the notebook, goes to sessions and starts them, for the next step too, opens a card in the
-  editor, puts the projects in order, ticks steps and reminders, and marks as done a thread whose steps all are.
-  Changing the rest from there is planned: the other statuses, parents, priorities and ideas.
+  editor, puts the projects in order, ticks steps and reminders, and changes the status of a thread.
+  Changing the rest from there is planned: parents, priorities and ideas.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,
   where the question is with what led to it.
 - No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent.

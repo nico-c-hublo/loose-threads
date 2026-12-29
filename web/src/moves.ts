@@ -1,8 +1,9 @@
 // What the person can do with a thread from its card, the first in yellow and the others beside it.
-import type { Card } from "../../src/card.ts";
+import type { Card, Decision } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { stepAt } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
+import { isEpic } from "../../src/tree.ts";
 import { isOver } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
@@ -14,6 +15,17 @@ export type Move = { card: string } & (
   | { is: "go" | "resume"; session: string }
   | { is: "next"; session: string | null }
 );
+
+// What the person can say of a thread from the menu: only what makes sense from where it is, and that the yellow button
+// doesn't say already. An epic goes on as long as those under it do: pausing it would change nothing that shows.
+export function decisionsFor(card: Card, under: Card[], [first]: Move[]): Decision[] {
+  const { status } = card,
+    end: Decision[] = first?.is === "end" ? [] : ["done"];
+  if (status === "done") return ["active"];
+  if (status === "paused") return ["active", ...end];
+  if (isEpic({ card, under })) return end;
+  return [status === "idea" ? "active" : "paused", ...end];
+}
 
 type Known = Pick<Snapshot, "main" | "sessions">;
 function openIn(card: Card, { main, sessions }: Known): string | null {

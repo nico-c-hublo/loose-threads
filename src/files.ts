@@ -65,5 +65,5 @@ export function openFolder(dir: AbsolutePath) {
       } // taken: try the next
     }
   }
-  return { pathOf, readAll, change, create };
+  return { pathOf, read, readAll, change, create };
 }

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { request } from "node:http";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, rmSync, utimesSync } from "node:fs";
+import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
@@ -251,13 +252,58 @@ test("what the page ticks is written on the card, and told", within, async (cont
     200,
     { ok: false, said: "The card stays as it was: no longer on the card: Gone" },
   ]);
-  assert.deepEqual(await said("/api/done", { card: "ci", done: true }), [
-    200,
-    { ok: true, said: "“CI” is done." },
-  ]);
-  assert.match(readFileSync(card, "utf8"), /^status: done$/m);
-  await post("/api/done", { card: "ci", done: false });
-  assert.equal(readFileSync(card, "utf8"), text.replaceAll("[ ]", "[x]"));
+});
+
+test(
+  "a status is changed from the page, says what goes on, and can be taken back",
+  within,
+  async (context) => {
+    const { card, notebook, post } = await served(context),
+      text = "---\ntitle: CI\nstatus: paused\ndate: 2026-01-02\n---\n\n## To do\n\n- [ ] Look\n",
+      read = (): string => readFileSync(card, "utf8"),
+      ask = async (path: string, what: unknown) =>
+        fieldsOf(JSON.parse((await post(path, what)).text)),
+      set = (status: string) => ask("/api/status", { card: "ci", status });
+    write(card, text);
+    write(inside(notebook.dir, "under.md"), "---\nparent: ci\n---\n");
+    write(inside(notebook.dir, "further.md"), "---\nparent: under\nstatus: idea\n---\n");
+    write(inside(notebook.dir, "over.md"), "---\nparent: ci\nstatus: done\n---\n");
+    const ended = await set("done");
+    assert.equal(ended["said"], "“CI” is done, 2 threads go on under it.");
+    assert.equal(read(), text.replace("paused", "done"));
+    // What Claude writes under the lines at the top meanwhile stays.
+    write(card, `${read()}- [ ] Another\n`);
+    const back = { ok: true, said: "It is as it was before." };
+    assert.deepEqual(await ask("/api/undo", { change: ended["undo"] }), back);
+    assert.equal(read(), `${text}- [ ] Another\n`);
+    // Going on with it is something new: it isn't dormant.
+    const goes = await set("active");
+    assert.equal(goes["said"], "“CI” is in progress again.");
+    assert.match(read(), new RegExp(`^status: active\ndate: ${today()}$`, "m"));
+    await ask("/api/undo", { change: goes["undo"] });
+    assert.equal(read(), `${text}- [ ] Another\n`);
+  },
+);
+
+test("a change is taken back once, and not over a later one", within, async (context) => {
+  const { card, post } = await served(context),
+    ask = async (path: string, what: unknown) =>
+      fieldsOf(JSON.parse((await post(path, what)).text)),
+    late = { ok: false, said: "It is too late to undo this." };
+  write(card, "---\nstatus: active\n---\n");
+  const { undo: change } = await ask("/api/status", { card: "ci", status: "paused" });
+  write(card, "---\nstatus: done\n---\n");
+  assert.deepEqual(await ask("/api/undo", { change }), {
+    ok: false,
+    said: 'This can\'t be undone: "ci" has changed since',
+  });
+  assert.equal(readFileSync(card, "utf8"), "---\nstatus: done\n---\n");
+  write(card, "---\nstatus: paused\n---\n");
+  assert.equal((await ask("/api/undo", { change }))["ok"], true);
+  assert.deepEqual(await ask("/api/undo", { change }), late);
+  assert.deepEqual(await ask("/api/undo", { change: "../ci" }), late);
+  assert.equal((await post("/api/undo", {})).status, 400);
+  assert.equal((await post("/api/undo", { change }, "http://evil.example")).status, 403);
 });
 
 test("only a card of the notebook is changed, and from the page alone", within, async (context) => {
@@ -267,16 +313,18 @@ test("only a card of the notebook is changed, and from the page alone", within, 
   write(card, text);
   for (const origin of ["http://evil.example", "null", ""]) {
     const tick = await post("/api/tick", { card: "ci", step: "One", done: true }, origin),
-      done = await post("/api/done", { card: "ci", done: true }, origin);
+      done = await post("/api/status", { card: "ci", status: "done" }, origin);
     assert.deepEqual([tick.status, done.status], [403, 403], origin);
   }
   for (const wrong of [null, {}, { card: "ci", done: true }, { card: "ci", step: 1, done: true }])
     assert.equal((await post("/api/tick", wrong)).status, 400);
-  for (const wrong of [null, { card: "ci" }, { card: 1, done: true }, { card: "ci", done: "yes" }])
-    assert.equal((await post("/api/done", wrong)).status, 400);
+  for (const wrong of [null, { card: "ci" }, { card: 1, status: "done" }])
+    assert.equal((await post("/api/status", wrong)).status, 400);
+  for (const status of ["idea", "gone", "done\ndir: /", ["done"], true])
+    assert.equal((await post("/api/status", { card: "ci", status })).status, 400);
   for (const [path, more] of [
     ["/api/tick", { step: "One" }],
-    ["/api/done", {}],
+    ["/api/status", { status: "done" }],
   ] as const) {
     const { text: answer } = await post(path, { card: "../outside", done: true, ...more });
     assert.deepEqual(fieldsOf(JSON.parse(answer)), {

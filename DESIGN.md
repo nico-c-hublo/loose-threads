@@ -228,8 +228,10 @@ reminders; under one another, the steps come before where the person was, since 
   is open, start the next step, resume the latest session, or else start one.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for resizing and for the menu of a card, with its name for those who don't see it.
-- **Menu**: behind three dots, at the end of the row, what is rarer. Raised night over the page, and one shade lighter
-  over a window. What the pointer or the keyboard is on is lighter.
+- **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
+  decides about it, with a line between the two. It offers only what makes sense for that thread, and nothing that the
+  yellow button does already. Raised night over the page, and one shade lighter over a window. What the pointer or the
+  keyboard is on is lighter.
 - A message that says what was changed has a button to undo it, when what was changed is no longer in sight.
 - What has the keyboard has a 3px ring of ink around it.
 

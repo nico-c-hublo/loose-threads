@@ -6,7 +6,7 @@ import { openNotebook } from "../src/notebook.ts";
 import { inside, shorten } from "../src/paths.ts";
 import { openStore, parse } from "../src/store.ts";
 import type { Store } from "../src/store.ts";
-import { prioritiesOf, treeOf, wouldLoop } from "../src/tree.ts";
+import { allUnder, prioritiesOf, treeOf, wouldLoop } from "../src/tree.ts";
 import type { TreeNode } from "../src/tree.ts";
 import { folder, tempHome, write } from "./helpers.ts";
 
@@ -129,6 +129,20 @@ test("a move that makes no sense is refused, and writes nothing", () => {
   assert.equal(get(store, "a"), text("a", []));
   assert.equal(wouldLoop(store.load(), "parent", "a", "c"), true);
   assert.equal(wouldLoop(store.load(), "parent", "c", "a"), false);
+});
+
+test("all that is under a card is known, however far down, even in a loop", () => {
+  const { store } = notebookOf({
+    a: [],
+    b: ["parent: a"],
+    c: ["parent: b"],
+    d: ["parent: gone"],
+    e: ["parent: f"],
+    f: ["parent: e"],
+  });
+  const under = (id: string) => allUnder(store.load(), id).map((card) => card.id);
+  assert.deepEqual(under("a").toSorted(), ["b", "c"]);
+  assert.deepEqual([under("c"), under("d"), under("e")], [[], [], ["f"]]);
 });
 
 test("cards can't wait for each other", () => {

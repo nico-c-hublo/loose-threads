@@ -30,8 +30,9 @@ export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
     const state = sessions[id];
     return state?.is === "open" && state.busy;
   });
-// What became of a request: to go to a session, or to change something. `said` is empty when it shows by itself.
-export type Reply = { ok: boolean; said: string };
+// What became of a request: to go to a session, or to change something. `said` is empty when it shows by itself, and
+// `undo` names what was changed, for the page to ask that it be taken back.
+export type Reply = { ok: boolean; said: string; undo?: string };
 
 // Both ends come from this repository: seeing which case it is tells the rest.
 export const isNews = (json: unknown): json is News => typeof fieldsOf(json)["ok"] === "boolean";

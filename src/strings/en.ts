@@ -3,6 +3,10 @@
 import type { Standing, Type } from "../card.ts";
 import { uncapped } from "../plain.ts";
 
+// After what became of a thread, for those under it.
+const goingOn = (left: number): string =>
+  left ? `, ${left === 1 ? "1 thread goes" : `${left} threads go`} on under it` : "";
+
 export const en = {
   // What the panel says.
   panel: {
@@ -185,9 +189,20 @@ Notebook: ${home}. It depends on the folder you are in.`,
     allDone: "All the steps are done",
     notChanged: (why: string) => `The card stays as it was: ${why}`,
     end: "Mark as done",
-    ended: (title: string) => `“${title}” is done.`,
-    goesOn: (title: string) => `“${title}” is in progress again.`,
+    pause: "Pause",
+    begin: "Put in progress",
+    goOn: "Put back in progress",
+    // `left` is how many threads under it aren't done.
+    now: {
+      active: (title: string, _left: number, wasIdea: boolean) =>
+        `“${title}” is in progress${wasIdea ? "" : " again"}.`,
+      paused: (title: string, left: number) => `“${title}” is paused${goingOn(left)}.`,
+      done: (title: string, left: number) => `“${title}” is done${goingOn(left)}.`,
+    },
     undo: "Undo",
+    undone: "It is as it was before.",
+    notUndone: (why: string) => `This can't be undone: ${why}`,
+    tooLate: "It is too late to undo this.",
     ticked: (reminder: string) => `Ticked: ${reminder}`,
     fewer: "Fewer",
     projects: "Projects",

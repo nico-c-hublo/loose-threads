@@ -18,7 +18,7 @@ import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { kindOf, kindsOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
-import { movesOf } from "../web/src/moves.ts";
+import { decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
@@ -206,6 +206,20 @@ test("a thread is gone back to in its session, or starts one when none can be re
   assert.deepEqual(moves(over, "complete", "closed"), [end, resume]);
   assert.deepEqual(moves(over, "busy", "open"), [go]);
   assert.deepEqual(moves(over, "complete"), [end]);
+});
+
+test("the menu offers the statuses that make sense, and not what the yellow button does", () => {
+  const thread = (status: string, days: string[] = ["2026-12-01"]): Card =>
+      card("a", [`status: ${status}`], days),
+    below = [card("b", under("a"))];
+  assert.deepEqual(decisionsFor(thread("active"), below, []), ["paused", "done"]);
+  assert.deepEqual(decisionsFor(thread("paused"), [], []), ["active", "done"]);
+  assert.deepEqual(decisionsFor(thread("idea", []), [], []), ["active", "done"]);
+  assert.deepEqual(decisionsFor(thread("done"), below, []), ["active"]);
+  assert.deepEqual(decisionsFor(thread("active", []), below, []), ["done"]); // an epic
+  const end = { is: "end", card: "a" } as const;
+  assert.deepEqual(decisionsFor(thread("active"), [], [end]), ["paused"]);
+  assert.deepEqual(decisionsFor(thread("active", []), below, [end]), []);
 });
 
 test("the next step starts in a session of its own, on the card of the thread that it became", () => {

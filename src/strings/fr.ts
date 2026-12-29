@@ -2,6 +2,9 @@
 import { uncapped } from "../plain.ts";
 import type { Strings } from "./en.ts";
 
+const goingOn = (left: number): string =>
+  left ? `, ${left > 1 ? `${left} fils continuent` : "1 fil continue"} dessous` : "";
+
 export const fr: Strings = {
   panel: {
     locale: "fr-FR",
@@ -178,9 +181,19 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     allDone: "Toutes les étapes sont finies",
     notChanged: (why) => `La fiche est restée comme elle était : ${why}`,
     end: "Terminer ce fil",
-    ended: (title) => `« ${title} » est terminé.`,
-    goesOn: (title) => `« ${title} » est de nouveau en cours.`,
+    pause: "Mettre en pause",
+    begin: "Mettre en cours",
+    goOn: "Remettre en cours",
+    now: {
+      active: (title, _left, wasIdea) =>
+        `« ${title} » est ${wasIdea ? "" : "de nouveau "}en cours.`,
+      paused: (title, left) => `« ${title} » est en pause${goingOn(left)}.`,
+      done: (title, left) => `« ${title} » est terminé${goingOn(left)}.`,
+    },
     undo: "Annuler",
+    undone: "Tout est comme avant.",
+    notUndone: (why) => `Impossible d'annuler : ${why}`,
+    tooLate: "Il est trop tard pour annuler.",
     ticked: (reminder) => `Coché : ${reminder}`,
     fewer: "Moins",
     projects: "Projets",

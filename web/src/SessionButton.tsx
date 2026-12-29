@@ -1,5 +1,5 @@
 // What can be done with a thread: a yellow button, and what else there is beside it.
-import type { Card, Session } from "../../src/card.ts";
+import type { Card, Decision, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import type { Move } from "./moves.ts";
 import { Others } from "./Others.tsx";
@@ -11,6 +11,8 @@ export type Going = {
   moves: Move[];
   act: (move: Move) => void;
   edit: () => void; // opens the card in the person's editor
+  decisions: Decision[]; // that the menu offers
+  decide: (status: Decision) => void;
   show: (session: string) => void;
   opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };
@@ -37,7 +39,7 @@ export function useNote(now: Snapshot): (session: Session) => string {
   };
 }
 
-export function SessionButton({ card, now, moves, act, edit, opening }: Omit<Going, "show">) {
+export function SessionButton({ card, now, moves, act, opening, ...rarer }: Omit<Going, "show">) {
   const { web, panel } = useWords(),
     note = useNote(now),
     [first, ...others] = moves,
@@ -78,7 +80,11 @@ export function SessionButton({ card, now, moves, act, edit, opening }: Omit<Goi
       {first && button(first, "main")}
       <span className="rest">
         {others.map((move) => button(move, "link"))}
-        <Others start={startsHere ? null : () => act({ is: "start", card: card.id })} edit={edit} />
+        <Others
+          card={card}
+          start={startsHere ? null : () => act({ is: "start", card: card.id })}
+          {...rarer}
+        />
       </span>
       {/* What was asked for in the menu, or from the list of the sessions, has no button here to say it. */}
       {opening !== null && !moves.some((move) => askedBy(move) === opening) && (

@@ -6,7 +6,7 @@ import { useWords } from "./words.ts";
 
 const SHOWN = 6000; // ms
 
-export type Outcome = Reply & { undo?: () => void };
+export type Outcome = Omit<Reply, "undo"> & { undo?: () => void };
 export function Toast({ reply, close }: { reply: Outcome | null; close: () => void }) {
   const { web, panel } = useWords();
   const leave = useEffectEvent(close);

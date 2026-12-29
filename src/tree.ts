@@ -6,7 +6,7 @@ import type { Card, Project } from "./card.ts";
 
 export type TreeNode = { card: Card; under: TreeNode[] };
 // A thread with no session of its own, there for those under it.
-export const isEpic = ({ card, under }: TreeNode): boolean =>
+export const isEpic = ({ card, under }: { card: Card; under: unknown[] }): boolean =>
   card.sessions.length === 0 && under.length > 0;
 // `project` is null for the threads that are in none.
 export type Tree = { project: Project | null; roots: TreeNode[] };
@@ -36,6 +36,12 @@ function reached(cards: Map<string, Card>, link: Link, from: string): Set<string
 // Whether naming `to` on the card `from` would lead back to that card.
 export const wouldLoop = (cards: Card[], link: Link, from: string, to: string): boolean =>
   from === to || reached(byId(cards), link, to).has(from);
+
+// All the cards under one, however far down.
+export function allUnder(cards: Card[], id: string): Card[] {
+  const known = byId(cards);
+  return cards.filter((card) => card.id !== id && reached(known, "parent", card.id).has(id));
+}
 
 // A project that cards name can do without a file.
 const unwritten = (id: string): Project => ({ id, title: id, dirs: [], description: "" });

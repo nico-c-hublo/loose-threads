@@ -18,7 +18,7 @@ import { transcriptOf } from "./claude-files.ts";
 import { DAY, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { openFolder } from "./files.ts";
-import { eolOf, listed, readFront, setFront, valuesIn } from "./front.ts";
+import { eolOf, frontOf, listed, readFront, setFront, valuesIn } from "./front.ts";
 import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
 import { inOrder, putBefore } from "./order.ts";
@@ -395,12 +395,15 @@ type NewCard = Start & {
 // Where a card goes in the tree: under another one, or at the root of a project, or of none.
 export type Place = { parent: string } | { project: string | null };
 
+// What a change wrote at the top of a card, to take it back.
+export type Written = { id: string; before: string; after: string };
+
 export type Store = ReturnType<typeof openStore>;
 export function openStore(notebook: Notebook) {
   const { dir, claudeDir, machine, owns } = notebook;
   mkdirSync(dir, { recursive: true });
   const { keepDays, trouble } = readKeepDays(claudeDir);
-  const { pathOf, readAll, change, create } = openFolder(dir);
+  const { pathOf, read, readAll, change, create } = openFolder(dir);
   const newCard = (title: string, status: Status, edit = (text: string): string => text): string =>
     create(
       title,
@@ -413,6 +416,25 @@ export function openStore(notebook: Notebook) {
     readAll()
       .map(({ id, text }) => parse(text, id))
       .filter((card) => !card.dir || owns(expand(card.dir)));
+
+  function changeFront(id: string, edit: (text: string) => string): Written {
+    let before = "",
+      after = "";
+    change(id, (text) => {
+      before = text;
+      after = edit(text);
+      return after;
+    });
+    return { id, before, after };
+  }
+  // Puts back the lines at the top of each card, or of none when one of them has changed again. The rest of a card
+  // stays as it is by then: Claude may have written there.
+  function undo(written: Written[]): void {
+    for (const { id, after } of written)
+      if (frontOf(read(id) ?? "") !== frontOf(after)) throw new Error(`"${id}" has changed since`);
+    for (const { id, before, after } of written)
+      change(id, (text) => frontOf(before) + text.slice(frontOf(after).length));
+  }
 
   function move(id: string, to: Place): void {
     const cards = load();
@@ -477,8 +499,14 @@ export function openStore(notebook: Notebook) {
     setPriority,
     setType: (id: string, type: Type | null): void =>
       change(id, (text) => setFront(text, "type", type)),
-    setStatus: (id: string, status: Status): void =>
-      change(id, (text) => setFront(text, "status", status)),
+    undo,
+    setStatus: (id: string, status: Status): Written[] => [
+      changeFront(id, (text) => setFront(text, "status", status)),
+    ],
+    // The person goes on with a thread. That is something new: left at its last date, it could be dormant at once.
+    goOn: (id: string): Written[] => [
+      changeFront(id, (text) => setFront(setFront(text, "status", "active"), "date", today())),
+    ],
     tick: (id: string, what: Tickable, done: boolean): void =>
       change(id, (text) => withTick(text, what, done)),
     // The branch the work is on, and the worktree that holds it.
