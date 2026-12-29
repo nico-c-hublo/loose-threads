@@ -45,6 +45,8 @@ What changes in the notebook shows at once.
   left to do. The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the
   front. What can't be resumed says why. “See everything” opens the whole card in a window: its edges set its
   size, which this browser remembers.
+- When the thread has steps, its card shows the last one that is done, the one it is at, with what says when it is
+  done, and those that come next. The name of a step that became a thread leads to it.
 - In a project, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
   Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
   circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`

@@ -20,5 +20,14 @@ export function wayOf({ id, steps: written }: Card, cards: Card[]): Way | null {
   const at = steps.findIndex(({ done }) => !done);
   return { steps, at: at < 0 ? steps.length : at };
 }
+// Of every thread that has steps, by the id of its card.
+export type Ways = ReadonlyMap<string, Way>;
+export const waysOf = (cards: Card[]): Ways =>
+  new Map(
+    cards.flatMap((card) => {
+      const way = wayOf(card, cards);
+      return way ? [[card.id, way] as const] : [];
+    }),
+  );
 // The one it is at, null when there are no steps or when they are all done.
 export const stepAt = (way: Way | null): Stage | null => way?.steps[way.at] ?? null;

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { Card } from "../../src/card.ts";
 import { isDay } from "../../src/dates.ts";
+import type { Way } from "../../src/steps.ts";
 import type { Spot } from "../../src/tree.ts";
 import { Drift } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
@@ -10,26 +11,31 @@ import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
+import { Reminders } from "./Reminders.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
-import { Tasks } from "./Tasks.tsx";
+import { StepCount, Steps } from "./Steps.tsx";
+import { saidOf } from "./way.ts";
 import { useDay, useWords } from "./words.ts";
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+type Titled = { title: string; count?: ReactNode; children: ReactNode };
+const Section = ({ title, count, children }: Titled) => (
   <section>
-    <h3>{title}</h3>
+    <h3>
+      {title} {count}
+    </h3>
     {children}
   </section>
 );
 // What Claude keeps up to date. `said` tells when it changes, and there is nothing to show without it.
-type Told = { card: Card; title: string; said: string; children?: ReactNode };
-function Kept({ card, title, said, children }: Told) {
+type Told = { card: Card; title: string; count?: ReactNode; said: string; children?: ReactNode };
+function Kept({ card, title, count, said, children }: Told) {
   const part = useLight<HTMLDivElement>(card.id, said);
   return (
     said && (
       <div ref={part}>
-        <Section title={title}>
+        <Section title={title} count={count}>
           {children ?? (
             <p>
               <Said text={said} />
@@ -97,17 +103,19 @@ const Links = ({ title, cards, kinds, select }: Named) =>
 type Shown = Going &
   Pick<Named, "kinds" | "select"> & {
     spot: Spot;
+    way: Way | null;
     choose: (project: string | null) => void;
     part: Part;
   };
-export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown) {
+export function WholeCard({ spot, way, kinds, select, choose, part, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     day = useDay(),
     nameOf = useKindName(),
     { card, now } = going,
     box = useRef<HTMLDivElement>(null),
     sessions = useRef<HTMLDivElement>(null),
-    tasks = useRef<HTMLDivElement>(null),
+    steps = useRef<HTMLDivElement>(null),
+    todo = useRef<HTMLDivElement>(null),
     kind = kinds.get(card.id) ?? card.status;
   // Another card is read from its start.
   useLayoutEffect(() => {
@@ -118,7 +126,8 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
   useEffect(() => {
     box.current?.focus();
     if (part === "sessions") sessions.current?.scrollIntoView({ block: "nearest" });
-    if (part === "tasks") tasks.current?.scrollIntoView();
+    if (part === "steps") steps.current?.scrollIntoView();
+    if (part === "todo") todo.current?.scrollIntoView();
   }, [part]);
   const links = { kinds, select };
   return (
@@ -150,13 +159,25 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
             </p>
           </Kept>
           <Kept card={card} title={panel.where} said={card.where} />
-          <div ref={tasks}>
+          <div ref={steps}>
+            {way && (
+              <Kept
+                card={card}
+                title={panel.steps}
+                count={<StepCount way={way} />}
+                said={saidOf(way)}
+              >
+                <Steps key={card.id} way={way} select={select} />
+              </Kept>
+            )}
+          </div>
+          <div ref={todo}>
             <Kept
               card={card}
               title={panel.todo}
-              said={[...card.todo, "", ...card.done].join("\n").trim()}
+              said={[...card.todo, "", ...card.done, "", ...card.aside].join("\n").trim()}
             >
-              <Tasks todo={card.todo} done={card.done} />
+              <Reminders {...card} />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

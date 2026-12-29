@@ -200,8 +200,16 @@ scale never starts lower than six sessions, so that a quiet week doesn't look li
 
 ### The short card
 
-What it takes to go back, and the first five tasks to do. They go beside the rest when the card has 50rem, under it
-otherwise. The other tasks, and those that are done, are in the window.
+What it takes to go back, and the first five reminders. They go beside the rest when the card has 50rem, under it
+otherwise. The other ones, those that are done and those that were set aside are in the window. A reminder has a box
+with corners: it isn't a stop.
+
+### The steps
+
+The way of a thread, on its card: a line that goes down, 4px wide, soft behind the thread and track ahead of it. The
+step it is at is the largest stop, a white ring, in bold, with what is written under it. Neither yellow nor blue: a
+step is nobody's move. The short card shows the last one that is done, that one and those that come next, then two
+reminders; under one another, the steps come before where the person was, since they say where to go on from.
 
 ### Buttons
 

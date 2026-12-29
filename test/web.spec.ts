@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
 import type { Card, Project } from "../src/card.ts";
 import { inOrder, putBefore } from "../src/order.ts";
+import { wayOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isUmbrella, treeOf } from "../src/tree.ts";
@@ -22,6 +23,7 @@ import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { startOf } from "../web/src/start.ts";
+import { nearby } from "../web/src/way.ts";
 import { uuid } from "./helpers.ts";
 
 const TODAY = "2026-12-29";
@@ -369,6 +371,21 @@ test("a long list is cut, unless only one would be left out", () => {
   assert.deepEqual(startOf([1, 2, 3, 4], 2), [1, 2]);
   assert.deepEqual(startOf([1, 2, 3], 2), [1, 2, 3]);
   assert.deepEqual(startOf([], 2), []);
+});
+
+test("the steps around the one that a thread is at are shown, and the others are counted", () => {
+  const near = (done: number, count: number) => {
+    const boxes = Array.from({ length: count }, (_, n) => `- [${n < done ? "x" : " "}] ${n}`),
+      plan = parse(["## Steps", ...boxes].join("\n"), "plan"),
+      way = wayOf(plan, [plan]);
+    assert.ok(way);
+    const { shown, later } = nearby(way);
+    return [shown.map(({ name }) => name).join(""), later];
+  };
+  assert.deepEqual(near(0, 9), ["0123", 5]);
+  assert.deepEqual(near(4, 9), ["3456", 2]);
+  assert.deepEqual(near(5, 9), ["45678", 0]); // the last one takes no more room than its count
+  assert.deepEqual(near(9, 9), ["8", 0]);
 });
 
 test("a density that isn't known is the normal one", () => {

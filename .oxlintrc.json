@@ -120,6 +120,7 @@
                   "!../../src/order.ts",
                   "!../../src/search.ts",
                   "!../../src/snapshot.ts",
+                  "!../../src/steps.ts",
                   "!../../src/strings",
                   "!../../src/timeline.ts",
                   "!../../src/tree.ts"
@@ -147,6 +148,7 @@
         "src/protocol.ts",
         "src/search.ts",
         "src/snapshot.ts",
+        "src/steps.ts",
         "src/strings/**",
         "src/tree.ts"
       ],

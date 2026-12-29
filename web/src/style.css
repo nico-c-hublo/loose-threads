@@ -11,6 +11,7 @@
   initial-value: 1;
 }
 .thread > :not(.past),
+.steps li,
 .resume :is(.stop, h2) {
   opacity: var(--shown);
 }
@@ -814,6 +815,7 @@ pre {
   overscroll-behavior: contain;
 }
 .card {
+  --behind: var(--bg);
   container-type: inline-size;
   flex: 1;
   padding: 3.25rem 4rem 2.5rem var(--edge-in);
@@ -898,12 +900,39 @@ section p {
 }
 .further {
   display: flex;
+  align-items: start;
   gap: 1.75rem;
   margin-top: 2rem;
 }
-.next .link {
+.side section > .link {
   margin-top: 0.75rem;
   color: var(--soft);
+}
+/* Under one another, the steps come before what is only to be read. */
+.beside {
+  display: flex;
+  flex-direction: column;
+}
+.beside > :is(div, .side) {
+  display: contents;
+}
+.beside > div > * {
+  max-width: 40rem;
+}
+.beside > div > .plain {
+  align-self: start;
+}
+.plan {
+  order: 1;
+}
+.where {
+  order: 2;
+}
+.next {
+  order: 3;
+}
+.further {
+  order: 4;
 }
 /* With enough room, what is to be done goes beside the rest, level with the title. */
 @container (min-width: 50rem) {
@@ -913,11 +942,16 @@ section p {
     grid-template-columns: minmax(0, 40rem) minmax(0, 18rem);
     gap: 0 3rem;
   }
-  .beside .next {
+  .beside > :is(div, .side) {
+    display: block;
+  }
+  .beside > .side {
     grid-row: 1 / 3;
     grid-column: 2;
-    align-self: start; /* only what it holds lights up */
     margin-top: 1.875rem;
+  }
+  .side section:first-child {
+    margin-top: 0;
   }
 }
 
@@ -966,6 +1000,7 @@ section p {
   overflow: visible; /* its edges can be caught from a little outside */
 }
 .whole {
+  --behind: var(--raised);
   container-type: inline-size;
   height: 100%;
   padding: 2.5rem 3rem 3.5rem;
@@ -1022,26 +1057,109 @@ section p {
 .facts li + li {
   margin-top: 0.375rem;
 }
-.tasks li {
+.reminders li {
   position: relative;
   margin-top: 0.375rem;
   padding-left: 1.9rem;
 }
-.tasks li::before {
+.reminders li::before {
   position: absolute;
   top: 0.38em;
   left: 0;
   width: 0.9rem;
   height: 0.9rem;
   border: 2px solid var(--soft);
-  border-radius: 50%;
+  border-radius: 4px;
   content: "";
 }
-.tasks .done {
+.reminders :is(.done, .aside) {
   color: var(--soft);
 }
-.tasks .done::before {
+.reminders .done::before {
   background: var(--soft);
+}
+.reminders .aside {
+  text-decoration: line-through;
+  text-decoration-color: var(--edge);
+}
+
+/* the steps of a thread, as the stops of a line that goes down. The one it is at is the largest */
+h3:has(> span) {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+h3 > span {
+  font-size: 1rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.steps {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  --tick: 18px;
+  position: relative;
+  padding: 0 0 1rem 2.125rem;
+  line-height: 1.35;
+}
+.steps li:last-child {
+  padding-bottom: 0;
+}
+.steps li:not(:last-child)::before {
+  position: absolute;
+  top: 0.675em;
+  bottom: -0.675em;
+  left: 9px;
+  width: 4px;
+  background: var(--track);
+  content: "";
+}
+.steps li.past::before {
+  background: var(--soft);
+}
+.tick {
+  position: absolute;
+  z-index: 1;
+  top: calc(0.675em - var(--tick) / 2);
+  left: calc(11px - var(--tick) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--tick);
+  height: var(--tick);
+  border: 2.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--behind);
+  color: var(--behind);
+}
+.tick svg {
+  width: 12px;
+  height: 12px;
+}
+.steps .past {
+  color: var(--soft);
+}
+.past .tick {
+  border-color: var(--soft);
+  background: var(--soft);
+}
+.steps .here {
+  --tick: 22px;
+  font-weight: 700;
+}
+.here .tick {
+  border: 5px solid var(--ink);
+}
+.steps p {
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--soft);
 }
 .links {
   --knot: 1.375rem;

@@ -4,6 +4,7 @@ import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
 import { inOrder, putBefore } from "../../src/order.ts";
 import { search } from "../../src/search.ts";
+import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
@@ -49,6 +50,7 @@ function Notebook({ now }: { now: Snapshot }) {
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     kinds = useMemo(() => kindsOf(trees, now), [trees, now]),
     resume = useMemo(() => resumeOf(trees, now), [trees, now]),
+    ways = useMemo(() => waysOf(now.cards), [now.cards]),
     calls = useCallsOf(kinds),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
@@ -101,6 +103,7 @@ function Notebook({ now }: { now: Snapshot }) {
   const at = shown &&
     spot && {
       kind: kinds.get(shown.id) ?? shown.status,
+      way: ways.get(shown.id) ?? null,
       going: { card: shown, now, opening, show: (id: string) => void show(shown.id, id) },
       spot,
     };
@@ -189,9 +192,9 @@ function Notebook({ now }: { now: Snapshot }) {
             <CardView
               {...at.going}
               kind={at.kind}
+              way={at.way}
               project={at.spot.project}
-              choose={choose}
-              see={see}
+              {...{ select, choose, see }}
               close={() =>
                 goTo(
                   place.view === "project"
@@ -214,6 +217,7 @@ function Notebook({ now }: { now: Snapshot }) {
             {...at.going}
             {...{ kinds, select, part: whole }}
             spot={at.spot}
+            way={at.way}
             choose={(id) => {
               see(null);
               choose(id);

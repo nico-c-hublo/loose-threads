@@ -1,0 +1,14 @@
+// What the page shows of the way of a thread.
+import type { Stage, Way } from "../../src/steps.ts";
+import { startOf } from "./start.ts";
+
+const SOME = 4;
+// The last step that is done, the one that the thread is at, and those that come next. `later` counts the others.
+export function nearby({ steps, at }: Way): { shown: Stage[]; later: number } {
+  const from = steps.slice(Math.max(0, at - 1)),
+    shown = startOf(from, SOME);
+  return { shown, later: from.length - shown.length };
+}
+// Changes when a step does.
+export const saidOf = (way: Way | null): string =>
+  way?.steps.map(({ name, done }) => `${done ? "x" : " "} ${name}`).join("\n") ?? "";

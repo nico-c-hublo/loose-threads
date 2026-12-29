@@ -5,13 +5,16 @@ import { TriangleAlert, X } from "lucide-react";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
 import type { Project } from "../../src/card.ts";
+import type { Way } from "../../src/steps.ts";
 import type { Kind } from "./kind.ts";
 import { useComeIn, useLight } from "./motion.ts";
+import { Reminders } from "./Reminders.tsx";
 import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
 import { startOf } from "./start.ts";
-import { Tasks } from "./Tasks.tsx";
+import { StepCount, Steps } from "./Steps.tsx";
+import { nearby, saidOf } from "./way.ts";
 import { useWords } from "./words.ts";
 
 export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
@@ -28,18 +31,22 @@ export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
 }
 
 // Where the whole card opens.
-export type Part = "start" | "sessions" | "tasks";
+export type Part = "start" | "sessions" | "steps" | "todo";
 
-const SOME = 5; // of what is to be done
+// How many reminders are shown, and beside the steps, which come first.
+const SOME = 5,
+  FEW = 2;
 
 type Shown = Going & {
   project: Project | null;
   kind: Kind;
+  way: Way | null;
+  select: (card: string) => void;
   choose: (project: string | null) => void;
   see: (part: Part) => void;
   close: () => void; // on a narrow screen, where the card is over the list
 };
-export function CardView({ project, kind, choose, see, close, ...going }: Shown) {
+export function CardView({ project, kind, way, select, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     { card } = going,
     box = useRef<HTMLElement>(null);
@@ -50,12 +57,14 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
   useComeIn(box, card.id);
   const lead = card.asks || card.question,
     sessions = card.sessions.length,
-    next = startOf(card.todo, SOME),
+    near = way && nearby(way),
+    next = startOf(card.todo, way ? FEW : SOME),
     left = card.todo.length - next.length;
   const lights = {
     title: useLight<HTMLHeadingElement>(card.id, card.title),
     lead: useLight<HTMLParagraphElement>(card.id, lead),
     where: useLight<HTMLElement>(card.id, card.where),
+    steps: useLight<HTMLElement>(card.id, saidOf(way)),
     todo: useLight<HTMLElement>(card.id, card.todo.join("\n")),
   };
   return (
@@ -63,7 +72,7 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
       <button className="cross" aria-label={panel.close} title={panel.close} onClick={close}>
         <X />
       </button>
-      <div className={next.length ? "short beside" : "short"}>
+      <div className={way || next.length ? "short beside" : "short"}>
         <div>
           <button className="plain" onClick={() => choose(project?.id ?? null)}>
             {project?.title ?? cli.noProject}
@@ -80,7 +89,7 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
           {kind !== "umbrella" && <SessionButton {...going} />}
           <Drift card={card} now={going.now} />
           {card.where && (
-            <section ref={lights.where}>
+            <section ref={lights.where} className="where">
               <h3>{panel.where}</h3>
               <p>
                 <Said text={card.where} />
@@ -88,16 +97,33 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
             </section>
           )}
         </div>
-        {next.length > 0 && (
-          <section ref={lights.todo} className="next">
-            <h3>{panel.todo}</h3>
-            <Tasks todo={next} />
-            {left > 0 && (
-              <button className="link" aria-haspopup="dialog" onClick={() => see("tasks")}>
-                {web.more(left)}
-              </button>
+        {(way || next.length > 0) && (
+          <div className="side">
+            {way && near && (
+              <section ref={lights.steps} className="plan">
+                <h3>
+                  {panel.steps} <StepCount way={way} />
+                </h3>
+                <Steps key={card.id} way={way} shown={near.shown} select={select} />
+                {near.later > 0 && (
+                  <button className="link" aria-haspopup="dialog" onClick={() => see("steps")}>
+                    {web.more(near.later)}
+                  </button>
+                )}
+              </section>
             )}
-          </section>
+            {next.length > 0 && (
+              <section ref={lights.todo} className="next">
+                <h3>{panel.todo}</h3>
+                <Reminders todo={next} />
+                {left > 0 && (
+                  <button className="link" aria-haspopup="dialog" onClick={() => see("todo")}>
+                    {web.more(left)}
+                  </button>
+                )}
+              </section>
+            )}
+          </div>
         )}
         <p className="further">
           {sessions > 0 && (
