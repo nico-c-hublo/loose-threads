@@ -144,7 +144,7 @@ type Shown = {
 export function ThreadTree({ label, roots, kinds, selected, select, folds, fold }: Shown) {
   const { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
-  useGlide(list, ".tree > .row", { opens: 200, closes: 150, isTree: true });
+  useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
   const left = useMemo(() => unfinished(roots), [roots]),
     all = useMemo(() => idsIn(roots), [roots]),
     ids = useMemo(() => idsIn(left), [left]);

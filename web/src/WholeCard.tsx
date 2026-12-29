@@ -9,7 +9,7 @@ import type { Part } from "./CardView.tsx";
 import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
-import { useFadeIn, useLight } from "./motion.ts";
+import { useComeIn, useLight } from "./motion.ts";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
@@ -113,7 +113,7 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
   useLayoutEffect(() => {
     box.current?.scrollTo(0, 0); // returns a promise in Chrome, which React would call to clean up
   }, [card.id]);
-  useFadeIn(box, card.id);
+  useComeIn(box, card.id);
   // The arrows scroll it, and Enter opens nothing by surprise.
   useEffect(() => {
     box.current?.focus();

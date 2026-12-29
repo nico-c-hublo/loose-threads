@@ -8,7 +8,7 @@ export const startedToWait = (before: Kinds, now: Kinds): string[] =>
     kind === "waiting" && before.get(id) !== "waiting" ? [id] : [],
   );
 
-const SHOWN = 1000, // ms: longer than what it draws, so that a sign that comes later doesn't call again
+const SHOWN = 1500, // ms: longer than what it draws, so that a sign that comes later doesn't call again
   // When Claude ends a reply, the card has its former question until the mod has brought it up to date, two or three
   // seconds later. It may be settled.
   SETTLED = 4000;

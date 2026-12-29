@@ -6,7 +6,7 @@ import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
 import type { Project } from "../../src/card.ts";
 import type { Kind } from "./kind.ts";
-import { useFadeIn, useLight } from "./motion.ts";
+import { useComeIn, useLight } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
@@ -47,7 +47,7 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
   useLayoutEffect(() => {
     box.current?.scrollTo(0, 0); // returns a promise in Chrome, which React would call to clean up
   }, [card.id]);
-  useFadeIn(box, card.id);
+  useComeIn(box, card.id);
   const lead = card.asks || card.question,
     sessions = card.sessions.length,
     next = startOf(card.todo, SOME),

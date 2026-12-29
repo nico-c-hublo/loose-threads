@@ -155,16 +155,17 @@ The page stays on a second screen all day: what moves says that something has ch
 moves when the page opens, under the pointer or in a loop, and nothing has to end before the page can be used.
 
 **The One Call Rule.** Only a thread that starts to wait for the person calls for their eyes: a ring leaves its sign,
-for 700ms. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
+for 1.2s. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
 else may use a ring, or be as strong.
 
-- **Claude starts or ends**: the color of the sign fades, for 300ms. When Claude ends, the call waits four seconds,
+- **Claude starts or ends**: the color of the sign fades, for 600ms. When Claude ends, the call waits four seconds,
   since the card may still have a question that is settled.
-- **A branch unfolds or folds**: its threads come out of their parent, for 200ms, and go back into it, for 150ms.
-- **A thread comes, leaves or changes place**: the others slide, for 250ms.
-- **Another card**: it fades in, for 120ms, except when the arrows go through many.
-- **The card changes**: the part that did lights up, for a second. It is behind the text, which stays readable.
-- **A message or a window**: it fades in, for 160ms.
+- **A branch unfolds or folds**: its threads come out of their parent, for 350ms, and go back into it, for 250ms. At 200ms,
+  the eye only saw that it was done.
+- **A thread comes, leaves or changes place**: the others slide, for 400ms.
+- **Another card**: it comes in from the side of the list, for 300ms, except when the arrows go through many.
+- **The card changes**: the part that did lights up, for two seconds. It is behind the text, which stays readable.
+- **A message or a window**: it fades in, for 250ms.
 
 For those who asked their system for less motion, nothing slides or fades in and there is no ring. Colors still change
 gradually, and what has changed still lights up.
@@ -213,7 +214,7 @@ otherwise. The other tasks, and those that are done, are in the window.
 ### Windows
 
 The whole card, whose edges can be dragged, and the settings. Escape, the cross or a click beside closes them.
-They fade in for 160ms.
+They fade in for 250ms.
 
 ## Do's and Don'ts
 

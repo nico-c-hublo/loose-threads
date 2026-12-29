@@ -86,7 +86,7 @@ export function ResumeView({
       choice.selected,
       asleep.some(({ card }) => card.id === choice.selected),
     );
-  useGlide(list, "h2, li, .asleep > .link", { opens: 250, closes: 250 });
+  useGlide(list, "h2, li, .asleep > .link", { opens: 400, closes: 400 });
   return (
     <div ref={list} className="resume">
       {first.length > 0 && (

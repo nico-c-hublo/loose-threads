@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
-const EASE = "cubic-bezier(0.25, 1, 0.5, 1)";
+// It starts at once, and is halfway after a quarter of its time: faster, the eye only sees that it is done.
+const EASE = "cubic-bezier(0.3, 0.3, 0.1, 1)";
 const isStill = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Where each item is in its list, from the top. The transforms of those that are moving don't count.
@@ -98,9 +99,9 @@ export function useGlide(
 }
 
 const PASSING = 400; // ms
-// Another card takes the place of the one before. Going from one to the next with the arrows, none fades in: the
+// Another card takes the place of the one before: it comes in from the side of the list. Going from one to the next with the arrows, none does: the
 // page would flicker.
-export function useFadeIn(box: RefObject<HTMLElement | null>, card: string): void {
+export function useComeIn(box: RefObject<HTMLElement | null>, card: string): void {
   const last = useRef({ card, at: 0 });
   useLayoutEffect(() => {
     if (last.current.card === card) return;
@@ -108,7 +109,10 @@ export function useFadeIn(box: RefObject<HTMLElement | null>, card: string): voi
       isPassing = at - last.current.at < PASSING;
     last.current = { card, at };
     if (!isPassing && !isStill())
-      box.current?.animate({ opacity: [0, 1] }, { duration: 120, easing: "ease-out" });
+      box.current?.animate(
+        { opacity: [0, 1], transform: ["translateX(-1.5rem)", "none"] },
+        { duration: 300, easing: EASE },
+      );
   }, [box, card]);
 }
 
@@ -128,10 +132,10 @@ export function useLight<Part extends HTMLElement>(
     part.current?.animate(
       [
         { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px" },
-        { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px", offset: 0.3 },
+        { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px", offset: 0.4 },
         { background: "transparent", boxShadow: `${around} transparent`, borderRadius: "2px" },
       ],
-      { duration: 1000, easing: "ease-out" },
+      { duration: 2000 },
     );
   }, [card, said]);
   return part;
