@@ -129,6 +129,14 @@ _Avoid_: site, app, dashboard
 On the page, the sessions of the last weeks: one line for each project, one mark for each day.
 _Avoid_: chart, history
 
+**Pick up**:
+The list that the page opens on: the three places, what is waiting, then what Claude is working on.
+_Avoid_: inbox, queue, home
+
+**Kind**:
+What the page says a thread is, by one sign: an umbrella, busy, dormant, or else its standing.
+_Avoid_: type, state
+
 **CLI**:
 What `loose-threads` does when it is given a command: read the cards and put them in their place from a
 terminal, for Claude as for the person.

@@ -32,19 +32,19 @@ Text you paste goes into the field you're typing in, on one line. With no field 
 It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
 What changes in the notebook shows at once.
 
-- On the left, whichever the project: the three places, what waits for you, and the threads in progress with
-  nothing new for a week. The column folds, and stays as you left it.
-- In the middle, the sessions of the last six weeks at most, by project and by day. A click chooses the project.
-  Folded, the projects only.
-- Below, its threads, each under its parent. The arrows go from one to the next, `→` and `←` unfold and fold.
-  “Go to it” beside a thread means that one of its sessions is open, and goes there; its terminal is blue while
-  Claude works.
-- On the right, the card, whole. What can be done from it stays at the top: a click goes to the tab of the
-  session that is open, or resumes the latest, and Rex comes to the front. What can't be resumed says why.
-  A long card can be read in a window over the page: its edges set its size, which this browser remembers.
-- At the top, how much shows at once: “Compact” for more threads, without their questions, “Large” to read from
-  a distance. This browser remembers it.
+- It opens on what to pick up. On the yellow line, the three places, then the threads that wait for your answer;
+  on the blue one, those that Claude is working on. The dormant ones are behind a link.
+- On the right, the thread that is chosen: what Claude asks, a button, and where you were. The button goes to the
+  tab of the session that is open, or resumes the latest, and Rex comes to the front. What can't be resumed says
+  why. “See everything” opens the whole card in a window: its edges set its size, which this browser remembers.
+- “Projects” gives each project a line, over the last six weeks at most, with a mark for each day: the taller it
+  is, the more sessions there were. A click opens the threads of a project, each under its parent.
+- There, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
+  Claude is working on, that is in progress, dormant, paused or done. The signs that are used are named above the
+  threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. The done ones are behind a link.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
+- The button at the top right opens the settings: “Compact” for more threads at once, “Large” to read from a
+  distance. This browser remembers it.
 
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says
 when it wasn't.

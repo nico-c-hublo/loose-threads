@@ -2,17 +2,17 @@
   color-scheme: dark;
   --bg: #111d45;
   --deep: #0c1535; /* under the list of threads */
-  --raised: #1a2859; /* what is over the page, and what can be pressed */
+  --raised: #1a2859; /* a window over the page */
   --ink: #f1f4ff;
   --soft: #aab6e0;
   --line: #2c3a70; /* between two parts */
   --edge: #7d8cc4; /* around what can be pressed: 3 to 1 at least on each background */
-  --pale: #1b2a5c;
+  --pale: #1b2a5c; /* a field, and what the pointer is on */
   --track: #8495d6; /* the lines that join the threads */
   --yours: #ffb938; /* what waits for the person, and what they can do about it */
   --claude: #6ea0ff; /* what Claude works on */
-  --idea: #6fe3c4;
-  --on: #17122b; /* on either of these two */
+  --idea: #6fe3c4; /* what is only an idea yet */
+  --on: #17122b; /* what is written on yellow or on blue */
   --bad: #ff9d8a;
 
   /* what the density changes */
@@ -24,7 +24,7 @@
   --knot: 1.625rem; /* the sign of a thread */
   --step: 2.75rem; /* from a line of the tree to the next */
 }
-/* More threads at once. The text keeps its size: only the room around it goes, and the questions. */
+/* More threads at once: the text of a card keeps its size. */
 :root[data-density="compact"] {
   --list: clamp(23rem, 34vw, 36rem);
   --stop: 2.375rem;
@@ -699,7 +699,7 @@ main {
 mark {
   border-radius: 3px;
   background: #5b4a12;
-  color: inherit;
+  color: var(--ink);
 }
 
 /* text from a card */
@@ -1077,7 +1077,7 @@ section p {
     inset: auto 0 0;
     z-index: 5;
     height: 60vh;
-    border-top: 3px solid var(--yours);
+    border-top: 1px solid var(--edge);
     background: var(--bg);
   }
   .card {

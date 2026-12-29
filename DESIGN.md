@@ -1,0 +1,194 @@
+---
+name: Loose threads
+description: What to go back to, as the stops of a night train.
+colors:
+  night: "#111d45"
+  night-deep: "#0c1535"
+  night-raised: "#1a2859"
+  night-pale: "#1b2a5c"
+  ink: "#f1f4ff"
+  ink-soft: "#aab6e0"
+  rule: "#2c3a70"
+  edge: "#7d8cc4"
+  track: "#8495d6"
+  yellow-line: "#ffb938"
+  blue-line: "#6ea0ff"
+  mint: "#6fe3c4"
+  on-line: "#17122b"
+  alarm: "#ff9d8a"
+typography:
+  title:
+    fontFamily: "Cabin Variable, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 700
+    lineHeight: 1.12
+    letterSpacing: "-0.012em"
+  name:
+    fontFamily: "Cabin Variable, system-ui, sans-serif"
+    fontSize: "1.3125rem"
+    fontWeight: 400
+    lineHeight: 1.2
+  body:
+    fontFamily: "Cabin Variable, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  small:
+    fontFamily: "Cabin Variable, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+rounded:
+  control: "8px"
+  window: "14px"
+components:
+  button-main:
+    backgroundColor: "{colors.yellow-line}"
+    textColor: "{colors.on-line}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 1.75rem"
+    height: "3.375rem"
+  field-search:
+    backgroundColor: "{colors.night-pale}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    height: "2.75rem"
+  window:
+    backgroundColor: "{colors.night-raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.window}"
+---
+
+# Design System: Loose threads
+
+What the web interface looks like, and why. What it is for is in `PRODUCT.md`. The values are those of
+`web/src/style.css`, which wins if the two differ.
+
+## Overview
+
+**Creative North Star: "The night metro"**
+
+The page is a line map at night, on a second screen. Threads are stops, what joins them is a line, and one color
+means one thing: yellow is the person's move, blue is Claude's. It is watched more than it is used, often from a
+distance, so it says little, in large letters.
+
+It replaces a page that had five zones, light and dark themes, a color for each project and an icon on each row.
+Its author found it far too busy. What came of that is the first rule here: a new thing on the page takes the
+place of another, or goes behind a click.
+
+**Key Characteristics:**
+
+- Two zones: a list, and the thread that is chosen.
+- One theme, dark.
+- One yellow button at a time.
+- Titles only in the lists.
+
+## Colors
+
+Four blues of the same night, and two colors that mean something.
+
+### Primary
+
+- **Yellow line** (#ffb938): what is the person's move, the button that makes it, and what they have chosen: a tab, a
+  setting.
+
+### Secondary
+
+- **Blue line** (#6ea0ff): what Claude is working on.
+
+### Tertiary
+
+- **Mint** (#6fe3c4): an idea, in the tree. It was chosen by measure: the violet tried first was too close to the
+  blue, for everyone.
+
+### Neutral
+
+- **Night** (#111d45): behind the card. **Deep night** (#0c1535): behind the list. **Raised night** (#1a2859): a
+  window. **Pale night** (#1b2a5c): a field, and what the pointer is on.
+- **Ink** (#f1f4ff): text. **Soft ink** (#aab6e0): what can be read second.
+- **Track** (#8495d6): the lines of a tree, where no thread is ahead of another.
+- **Alarm** (#ff9d8a): a card's folder that is on another branch, a session that didn't open.
+
+### Named Rules
+
+**The Two Lines Rule.** Yellow and blue are never decoration. A project has no color of its own.
+
+**The Sign Rule.** A kind of thread differs from the others by its icon and its shape, never by its color alone,
+and its name is one glance away: above the tree, and in what a screen reader says.
+
+## Typography
+
+**Font:** Cabin, a variable font served by the page itself, from 400 to 700.
+
+### Hierarchy
+
+- **Title** (700, 2.5rem, 1.12): the thread that is chosen. One on the page.
+- **Name** (400, 1.3125rem, 1.2; 700 when chosen): a thread or a project in a list, and what Claude asks.
+- **Body** (400, 1.125rem, 1.5): the text of a card, 40rem wide at most.
+- **Heading** (600, body size, soft ink): the parts of a card. No capitals, no icon.
+- **Small** (400, 1rem, soft ink): a date, a folder. Nothing on the page is smaller.
+
+## Layout
+
+The list takes 39% of the width, between 26 and 40rem, and scrolls with the page; the card stays in place beside
+it. A row is 3.375rem high, whatever the list, so that a project and its days share theirs. Under 900px, the card
+comes over the bottom of the list, and the days aren't shown.
+
+The person chooses the density. _Compact_ lowers the rows to 2.375rem and the names to 1.125rem. _Large_ makes
+everything 118.75% as big, for a screen that is read from a distance.
+
+## Elevation & Depth
+
+Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), over a veil (`#060b1fb8`).
+
+## Shapes
+
+- A line is 6px wide. It turns at 45 degrees, and only to become a branch.
+- A stop is round, and the one that is chosen has a second ring. An umbrella is a square with round corners, as it
+  is no stop: the threads under it are.
+- No borders around zones, rows or parts of a card. Space separates them.
+
+## Components
+
+### The line
+
+What to pick up. Its stops carry no icon: the line they are on already says what they are.
+
+### The tree
+
+The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign
+is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
+idea, pale for what is dormant, paused or done.
+
+### The days
+
+One mark for each day, taller when there were more sessions, on a scale that is the same for every project. The
+scale never starts lower than six sessions, so that a quiet week doesn't look like a busy one.
+
+### Buttons
+
+- **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
+  pressed, at 60% while a session opens.
+- **Others**: underlined text. An icon alone is for closing, for the settings and for resizing, with its name for
+  those who don't see it.
+- What has the keyboard has a 3px ring of ink around it.
+
+### Windows
+
+The whole card, whose edges can be dragged, and the settings. Escape, the cross or a click beside closes them.
+They fade in for 160ms, unless the person asked their system for less motion.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** say what a color means in words too.
+- **Do** keep a contrast of 4.5 to 1 for text on each blue it can be on.
+- **Do** check a new sign at 1.375rem, the size it has in a compact tree.
+- **Do** try a change with a hundred threads, and with titles of sixty letters.
+
+### Don't:
+
+- **Don't** put a question, a date or a button on a row of the tree.
+- **Don't** show a choice that is made once: it goes in the settings.
+- **Don't** add a second theme, or a color for a project.
+- **Don't** use yellow for a heading, a link or a chart.
