@@ -1,0 +1,67 @@
+// A project: its name, then the tree of its threads. A thread that is dragged goes under the one it is dropped on,
+// and to the root of the project when it is dropped on its name, which stays in sight.
+import { useState } from "react";
+import { DropZone } from "react-aria-components";
+import type { Destination, Project } from "../../src/card.ts";
+import type { Ways } from "../../src/steps.ts";
+import type { Tree } from "../../src/tree.ts";
+import type { Kinds } from "./kind.ts";
+import { writePlace } from "./place.ts";
+import { ThreadTree } from "./ThreadTree.tsx";
+import type { Folds } from "./ThreadTree.tsx";
+import { useWords } from "./words.ts";
+
+type Shown = {
+  tree: Tree;
+  kinds: Kinds;
+  ways: Ways;
+  selected: string | null;
+  select: (card: string) => void;
+  folds: Folds;
+  fold: (folds: Folds) => void;
+  move: (card: string, to: Destination) => void;
+};
+export function ProjectView({ tree: { project, roots }, move, ...tree }: Shown) {
+  const { web, cli } = useWords(),
+    [dragged, drag] = useState<string | null>(null),
+    title = project?.title ?? cli.noProject,
+    canGoToRoot = dragged !== null && !roots.some(({ card }) => card.id === dragged);
+  return (
+    <section className={dragged === null ? "" : "dragging"}>
+      <Name
+        {...{ project, title }}
+        drop={canGoToRoot ? () => move(dragged, { project: project?.id ?? null }) : null}
+      />
+      {roots.length ? (
+        <ThreadTree label={web.threadsOf(title)} {...{ roots, dragged, drag, move }} {...tree} />
+      ) : (
+        <p>{web.emptyProject}</p>
+      )}
+    </section>
+  );
+}
+
+// `drop` is null as long as no thread can be dropped on it.
+type Named = { project: Project | null; title: string; drop: (() => void) | null };
+function Name({ project, title, drop }: Named) {
+  const { web } = useWords(),
+    name = <h2 title={project?.description}>{title}</h2>;
+  // The place to drop on is only there while something is dragged: it holds a button, for the keyboard, that would be
+  // one stop more for nothing the rest of the time.
+  return drop ? (
+    <DropZone
+      className="project root"
+      aria-label={web.rootOf(title)}
+      getDropOperation={() => "move"}
+      onDrop={drop}
+    >
+      {name}
+      <small>{web.dropForRoot}</small>
+    </DropZone>
+  ) : (
+    <div className="project">
+      {name}
+      <a href={writePlace({ view: "projects" })}>{web.allProjects}</a>
+    </div>
+  );
+}

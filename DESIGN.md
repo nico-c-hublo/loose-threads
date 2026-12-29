@@ -199,6 +199,15 @@ marker on the one it is at, and the name of that one, cut when it is too long. T
 the one thing that a row holds besides a title, and few rows have it. A count such as 4/9 would pass for the number of
 threads in a folded branch.
 
+A row has no button but its arrow, with one exception: the handle to drag it, in the margin, on the row that the
+pointer or the keyboard is on and on no other. The whole row can be dragged; the handle is there for the keyboard, and to
+say that it can.
+
+While a thread is dragged, the row that would take it is raised to pale night with a white edge. Its whole height means
+“under this one”: the order comes from the dates, so nothing can be dropped between two rows. The name of the project
+stays in sight, with an edge, for the root. The thread and those that go with it are dimmed, never their lines, and
+nothing else moves until the drop.
+
 ### The projects
 
 One row for each, in the person's order. The handle that drags one is in the margin, and shows on the row that has

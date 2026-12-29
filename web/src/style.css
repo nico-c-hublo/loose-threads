@@ -348,8 +348,12 @@ main {
   opacity: 0;
   cursor: grab;
 }
-.one:is(:hover, [data-focus-visible], [data-focus-visible-within]) .grip,
-.grip[data-focus-visible] {
+.thread > .grip {
+  top: calc((var(--stop) - 2.75rem) / 2);
+  opacity: 0; /* `--shown` would show it on every row */
+}
+:is(.one, .row):is(:hover, [data-focus-visible], [data-focus-visible-within]) .grip.grip,
+.grip.grip[data-focus-visible] {
   opacity: 1;
 }
 .one[data-dragging] {
@@ -455,6 +459,68 @@ main {
   color: var(--soft);
   text-underline-offset: 5px;
   white-space: nowrap;
+}
+/* While a thread is dragged, where it can go stands out, and the names of those that go with it step back. */
+.project.root {
+  position: sticky;
+  top: 5.875rem;
+  z-index: 4;
+  outline: 0;
+}
+/* Around the name, so that nothing moves under the pointer when the drag starts. */
+.project.root::before {
+  position: absolute;
+  inset: -0.625rem -0.75rem;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--deep);
+  box-shadow: inset 0 0 0 2px var(--track);
+  content: "";
+}
+.project.root[data-drop-target]::before {
+  background: var(--pale);
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.project.root[data-drop-target] small {
+  color: var(--ink);
+}
+.dragging .legend {
+  opacity: 0.35;
+}
+.row[data-drop-target]::before {
+  position: absolute;
+  inset: 1px -0.5rem 1px 0;
+  border-radius: 8px;
+  background: var(--pale);
+  box-shadow: inset 0 0 0 3px var(--ink);
+  content: "";
+}
+.dragging .row:hover b {
+  text-decoration: none;
+}
+.row.moved :is(.says, .chevron, .below) {
+  opacity: 0.4;
+}
+.row.moved .at {
+  filter: brightness(0.5); /* seen through, it would show the lines behind it */
+}
+.held {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  max-width: 24rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 8px;
+  background: var(--raised);
+}
+.held b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.held small {
+  flex: none;
 }
 .legend {
   display: flex;

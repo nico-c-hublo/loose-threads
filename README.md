@@ -59,6 +59,8 @@ What changes in the notebook shows at once.
   and the thread that has each: choose one, and this thread takes it.
 - “Move elsewhere…”, there too, asks where to put the thread: at the root of a project or, once you type a part of a
   title, under another thread. Those that are under it follow.
+- In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
+  the keyboard, go to its handle with `→`, then `⏎`, the arrows or `Tab`, and `⏎` again.
 - “Undo” takes a change of status, of place or of priority back, for a few seconds, unless the lines at the top of the
   card have changed again.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a

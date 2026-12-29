@@ -36,10 +36,10 @@ import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { MoveWindow } from "./MoveWindow.tsx";
+import { ProjectView } from "./ProjectView.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
 import { Settings, useDensity } from "./Settings.tsx";
-import { ThreadTree } from "./ThreadTree.tsx";
 import type { Folds } from "./ThreadTree.tsx";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
@@ -49,7 +49,7 @@ import type { Outcome } from "./Toast.tsx";
 import { Words, useWords } from "./words.ts";
 
 function Notebook({ now }: { now: Snapshot }) {
-  const { web, cli } = useWords(),
+  const { web } = useWords(),
     [folds, fold] = useState<Folds>(new Map()),
     [reached, reach] = useState<string | null>(null), // the last thread that was chosen
     [opening, setOpening] = useState<string | null>(null), // a session, a card to start one from, or the editor
@@ -133,17 +133,17 @@ function Notebook({ now }: { now: Snapshot }) {
     (id: string): Tick =>
     (what, done) =>
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
-  // The thread that shows by itself, because it comes first, stays when it is changed: another may come first then.
-  function stay(id: string): void {
-    if (chosen === null && place.view !== "projects") goTo({ ...place, card: id });
+  // The thread that shows by itself, because it comes first, stays when one is changed: another may come first then.
+  function stay(): void {
+    if (chosen === null && place.view !== "projects") goTo({ ...place, card });
   }
   function decide(id: string, status: Decision): void {
-    stay(id);
+    stay();
     void change(setStatus(id, status));
   }
   // Where a thread arrives, it shows: its new parent unfolds, and those above it. The page stays where it is.
   function move(id: string, to: Destination): void {
-    stay(id);
+    stay();
     if ("parent" in to) {
       const above = spotOf(trees, to.parent)?.above ?? [],
         open = [to.parent, ...above.map((one) => one.id)];
@@ -178,7 +178,7 @@ function Notebook({ now }: { now: Snapshot }) {
         decisions: decisionsFor(shown, spot.under, moves),
         decide: (status: Decision) => decide(shown.id, status),
         prioritize: (to: Priority | null) => {
-          stay(shown.id);
+          stay();
           void change(setPriority(shown.id, to));
         },
         moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),
@@ -188,25 +188,12 @@ function Notebook({ now }: { now: Snapshot }) {
     };
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
-  const title = tree ? (tree.project?.title ?? cli.noProject) : "";
   const inProject = tree && (
-    <>
-      <div className="project">
-        <h2 title={tree.project?.description}>{title}</h2>
-        <a href={writePlace({ view: "projects" })}>{web.allProjects}</a>
-      </div>
-      {tree.roots.length ? (
-        <ThreadTree
-          key={project}
-          label={web.threadsOf(title)}
-          roots={tree.roots}
-          selected={card}
-          {...{ kinds, ways, select, folds, fold }}
-        />
-      ) : (
-        <p>{web.emptyProject}</p>
-      )}
-    </>
+    <ProjectView
+      key={project}
+      selected={card}
+      {...{ tree, kinds, ways, select, folds, fold, move }}
+    />
   );
   const isEvery = !found && place.view !== "resume" && !tree; // the project may be gone
   const list =

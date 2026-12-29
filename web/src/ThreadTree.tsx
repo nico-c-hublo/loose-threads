@@ -1,11 +1,20 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
-import { ChevronRight } from "lucide-react";
-import type { Card } from "../../src/card.ts";
+import {
+  Button,
+  Collection,
+  Tree,
+  TreeItem,
+  TreeItemContent,
+  useDragAndDrop,
+} from "react-aria-components";
+import { ChevronRight, GripVertical } from "lucide-react";
+import type { Card, Destination } from "../../src/card.ts";
 import type { Way, Ways } from "../../src/steps.ts";
+import { allUnder } from "../../src/tree.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
+import { takes } from "./destinations.ts";
 import { KINDS, isTask, isYours, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
@@ -59,6 +68,9 @@ function Thread({ row, kind, way, isChosen, isOpen, under }: ThreadShown) {
   }, [isChosen]);
   return (
     <div ref={box} className="thread" style={{ "--n": goesOn.length - 1 }}>
+      <Button slot="drag" className="grip">
+        <GripVertical aria-hidden="true" />
+      </Button>
       <Lines row={row} holds={under.count > 0 && isOpen} />
       <span className="at" title={nameOf(kind, card)}>
         <Knot kind={kind} card={card} />
@@ -81,8 +93,8 @@ function Thread({ row, kind, way, isChosen, isOpen, under }: ThreadShown) {
   );
 }
 
-type RowShown = { row: Row; kinds: Kinds; ways: Ways };
-function ThreadRow({ row, kinds, ways }: RowShown) {
+type RowShown = { row: Row; kinds: Kinds; ways: Ways; moved: Set<string> };
+function ThreadRow({ row, moved, kinds, ways }: RowShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     wayName = useWayName(),
@@ -99,7 +111,7 @@ function ThreadRow({ row, kinds, ways }: RowShown) {
       textValue={[card.title, nameOf(kind, card), way && wayName(way), under.said]
         .filter(Boolean)
         .join(", ")}
-      className={`row ${kind}`}
+      className={`row ${kind} ${moved.has(card.id) ? "moved" : ""}`}
     >
       <TreeItemContent>
         {({ isExpanded, isSelected }) => (
@@ -107,7 +119,7 @@ function ThreadRow({ row, kinds, ways }: RowShown) {
         )}
       </TreeItemContent>
       <Collection items={row.under}>
-        {(one) => <ThreadRow row={one} kinds={kinds} ways={ways} />}
+        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways }} />}
       </Collection>
     </TreeItem>
   );
@@ -143,6 +155,22 @@ function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
   );
 }
 
+// What follows the pointer: the thread, and how many go with it.
+const CARD = "loose-threads/card"; // elsewhere than here, its title is what is dropped
+type Carried = { cards: Card[]; kinds: Kinds; id: string | undefined };
+function Held({ cards, kinds, id }: Carried) {
+  const { web } = useWords(),
+    card = cards.find((one) => one.id === id),
+    below = card ? allUnder(cards, card.id).length : 0;
+  return (
+    <div className="held">
+      {card && <Knot kind={kinds.get(card.id) ?? card.status} card={card} />}
+      <b>{card?.title}</b>
+      {below > 0 && <small>{web.andBelow(below)}</small>}
+    </div>
+  );
+}
+
 // What the person folded, true, or unfolded, false. The others stay as they were when the tree came: were they
 // worked out again at each change, a branch would fold under the eyes of the person who pauses a thread in it.
 export type Folds = ReadonlyMap<string, boolean>;
@@ -155,9 +183,13 @@ type Shown = {
   select: (card: string) => void;
   folds: Folds;
   fold: (folds: Folds) => void;
+  dragged: string | null; // the thread that is on its way elsewhere
+  drag: (card: string | null) => void;
+  move: (card: string, to: Destination) => void;
 };
-export function ThreadTree({ label, roots, kinds, ways, selected, select, folds, fold }: Shown) {
-  const { web } = useWords(),
+export function ThreadTree(shown: Shown) {
+  const { label, roots, kinds, ways, selected, select, folds, fold, dragged, drag, move } = shown,
+    { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
   const left = useMemo(() => unfinished(roots, selected), [roots, selected]),
@@ -172,6 +204,31 @@ export function ThreadTree({ label, roots, kinds, ways, selected, select, folds,
   }));
   const isFolded = (id: string): boolean =>
     folds.get(id) ?? (whole ? atFirst.whole : atFirst.left).has(id);
+  // Threads are in the order of their dates: dropped between two of them, one would not stay there. It is always under
+  // the one it is dropped on.
+  const cards = useMemo(() => cardsIn(roots), [roots]),
+    moved = useMemo(
+      () =>
+        new Set(dragged === null ? [] : [dragged, ...allUnder(cards, dragged).map(({ id }) => id)]),
+      [cards, dragged],
+    );
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) =>
+      cards
+        .filter(({ id }) => keys.has(id))
+        .map(({ id, title }) => ({ "text/plain": title, [CARD]: id })),
+    onDragStart: ({ keys: [key] }) => drag(String(key)),
+    onDragEnd: () => drag(null),
+    getDropOperation(target) {
+      const over =
+        target.type === "item" && target.dropPosition === "on"
+          ? cards.find(({ id }) => id === target.key)
+          : undefined;
+      return over && dragged !== null && takes(cards, dragged)(over) ? "move" : "cancel";
+    },
+    onMove: ({ keys: [key], target }) => move(String(key), { parent: String(target.key) }),
+    renderDragPreview: ([item]) => <Held {...{ cards, kinds }} id={item?.[CARD]} />,
+  });
   return (
     <div>
       <Legend cards={cardsIn(nodes)} kinds={kinds} />
@@ -180,6 +237,8 @@ export function ThreadTree({ label, roots, kinds, ways, selected, select, folds,
         aria-label={label}
         className="tree"
         items={rows}
+        dependencies={[moved, kinds, ways]}
+        dragAndDropHooks={dragAndDropHooks}
         selectionMode="single"
         selectionBehavior="replace"
         disallowEmptySelection
@@ -194,7 +253,7 @@ export function ThreadTree({ label, roots, kinds, ways, selected, select, folds,
           fold(new Map([...folds, ...changed.map((id) => [id, !keys.has(id)] as const)]));
         }}
       >
-        {(row) => <ThreadRow row={row} kinds={kinds} ways={ways} />}
+        {(row) => <ThreadRow {...{ row, moved, kinds, ways }} />}
       </Tree>
       {done > 0 && (
         <button className="link ended" aria-expanded={whole} onClick={() => showDone(!whole)}>
