@@ -945,6 +945,15 @@ section p {
 .go small {
   flex-basis: 100%;
 }
+/* On the next line together, when there is no room for both beside the button. */
+.rest {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.wait {
+  color: var(--soft);
+}
 .others {
   display: grid;
   place-items: center;
@@ -955,11 +964,11 @@ section p {
   border-radius: 8px;
   background: none;
 }
-/* Its dots are further from what is before it than its edge is. */
-.go > * + .others {
+/* Its dots are further in than its edge is. */
+.others:first-child {
   margin-left: -0.5rem;
 }
-.go > .others:first-child {
+.rest:first-child > .others:first-child {
   margin-left: -0.75rem;
 }
 .others:is(:hover, [aria-expanded="true"]) {
@@ -988,6 +997,7 @@ section p {
   min-height: 2.75rem;
   padding: 0.375rem 0.875rem;
   border-radius: 7px;
+  outline-offset: 0;
   cursor: pointer;
 }
 .menu [role="menuitem"]:is(:hover, [data-focus-visible]) {

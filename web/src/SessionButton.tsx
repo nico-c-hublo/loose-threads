@@ -76,8 +76,14 @@ export function SessionButton({ card, now, moves, act, edit, opening }: Omit<Goi
   return (
     <div className="go">
       {first && button(first, "main")}
-      {others.map((move) => button(move, "link"))}
-      <Others start={startsHere ? null : () => act({ is: "start", card: card.id })} edit={edit} />
+      <span className="rest">
+        {others.map((move) => button(move, "link"))}
+        <Others start={startsHere ? null : () => act({ is: "start", card: card.id })} edit={edit} />
+      </span>
+      {/* What was asked for in the menu, or from the list of the sessions, has no button here to say it. */}
+      {opening !== null && !moves.some((move) => askedBy(move) === opening) && (
+        <span className="wait">{panel.opening}</span>
+      )}
       {said && <small>{said}</small>}
     </div>
   );

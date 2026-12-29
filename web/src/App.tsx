@@ -47,7 +47,7 @@ function Notebook({ now }: { now: Snapshot }) {
   const { web, cli } = useWords(),
     [folds, fold] = useState<Folds>(new Map()),
     [reached, reach] = useState<string | null>(null), // the last thread that was chosen
-    [opening, setOpening] = useState<string | null>(null), // the id of a session, or of a card to start one from
+    [opening, setOpening] = useState<string | null>(null), // a session, a card to start one from, or the editor
     [reply, setReply] = useState<Outcome | null>(null),
     [query, look] = useState(""),
     [density, keepDensity] = useDensity(),
