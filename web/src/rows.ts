@@ -2,6 +2,7 @@
 // a thread to the others are drawn on each row, from what is known here.
 import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
+import type { Kinds } from "./kind.ts";
 
 // Threads side by side are on one line, which leaves from the thread above them. `goesOn[n]` says whether the
 // line at depth n goes on below this row, from the root's down to its own. By its `id`, React Aria knows a row
@@ -24,6 +25,22 @@ export const unfinished = (nodes: TreeNode[]): TreeNode[] =>
     const left = unfinished(under);
     return card.status === "done" && !left.length ? [] : [{ card, under: left }];
   });
+
+function isAtRest({ card, under }: TreeNode, kinds: Kinds): boolean {
+  const kind = kinds.get(card.id);
+  return (
+    (kind === "dormant" || kind === "paused" || kind === "umbrella") &&
+    under.every((node) => isAtRest(node, kinds))
+  );
+}
+// The threads that are folded until the person says otherwise: all that is under them is dormant or paused. A
+// done one keeps its branch open, since the done ones only show when they are asked for.
+export const foldedAtFirst = (nodes: TreeNode[], kinds: Kinds): string[] =>
+  nodes.flatMap(({ card, under }) => [
+    ...(under.length && under.every((node) => isAtRest(node, kinds)) ? [card.id] : []),
+    ...foldedAtFirst(under, kinds),
+  ]);
+
 export const cardsIn = (nodes: TreeNode[]): Card[] =>
   nodes.flatMap(({ card, under }) => [card, ...cardsIn(under)]);
 export const idsIn = (nodes: TreeNode[]): string[] => cardsIn(nodes).map(({ id }) => id);

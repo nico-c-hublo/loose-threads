@@ -20,6 +20,7 @@ export const KINDS = [
   "done",
 ] as const satisfies (Standing | "busy" | "umbrella" | "dormant")[];
 export type Kind = (typeof KINDS)[number];
+export type Kinds = ReadonlyMap<string, Kind>; // by the id of the card
 
 // What a dormant thread asks isn't shown as waiting: too many would be.
 export function kindOf(node: TreeNode, now: Pick<Snapshot, "today" | "sessions">): Kind {
@@ -30,8 +31,8 @@ export function kindOf(node: TreeNode, now: Pick<Snapshot, "today" | "sessions">
   return isDormant(card, now.today) ? "dormant" : standingOf(card);
 }
 
-// Of every thread, by the id of its card.
-export function kindsOf(trees: Tree[], now: Snapshot): Map<string, Kind> {
+// Of every thread.
+export function kindsOf(trees: Tree[], now: Snapshot): Kinds {
   const kinds = new Map<string, Kind>();
   const read = (node: TreeNode): void => {
     kinds.set(node.card.id, kindOf(node, now));

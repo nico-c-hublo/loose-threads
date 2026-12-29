@@ -8,7 +8,7 @@
   --line: #2c3a70; /* between two parts */
   --edge: #7d8cc4; /* around what can be pressed: 3 to 1 at least on each background */
   --pale: #1b2a5c; /* a field, and what the pointer is on */
-  --track: #8495d6; /* the lines that join the threads */
+  --track: #5a6aac; /* the lines that join the threads: 3 to 1, quieter than their names */
   --yours: #ffb938; /* what waits for the person, and what they can do about it */
   --claude: #6ea0ff; /* what Claude works on */
   --idea: #6fe3c4; /* what is only an idea yet */
@@ -466,6 +466,7 @@ main {
   align-items: start;
   min-height: var(--stop);
   padding: calc(var(--half) - 0.6 * var(--name)) 0 0.25rem calc(var(--x) + 2.125rem);
+  scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
 }
 .thread b {
   flex: 1;
@@ -509,6 +510,7 @@ main {
 }
 .at {
   position: absolute;
+  z-index: 1; /* over the branch that leaves from it, which is on the row below */
   top: calc(var(--half) - var(--knot) / 2);
   left: calc(var(--x) - var(--knot) / 2);
 }
@@ -559,7 +561,6 @@ main {
   color: var(--on);
 }
 .knot.umbrella {
-  border-radius: 28%;
   background: var(--ink);
   color: var(--deep);
 }
@@ -583,6 +584,14 @@ main {
 }
 .knot.shape {
   border-color: var(--soft);
+}
+.below {
+  line-height: calc(1.2 * var(--name));
+  font-variant-numeric: tabular-nums;
+}
+.below.yours {
+  color: var(--yours);
+  font-weight: 700;
 }
 .chevron {
   padding: 4px;

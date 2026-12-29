@@ -14,7 +14,8 @@ import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { kindOf } from "../web/src/kind.ts";
-import { idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
+import type { Kind } from "../web/src/kind.ts";
+import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
@@ -76,6 +77,33 @@ test("a done thread is left out of the tree, unless there is still something to 
     roots = tree?.roots ?? [];
   assert.deepEqual(idsIn(roots), ["a", "b", "c", "d", "e"]);
   assert.deepEqual(idsIn(unfinished(roots)), ["a", "c"]);
+});
+
+test("a branch is folded at first when all that is in it is dormant or paused", () => {
+  const cards = [
+    card("asleep"),
+    card("a", under("asleep")),
+    card("b", under("a")),
+    card("awake"),
+    card("c", under("awake")),
+    card("d", under("c")),
+    card("e", under("awake")),
+    card("over"),
+    card("f", under("over")),
+  ];
+  const kinds = new Map<string, Kind>([
+    ["asleep", "active"], // what is under it counts, not itself
+    ["a", "umbrella"],
+    ["b", "paused"],
+    ["awake", "umbrella"],
+    ["c", "dormant"],
+    ["d", "dormant"],
+    ["e", "waiting"],
+    ["over", "dormant"],
+    ["f", "done"], // only there when the done ones are asked for
+  ]);
+  const [tree] = treeOf(cards, []);
+  assert.deepEqual(foldedAtFirst(tree?.roots ?? [], kinds), ["asleep", "a", "c"]);
 });
 
 test("a thread is of one kind, and Claude working on it comes before the rest", () => {

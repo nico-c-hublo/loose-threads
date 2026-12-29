@@ -7,7 +7,7 @@ import type { Spot } from "../../src/tree.ts";
 import { Drift } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import { useKindName } from "./kind.ts";
-import type { Kind } from "./kind.ts";
+import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
@@ -64,7 +64,7 @@ function Sessions({ card, now, opening, show }: Going) {
 type Named = {
   title: string;
   cards: Card[];
-  kinds: Map<string, Kind>;
+  kinds: Kinds;
   select: (id: string) => void;
 };
 const Links = ({ title, cards, kinds, select }: Named) =>

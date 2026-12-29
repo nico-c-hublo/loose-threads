@@ -3,7 +3,7 @@ import { markedIn } from "../../src/search.ts";
 import type { Found } from "../../src/search.ts";
 import type { Project } from "../../src/card.ts";
 import { excerptOf } from "./excerpt.ts";
-import type { Kind } from "./kind.ts";
+import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { useDay, useWords } from "./words.ts";
 
@@ -12,7 +12,7 @@ const Marked = ({ parts }: { parts: ReturnType<typeof markedIn> }) =>
 
 type Shown = {
   found: Found[];
-  kinds: Map<string, Kind>;
+  kinds: Kinds;
   selected: string | null;
   select: (card: string) => void;
   projectOf: (card: string) => Project | null;

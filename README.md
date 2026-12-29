@@ -49,6 +49,8 @@ What changes in the notebook shows at once.
   Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
   circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`
   and `←` unfold and fold. The done ones are behind a link.
+- A branch where everything is dormant or paused is folded at first. One that is folded says how many threads are in
+  it, in yellow when one of them waits for your answer.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 - The button at the top right opens the settings: “Compact” for more threads at once, “Large” to read from a
   distance. This browser remembers it.

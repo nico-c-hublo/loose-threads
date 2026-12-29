@@ -1,13 +1,13 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
 import { ChevronRight } from "lucide-react";
 import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { KINDS, isTask, useKindName } from "./kind.ts";
-import type { Kind } from "./kind.ts";
+import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
-import { cardsIn, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
+import { cardsIn, foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
 import { useUnfold } from "./unfold.ts";
 import { useWords } from "./words.ts";
@@ -32,35 +32,65 @@ function Lines({ row: { first, goesOn }, holds }: { row: Row; holds: boolean }) 
   );
 }
 
-type Kinds = Map<string, Kind>;
+type ThreadShown = {
+  row: Row;
+  kind: Kind;
+  isChosen: boolean;
+  isOpen: boolean; // whether those under it show
+  under: { count: number; yours: number; said: string };
+};
+function Thread({ row, kind, isChosen, isOpen, under }: ThreadShown) {
+  const { web } = useWords(),
+    nameOf = useKindName(),
+    box = useRef<HTMLDivElement>(null),
+    { card, goesOn } = row;
+  // The one that is chosen may be out of sight, also when the page opens. React Aria draws the rows after the
+  // tree, so it is for each row to say that it is there.
+  useLayoutEffect(() => {
+    if (isChosen) box.current?.scrollIntoView({ block: "nearest" });
+  }, [isChosen]);
+  return (
+    <div ref={box} className="thread" style={{ "--n": goesOn.length - 1 }}>
+      <Lines row={row} holds={under.count > 0 && isOpen} />
+      <span className="at" title={nameOf(kind, card)}>
+        <Knot kind={kind} card={card} />
+      </span>
+      <b>{card.title}</b>
+      {under.count > 0 && !isOpen && (
+        <small className={under.yours ? "below yours" : "below"} title={under.said}>
+          {under.count}
+        </small>
+      )}
+      {under.count > 0 && (
+        <Button slot="chevron" className="chevron" aria-label={web.fold(card.title)}>
+          <ChevronRight />
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
   const { web } = useWords(),
     nameOf = useKindName(),
-    { card, goesOn, under } = row,
+    { card } = row,
     kind = kinds.get(card.id) ?? card.status;
+  const below = idsIn(row.under),
+    yours = below.filter((id) => kinds.get(id) === "waiting").length,
+    said = [below.length && web.below(below.length), yours && web.toYou(yours)];
+  const under = { count: below.length, yours, said: said.filter(Boolean).join(", ") };
   return (
     <TreeItem
       id={card.id}
-      textValue={`${card.title}, ${nameOf(kind, card)}`}
+      textValue={[card.title, nameOf(kind, card), under.said].filter(Boolean).join(", ")}
       className={`row ${kind}`}
     >
       <TreeItemContent>
-        {({ hasChildItems, isExpanded }) => (
-          <div className="thread" style={{ "--n": goesOn.length - 1 }}>
-            <Lines row={row} holds={hasChildItems && isExpanded} />
-            <span className="at" title={nameOf(kind, card)}>
-              <Knot kind={kind} card={card} />
-            </span>
-            <b>{card.title}</b>
-            {hasChildItems && (
-              <Button slot="chevron" className="chevron" aria-label={web.fold(card.title)}>
-                <ChevronRight />
-              </Button>
-            )}
-          </div>
+        {({ isExpanded, isSelected }) => (
+          <Thread {...{ row, kind, under }} isChosen={isSelected} isOpen={isExpanded} />
         )}
       </TreeItemContent>
-      <Collection items={under}>{(one) => <ThreadRow row={one} kinds={kinds} />}</Collection>
+      <Collection items={row.under}>{(one) => <ThreadRow row={one} kinds={kinds} />}</Collection>
     </TreeItem>
   );
 }
@@ -95,18 +125,19 @@ function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
   );
 }
 
+// What the person folded, true, or unfolded, false. The others are as `foldedAtFirst` has them.
+export type Folds = ReadonlyMap<string, boolean>;
 type Shown = {
   label: string;
   roots: TreeNode[];
   kinds: Kinds;
   selected: string | null;
   select: (card: string) => void;
-  folded: ReadonlySet<string>; // the threads whose own are hidden
-  fold: (folded: ReadonlySet<string>) => void;
+  folds: Folds;
+  fold: (folds: Folds) => void;
 };
-export function ThreadTree({ label, roots, kinds, selected, select, folded, fold }: Shown) {
-  const { web } = useWords(),
-    box = useRef<HTMLDivElement>(null);
+export function ThreadTree({ label, roots, kinds, selected, select, folds, fold }: Shown) {
+  const { web } = useWords();
   const left = useMemo(() => unfinished(roots), [roots]),
     all = useMemo(() => idsIn(roots), [roots]),
     ids = useMemo(() => idsIn(left), [left]);
@@ -115,13 +146,11 @@ export function ThreadTree({ label, roots, kinds, selected, select, folded, fold
     [whole, showDone] = useUnfold(selected, isDone),
     nodes = whole ? roots : left;
   const rows = useMemo(() => rowsOf(nodes), [nodes]),
-    parents = useMemo(() => parentsIn(nodes), [nodes]);
-  // It may also be out of sight.
-  useEffect(() => {
-    box.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    parents = useMemo(() => parentsIn(nodes), [nodes]),
+    atFirst = useMemo(() => new Set(foldedAtFirst(nodes, kinds)), [nodes, kinds]);
+  const isFolded = (id: string): boolean => folds.get(id) ?? atFirst.has(id);
   return (
-    <div ref={box}>
+    <div>
       <Legend cards={cardsIn(nodes)} kinds={kinds} />
       <Tree
         aria-label={label}
@@ -135,10 +164,10 @@ export function ThreadTree({ label, roots, kinds, selected, select, folded, fold
           const [key] = keys === "all" ? [] : keys;
           if (key !== undefined) select(String(key));
         }}
-        expandedKeys={parents.filter((id) => !folded.has(id))}
+        expandedKeys={parents.filter((id) => !isFolded(id))}
         onExpandedChange={(keys) => {
-          const others = [...folded].filter((id) => !parents.includes(id));
-          fold(new Set([...others, ...parents.filter((id) => !keys.has(id))]));
+          const changed = parents.filter((id) => keys.has(id) === isFolded(id));
+          fold(new Map([...folds, ...changed.map((id) => [id, !keys.has(id)] as const)]));
         }}
       >
         {(row) => <ThreadRow row={row} kinds={kinds} />}

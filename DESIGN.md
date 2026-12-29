@@ -10,7 +10,7 @@ colors:
   ink-soft: "#aab6e0"
   rule: "#2c3a70"
   edge: "#7d8cc4"
-  track: "#8495d6"
+  track: "#5a6aac"
   yellow-line: "#ffb938"
   blue-line: "#6ea0ff"
   mint: "#6fe3c4"
@@ -105,7 +105,8 @@ Four blues of the same night, and two colors that mean something.
 - **Night** (#111d45): behind the card. **Deep night** (#0c1535): behind the list. **Raised night** (#1a2859): a
   window. **Pale night** (#1b2a5c): a field, and what the pointer is on.
 - **Ink** (#f1f4ff): text. **Soft ink** (#aab6e0): what can be read second.
-- **Track** (#8495d6): the lines of a tree, where no thread is ahead of another.
+- **Track** (#5a6aac): the lines of a tree, where no thread is ahead of another. It has 3 to 1 on deep night and no
+  more: brighter, there is so much of it that it hides the yellow.
 - **Alarm** (#ff9d8a): a card's folder that is on another branch, a session that didn't open.
 
 ### Named Rules
@@ -144,7 +145,8 @@ Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), o
 
 - A line is 6px wide. It turns at 45 degrees, and only to become a branch.
 - A stop is round for an exploration and square for a task, like a box to tick. The one that is chosen has a second
-  ring. An umbrella is the only one filled with white: it is no stop, the threads under it are.
+  ring. An umbrella is round, and the only one filled with white: it is no stop, the threads under it are. Only a task
+  is square.
 - No borders around zones, rows or parts of a card. Space separates them.
 
 ## Components
@@ -160,7 +162,10 @@ age: it is what says how they are sorted.
 
 The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign
 is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
-idea, pale for what is dormant, paused or done.
+idea, pale for what is dormant, paused or done. A branch passes under the signs that it joins.
+
+A branch where everything is dormant or paused is folded at first. A folded one says how many threads are in it, before
+its arrow: yellow and bold when one of them waits for the person, soft ink otherwise.
 
 ### The projects
 

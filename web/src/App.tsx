@@ -22,6 +22,7 @@ import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
 import { Settings, useDensity } from "./Settings.tsx";
 import { ThreadTree } from "./ThreadTree.tsx";
+import type { Folds } from "./ThreadTree.tsx";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
 import { Toast } from "./Toast.tsx";
@@ -29,7 +30,8 @@ import { Words, useWords } from "./words.ts";
 
 function Notebook({ now }: { now: Snapshot }) {
   const { web, cli } = useWords(),
-    [folded, fold] = useState<ReadonlySet<string>>(new Set()),
+    [folds, fold] = useState<Folds>(new Map()),
+    [reached, reach] = useState<string | null>(null), // the last thread that was chosen
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
     [query, look] = useState(""),
@@ -61,14 +63,15 @@ function Notebook({ now }: { now: Snapshot }) {
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card);
 
-  // A thread that is chosen from elsewhere shows in its tree, even when those above it are folded.
-  function select(id: string): void {
-    const at = spotOf(trees, id),
-      above = at?.above.map((one) => one.id) ?? [];
-    if (above.some((one) => folded.has(one)))
-      fold(new Set([...folded].filter((one) => !above.includes(one))));
-    goTo({ view: "project", project: at?.project?.id ?? null, card: id });
+  // A thread that is chosen, here, from elsewhere or by the address, shows in its tree: those above it unfold, and
+  // stay so once another is chosen.
+  if (chosen !== reached) {
+    reach(chosen);
+    const above = chosen === null ? [] : (spotOf(trees, chosen)?.above ?? []);
+    if (above.length) fold(new Map([...folds, ...above.map(({ id }) => [id, false] as const)]));
   }
+  const select = (id: string): void =>
+    goTo({ view: "project", project: spotOf(trees, id)?.project?.id ?? null, card: id });
   async function show(id: string, session: string): Promise<void> {
     if (opening !== null) return;
     setOpening(session);
@@ -114,7 +117,7 @@ function Notebook({ now }: { now: Snapshot }) {
           label={web.threadsOf(title)}
           roots={tree.roots}
           selected={card}
-          {...{ kinds, select, folded, fold }}
+          {...{ kinds, select, folds, fold }}
         />
       ) : (
         <p>{web.emptyProject}</p>
