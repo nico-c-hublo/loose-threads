@@ -1,5 +1,4 @@
 // The timeline: one line for each project, which chooses it. Folded, the projects only.
-import type { CSSProperties } from "react";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import type { Timeline } from "./timeline.ts";
 import { useDay, useWords } from "./words.ts";
@@ -7,7 +6,6 @@ import { useDay, useWords } from "./words.ts";
 type Shown = {
   timeline: Timeline;
   project: string | null; // the id of the one chosen, null for the threads that are in none
-  colorOf: (project: string | null) => CSSProperties;
   choose: (project: string | null) => void;
   folded: boolean;
   fold: (folded: boolean) => void;
@@ -32,11 +30,9 @@ export function TimelineView({ timeline: { from, strands, weeks }, project, ...r
               <button
                 key={id}
                 className="button"
-                style={rest.colorOf(id)}
                 aria-pressed={id === project}
                 onClick={() => rest.choose(id)}
               >
-                <i aria-hidden="true" />
                 {one?.title ?? cli.noProject}
                 <span className="count" title={web.sessions(count)}>
                   {count}
@@ -70,7 +66,6 @@ export function TimelineView({ timeline: { from, strands, weeks }, project, ...r
             <button
               key={id}
               className="strand"
-              style={rest.colorOf(id)}
               aria-pressed={id === project}
               onClick={() => rest.choose(id)}
             >

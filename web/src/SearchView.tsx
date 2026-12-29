@@ -1,5 +1,4 @@
 // The threads that a search finds, in place of the timeline and of the tree.
-import type { CSSProperties } from "react";
 import { markedIn } from "../../src/search.ts";
 import type { Found } from "../../src/search.ts";
 import type { Project } from "../../src/card.ts";
@@ -16,9 +15,8 @@ type Shown = {
   selected: string | null;
   select: (card: string) => void;
   projectOf: (card: string) => Project | null;
-  colorOf: (project: string | null) => CSSProperties;
 };
-export function SearchView({ found, today, selected, select, projectOf, colorOf }: Shown) {
+export function SearchView({ found, today, selected, select, projectOf }: Shown) {
   const { web, panel, cli } = useWords(),
     day = useDay();
   return (
@@ -28,7 +26,7 @@ export function SearchView({ found, today, selected, select, projectOf, colorOf 
         {found.map(({ card, words, excerpt }) => {
           const project = projectOf(card.id);
           return (
-            <li key={card.id} style={colorOf(project?.id ?? null)}>
+            <li key={card.id}>
               <button aria-pressed={card.id === selected} onClick={() => select(card.id)}>
                 <Knot standing={standingNow(card, today)} />
                 <span className="text">

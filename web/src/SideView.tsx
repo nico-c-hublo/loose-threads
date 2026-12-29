@@ -1,6 +1,6 @@
 // The column on the left: what deserves attention. Folded, only how much of it there is.
 import { useRef, useState } from "react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
   MessageCircleQuestionMark,
   Moon,
@@ -19,7 +19,6 @@ type Shown = {
   folded: boolean;
   fold: (folded: boolean) => void;
   select: (card: string) => void;
-  colorOf: (project: string | null) => CSSProperties;
 };
 
 // The first few of a long list, then the rest when it is asked for.
@@ -50,7 +49,7 @@ function List({
   );
 }
 
-export function SideView({ side, today, folded, fold, select, colorOf }: Shown) {
+export function SideView({ side, today, folded, fold, select }: Shown) {
   const { web, panel, cli } = useWords();
   const [first, waiting, dormant] = [
     useRef<HTMLElement>(null),
@@ -100,8 +99,8 @@ export function SideView({ side, today, folded, fold, select, colorOf }: Shown) 
       {counted && <span className="count">{count}</span>}
     </h2>
   );
-  const row = ({ card, project }: Placed, said: string) => (
-    <button className="entry" style={colorOf(project?.id ?? null)} onClick={() => select(card.id)}>
+  const row = ({ card }: Placed, said: string) => (
+    <button className="entry" onClick={() => select(card.id)}>
       <b>{card.title}</b>
       <small>{said}</small>
     </button>

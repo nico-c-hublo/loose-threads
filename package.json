@@ -17,6 +17,7 @@
     "test": "oxfmt --check && pnpm types && pnpm lint && node --test test/*.spec.ts && claude plugin test ."
   },
   "devDependencies": {
+    "@fontsource-variable/cabin": "6.0.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

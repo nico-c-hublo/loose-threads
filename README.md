@@ -37,7 +37,7 @@ What changes in the notebook shows at once.
 - In the middle, the sessions of the last six weeks at most, by project and by day. A click chooses the project.
   Folded, the projects only.
 - Below, its threads, each under its parent. The arrows go from one to the next, `→` and `←` unfold and fold.
-  “Go to it” beside a thread means that one of its sessions is open, and goes there; its terminal is red while
+  “Go to it” beside a thread means that one of its sessions is open, and goes there; its terminal is blue while
   Claude works.
 - On the right, the card, whole. What can be done from it stays at the top: a click goes to the tab of the
   session that is open, or resumes the latest, and Rex comes to the front. What can't be resumed says why.

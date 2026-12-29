@@ -23,6 +23,7 @@ const TYPES: Record<string, string> = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
 };
 // The page runs nothing but its own files, and no other page can show it to have it clicked unseen.
 const HEADERS = {

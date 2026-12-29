@@ -1,6 +1,5 @@
 // The page: what the server tells of the notebook, or why it tells nothing.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
 import { I18nProvider } from "react-aria-components";
 import { Search } from "lucide-react";
 import { search } from "../../src/search.ts";
@@ -21,22 +20,6 @@ import { timelineOf } from "./timeline.ts";
 import { TimelineView } from "./TimelineView.tsx";
 import { Toast } from "./Toast.tsx";
 import { Words, useWords } from "./words.ts";
-
-// One for each project, in the order of their files, then of those that have none. No red: it is for what waits
-// for the person.
-const COLORS = [
-  "#2f6fde",
-  "#c2457f",
-  "#e07a1f",
-  "#6b57c8",
-  "#0f8f8c",
-  "#8a6d3b",
-  "#3f7f93",
-  "#5b8c1e",
-  "#c99700",
-  "#3a4a9f",
-  "#7b7f8a",
-];
 
 // Whether the column on the left, or the timeline, is folded. On a narrow screen, they are at first.
 const NARROW = 760; // px
@@ -103,10 +86,6 @@ function Notebook({ now }: { now: Snapshot }) {
     project = "project" in place ? place.project : (spot?.project?.id ?? null),
     tree = trees.find((one) => (one.project?.id ?? null) === project);
 
-  const colorOf = (id: string | null): CSSProperties => {
-    const n = trees.findIndex((one) => (one.project?.id ?? null) === id);
-    return { "--c": COLORS[n % COLORS.length] };
-  };
   const title = tree?.project?.title ?? cli.noProject,
     shown = now.cards.find(({ id }) => id === card);
   // A thread chosen from elsewhere shows in the tree, even when those above it are folded.
@@ -151,9 +130,9 @@ function Notebook({ now }: { now: Snapshot }) {
       <TimelineView
         folded={timelineFolded === "yes"}
         fold={(next) => foldTimeline(next ? "yes" : "no")}
-        {...{ timeline, project, colorOf, choose }}
+        {...{ timeline, project, choose }}
       />
-      <section style={colorOf(project)}>
+      <section>
         <div className="head">
           <h2>{title}</h2>
           <p className="small">{tree?.project?.description}</p>
@@ -187,7 +166,7 @@ function Notebook({ now }: { now: Snapshot }) {
           folded={sideFolded === "yes"}
           fold={(next) => foldSide(next ? "yes" : "no")}
           today={now.today}
-          {...{ side, colorOf }}
+          side={side}
           select={(id) => {
             look("");
             select(id);
@@ -199,17 +178,17 @@ function Notebook({ now }: { now: Snapshot }) {
               today={now.today}
               selected={card}
               projectOf={(id) => spotOf(trees, id)?.project ?? null}
-              {...{ found, select, colorOf }}
+              {...{ found, select }}
             />
           ) : (
             threads
           )}
         </div>
-        <aside className={asked ? "card pane" : "card pane unasked"} style={colorOf(project)}>
+        <aside className={asked ? "card pane" : "card pane unasked"}>
           {drawn(false) ?? <p className="small hint">{web.chooseThread}</p>}
         </aside>
         {large && shown ? (
-          <LargeCard label={shown.title} style={colorOf(project)} close={() => enlarge(false)}>
+          <LargeCard label={shown.title} close={() => enlarge(false)}>
             {drawn(true)}
             {toast}
           </LargeCard>

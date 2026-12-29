@@ -1,6 +1,6 @@
 // A window over the page, to read a long card. Its size is the person's.
 import { useEffect, useRef } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { MoveDiagonal2 } from "lucide-react";
 import { useKept } from "./kept.ts";
 import { atLeast, readSize, sizeAt, writeSize } from "./size.ts";
@@ -21,8 +21,8 @@ const STEP = 40, // px, for each press of an arrow
     ArrowDown: { width: 0, height: STEP },
   };
 
-type Shown = { label: string; style: CSSProperties; close: () => void; children: ReactNode };
-export function LargeCard({ label, style, close, children }: Shown) {
+type Shown = { label: string; close: () => void; children: ReactNode };
+export function LargeCard({ label, close, children }: Shown) {
   const { web } = useWords(),
     [kept, keep] = useKept("card-size", (text) => writeSize(readSize(text))),
     box = useRef<HTMLDialogElement>(null),
@@ -64,7 +64,6 @@ export function LargeCard({ label, style, close, children }: Shown) {
       ref={box}
       className="large"
       aria-label={label}
-      style={style}
       onClose={close}
       onClick={(event) => {
         if (event.target === box.current) box.current.close(); // beside the window

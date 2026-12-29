@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { messageOf } from "../../src/errors.ts";
 import { App } from "./App.tsx";
 import { connect } from "./connection.ts";
+import "@fontsource-variable/cabin/index.css";
 import "./style.css";
 
 connect();

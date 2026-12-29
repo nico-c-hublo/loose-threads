@@ -1,18 +1,18 @@
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #16171b);
-  --ink: light-dark(#17181c, #f1f1ee);
-  --soft: light-dark(#5d606a, #a3a6b0);
-  --line: light-dark(#dfe0e4, #33353d);
-  --edge: light-dark(
-    #7f8291,
-    #7a7e8e
-  ); /* around what can be pressed: 3 to 1 at least on each background */
-  --field: light-dark(#24348f, #1f2a6b);
-  --on: #fff;
-  --pale: light-dark(#eef0fb, #20232f);
-  --red: light-dark(#d2321c, #ff7a63);
-  --redbg: light-dark(#fdebe7, #3a1f1b);
+  color-scheme: dark;
+  --bg: #111d45;
+  --deep: #0c1535; /* under the list of threads */
+  --raised: #1a2859; /* what is over the page, and what can be pressed */
+  --ink: #f1f4ff;
+  --soft: #aab6e0;
+  --line: #2c3a70; /* between two parts */
+  --edge: #7d8cc4; /* around what can be pressed: 3 to 1 at least on each background */
+  --pale: #1b2a5c;
+  --track: #8495d6; /* the lines that join the threads */
+  --yours: #ffb938; /* what waits for the person, and what they can do about it */
+  --claude: #6ea0ff; /* what Claude works on */
+  --on: #17122b; /* on either of the two */
+  --bad: #ff9d8a;
 
   /* what the density changes */
   --side: 310px; /* the columns */
@@ -64,7 +64,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    1rem/1.5 "Avenir Next",
+    1rem/1.5 "Cabin Variable",
     system-ui,
     sans-serif;
 }
@@ -90,8 +90,8 @@ header {
   gap: 10px 22px;
   align-items: center;
   padding: 14px 24px;
-  background: var(--field);
-  color: var(--on);
+  background: var(--deep);
+  color: var(--ink);
 }
 header p {
   flex: 1 1 260px;
@@ -100,8 +100,8 @@ header p {
 }
 .notice {
   padding: 10px 24px;
-  background: var(--redbg);
-  color: var(--red);
+  background: var(--raised);
+  color: var(--bad);
 }
 h2 {
   font-size: 1.0625rem;
@@ -163,7 +163,7 @@ svg {
 }
 :focus-visible,
 [data-focus-visible] {
-  outline: 3px solid var(--red);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 small,
@@ -188,20 +188,14 @@ small,
   gap: 8px;
   margin-top: calc(var(--pad) * 0.5);
 }
-.projects i {
-  width: 0.7em;
-  height: 0.7em;
-  border-radius: 50%;
-  background: var(--c);
-}
 .projects .count {
   font-variant-numeric: tabular-nums;
   color: var(--soft);
 }
 .projects [aria-pressed="true"] {
-  border-color: var(--c);
+  border-color: var(--track);
   background: var(--pale);
-  box-shadow: inset 0 0 0 1px var(--c);
+  box-shadow: inset 0 0 0 1px var(--track);
   font-weight: 700;
 }
 .timeline {
@@ -239,7 +233,7 @@ small,
   position: absolute;
   top: calc(50% - 1px);
   height: 2px;
-  background: var(--c);
+  background: var(--track);
   opacity: 0.45;
 }
 .run .mark {
@@ -247,7 +241,7 @@ small,
   top: 50%;
   width: 5px;
   border-radius: 3px;
-  background: var(--c);
+  background: var(--track);
   transform: translate(-50%, -50%);
 }
 .strand .count {
@@ -303,10 +297,10 @@ small,
 }
 .row[data-selected] {
   background: var(--pale);
-  box-shadow: inset 0 0 0 2px var(--c);
+  box-shadow: inset 0 0 0 2px var(--track);
 }
 .row[data-focus-visible] {
-  box-shadow: inset 0 0 0 3px var(--red);
+  box-shadow: inset 0 0 0 3px var(--ink);
 }
 .line {
   position: relative;
@@ -325,7 +319,7 @@ small,
   top: 0;
   bottom: 0;
   width: 2px;
-  background: var(--c);
+  background: var(--track);
 }
 .stem {
   top: calc(var(--row) + var(--knot) - 2px);
@@ -334,7 +328,7 @@ small,
   top: 0;
   width: calc(var(--step) + 2px - var(--in));
   height: calc(var(--down) + 1px);
-  border: solid var(--c);
+  border: solid var(--track);
   border-width: 0 0 2px 2px;
   border-radius: 0 0 0 11px;
 }
@@ -347,9 +341,9 @@ small,
   width: var(--knot);
   height: var(--knot);
   margin-left: 2px;
-  border: 2px solid var(--c);
+  border: 2px solid var(--track);
   border-radius: 50%;
-  background: var(--c);
+  background: var(--track);
   color: #fff;
 }
 .knot svg {
@@ -362,7 +356,7 @@ small,
 .knot.paused,
 .knot.idea {
   background: var(--bg);
-  color: var(--c);
+  color: var(--track);
 }
 .knot.idea {
   border-style: dashed;
@@ -373,9 +367,9 @@ small,
   color: var(--soft);
 }
 .knot.waiting {
-  border-color: var(--red);
-  background: var(--red);
-  color: light-dark(#fff, #2a0d08);
+  border-color: var(--yours);
+  background: var(--yours);
+  color: var(--on);
 }
 .text {
   flex: 1;
@@ -419,7 +413,7 @@ small,
   font-size: 0.8125rem;
 }
 .button.go.busy svg {
-  color: var(--red);
+  color: var(--claude);
 }
 .chevron {
   padding: 4px;
@@ -436,7 +430,6 @@ small,
   rotate: 90deg;
 }
 .legend {
-  --c: var(--soft);
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
@@ -490,12 +483,12 @@ main.slim {
   background: #ffffff22;
 }
 .density label:has(:checked) {
-  background: var(--on);
-  color: #24348f;
+  background: var(--yours);
+  color: var(--on);
   font-weight: 600;
 }
 .density label:has(:focus-visible) {
-  outline: 3px solid var(--on);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -516,7 +509,7 @@ main.slim {
   border: 1px solid #ffffff99;
   border-radius: 7px;
   background: #ffffff22;
-  color: var(--on);
+  color: var(--ink);
   color-scheme: dark;
   font: inherit;
 }
@@ -524,7 +517,7 @@ main.slim {
   color: #ffffffb0;
 }
 .search input:focus-visible {
-  outline-color: var(--on);
+  outline-color: var(--ink);
 }
 .results {
   margin-top: 12px;
@@ -545,11 +538,11 @@ main.slim {
 }
 .results button[aria-pressed="true"] {
   background: var(--pale);
-  box-shadow: inset 0 0 0 2px var(--c);
+  box-shadow: inset 0 0 0 2px var(--track);
 }
 mark {
   border-radius: 3px;
-  background: light-dark(#ffe58a, #6b5600);
+  background: #5b4a12;
   color: inherit;
 }
 
@@ -620,7 +613,7 @@ mark {
   width: 100%;
   margin: 0;
   padding: calc(var(--entry) + 2px) 12px calc(var(--entry) + 2px) 20px;
-  background: linear-gradient(to right, var(--c) 6px, var(--pale) 6px);
+  background: var(--pale);
 }
 /* on the line of the first title */
 .side .fold {
@@ -664,8 +657,8 @@ mark {
   line-height: 19px;
 }
 .rail-only .hot b {
-  background: var(--red);
-  color: light-dark(#fff, #2a0d08);
+  background: var(--yours);
+  color: var(--on);
 }
 
 /* the card */
@@ -773,7 +766,7 @@ pre {
   box-shadow: 0 24px 70px #0006;
 }
 .large::backdrop {
-  background: light-dark(#17181c80, #000000a0);
+  background: #060b1fc0;
 }
 .large .card {
   height: 100%;
@@ -880,8 +873,8 @@ pre {
   gap: 0 11px;
   min-height: 3.125rem;
   padding: 8px 14px;
-  border-color: light-dark(var(--field), #7f8fe0);
-  background: var(--field);
+  border-color: var(--yours);
+  background: var(--yours);
   color: var(--on);
   font-size: 1rem;
   font-weight: 600;
@@ -889,7 +882,7 @@ pre {
   white-space: normal;
 }
 .button.main:hover {
-  background: light-dark(#1b2873, #2b3a8c);
+  background: #ffc95f;
 }
 .button.main small {
   grid-column: 2;
@@ -902,7 +895,7 @@ pre {
   gap: 8px;
   margin-top: 8px;
   font-size: 0.875rem;
-  color: var(--red);
+  color: var(--bad);
 }
 .drift svg {
   flex: none;
@@ -911,10 +904,10 @@ pre {
 .asks {
   padding: 12px 14px;
   border-radius: 9px;
-  background: var(--redbg);
+  background: var(--pale);
 }
 .asks h3 {
-  color: var(--red);
+  color: var(--yours);
 }
 .facts {
   padding-left: 18px;
@@ -955,7 +948,7 @@ pre {
 }
 .sessions small.open {
   margin: 0;
-  color: var(--red);
+  color: var(--claude);
   font-weight: 600;
 }
 .sessions button {
@@ -978,8 +971,8 @@ pre {
   transform: translateX(-50%);
 }
 .toast.failed {
-  background: var(--red);
-  color: light-dark(#fff, #2a0d08);
+  background: var(--bad);
+  color: var(--on);
 }
 .toast .dismiss {
   display: grid;
@@ -1012,7 +1005,7 @@ pre {
     z-index: 5;
     max-height: 72vh;
     border: 0;
-    border-top: 3px solid var(--field);
+    border-top: 3px solid var(--yours);
     background: var(--bg);
     box-shadow: 0 -10px 40px #0004;
   }
