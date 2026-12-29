@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs, styleText } from "node:util";
-import { PRIORITIES, STANDINGS, latestFirst, standingOf, standingsInOrder } from "./card.ts";
+import { PRIORITIES, STANDINGS, TYPES, latestFirst, standingOf, standingsInOrder } from "./card.ts";
 import type { Card, Project } from "./card.ts";
 import { messageOf } from "./errors.ts";
 import { openNotebook } from "./notebook.ts";
@@ -26,7 +26,7 @@ const OPTIONS = {
 } as const;
 type Option = keyof typeof OPTIONS;
 type Given = { json?: boolean; under?: string; project?: string };
-const NONE = "none"; // no project, no need or no priority
+const NONE = "none"; // no project, no need, no priority or no type
 
 type Context = {
   store: Store;
@@ -90,6 +90,7 @@ const briefOf = (cards: Card[], card: Card) => ({
   id: card.id,
   title: card.title,
   standing: standingOf(card),
+  type: card.type,
   date: card.date,
   priority: placeOf(cards, card),
   needs: card.needs,
@@ -243,6 +244,17 @@ const COMMANDS: Record<string, Command> = {
         before = place === null ? null : prioritiesOf(cards)[place - 1];
       store.setPriority(card.id, place);
       return words.placed(card.title, place, before && before !== card ? before.title : null);
+    },
+  },
+  type: {
+    options: [],
+    run({ store, cards, words }, args) {
+      const [name, wanted, ...others] = args,
+        type = TYPES.find((one) => one === wanted) ?? null;
+      if (name === undefined || others.length || (type === null && wanted !== NONE)) return null;
+      const { id, title } = pick(cards, name, words);
+      store.setType(id, type);
+      return words.typed(title, type);
     },
   },
 };

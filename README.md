@@ -40,8 +40,9 @@ What changes in the notebook shows at once.
 - “Projects” gives each project a line, over the last six weeks at most, with a mark for each day: the taller it
   is, the more sessions there were. A click opens the threads of a project, each under its parent.
 - There, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
-  Claude is working on, that is in progress, dormant, paused or done. The signs that are used are named above the
-  threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. The done ones are behind a link.
+  Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
+  circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`
+  and `←` unfold and fold. The done ones are behind a link.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 - The button at the top right opens the settings: “Compact” for more threads at once, “Large” to read from a
   distance. This browser remembers it.
@@ -70,10 +71,11 @@ it from editing cards by hand, and refuses what makes no sense.
 | `loose-threads move CARD --under CARD` or `--project PROJECT` | Put a card under another, or at the root of a project |
 | `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
 | `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
+| `loose-threads type CARD task`                                | Say that a thread is a task, not an exploration       |
 
 - A card or a project goes by the name of its file, or by any part of that name or of the title that only
   one has.
-- `none` takes away the project, what is needed or the priority.
+- `none` takes away the project, what is needed, the priority or the type.
 - `tree`, `search` and `show` answer in JSON with `--json`.
 - The notebook is the one of the folder you are in, as below.
 
@@ -113,6 +115,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     ---
     title: "Slow CI on main"
     status: active           (idea, active, paused or done)
+    type: task               (if it is something to do; without it, something to find out)
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
     branch: fix/slow-ci      (if its work is on one)

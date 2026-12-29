@@ -112,8 +112,8 @@ Four blues of the same night, and two colors that mean something.
 
 **The Two Lines Rule.** Yellow and blue are never decoration. A project has no color of its own.
 
-**The Sign Rule.** A kind of thread differs from the others by its icon and its shape, never by its color alone,
-and its name is one glance away: above the tree, and in what a screen reader says.
+**The Sign Rule.** The shape of a sign says the type of the thread, its color and its icon say where it is. A color
+never says it alone, and the name is one glance away: above the tree, and in what a screen reader says.
 
 ## Typography
 
@@ -143,8 +143,8 @@ Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), o
 ## Shapes
 
 - A line is 6px wide. It turns at 45 degrees, and only to become a branch.
-- A stop is round, and the one that is chosen has a second ring. An umbrella is a square with round corners, as it
-  is no stop: the threads under it are.
+- A stop is round for an exploration and square for a task, like a box to tick. The one that is chosen has a second
+  ring. An umbrella is the only one filled with white: it is no stop, the threads under it are.
 - No borders around zones, rows or parts of a card. Space separates them.
 
 ## Components

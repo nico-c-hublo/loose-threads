@@ -29,7 +29,7 @@ export function SearchView({ found, kinds, selected, select, projectOf }: Shown)
           return (
             <li key={card.id}>
               <button aria-pressed={card.id === selected} onClick={() => select(card.id)}>
-                <Knot kind={kinds.get(card.id) ?? card.status} />
+                <Knot kind={kinds.get(card.id) ?? card.status} card={card} />
                 <span className="text">
                   <b>
                     <Marked parts={markedIn(card.title, words)} />

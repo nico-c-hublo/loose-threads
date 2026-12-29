@@ -8,7 +8,7 @@ The things someone explores with Claude Code, each written down so that it can b
 
 **Thread**:
 A topic someone explores, over one or several sessions. It exists before and beyond any of them.
-_Avoid_: exploration, subject, topic
+_Avoid_: subject, topic; exploration for a thread of any type
 
 **Card**:
 A thread as it is written down: one Markdown file. In the code, what is read, shown and changed is a card.
@@ -58,6 +58,12 @@ _Avoid_: waits, dependency
 **Status**:
 What the person decided about a thread: idea, active, paused or done.
 _Avoid_: state
+
+**Type**:
+What a thread is for: an exploration has something to find out, a task something to do, whose outcome is known
+from the start. A thread is an exploration unless its card says otherwise. The lines under To do are tasks too,
+but not threads.
+_Avoid_: kind, category
 
 **Question**:
 What started the thread.
@@ -135,7 +141,7 @@ _Avoid_: inbox, queue, home
 
 **Kind**:
 What the page says a thread is, by one sign: an umbrella, busy, dormant, or else its standing.
-_Avoid_: type, state
+_Avoid_: type, which is what the thread is for; state
 
 **CLI**:
 What `loose-threads` does when it is given a command: read the cards and put them in their place from a

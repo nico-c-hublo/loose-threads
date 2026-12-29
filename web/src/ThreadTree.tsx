@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
 import { ChevronRight } from "lucide-react";
+import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
-import { KINDS, useKindName } from "./kind.ts";
+import { KINDS, isTask, useKindName } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
-import { idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
+import { cardsIn, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
 import { useUnfold } from "./unfold.ts";
 import { useWords } from "./words.ts";
@@ -38,13 +39,17 @@ function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
     { card, goesOn, under } = row,
     kind = kinds.get(card.id) ?? card.status;
   return (
-    <TreeItem id={card.id} textValue={`${card.title}, ${nameOf(kind)}`} className={`row ${kind}`}>
+    <TreeItem
+      id={card.id}
+      textValue={`${card.title}, ${nameOf(kind, card)}`}
+      className={`row ${kind}`}
+    >
       <TreeItemContent>
         {({ hasChildItems, isExpanded }) => (
           <div className="thread" style={{ "--n": goesOn.length - 1 }}>
             <Lines row={row} holds={hasChildItems && isExpanded} />
-            <span className="at" title={nameOf(kind)}>
-              <Knot kind={kind} />
+            <span className="at" title={nameOf(kind, card)}>
+              <Knot kind={kind} card={card} />
             </span>
             <b>{card.title}</b>
             {hasChildItems && (
@@ -60,12 +65,27 @@ function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
   );
 }
 
-// What each sign means, for those that are there to be seen.
-function Legend({ kinds }: { kinds: Set<Kind | undefined> }) {
-  const nameOf = useKindName();
+// What each sign means, for those that are there to be seen. The two shapes too, once there are both.
+function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
+  const { web } = useWords(),
+    nameOf = useKindName();
+  const kindIn = (card: Card): Kind => kinds.get(card.id) ?? card.status,
+    seen = new Set(cards.map(kindIn));
   return (
     <ul className="legend">
-      {KINDS.filter((kind) => kinds.has(kind)).map((kind) => (
+      {cards.some((card) => isTask(kindIn(card), card)) && (
+        <>
+          <li>
+            <i className="knot shape task" />
+            {web.types.task}
+          </li>
+          <li>
+            <i className="knot shape" />
+            {web.types.exploration}
+          </li>
+        </>
+      )}
+      {KINDS.filter((kind) => seen.has(kind)).map((kind) => (
         <li key={kind}>
           <Knot kind={kind} />
           {nameOf(kind)}
@@ -102,7 +122,7 @@ export function ThreadTree({ label, roots, kinds, selected, select, folded, fold
   }, [selected]);
   return (
     <div ref={box}>
-      <Legend kinds={new Set((whole ? all : ids).map((id) => kinds.get(id)))} />
+      <Legend cards={cardsIn(nodes)} kinds={kinds} />
       <Tree
         aria-label={label}
         className="tree"

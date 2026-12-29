@@ -1,7 +1,7 @@
 // What a thread is, for the one who looks at its tree: a broad question, an idea, or where it stands. The page
-// gives each kind a sign and a color of its own.
+// gives each kind a sign and a color of its own, and the sign of a task another shape.
 import { isDormant, standingOf } from "../../src/card.ts";
-import type { Standing } from "../../src/card.ts";
+import type { Card, Standing } from "../../src/card.ts";
 import { isBusy } from "../../src/snapshot.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { isUmbrella } from "../../src/tree.ts";
@@ -10,10 +10,10 @@ import { useWords } from "./words.ts";
 
 // In the order of their legend.
 export const KINDS = [
+  "umbrella",
   "waiting",
   "busy",
   "active",
-  "umbrella",
   "idea",
   "dormant",
   "paused",
@@ -41,10 +41,18 @@ export function kindsOf(trees: Tree[], now: Snapshot): Map<string, Kind> {
   return kinds;
 }
 
-export function useKindName(): (kind: Kind) => string {
+// An umbrella is only there for the threads under it, whatever its type.
+export const isTask = (kind: Kind, { type }: Pick<Card, "type">): boolean =>
+  type === "task" && kind !== "umbrella";
+
+// A task says that it is one. The others are explorations, as most threads are.
+export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string {
   const { web, panel } = useWords();
-  return (kind) =>
-    kind === "busy" || kind === "umbrella" || kind === "dormant"
-      ? web.kinds[kind]
-      : panel.standing[kind];
+  return (kind, card) => {
+    const name =
+      kind === "busy" || kind === "umbrella" || kind === "dormant"
+        ? web.kinds[kind]
+        : panel.standing[kind];
+    return card && isTask(kind, card) ? `${web.types.task} · ${name}` : name;
+  };
 }

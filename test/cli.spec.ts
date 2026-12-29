@@ -119,6 +119,14 @@ test("a command changes the card and says how it is now", () => {
     "“Énigme” is priority 1, instead of “Slow CI”.",
   );
   assert.equal(run(book, "priority", "boules", "none").out, "“Énigme” is no longer a priority.");
+  assert.equal(run(book, "type", "ci", "task").out, "“Slow CI” is a task.");
+  assert.match(book.get("ci"), /^type: task$/m);
+  assert.equal(
+    fieldsOf(fieldsOf(JSON.parse(run(book, "show", "ci", "--json").out))["card"])["type"],
+    "task",
+  );
+  assert.equal(run(book, "type", "ci", "none").out, "“Slow CI” is an exploration.");
+  assert.doesNotMatch(book.get("ci"), /^type/m);
   assert.match(
     run(book, "idea", "Two  words", "more").out,
     /^Idea noted: “Two words more”\. ~\/.*two-words-more\.md$/,
@@ -140,6 +148,8 @@ test("what can't be done is refused with the reason, and changes nothing", () =>
     // These say how the commands are written.
     [["needs", "ci"], /^loose-threads needs/m],
     [["priority", "ci", "4"], /^loose-threads priority/m],
+    [["type", "ci", "epic"], /^loose-threads type/m],
+    [["type", "ci"], /^loose-threads type/m],
     [["move", "ci"], /^loose-threads move/m],
     [["move", "ci", "--under", "cache", "--project", "app"], /^loose-threads move/m],
     [["idea", " "], /^loose-threads idea/m],

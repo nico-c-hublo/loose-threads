@@ -1,6 +1,6 @@
 // The English table: the reference, which gives the other languages their type. The mod uses this module too,
 // and has no Node.
-import type { Standing } from "../card.ts";
+import type { Standing, Type } from "../card.ts";
 
 export const en = {
   // What the panel says.
@@ -106,6 +106,7 @@ loose-threads move CARD --under CARD           put a card under another
 loose-threads move CARD --project PROJECT      or at the root of a project; none for no project
 loose-threads needs CARD CARD...               what must be done first, in full; none for nothing
 loose-threads priority CARD 1|2|3|none         put a card first, or no longer
+loose-threads type CARD task|none              something to do, or to find out
 
 CARD and PROJECT: the name of the file, or any part of it or of the title that only one has.
 Notebook: ${home}. It depends on the folder you are in.`,
@@ -130,6 +131,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
       place === null
         ? `“${title}” is no longer a priority.`
         : `“${title}” is priority ${place}${before ? `, instead of “${before}”` : ""}.`,
+    typed: (title: string, type: Type | null) =>
+      type === "task" ? `“${title}” is a task.` : `“${title}” is an exploration.`,
   },
   // What the web interface says, and the command that starts it. The rest is the panel's.
   web: {
@@ -148,6 +151,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     emptyProject: "No thread here yet.",
     fold: (title: string) => `Fold or unfold what is under “${title}”`,
     kinds: { busy: "Claude is working", umbrella: "Broad question", dormant: "Dormant" },
+    types: { task: "Task", exploration: "Exploration" },
     toYou: (count: number) => `${count} for you`,
     allProjects: "All projects",
     done: (count: number) => (count === 1 ? "1 done thread" : `${count} done threads`),

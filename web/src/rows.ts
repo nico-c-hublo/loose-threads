@@ -1,5 +1,6 @@
 // The threads of a project as the rows of the tree. React Aria's tree is flat on the page: the lines that join
 // a thread to the others are drawn on each row, from what is known here.
+import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
 
 // Threads side by side are on one line, which leaves from the thread above them. `goesOn[n]` says whether the
@@ -23,5 +24,6 @@ export const unfinished = (nodes: TreeNode[]): TreeNode[] =>
     const left = unfinished(under);
     return card.status === "done" && !left.length ? [] : [{ card, under: left }];
   });
-export const idsIn = (nodes: TreeNode[]): string[] =>
-  nodes.flatMap(({ card, under }) => [card.id, ...idsIn(under)]);
+export const cardsIn = (nodes: TreeNode[]): Card[] =>
+  nodes.flatMap(({ card, under }) => [card, ...cardsIn(under)]);
+export const idsIn = (nodes: TreeNode[]): string[] => cardsIn(nodes).map(({ id }) => id);

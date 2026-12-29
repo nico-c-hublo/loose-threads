@@ -36,6 +36,10 @@ export const isDormant = (
   today: string,
 ): boolean => status === "active" && daysBetween(date, today) > AWAKE;
 
+// What a thread is for: something to do, whose outcome is known. Without a type, it is something to find out.
+export const TYPES = ["task"] as const;
+export type Type = (typeof TYPES)[number];
+
 // The three places for the threads that the person puts first.
 export const PRIORITIES = [1, 2, 3] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -55,6 +59,7 @@ export type Card = {
   id: string; // the name of its file, without .md
   title: string;
   status: Status;
+  type: Type | null; // null for an exploration
   date: string; // YYYY-MM-DD
   dir: WrittenPath | null;
   branch: string | null;

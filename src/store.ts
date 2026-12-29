@@ -1,8 +1,8 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { PRIORITIES, isStatus, isWritten } from "./card.ts";
-import type { AbsolutePath, Card, Change, Priority, Session, Start, Status } from "./card.ts";
+import { PRIORITIES, TYPES, isStatus, isWritten } from "./card.ts";
+import type { AbsolutePath, Card, Change, Priority, Session, Start, Status, Type } from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
@@ -99,11 +99,12 @@ function sessionsIn(lines: string[]): Session[] {
 
 export function parse(text: string, id: string): Card {
   const { fields, body } = readFront(text),
-    { title, status, date = "", dir, branch, project, parent, needs, priority } = fields;
+    { title, status, type, date = "", dir, branch, project, parent, needs, priority } = fields;
   const card: Card = {
     id,
     title: title || id,
     status: isStatus(status) ? status : "active",
+    type: TYPES.find((one) => one === type) ?? null,
     date: isDay(date) ? date : today(),
     dir: isWritten(dir) ? dir : null,
     branch: branch || null,
@@ -350,6 +351,8 @@ export function openStore(notebook: Notebook) {
     move,
     setNeeds,
     setPriority,
+    setType: (id: string, type: Type | null): void =>
+      change(id, (text) => setFront(text, "type", type)),
     setStatus: (id: string, status: Status): void =>
       change(id, (text) => setFront(text, "status", status)),
     // The branch the work is on, and the worktree that holds it.

@@ -542,6 +542,12 @@ main {
   background: #34437d;
   color: var(--soft);
 }
+.knot.task {
+  border-radius: 18%;
+}
+.knot.shape {
+  border-color: var(--soft);
+}
 .chevron {
   padding: 4px;
   border: 0;

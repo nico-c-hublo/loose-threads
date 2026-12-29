@@ -101,6 +101,7 @@ loose-threads move FICHE --under FICHE         ranger une fiche sous une autre
 loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; none pour aucun
 loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
 loose-threads priority FICHE 1|2|3|none        la mettre en avant, ou l'en retirer
+loose-threads type FICHE task|none             quelque chose à faire, ou à trouver
 
 FICHE et PROJET : le nom du fichier, ou un morceau de ce nom ou du titre, s'il n'y en a qu'un.
 Carnet : ${home}. Il dépend du dossier où tu es.`,
@@ -125,6 +126,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       place === null
         ? `« ${title} » n'est plus une priorité.`
         : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
+    typed: (title, type) =>
+      type === "task" ? `« ${title} » est une tâche.` : `« ${title} » est une exploration.`,
   },
   web: {
     started: (address) => `Le carnet est à l'adresse ${address}. Ctrl-C l'arrête.`,
@@ -142,6 +145,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     emptyProject: "Aucun fil ici pour l'instant.",
     fold: (title) => `Plier ou déplier ce qui est sous « ${title} »`,
     kinds: { busy: "Claude travaille", umbrella: "Grande question", dormant: "Endormi" },
+    types: { task: "Tâche", exploration: "Exploration" },
     toYou: (count) => `${count} à toi`,
     allProjects: "Tous les projets",
     done: (count) => (count > 1 ? `${count} fils terminés` : `${count} fil terminé`),

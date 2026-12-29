@@ -54,6 +54,18 @@ test("a card says its project, its parent, what it needs and its priority", () =
   ]);
 });
 
+test("a card says that its thread is a task, and is an exploration otherwise", () => {
+  const { store } = notebookOf({ a: [], b: ["type: task"], c: ["type: epic"], d: ["type:"] });
+  const types = () =>
+    Object.fromEntries(store.load().map((card): [string, Card["type"]] => [card.id, card.type]));
+  assert.deepEqual(types(), { a: null, b: "task", c: null, d: null });
+  store.setType("a", "task");
+  store.setType("b", null);
+  assert.deepEqual(types(), { a: "task", b: null, c: null, d: null });
+  assert.equal(get(store, "a"), text("a", ["type: task"]));
+  assert.equal(get(store, "b"), text("b", []));
+});
+
 test("a tree has every project, and a card is in the one of its parent", () => {
   const { store } = notebookOf({
     a: ["project: loose-threads"],

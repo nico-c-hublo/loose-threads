@@ -72,7 +72,7 @@ const Links = ({ title, cards, kinds, select }: Named) =>
       <ul className="links">
         {cards.map((card) => (
           <li key={card.id}>
-            <Knot kind={kinds.get(card.id) ?? card.status} />
+            <Knot kind={kinds.get(card.id) ?? card.status} card={card} />
             <button className="link" onClick={() => select(card.id)}>
               {card.title}
             </button>
@@ -123,8 +123,8 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
       </nav>
       <h2>{card.title}</h2>
       <p className="standing">
-        <Knot kind={kind} />
-        {nameOf(kind)}, {day(card.date)}
+        <Knot kind={kind} card={card} />
+        {nameOf(kind, card)}, {day(card.date)}
       </p>
       {kind !== "umbrella" && <SessionButton {...going} />}
       <div className="parts">
