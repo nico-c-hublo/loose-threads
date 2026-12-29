@@ -260,6 +260,11 @@ main {
   border: 7px solid var(--c, var(--ink));
   background: var(--ink);
 }
+/* Alone in its project, a stop has no line to say it. */
+.route .busy .stop:not([aria-current]) .dot {
+  border-color: var(--c);
+  background: var(--c);
+}
 .asleep {
   margin-top: 2.5rem;
 }
