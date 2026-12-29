@@ -153,8 +153,8 @@ function Notebook({ now }: { now: Snapshot }) {
         <div className="threads">
           <h1 className="unseen">Loose threads</h1>
           <nav className="tabs">
-            {tab({ view: "resume", card: null }, web.resume)}
             {tab({ view: "projects" }, web.projects)}
+            {tab({ view: "resume", card: null }, web.resume)}
           </nav>
           {found ? (
             <SearchView

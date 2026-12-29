@@ -26,6 +26,9 @@ picked up again.
 The web interface answers one question first: **what do I go back to?** The priorities, what waits for an
 answer and what is dormant come before the state of a project, and before the search.
 
+The page opens on the projects all the same, in the order that the person gives them: they choose the project first,
+then the thread. Each says how many of its threads are theirs to move, so that the question is answered from there.
+
 It succeeds when the person goes back to the right thread without asking Claude to look through past sessions,
 and without having to remember what was in progress.
 

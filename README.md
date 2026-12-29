@@ -35,16 +35,17 @@ Text you paste goes into the field you're typing in, on one line. With no field 
 It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
 What changes in the notebook shows at once.
 
-- It opens on what to pick up: the three places, then, for each project, the threads that wait for your answer, in
-  yellow, and those that Claude is working on, in blue, the latest first. The dormant ones are behind a link.
+- It opens on “Projects”: a line for each, over the last six weeks at most, with a mark for each day, the taller the
+  more sessions there were, and how many threads are yours to move. Drag a project to put it where it matters to
+  you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
+  each under its parent.
+- “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer,
+  in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones are behind a link.
 - On the right, the thread that is chosen: what Claude asks, a button, where you were, and the first five things
   left to do. The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the
   front. What can't be resumed says why. “See everything” opens the whole card in a window: its edges set its
   size, which this browser remembers.
-- “Projects” gives each project a line, over the last six weeks at most, with a mark for each day: the taller it
-  is, the more sessions there were. Drag a project, or its handle, to put it where it matters to you: “Pick up”
-  follows. With the keyboard, go to the handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens the threads of a project, each under its parent.
-- There, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
+- In a project, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that
   Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
   circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`
   and `←` unfold and fold. The done ones are behind a link.
@@ -56,8 +57,8 @@ The page is built from `web/`, once and after each update: `pnpm install`, then 
 when it wasn't.
 
 The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
-one port for each notebook; it refuses any other host name, and any request to open something that another site
-makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. The order of
+one port for each notebook; it refuses any other host name, and any request to open or change something that
+another site makes; and it takes the ids of a card, of its session and of a project, never a command nor a path. The order of
 the projects is all that the page changes in the notebook.
 
 ## From a terminal

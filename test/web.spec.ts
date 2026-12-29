@@ -352,6 +352,7 @@ test("the address brings back what was shown, whatever its name", () => {
     { view: "project", project: null, card: "project=x" },
   ];
   for (const place of places) assert.deepEqual(readPlace(writePlace(place)), place);
-  for (const hash of ["", "#", "#card", "#card=%", "#other=x", "#projects=x"])
-    assert.deepEqual(readPlace(hash), { view: "resume", card: null }, hash);
+  assert.deepEqual(readPlace("#resume&card=%"), { view: "resume", card: null });
+  for (const hash of ["", "#", "#card=x", "#other=x", "#projects=x", "#resumes"])
+    assert.deepEqual(readPlace(hash), { view: "projects" }, hash);
 });

@@ -136,7 +136,7 @@ On the page, the sessions of the last weeks: one line for each project, one mark
 _Avoid_: chart, history
 
 **Pick up**:
-The list that the page opens on: the three places, then what is waiting and what Claude is working on in each
+The list of what to go back to: the three places, then what is waiting and what Claude is working on in each
 project.
 _Avoid_: inbox, queue, home
 

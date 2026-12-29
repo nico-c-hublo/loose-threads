@@ -1,4 +1,5 @@
-// What the page shows, as written in its address: what to go back to, every project, or the threads of one.
+// What the page shows, as written in its address: every project, which it opens on, the threads of one, or what to
+// go back to.
 // `card` is the one that is shown beside the list, null when none was chosen. `project` is null for the threads
 // that are in none.
 export type Place =
@@ -14,17 +15,16 @@ function named(id: string | undefined): string | null {
   }
 }
 export function readPlace(hash: string): Place {
-  if (hash === "#projects") return { view: "projects" };
-  const [, inProject, project, card] =
-    /^#(project=([^&]*)(?:&|$))?(?:card=([^&]*))?$/.exec(hash) ?? [];
-  return inProject === undefined
-    ? { view: "resume", card: named(card) }
+  const [, view, project, card] = /^#(resume|project=([^&]*))(?:&card=([^&]*))?$/.exec(hash) ?? [];
+  if (view === undefined) return { view: "projects" };
+  return view === "resume"
+    ? { view, card: named(card) }
     : { view: "project", project: named(project), card: named(card) };
 }
 export function writePlace(place: Place): string {
   if (place.view === "projects") return "#projects";
-  const project =
-      place.view === "project" ? [`project=${encodeURIComponent(place.project ?? "")}`] : [],
-    card = place.card === null ? [] : [`card=${encodeURIComponent(place.card)}`];
-  return `#${[...project, ...card].join("&")}`;
+  const list =
+      place.view === "resume" ? "resume" : `project=${encodeURIComponent(place.project ?? "")}`,
+    card = place.card === null ? "" : `&card=${encodeURIComponent(place.card)}`;
+  return `#${list}${card}`;
 }
