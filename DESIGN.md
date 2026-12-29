@@ -225,7 +225,9 @@ reminders; under one another, the steps come before where the person was, since 
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
   pressed, at 60% while a session opens.
-- **Others**: underlined text. An icon alone is for closing, for the settings and for resizing, with its name for
+  What it does is the likeliest move: say that the thread is done, go to the session that is open, start the next step,
+  resume the latest session, or else start one.
+- **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for the settings and for resizing, with its name for
   those who don't see it.
 - A message that says what was changed has a button to undo it, when what was changed is no longer in sight.
 - What has the keyboard has a 3px ring of ink around it.

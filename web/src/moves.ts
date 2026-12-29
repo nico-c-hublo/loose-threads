@@ -1,23 +1,56 @@
 // What the person can do with a thread from its card, the first in yellow and the others beside it.
 import type { Card } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
-import type { Way } from "../../src/steps.ts";
+import { stepAt } from "../../src/steps.ts";
+import type { Ways } from "../../src/steps.ts";
 import { isOver } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
-// To say that it is done, to go to its session that is open, to resume its latest, or to start one.
-export type Move =
-  | { is: "end" }
-  | { is: "go"; session: string }
-  | { is: "resume"; session: string }
-  | { is: "start" };
+// `end` says that the thread is done, `go` goes to its session that is open, `resume` resumes the latest, `start`
+// starts one, and `next` starts one for the step that the thread is at. `card` is the one that it is done to: a step
+// that became a thread is started from the card of that thread, where `session` is open already, if there is one.
+export type Move = { card: string } & (
+  | { is: "end" | "start" }
+  | { is: "go" | "resume"; session: string }
+  | { is: "next"; session: string | null }
+);
 
 type Known = Pick<Snapshot, "main" | "sessions">;
-export function movesOf(card: Card, kind: Kind, way: Way | null, now: Known): Move[] {
+function openIn(card: Card, { main, sessions }: Known): string | null {
+  const session = main[card.id];
+  return session !== undefined && sessions[session]?.is === "open" ? session : null;
+}
+
+// Where the step that a thread is at is done: on its own card, or on that of the thread that the step became, and so
+// on down. null when it has no step left.
+function cardOfStep(card: Card, ways: Ways): Card | null {
+  const above = new Set<string>();
+  let at = card;
+  for (let step = stepAt(ways.get(at.id) ?? null); step; step = stepAt(ways.get(at.id) ?? null)) {
+    if (!step.card || above.has(step.card.id)) return at;
+    above.add(at.id);
+    at = step.card;
+  }
+  return at === card ? null : at;
+}
+
+export function movesOf(card: Card, kind: Kind, ways: Ways, now: Known): Move[] {
   const session = now.main[card.id],
-    isOpen = session !== undefined && now.sessions[session]?.is === "open",
-    there: Move[] = session === undefined ? [] : [{ is: isOpen ? "go" : "resume", session }];
-  if (isOver(card, way) && kind !== "busy") return [{ is: "end" }, ...there];
+    isOpen = openIn(card, now) !== null,
+    there: Move[] =
+      session === undefined ? [] : [{ is: isOpen ? "go" : "resume", card: card.id, session }];
+  if (isOver(card, ways.get(card.id) ?? null) && kind !== "busy")
+    return [{ is: "end", card: card.id }, ...there];
+  const place = kind === "done" ? null : cardOfStep(card, ways);
+  if (place) {
+    // Its own session that is open is what `there` leads to.
+    const next: Move = {
+      is: "next",
+      card: place.id,
+      session: place === card ? null : openIn(place, now),
+    };
+    return isOpen ? [...there, next] : [next, ...there];
+  }
   if (there.length) return there;
-  return kind === "epic" || kind === "done" ? [] : [{ is: "start" }];
+  return kind === "epic" || kind === "done" ? [] : [{ is: "start", card: card.id }];
 }

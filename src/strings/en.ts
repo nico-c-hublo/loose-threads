@@ -92,6 +92,8 @@ export const en = {
     edited: "Card opened in a tab.",
     card: (title: string) => `Card ${title}`,
     pickUp: (path: string) => `Read the card ${path} and let's pick this up.`,
+    goOn: (path: string, step: string) =>
+      `Read the card ${path} and let's move on to the step “${step}”.`,
     failed: (why: string) => `That didn't work: ${why}`,
     notLinked: (title: string, why: string) =>
       `Tab opened, but the card “${title}” wasn't updated: ${why}`,
@@ -200,6 +202,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     isOpen: "Open",
     working: "Claude is working",
     newSession: "New session",
+    next: "Start the next step",
     latest: (why: string) => `Latest session: ${uncapped(why)}`,
     under: "Threads under it",
     noAnswer: "The notebook's server doesn't answer.",

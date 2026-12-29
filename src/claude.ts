@@ -11,6 +11,7 @@ import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import { expand, shorten } from "./paths.ts";
 import { inPane, isThere, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
+import { stepAt, wayOf } from "./steps.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
@@ -54,7 +55,8 @@ export function createTabs({
   // claude-cli://, are what it is for.
   async function openTab(title: string, cwd: AbsolutePath, id: string, prompt?: string) {
     const isNew = prompt !== undefined,
-      how = isNew ? ["--session-id", id, `--prefill=${prompt}`] : ["--resume", id];
+      text = prompt?.replace(/[\s\p{Cc}]+/gu, " ").trim(), // a card can hold anything
+      how = isNew ? ["--session-id", id, `--prefill=${text}`] : ["--resume", id];
     const tab = await newTab(tabArgs(notebook, title, cwd, ["claude", ...how]));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
     starting.set(id, { pane: tab.pane, isNew });
@@ -123,8 +125,14 @@ export function createTabs({
     return { ok: true as const, pane, said, trouble: why && `${said}. ${why}` };
   }
 
-  const promptFor = (card: Card): string =>
-    card.status === "idea" ? card.title : strings.pickUp(store.pathOf(card.id));
+  // What picks a thread up: the step that it is at, with what is written under it, such as when it is done. One that
+  // became a thread has a card of its own to start from.
+  function promptFor(card: Card): string {
+    const step = stepAt(wayOf(card, store.load())),
+      path = store.pathOf(card.id);
+    if (step && !step.card) return `${strings.goOn(path, step.name)} ${step.detail}`;
+    return card.status === "idea" ? card.title : strings.pickUp(path);
+  }
 
   // Puts the session just started on its card. What went wrong, if something did.
   function link(card: Card, id: string, cwd: AbsolutePath): string | null {

@@ -50,6 +50,9 @@ What changes in the notebook shows at once.
 - When the thread has steps, its card shows the last one that is done, the one it is at, with what says when it is
   done, and those that come next. The name of a step that became a thread leads to it. In the tree, a small line under
   its title says how far it is, and the name of its step.
+- “Start the next step” starts a new session for the step that the thread is at. Its prompt names the card and the step,
+  with what says when it is done: read it, and send it. A step that became a thread is started from the card of that
+  thread, or gone to if Claude is there already. When a session of the thread is open, going to it comes first.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is. Once they all are, the button says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,

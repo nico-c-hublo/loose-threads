@@ -49,7 +49,7 @@ and without having to remember what was in progress.
 
 ## Capabilities and Constraints
 
-- Today the page shows the notebook, goes to sessions and starts them, puts the projects in order, ticks steps and
+- Today the page shows the notebook, goes to sessions and starts them, for the next step too, puts the projects in order, ticks steps and
   reminders, and marks as done a thread whose steps all are. Changing the rest from there is planned: the other
   statuses, parents, priorities and ideas.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,

@@ -13,6 +13,9 @@ export type Going = {
   opening: string | null; // the session that was asked for, or the card to start one from, until its tab is there
 };
 
+// What is said to be opening once it is asked for.
+export const askedBy = (move: Move): string => ("session" in move && move.session) || move.card;
+
 // What there is to say of a session: that it is open, that it goes away soon, or why it can't be resumed.
 export function useNote(now: Snapshot): (session: Session) => string {
   const { web, panel } = useWords(),
@@ -39,10 +42,19 @@ export function SessionButton({ card, now, moves, act, opening }: Omit<Going, "s
     [latest] = card.sessions;
   if (!first) return null;
   const nameOf = (move: Move): string => {
-    if (move.is === "end") return web.end;
-    if (opening === ("session" in move ? move.session : card.id)) return panel.opening;
-    if (move.is === "start") return latest ? web.newSession : panel.start;
-    return move.is === "go" ? web.goTo : web.resumeLatest;
+    if (move.is !== "end" && opening === askedBy(move)) return panel.opening;
+    switch (move.is) {
+      case "end":
+        return web.end;
+      case "start":
+        return latest ? web.newSession : panel.start;
+      case "next":
+        return web.next;
+      case "go":
+        return web.goTo;
+      case "resume":
+        return web.resumeLatest;
+    }
   };
   const button = (move: Move, className: string) => (
     <button

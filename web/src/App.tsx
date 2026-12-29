@@ -122,16 +122,10 @@ function Notebook({ now }: { now: Snapshot }) {
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
   const end = (id: string, done: boolean): void =>
     void change(setDone(id, done), () => end(id, !done));
-  function act(id: string, move: Move): void {
-    switch (move.is) {
-      case "end":
-        return end(id, true);
-      case "go":
-      case "resume":
-        return show(id, move.session);
-      case "start":
-        return void open(id, () => startSession(id));
-    }
+  function act(move: Move): void {
+    if (move.is === "end") return end(move.card, true);
+    if ("session" in move && move.session !== null) return show(move.card, move.session);
+    void open(move.card, () => startSession(move.card));
   }
   function moveInFound(by: number): void {
     const at = found?.findIndex((one) => one.card.id === card) ?? -1,
@@ -148,8 +142,8 @@ function Notebook({ now }: { now: Snapshot }) {
       spot,
       going: {
         ...{ card: shown, now, opening, way },
-        moves: movesOf(shown, kind, way, now),
-        act: (move: Move) => act(shown.id, move),
+        moves: movesOf(shown, kind, ways, now),
+        act,
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
       },

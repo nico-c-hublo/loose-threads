@@ -191,18 +191,64 @@ test("a thread is gone back to in its session, or starts one when none can be re
     over = parse("## Steps\n- [x] One", "a"),
     session = uuid(1);
   const moves = (one: Card, kind: Kind, state?: "open" | "closed"): object[] =>
-    movesOf(one, kind, wayOf(one, [one]), {
+    movesOf(one, kind, waysOf([one]), {
       main: state ? { a: session } : {},
       sessions: state ? { [session]: { is: state, busy: false, until: null } } : {},
     });
-  assert.deepEqual(moves(thread, "active", "open"), [{ is: "go", session }]);
-  assert.deepEqual(moves(thread, "active", "closed"), [{ is: "resume", session }]);
+  const go = { is: "go", card: "a", session },
+    resume = { is: "resume", card: "a", session },
+    end = { is: "end", card: "a" };
+  assert.deepEqual(moves(thread, "active", "open"), [go]);
+  assert.deepEqual(moves(thread, "active", "closed"), [resume]);
   for (const kind of ["active", "waiting", "idea", "paused", "dormant"] as const)
-    assert.deepEqual(moves(thread, kind), [{ is: "start" }], kind);
+    assert.deepEqual(moves(thread, kind), [{ is: "start", card: "a" }], kind);
   for (const kind of ["epic", "done"] as const) assert.deepEqual(moves(thread, kind), [], kind);
-  assert.deepEqual(moves(over, "complete", "closed"), [{ is: "end" }, { is: "resume", session }]);
-  assert.deepEqual(moves(over, "busy", "open"), [{ is: "go", session }]);
-  assert.deepEqual(moves(over, "complete"), [{ is: "end" }]);
+  assert.deepEqual(moves(over, "complete", "closed"), [end, resume]);
+  assert.deepEqual(moves(over, "busy", "open"), [go]);
+  assert.deepEqual(moves(over, "complete"), [end]);
+});
+
+test("the next step starts in a session of its own, on the card of the thread that it became", () => {
+  const plan = (id: string, ...steps: string[]): Card =>
+    parse(["## Steps", ...steps].join("\n"), id);
+  const cards = [
+      plan("a", "- [x] One", "- [ ] Two"),
+      plan("up", "- [ ] Down [[down]]", "- [ ] Then"),
+      plan("down", "- [ ] Leaf [[leaf]]"),
+      card("leaf"),
+      plan("one", "- [ ] Two [[two]]"),
+      plan("two", "- [ ] One [[one]]"), // written by hand, they lead to each other
+    ],
+    ways = waysOf(cards),
+    [mine, its] = [uuid(1), uuid(2)];
+  const moves = (id: string, kind: Kind, open: Record<string, string>, closed = {}): object[] =>
+    movesOf(cards.find((one) => one.id === id) ?? card(id), kind, ways, {
+      main: { ...closed, ...open },
+      sessions: Object.fromEntries(
+        Object.values(open).map((session) => [session, { is: "open", busy: false }]),
+      ),
+    });
+  const next = { is: "next", card: "a", session: null };
+  assert.deepEqual(moves("a", "active", {}), [next]);
+  assert.deepEqual(moves("a", "epic", {}), [next]);
+  assert.deepEqual(moves("a", "waiting", {}, { a: mine }), [
+    next,
+    { is: "resume", card: "a", session: mine },
+  ]);
+  assert.deepEqual(moves("a", "active", { a: mine }), [
+    { is: "go", card: "a", session: mine },
+    next,
+  ]);
+  assert.deepEqual(moves("a", "done", {}, { a: mine }), [
+    { is: "resume", card: "a", session: mine },
+  ]);
+  assert.deepEqual(moves("up", "active", {}, { leaf: its }), [
+    { is: "next", card: "leaf", session: null },
+  ]);
+  assert.deepEqual(moves("up", "active", { leaf: its }), [
+    { is: "next", card: "leaf", session: its }, // it is on its way already
+  ]);
+  assert.deepEqual(moves("one", "active", {}), [{ is: "next", card: "two", session: null }]);
 });
 
 test("a thread calls for the person when it starts to wait, not as long as it does", () => {

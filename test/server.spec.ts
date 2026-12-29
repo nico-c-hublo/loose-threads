@@ -330,6 +330,21 @@ test(
   },
 );
 
+test("the step that a thread is at is in the prompt, on one line", within, async (context) => {
+  const { card, notebook, asked, post } = await served(context),
+    prompts = () => asked().flatMap((line) => /--prefill=(.*)$/.exec(line)?.[1] ?? []);
+  write(
+    card,
+    "## Steps\n\n- [x] One\n- [ ] Sort “it”\x1b[A\r\n  Done when\tit is\n\n  sorted.\n- [ ] Three\n",
+  );
+  const other = write(inside(notebook.dir, "other.md"), "## Steps\n\n- [ ] Sort it [[ci]]\n");
+  for (const id of ["ci", "other"]) await post("/api/start", { card: id });
+  assert.deepEqual(prompts(), [
+    `Read the card ${card} and let's move on to the step “Sort “it” [A”. Done when it is sorted.`,
+    `Read the card ${other} and let's pick this up.`,
+  ]);
+});
+
 test(
   "a session starts from a card of the notebook, and from the page alone",
   within,
