@@ -1,0 +1,24 @@
+// How far a thread is in its plan: the steps of its card, in their order, and the one it is at. This module has no
+// Node: the web interface uses it too.
+import type { Card, Step } from "./card.ts";
+
+// `card` is the thread that the step became, null when it is only a line or when that thread is gone.
+export type Stage = Step & { card: Card | null };
+// `at` is the first step that isn't done, and as many as there are once they all are.
+export type Way = { steps: Stage[]; at: number };
+
+// null for a thread without steps. A step that became a thread is done when that thread is, whatever its box says:
+// written in two places, one of them would end up wrong.
+export function wayOf({ id, steps: written }: Card, cards: Card[]): Way | null {
+  if (!written.length) return null;
+  const steps = written.map((step): Stage => {
+    const card = cards.find((one) => one.id === step.thread && one.id !== id) ?? null;
+    return card
+      ? { ...step, card, name: step.name || card.title, done: card.status === "done" }
+      : { ...step, card, name: step.name || (step.thread ?? "") };
+  });
+  const at = steps.findIndex(({ done }) => !done);
+  return { steps, at: at < 0 ? steps.length : at };
+}
+// The one it is at, null when there are no steps or when they are all done.
+export const stepAt = (way: Way | null): Stage | null => way?.steps[way.at] ?? null;

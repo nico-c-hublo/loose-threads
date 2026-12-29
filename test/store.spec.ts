@@ -179,6 +179,13 @@ test("an update keeps Windows line ends, and fills an empty card", () => {
   assert.deepEqual(get(id).match(/^## .*/gm), ["## Where I was", "## Claude asks", "## To do"]);
 });
 
+test("a reminder that is set aside stays so, and isn't noted again", () => {
+  put("aside", CARD.replace("- [x] Two", "- [-] Two"));
+  assert.deepEqual(parse(get("aside"), "aside").aside, ["Two"]);
+  store.update("aside", { done: ["Two"], add: ["two"] });
+  assert.match(get("aside"), /goes on\n- \[-\] Two\n\n## My own notes/);
+});
+
 test("what a model writes can't break the card", () => {
   const id = store.addCard({
     title: "A\n## B",

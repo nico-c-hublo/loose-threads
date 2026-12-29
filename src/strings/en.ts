@@ -32,6 +32,7 @@ export const en = {
             : `${Math.round(days / 30)} months ago`,
     where: "Where I was",
     asks: "Claude asks",
+    steps: "Steps",
     todo: "To do",
     blocked: "Blocked by",
     question: "Question",

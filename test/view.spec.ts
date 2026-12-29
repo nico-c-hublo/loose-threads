@@ -17,7 +17,7 @@ const long =
 const cards = ["idea", "active", "paused", "done"].flatMap((status) =>
   [0, 1, 2].map((i) =>
     parse(
-      `---\ntitle: "Thread ${status} ${i} ${i ? long : ""}"\nstatus: ${status}\ndate: 2025-12-1${i}\ndir: ~/${long}\n---\n## Where I was\n${long}\n## Claude asks\n${i === 1 ? long : ""}\n## To do\n- [ ] ${long}\n- [x] done\n## Blocked by\n${long}\n## What we know\n- ${long}\n## Other\n${long}\n## Sessions\n- 2026-12-18 · Mac · ${long} · \`${uuid(1)}\` · ~/x\n- hand-written date · \`${uuid(2)}\``,
+      `---\ntitle: "Thread ${status} ${i} ${i ? long : ""}"\nstatus: ${status}\ndate: 2025-12-1${i}\ndir: ~/${long}\n---\n## Where I was\n${long}\n## Claude asks\n${i === 1 ? long : ""}\n## Steps\n- [x] ${long}\n- [ ] ${long}\n  ${long}\n## To do\n- [ ] ${long}\n- [x] done\n- [-] ${long}\n## Blocked by\n${long}\n## What we know\n- ${long}\n## Other\n${long}\n## Sessions\n- 2026-12-18 · Mac · ${long} · \`${uuid(1)}\` · ~/x\n- hand-written date · \`${uuid(2)}\``,
       `${status}${i}`,
     ),
   ),

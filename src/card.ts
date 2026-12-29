@@ -52,6 +52,10 @@ export type Session = {
   cwd: AbsolutePath | null;
 };
 
+// A part of the plan of a thread. `detail` is what is written under it, and `thread` the id of the card that it
+// became, which may be gone.
+export type Step = { name: string; detail: string; done: boolean; thread: string | null };
+
 export type Note = { title: string; lines: string[] };
 
 // A section that isn't on the card is empty.
@@ -71,8 +75,10 @@ export type Card = {
   where: string;
   asks: string;
   blocked: string;
-  todo: string[];
+  steps: Step[];
+  todo: string[]; // the reminders
   done: string[];
+  aside: string[]; // those that no longer matter
   known: string[];
   sessions: Session[]; // latest first
   notes: Note[]; // the sections that aren't any of the above
@@ -99,8 +105,8 @@ export type Change = {
   where?: string | undefined;
   asks?: string | undefined;
   blocked?: string | undefined;
-  done?: string[]; // the tasks to tick, as they are on the card
-  add?: string[]; // new tasks
+  done?: string[]; // the reminders to tick, as they are on the card
+  add?: string[]; // new ones
 };
 // What a new card starts with: `question` is what started the thread.
 export type Start = Change & { question?: string | undefined };

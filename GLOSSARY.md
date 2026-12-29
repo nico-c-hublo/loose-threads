@@ -61,9 +61,8 @@ _Avoid_: state
 
 **Type**:
 What a thread is for: an exploration has something to find out, a task something to do, whose outcome is known
-from the start. A thread is an exploration unless its card says otherwise. The lines under To do are tasks too,
-but not threads.
-_Avoid_: kind, category
+from the start. A thread is an exploration unless its card says otherwise.
+_Avoid_: kind, category; task for a step or a reminder
 
 **Question**:
 What started the thread.
@@ -90,9 +89,22 @@ _Avoid_: waiting
 One of the three places for the threads that the person puts first.
 _Avoid_: focus, pinned
 
-**Next step**:
-The first task still to do on a card.
-_Avoid_: next
+**Step**:
+A part of the plan of a thread that was decided, in its place among the others. It can become a thread, which
+then says whether it is done. Most threads have none.
+_Avoid_: task, stage, milestone
+
+**Way**:
+The steps of a thread, and the one that it is at: the first that isn't done.
+_Avoid_: progress
+
+**Reminder**:
+Something small not to forget, on a card, under To do. In no order, and it may no longer matter one day.
+_Avoid_: task, step
+
+**Set aside**:
+Said of a reminder that no longer matters: it stays on the card, and is no longer shown among the others.
+_Avoid_: deleted, cancelled
 
 **Dormant**:
 Said of an active thread with nothing new for 7 days. It isn't a status.

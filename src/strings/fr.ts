@@ -30,6 +30,7 @@ export const fr: Strings = {
             : `il y a ${Math.round(days / 30)} mois`,
     where: "Où j'en étais",
     asks: "Claude demande",
+    steps: "Étapes",
     todo: "À faire",
     blocked: "Ce qui bloque",
     question: "Question de départ",

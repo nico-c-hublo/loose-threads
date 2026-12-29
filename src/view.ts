@@ -17,6 +17,7 @@ import { clamp } from "./clamp.ts";
 import { DAY, isDay, noon } from "./dates.ts";
 import type { Resumable } from "./store.ts";
 import { shorten } from "./paths.ts";
+import { stepAt, wayOf } from "./steps.ts";
 import { driftText } from "./strings/index.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { NOTE_IT } from "./ui.ts";
@@ -256,10 +257,21 @@ export function render({
         edge(),
       );
     }
-    if (card.todo.length || card.done.length) {
+    const open: Layout = { mark: "□ ", markStyle: accent },
+      ticked: Layout = { mark: "✓ ", markStyle: { fg: theme.ok } },
+      way = wayOf(card, cards);
+    if (way) {
+      head(strings.steps);
+      for (const [n, { name, detail, done }] of way.steps.entries()) {
+        add(name, done ? muted : { ...text, bold: n === way.at }, done ? ticked : open);
+        if (detail && !done) add(detail, muted, { left: 4 });
+      }
+    }
+    if (card.todo.length || card.done.length || card.aside.length) {
       head(strings.todo);
-      for (const task of card.todo) add(task, text, { mark: "□ ", markStyle: accent });
-      for (const task of card.done) add(task, muted, { mark: "✓ ", markStyle: { fg: theme.ok } });
+      for (const reminder of card.todo) add(reminder, text, open);
+      for (const reminder of card.done) add(reminder, muted, ticked);
+      for (const reminder of card.aside) add(reminder, muted, { mark: "– ", markStyle: muted });
     }
     if (card.blocked) {
       head(strings.blocked);
@@ -329,6 +341,7 @@ export function render({
         .add(" ")
         .add(fit(card.title, room - 5 - width(when)), { ...text, bold: true });
       const entry = [right(title, room - 1, when, muted).to(room)],
+        next = stepAt(wayOf(card, cards))?.name ?? card.todo[0],
         moved = on ? warning(card) : null;
       const add = (said: string, style: Style, layout?: Layout) =>
         entry.push(...paragraph(said, room - 1, style, { bg, fill: room, ...layout }));
@@ -339,7 +352,7 @@ export function render({
           { fg: theme.pending },
           { mark: "? ", markStyle: { fg: theme.pending, bold: true } },
         );
-      else if (card.todo[0]) add(card.todo[0], accent, { mark: "→ " });
+      else if (next) add(next, accent, { mark: "→ " });
       if (moved) add(moved, alarming, { mark: "⚠ " });
       if (on) entry.push(blank(bg).to(room), buttons(blank(bg).to(2), room, card).to(room));
       return { entry, gap: !short || on };

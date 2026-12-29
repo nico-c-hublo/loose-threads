@@ -2,7 +2,17 @@
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { PRIORITIES, TYPES, isStatus, isWritten } from "./card.ts";
-import type { AbsolutePath, Card, Change, Priority, Session, Start, Status, Type } from "./card.ts";
+import type {
+  AbsolutePath,
+  Card,
+  Change,
+  Priority,
+  Session,
+  Start,
+  Status,
+  Step,
+  Type,
+} from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
@@ -22,6 +32,7 @@ const HEADINGS = {
   question: "Question",
   where: "Where I was",
   asks: "Claude asks",
+  steps: "Steps",
   todo: "To do",
   blocked: "Blocked by",
   known: "What we know",
@@ -32,6 +43,7 @@ const ORDER = [
   "question",
   "where",
   "asks",
+  "steps",
   "todo",
   "blocked",
   "known",
@@ -82,7 +94,35 @@ function itemsAt(lines: string[]): Item[] {
 }
 const items = (lines: string[]): string[] => itemsAt(lines).map((item) => item.text);
 const isDone = (item: string): boolean => /^\[x\]/i.test(item);
-const task = (item: string): string => item.replace(/^\[[ x]\]\s*/i, "");
+const isAside = (item: string): boolean => item.startsWith("[-]");
+const unboxed = (item: string): string => item.replace(/^\[[ x-]\]\s*/i, "");
+// The steps of a plan, one for each dash. What is further in, dashes included, says more about the step above it.
+const LINK = /\s*\[\[([^[\]]+)\]\]\s*$/; // "Sort the sessions [[the-card-that-does-it]]"
+function stepsIn(lines: string[]): { steps: Step[]; aside: string[] } {
+  const found: { said: string; detail: string[] }[] = [];
+  let margin = 0;
+  for (const line of lines.filter((one) => one.trim())) {
+    const [, before = "", item] = /^(\s*)[-*] +(.*)$/.exec(line) ?? [],
+      last = found.at(-1);
+    if (last && (item === undefined || before.length > margin)) {
+      last.detail.push((item ?? line).trim());
+      continue;
+    }
+    if (!last) margin = before.length;
+    found.push({ said: (item ?? line).trim(), detail: [] });
+  }
+  return {
+    steps: found
+      .filter(({ said }) => !isAside(said))
+      .map(({ said, detail }) => ({
+        name: unboxed(said).replace(LINK, ""),
+        detail: detail.join(" "),
+        done: isDone(said),
+        thread: LINK.exec(said)?.[1]?.trim() ?? null,
+      })),
+    aside: found.filter(({ said }) => isAside(said)).map(({ said }) => unboxed(said)),
+  };
+}
 // "2026-12-26 · Mac · Title · `uuid` · ~/projects/thing"
 function sessionsIn(lines: string[]): Session[] {
   const isPath = (part: string): boolean => /^[~/]/.test(part);
@@ -117,8 +157,10 @@ export function parse(text: string, id: string): Card {
     where: "",
     asks: "",
     blocked: "",
+    steps: [],
     todo: [],
     done: [],
+    aside: [],
     known: [],
     sessions: [],
     notes: [],
@@ -132,8 +174,15 @@ export function parse(text: string, id: string): Card {
       case "blocked":
         card[section] = paragraph(lines);
         break;
+      case "steps": {
+        const { steps, aside } = stepsIn(lines);
+        card.steps = steps;
+        card.aside.push(...aside);
+        break;
+      }
       case "todo":
-        for (const item of items(lines)) (isDone(item) ? card.done : card.todo).push(task(item));
+        for (const item of items(lines))
+          (isDone(item) ? card.done : isAside(item) ? card.aside : card.todo).push(unboxed(item));
         break;
       case "known":
         card.known = items(lines);
@@ -183,12 +232,12 @@ function setSection(text: string, section: Section, body: string[]): string {
   return lines.join(eolOf(text));
 }
 
-// Ticks the tasks named in `done` and adds those of `more` that aren't listed yet.
-function setTasks(text: string, done: string[], more: string[]): string {
+// Ticks the reminders named in `done` and adds those of `more` that aren't listed yet.
+function setReminders(text: string, done: string[], more: string[]): string {
   const part = splitSections(text).find(({ title }) => sectionOf(title) === "todo"),
     listed = itemsAt(part?.lines ?? []),
     last = listed.at(-1);
-  const known = new Set(listed.map((item) => plain(task(item.text)))),
+  const known = new Set(listed.map((item) => plain(unboxed(item.text)))),
     added: string[] = [];
   for (const name of more)
     if (!known.has(plain(name))) {
@@ -200,7 +249,10 @@ function setTasks(text: string, done: string[], more: string[]): string {
     finished = new Set(done.map(plain));
   const ticked = new Set(
     listed
-      .filter((item) => !isDone(item.text) && finished.has(plain(task(item.text))))
+      .filter(
+        (item) =>
+          !isDone(item.text) && !isAside(item.text) && finished.has(plain(unboxed(item.text))),
+      )
       .map((item) => from + item.first),
   );
   const tick = (line: string): string =>
@@ -229,7 +281,7 @@ function withChange(
     changed = setSection(changed, "asks", said.asks ? [said.asks] : []);
   if (blocked !== undefined && said.blocked !== now.blocked)
     changed = setSection(changed, "blocked", said.blocked ? [said.blocked] : []);
-  return setTasks(changed, done, add.map((name) => oneLine(name, 200)).filter(Boolean));
+  return setReminders(changed, done, add.map((name) => oneLine(name, 200)).filter(Boolean));
 }
 
 function withWork(text: string, dir: AbsolutePath | null, branch: string | null): string {

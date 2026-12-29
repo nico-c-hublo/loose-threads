@@ -139,7 +139,8 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     ## Question              what started it
     ## Where I was           a sentence or two, enough to go on without reading the session again
     ## Claude asks           the question left open; remove it once it's settled
-    ## To do                 - [ ] to do, - [x] done
+    ## Steps                 - [ ] the plan of the thread, in its order, if it has one
+    ## To do                 - [ ] not to forget, - [x] done, - [-] set aside
     ## Blocked by
     ## What we know          established facts, one per line
     ## Sessions              - date · machine · title · `session id` · folder, latest first
@@ -150,6 +151,10 @@ write the rest in any language.
 With `branch`, `dir` is the worktree the work is in. Worktrees get reused: when `dir` is on another
 branch, or is gone, the card says so, and names the worktree that holds the branch. Nothing is changed for
 you, and `⏎` still resumes a session in the folder it ran in.
+
+A thread is at its first step that isn't ticked. Under a step, further in, a line or two can say when it is done.
+One that has become a thread names its card, `- [ ] Sort the sessions [[sort-sessions]]`: it is then done when that
+thread is.
 
 `parent` and `needs` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
 A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A done
@@ -209,7 +214,7 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 `src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses there
 are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and `src/front.ts` for the
 lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards under one
-another, `src/order.ts` puts the projects in order, `src/timeline.ts` counts their sessions by day,
+another, `src/steps.ts` says how far a thread is in its plan, `src/order.ts` puts the projects in order, `src/timeline.ts` counts their sessions by day,
 `src/search.ts` finds them, `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for
 those that are open and `src/rex.ts` to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts`
 draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields, `src/cli.ts` answers the
