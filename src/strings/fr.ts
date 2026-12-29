@@ -74,6 +74,7 @@ export const fr: Strings = {
     notResumed: (why) => `${why} : session non rouverte.`,
     already: (title) => `Déjà ouvert : ${title}`,
     behind: (why) => `Rex n'est pas passé devant : ${why}`,
+    notShown: (why) => `Rex n'a pas affiché l'onglet : ${why}`,
     notInRex: "Cette session est ouverte, mais pas dans Rex.",
     opening: "Ouverture de l'onglet…",
     opened: (title) => `Ouvert dans un onglet : ${title}`,

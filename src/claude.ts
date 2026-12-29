@@ -10,7 +10,7 @@ import { isFolder } from "./files.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import { expand, shorten } from "./paths.ts";
-import { paneOf, rex, tabArgs } from "./rex.ts";
+import { inPane, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
@@ -23,8 +23,11 @@ type Place = {
   bringForward?: () => Promise<string | null>;
 };
 
-// The pane that shows a session, with what to say of it, or why none does.
-export type Shown = { ok: true; pane: string; said: string } | { ok: false; why: string };
+// The pane of a session, with what to say of it, or why there is none. `trouble` when the pane is there, but not
+// in front of the person.
+export type Shown =
+  | { ok: true; pane: string; said: string; trouble: string | null }
+  | { ok: false; why: string };
 
 // How long Claude Code may take to list a session as open, once its tab is.
 const STARTING = 15_000;
@@ -39,12 +42,11 @@ export function createTabs({
   const starting = new Map<string, string>(); // session id -> the pane of the tab just opened for it
 
   async function openTab(title: string, cwd: AbsolutePath, id: string, how: string) {
-    const tab = await rex(tabArgs(notebook, title, cwd, ["claude", how, id])),
-      pane = /block:[0-9a-f-]{36}/.exec(tab.out)?.[0];
-    if (!tab.ok || !pane) return { ok: false, why: tab.err || strings.noTab } as const;
-    starting.set(id, pane);
+    const tab = await newTab(tabArgs(notebook, title, cwd, ["claude", how, id]));
+    if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
+    starting.set(id, tab.pane);
     setTimeout(() => starting.delete(id), STARTING).unref();
-    return { ok: true, pane } as const;
+    return tab;
   }
 
   // Where to run Claude for a card: where its session ran, or else the first of the card's folders and its
@@ -85,24 +87,27 @@ export function createTabs({
       pane = open ? await paneOf(open.pid) : starting.get(session.id);
     if (open && !pane) return { ok: false, why: strings.notInRex };
     if (pane) {
-      const behind = await bringForward(),
-        { ok, err } = await rex(["focus", pane]);
-      if (ok) return { ok, pane, said: withRex(strings.already(card.title), behind) };
+      const { ok, err } = await rex(["focus", "-s", pane, pane]);
+      if (ok) return inFront(pane, strings.already(card.title));
       if (open) return { ok, why: err };
     }
     if (!found.ok) return refusal(found.why);
-    const behind = await bringForward(),
-      cwd = folderFor(card, session),
+    const cwd = folderFor(card, session),
       tab = await openTab(card.title, cwd, session.id, "--resume");
     if (!tab.ok) return tab;
     const said =
       cwd === session.cwd
         ? strings.opened(card.title)
         : strings.openedElsewhere(card.title, shorten(cwd));
-    return { ...tab, said: withRex(said, behind) };
+    return inFront(tab.pane, said);
   }
-  const withRex = (said: string, behind: string | null): string =>
-    behind ? `${said}. ${strings.behind(behind)}` : said;
+  // Rex comes forward last, on the right tab: what went wrong before that is read where the person asked.
+  async function inFront(pane: string, said: string): Promise<Shown> {
+    const lost = await showInApp(pane),
+      behind = lost === null ? await bringForward() : null;
+    const why = lost !== null ? strings.notShown(lost) : behind && strings.behind(behind);
+    return { ok: true, pane, said, trouble: why && `${said}. ${why}` };
+  }
 
   return { folderFor, mainSession, show, openTab };
 }
@@ -123,8 +128,8 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
     if (!resumed) return startClaude(card, text);
     const shown = await tabs.show(card, resumed);
     if (!shown.ok) return say(shown.why, "failed");
-    if (!text) return say(shown.said, "ok");
-    const failed = await type(shown.pane, text);
+    if (!text) return say(shown.trouble ?? shown.said, shown.trouble ? "failed" : "ok");
+    const failed = (await type(shown.pane, text)) ?? shown.trouble;
     say(failed ?? strings.typed, failed ? "failed" : "ok");
   }
 
@@ -138,7 +143,8 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
     // The tab is open whatever happens to the card: go on, and leave what went wrong on the screen.
     const unlinked = link(card, id, cwd);
     if (unlinked) say(unlinked, "failed");
-    const failed = (await type(tab.pane, prompt)) ?? unlinked;
+    const lost = await showInApp(tab.pane),
+      failed = (await type(tab.pane, prompt)) ?? unlinked ?? (lost && strings.notShown(lost));
     say(failed ?? strings.typed, failed ? "failed" : "ok");
   }
 
@@ -146,9 +152,9 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
   async function type(pane: string, text: string): Promise<string | null> {
     for (let i = 0; i < 40; i++) {
       await wait(500);
-      if (!/^❯/m.test((await rex(["capture", "-b", pane, "--trim"])).out)) continue;
+      if (!/^❯/m.test((await rex(["capture", ...inPane(pane), "--trim"])).out)) continue;
       await wait(700);
-      const sent = await rex(["send", "-b", pane], text);
+      const sent = await rex(["send", ...inPane(pane)], text);
       return sent.ok ? null : sent.err;
     }
     return strings.notReady;
@@ -174,13 +180,15 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
   async function openEditor(card: Card): Promise<void> {
     const path = store.pathOf(card.id);
     if (!REX_BLOCK) return say(path);
-    const tab = await rex(
+    const tab = await newTab(
       tabArgs(notebook, strings.card(card.title), notebook.dir, [
         ...(EDITOR || "vi").split(" "),
         path,
       ]),
     );
-    say(tab.ok ? strings.edited : tab.err, tab.ok ? "ok" : "failed");
+    if (!tab.ok) return say(tab.why || strings.noTab, "failed");
+    const lost = await showInApp(tab.pane);
+    say(lost ? strings.notShown(lost) : strings.edited, lost ? "failed" : "ok");
   }
   return { openClaude, openEditor };
 }

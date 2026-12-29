@@ -84,7 +84,8 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       session = card?.sessions.find(({ id }) => id === sessionId);
     if (!card || !session) return { ok: false, said: strings.web.notThere };
     const shown = await tabs.show(card, session);
-    return { ok: shown.ok, said: shown.ok ? shown.said : shown.why };
+    if (!shown.ok) return { ok: false, said: shown.why };
+    return { ok: shown.trouble === null, said: shown.trouble ?? shown.said };
   }
   // Asked again before the tab is open, it is still the same tab.
   function showOnce(cardId: unknown, sessionId: unknown): Promise<Reply> {

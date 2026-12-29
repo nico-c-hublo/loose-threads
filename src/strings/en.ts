@@ -78,6 +78,7 @@ export const en = {
     notResumed: (why: string) => `${why}: session not resumed.`,
     already: (title: string) => `Already open: ${title}`,
     behind: (why: string) => `Rex didn't come to the front: ${why}`,
+    notShown: (why: string) => `Rex didn't show the tab: ${why}`,
     notInRex: "This session is open, but not in Rex.",
     opening: "Opening the tab…",
     opened: (title: string) => `Opened in a tab: ${title}`,

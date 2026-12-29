@@ -1,5 +1,6 @@
 // Talking to Rex, through its command line: opening a tab, finding the pane a program runs in, going to it.
 import type { AbsolutePath } from "./card.ts";
+import { messageOf } from "./errors.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
 import { run } from "./run.ts";
@@ -8,8 +9,11 @@ import { fit } from "./tui/text.ts";
 
 export const rex = (args: string[], stdin = ""): Promise<Ran> => run("rex", args, stdin);
 
-// Puts Rex in front of the other apps. To do before going to a pane: Rex comes back on the tab it last showed,
-// even when another was asked for just before. What went wrong, if something did.
+// Rex looks for a pane in the session that the command comes from. Named as the session too, a pane stands for the
+// one that it is in.
+export const inPane = (pane: string): string[] => ["-s", pane, "-b", pane];
+
+// Puts Rex in front of the other apps. What went wrong, if something did.
 export async function bringForward(): Promise<string | null> {
   const { ok, err } = await run("open", ["-a", "Rex"]);
   return ok ? null : err;
@@ -50,7 +54,7 @@ const idsOf = (list: Record<string, unknown>[], name: string): string[] =>
 
 // The process in front in a pane, null when there is none, or when the pane has just closed.
 async function processIn(pane: string): Promise<unknown> {
-  const { ok, out } = await rex(["block", "call", "-b", pane, "process"]);
+  const { ok, out } = await rex(["block", "call", ...inPane(pane), "process"]);
   return ok ? fieldsOf(fieldsOf(JSON.parse(out))["foreground"])["pid"] : null;
 }
 
@@ -64,4 +68,41 @@ export async function paneOf(pid: number): Promise<string | null> {
   const panes = idsOf(lists.flat(), "block_id"),
     running = await Promise.all(panes.map(processIn));
   return panes[running.indexOf(pid)] ?? null;
+}
+
+// Opens a tab, and gives its pane. The app goes on showing what it showed.
+export async function newTab(
+  args: string[],
+): Promise<{ ok: true; pane: string } | { ok: false; why: string }> {
+  const { ok, out, err } = await rex(args),
+    pane = /block:[0-9a-f-]{36}/.exec(out)?.[0];
+  return ok && pane ? { ok, pane } : { ok: false, why: err };
+}
+
+// The app on this computer: a phone or another Mac may be connected too.
+async function appHere(): Promise<string | undefined> {
+  const clients = await listed(["client", "ls"], "clients");
+  const app = clients.find(
+    ({ info, principal }) =>
+      fieldsOf(info)["kind"] === "app" && fieldsOf(principal)["transport"] === "unix",
+  );
+  return isText(app?.["client_id"]) ? app["client_id"] : undefined;
+}
+
+// Has the app show the pane that is in front in its session. `rex focus` only puts it there: each app has a tab
+// of its own on show, which changes when the app is asked itself. What went wrong, if something did.
+export async function showInApp(pane: string): Promise<string | null> {
+  try {
+    const app = await appHere(),
+      { ok, out, err } = await rex(["session", "inspect", pane, "--json"]);
+    if (!ok) return err;
+    const { session_id: session, active_window_id: tab } = fieldsOf(JSON.parse(out));
+    const asked = await rex([
+      ...(app ? ["-C", app] : []),
+      ...["do", "session.select", `session_id=${String(session)}`, `window_id=${String(tab)}`],
+    ]);
+    return asked.ok ? null : asked.err;
+  } catch (error) {
+    return messageOf(error);
+  }
 }

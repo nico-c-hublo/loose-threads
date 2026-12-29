@@ -14,6 +14,7 @@ import type { News, Snapshot } from "../src/snapshot.ts";
 import { runWeb } from "../src/web.ts";
 import {
   NEW_PANE,
+  SHOWN,
   fakeRex,
   folder,
   tempHome,
@@ -36,7 +37,7 @@ const freePort = (): Promise<number> =>
   });
 
 // A notebook with one card and its two sessions, the first of them in the pane "block:a".
-async function served(context: TestContext) {
+async function served(context: TestContext, refuses = false) {
   const root = folder(HOME, `n${++made}`),
     book = folder(root, ".loose-threads"),
     cwd = folder(root, "app"),
@@ -52,7 +53,10 @@ async function served(context: TestContext) {
   writeOpen(claudeDir, uuid(1));
   write(inside(page, "index.html"), "<p>the page</p>");
   write(inside(page, "assets", "a.js"), "1;");
-  const { asked } = fakeRex(folder(root, "bin"), { panes: { "block:a": process.pid } });
+  const { asked } = fakeRex(folder(root, "bin"), {
+    panes: { "block:a": process.pid },
+    refuses,
+  });
   process.env["PATH"] = `${inside(root, "bin")}:${usualPath}`;
 
   const notebook = openNotebook(root, {}),
@@ -135,12 +139,30 @@ test("only a session that is on the card is opened", within, async (context) => 
   assert.deepEqual(asked(), []);
 });
 
-test("Rex comes to the front, then goes to the session's pane", within, async (context) => {
-  const { show, asked } = await served(context),
-    { text } = await show({ card: "ci", session: uuid(1) });
-  assert.deepEqual(JSON.parse(text), { ok: true, said: "Already open: Slow CI" });
-  assert.deepEqual(asked(), ["open -a Rex", "rex focus block:a"]);
-});
+test(
+  "the session's tab is shown, whichever Rex session it is in, and only then Rex comes to the front",
+  within,
+  async (context) => {
+    const { show, asked } = await served(context),
+      { text } = await show({ card: "ci", session: uuid(1) });
+    assert.deepEqual(JSON.parse(text), { ok: true, said: "Already open: Slow CI" });
+    assert.deepEqual(asked(), ["rex focus -s block:a block:a", SHOWN, "open -a Rex"]);
+  },
+);
+
+test(
+  "when Rex doesn't show the tab, it stays behind and the page says why",
+  within,
+  async (context) => {
+    const { show, asked } = await served(context, true);
+    const said = async (n: number): Promise<unknown> =>
+      JSON.parse((await show({ card: "ci", session: uuid(n) })).text);
+    const why = "Rex didn't show the tab: Remote Control is off";
+    assert.deepEqual(await said(1), { ok: false, said: `Already open: Slow CI. ${why}` });
+    assert.deepEqual(await said(2), { ok: false, said: `Opened in a tab: Slow CI. ${why}` });
+    assert.ok(!asked().includes("open -a Rex"));
+  },
+);
 
 test("asked twice for a session that is closed, one tab opens", within, async (context) => {
   const { show, asked } = await served(context),
@@ -148,9 +170,15 @@ test("asked twice for a session that is closed, one tab opens", within, async (c
   const [one, two] = await Promise.all([show(what), show(what)]);
   assert.deepEqual(JSON.parse(one.text), { ok: true, said: "Opened in a tab: Slow CI" });
   assert.equal(two.text, one.text);
-  assert.equal(asked().filter((line) => line.startsWith("rex window new")).length, 1);
+  const [tab, ...then] = asked();
+  assert.match(tab ?? "", /^rex window new Slow CI /);
+  assert.deepEqual(then, [SHOWN, "open -a Rex"]);
   await show(what); // Claude Code hasn't listed it yet
-  assert.equal(asked().at(-1), `rex focus ${NEW_PANE}`);
+  assert.deepEqual(asked().slice(3), [
+    `rex focus -s ${NEW_PANE} ${NEW_PANE}`,
+    SHOWN,
+    "open -a Rex",
+  ]);
 });
 
 test("a card, a project or a session that changes is told at once", within, async (context) => {

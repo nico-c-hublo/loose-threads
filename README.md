@@ -20,6 +20,9 @@ build the web interface.
 
 What's meant for Claude is typed into its prompt and never sent: that stays up to you.
 
+To show the right tab, Rex must let itself be driven: turn on Remote Control in its settings, where it is off by
+default. When it refuses, the panel and the page say so.
+
 A session that is open in another terminal than Rex is left there: it isn't opened a second time. One whose
 folder is gone, such as a worktree that was removed, is resumed in the folder of its card or its project.
 

@@ -9,6 +9,7 @@ import type { AbsolutePath } from "../src/card.ts";
 import { inside } from "../src/paths.ts";
 import {
   NEW_PANE,
+  SHOWN,
   fakeRex,
   folder,
   program,
@@ -118,9 +119,11 @@ test("a session that is open is gone to, not opened twice, and a reply is typed 
   panel.press("ethe second\r");
   await panel.sees("Typed into Claude's tab");
   assert.deepEqual(place.asked(), [
-    "rex focus block:b",
-    "rex focus block:b",
-    "rex send -b block:b",
+    "rex focus -s block:b block:b",
+    SHOWN,
+    "rex focus -s block:b block:b",
+    SHOWN,
+    "rex send -s block:b -b block:b",
   ]);
   panel.press("q");
   assert.equal(await panel.ended, 0);
@@ -146,7 +149,7 @@ test("a session open outside of Rex is left alone, and a closed one is resumed o
     tab ?? "",
     new RegExp(`^rex window new CAD .*-c ${cwd} -- claude --resume ${uuid(1)}$`),
   );
-  assert.deepEqual(then, [`rex focus ${NEW_PANE}`]);
+  assert.deepEqual(then, [SHOWN, `rex focus -s ${NEW_PANE} ${NEW_PANE}`, SHOWN]);
   panel.press("q");
   assert.equal(await panel.ended, 0);
 });
