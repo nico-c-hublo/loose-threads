@@ -12,15 +12,29 @@ function change(next: Connection): void {
   for (const listener of listeners) listener();
 }
 
+// Browsers keep six connections at most to one address, and this one stays open: were each tab to hold one, the
+// sixth could ask for nothing more and the seventh would never load. So a page listens only while it is in sight.
 export function connect(): void {
-  const events = new EventSource("/api/events"); // it tries again by itself
-  events.addEventListener("message", ({ data }) => {
-    // The server that is back may be a newer one, with a page of its own.
-    if (connection.lost) return location.reload();
-    const news: unknown = JSON.parse(String(data));
-    if (isNews(news)) change({ news, lost: false });
-  });
-  events.addEventListener("error", () => change({ ...connection, lost: true }));
+  let events: EventSource | null = null,
+    server: string | null = null;
+  function listen(): void {
+    events = new EventSource("/api/events"); // it tries again by itself
+    events.addEventListener("message", ({ data, lastEventId }) => {
+      // Another server may be a newer one, with a page of its own.
+      if (server !== null && lastEventId !== server) return location.reload();
+      server = lastEventId;
+      const news: unknown = JSON.parse(String(data));
+      if (isNews(news)) change({ news, lost: false });
+    });
+    events.addEventListener("error", () => change({ ...connection, lost: true }));
+  }
+  function follow(): void {
+    events?.close();
+    events = null;
+    if (document.visibilityState === "visible") listen();
+  }
+  document.addEventListener("visibilitychange", follow);
+  follow();
 }
 
 const subscribe = (listener: () => void): (() => void) => {

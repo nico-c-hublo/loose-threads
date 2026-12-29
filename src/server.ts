@@ -1,6 +1,7 @@
 // The server of the web interface, for one notebook. It can open sessions and change the order of the projects, so
 // it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
 // of a project: never a command nor a path.
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
@@ -60,7 +61,8 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
   const strings = stringsFor(notebook.lang),
     store = openStore(notebook),
     tabs = createTabs({ notebook, store, strings: strings.panel, bringForward });
-  const pages = new Set<ServerResponse>(),
+  const started = randomUUID(), // a page that comes back to another server than its own loads again
+    pages = new Set<ServerResponse>(),
     showing = new Map<string, Promise<Reply>>(); // by the id of the session
   const live = follow({ notebook, store, tabs, strings: strings.panel }, (news) => {
     for (const open of pages) open.write(`data: ${news}\n\n`);
@@ -134,7 +136,7 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         return answer(response, 200, { home: notebook.home });
       case "GET /api/events":
         response.writeHead(200, { ...HEADERS, "content-type": "text/event-stream" });
-        response.write(`data: ${live.now()}\n\n`);
+        response.write(`id: ${started}\ndata: ${live.now()}\n\n`);
         pages.add(response);
         response.on("close", () => pages.delete(response));
         return;

@@ -89,7 +89,7 @@ async function news(ours: string, until: (now: News) => boolean, then = (): void
   for await (const chunk of body?.pipeThrough(new TextDecoderStream()) ?? []) {
     text += chunk;
     for (let end = text.indexOf("\n\n"); end >= 0; end = text.indexOf("\n\n")) {
-      const now: unknown = JSON.parse(text.slice("data: ".length, end));
+      const now: unknown = JSON.parse(text.slice(text.indexOf("data: ") + "data: ".length, end));
       text = text.slice(end + 2);
       assert.ok(isNews(now));
       if (until(now)) return now;
@@ -104,6 +104,25 @@ async function told(ours: string, until: (now: Snapshot) => boolean, then?: () =
   return now.ok ? now.snapshot : assert.fail(now.why);
 }
 const within = { timeout: 5000 };
+// Which server it says it is, before the first thing that it tells.
+async function idOf(ours: string): Promise<string | undefined> {
+  const { body } = await fetch(`http://${ours}/api/events`);
+  let text = "";
+  for await (const chunk of body?.pipeThrough(new TextDecoderStream()) ?? []) {
+    text += chunk;
+    if (text.includes("\ndata: ")) break;
+  }
+  return /^id: (\S+)\n/.exec(text)?.[1];
+}
+
+test("a page that comes back can tell its server from another", within, async (context) => {
+  const { ours } = await served(context),
+    { ours: another } = await served(context),
+    id = await idOf(ours);
+  assert.ok(id);
+  assert.equal(await idOf(ours), id);
+  assert.notEqual(await idOf(another), id);
+});
 
 test("the page is given to this computer only, under its own name", within, async (context) => {
   const { ask, ours } = await served(context);
