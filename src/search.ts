@@ -1,6 +1,6 @@
 // Finding a thread again from a word or two of what its card says.
 import type { Card } from "./card.ts";
-import { plain } from "./store.ts";
+import { plain } from "./plain.ts";
 
 // `excerpt` is the field that matches best, `words` what to highlight.
 export type Found = { card: Card; words: string[]; excerpt: string; score: number };

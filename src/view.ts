@@ -16,7 +16,7 @@ import { STANDINGS, standingOf, standingsInOrder } from "./card.ts";
 import type { AbsolutePath, Card, Session, Standing } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { DAY, isDay, noon } from "./dates.ts";
-import { plain } from "./store.ts";
+import { plain } from "./plain.ts";
 import type { Resumable } from "./store.ts";
 import { shorten } from "./paths.ts";
 import type { PanelStrings } from "./strings/index.ts";

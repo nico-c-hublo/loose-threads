@@ -111,12 +111,13 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 ## Code
 
 `src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses
-there are, `src/store.ts` reads and writes the cards, `src/search.ts` finds them, `src/claude.ts` opens the
+there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and
+`src/front.ts` for the lines at their top, `src/search.ts` finds them, `src/claude.ts` opens the
 tabs, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
 `src/field.ts` edits the text fields, `src/strings/` holds what the panel and the mod say, one table per
 language, `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps
 them, `src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes
-from `~/app` to the whole path and back, `src/dates.ts` from a date to a day, `src/json.ts` reads JSON
+from `~/app` to the whole path and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON
 written elsewhere, `src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which reaches
 the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which branch a
 session works on. `src/tui/` comes from `rex-pr-radar`.

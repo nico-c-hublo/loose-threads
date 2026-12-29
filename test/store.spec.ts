@@ -81,6 +81,9 @@ test("a card whose front matter is empty gets its status there", () => {
   put("bare", "---\n\n---\n\nText.\n");
   store.setStatus("bare", "paused");
   assert.equal(get("bare"), "---\n\nstatus: paused\n---\n\nText.\n");
+  put("bare", "---\n---\n\nText.\n");
+  store.setStatus("bare", "paused");
+  assert.equal(get("bare"), "---\nstatus: paused\n---\n\nText.\n");
 });
 
 test("a card that goes away while the list is read is left out", () => {
@@ -165,6 +168,7 @@ test("an update changes what it names and nothing else", () => {
 test("an update keeps Windows line ends, and fills an empty card", () => {
   put("w", CARD.replaceAll("\n", "\r\n"));
   store.update("w", { where: "Further.", blocked: "A part", add: ["Three"] });
+  store.setWork("w", { dir: inside(HOME, "app"), branch: "fix/login" });
   assert.ok(!/[^\r]\n/.test(get("w")));
   assert.deepEqual(
     [parse(get("w"), "w").where, parse(get("w"), "w").blocked],

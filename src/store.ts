@@ -1,23 +1,20 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { isStatus, isWritten } from "./card.ts";
 import type { AbsolutePath, Card, Change, Session, Start, Status } from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, isDay, today } from "./dates.ts";
-import { codeOf, isMissing, isOutOfReach, messageOf } from "./errors.ts";
-import { fieldsOf, isText } from "./json.ts";
+import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
+import { openFolder } from "./files.ts";
+import { eolOf, readFront, setFront } from "./front.ts";
+import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
 import { expand, inside, shorten } from "./paths.ts";
+import { plain } from "./plain.ts";
 import type { Work } from "./worktree.ts";
 
 const UUID = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/;
-// Lower case without accents, one output character per input character, so positions still match.
-export const plain = (text: string): string =>
-  Array.from(text, (letter) => letter.normalize("NFD").charAt(0).toLowerCase()).join("");
-
-const FRONT = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const HEADINGS = {
   question: "Question",
   where: "Where I was",
@@ -98,27 +95,9 @@ function sessionsIn(lines: string[]): Session[] {
   });
 }
 
-function unquoted(value: string): string {
-  if (!value.startsWith('"')) return value;
-  try {
-    const text: unknown = JSON.parse(value);
-    return isText(text) ? text : value;
-  } catch {
-    return value;
-  } // not JSON: kept as written
-}
-function fieldsIn(front: string): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const line of front.split(/\r?\n/)) {
-    const [, key, value] = /^([\w-]+):\s*(.*?)\s*$/.exec(line) ?? [];
-    if (key && value !== undefined) fields[key] = unquoted(value);
-  }
-  return fields;
-}
-
 export function parse(text: string, id: string): Card {
-  const [front = "", inner = ""] = FRONT.exec(text) ?? [],
-    { title, status, date = "", dir, branch } = fieldsIn(inner);
+  const { fields, body } = readFront(text),
+    { title, status, date = "", dir, branch } = fields;
   const card: Card = {
     id,
     title: title || id,
@@ -136,7 +115,7 @@ export function parse(text: string, id: string): Card {
     sessions: [],
     notes: [],
   };
-  for (const { title: heading, lines } of splitSections(text.slice(front.length))) {
+  for (const { title: heading, lines } of splitSections(body)) {
     const section = sectionOf(heading);
     switch (section) {
       case "question":
@@ -163,17 +142,6 @@ export function parse(text: string, id: string): Card {
   return card;
 }
 
-function setFront(text: string, key: string, value: string): string {
-  const [front, inner] = FRONT.exec(text) ?? [],
-    line = `${key}: ${value}`;
-  if (front === undefined || inner === undefined) return `---\n${line}\n---\n\n${text}`;
-  const old = new RegExp(`^${key}:.*$`, "m"),
-    changed = old.test(inner) ? inner.replace(old, () => line) : `${inner}\n${line}`;
-  const at = front.indexOf("\n") + 1; // after the first ---: looking for `inner` fails when it is empty
-  return text.slice(0, at) + changed + text.slice(at + inner.length);
-}
-
-const eolOf = (text: string): string => (text.includes("\r\n") ? "\r\n" : "\n");
 // One line that can't be read as a heading, a list or a fence, whoever wrote it.
 function oneLine(text: string, max: number): string {
   const line = text
@@ -305,53 +273,21 @@ export type Store = ReturnType<typeof openStore>;
 export function openStore({ dir, claudeDir, machine, owns }: Notebook) {
   mkdirSync(dir, { recursive: true });
   const { keepDays, trouble } = readKeepDays(claudeDir);
-  const pathOf = (id: string): AbsolutePath => inside(dir, `${id}.md`);
-  function change(id: string, edit: (text: string) => string): void {
-    const path = pathOf(id),
-      draft = join(dir, `.${id}.${process.pid}.tmp`),
-      before = readFileSync(path, "utf8"),
-      after = edit(before);
-    if (after === before) return;
-    writeFileSync(draft, after);
-    renameSync(draft, path); // in one step: a reader never sees half a file
-  }
-  function create(title: string, status: Status, edit = (text: string): string => text): string {
-    const base =
-      plain(title)
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 50)
-        .replace(/-$/, "") || "idea";
-    const text = edit(
-      `---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\ndate: ${today()}\n---\n`,
+  const { pathOf, readAll, change, create } = openFolder(dir);
+  const newCard = (title: string, status: Status, edit = (text: string): string => text): string =>
+    create(
+      title,
+      "idea",
+      edit(`---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\ndate: ${today()}\n---\n`),
     );
-    for (let n = 1; ; n++) {
-      const id = n === 1 ? base : `${base}-${n}`;
-      try {
-        writeFileSync(pathOf(id), text, { flag: "wx" });
-        return id;
-      } catch (error) {
-        if (codeOf(error) !== "EEXIST") throw error;
-      } // taken: try the next
-    }
-  }
-  function read(id: string): Card | null {
-    try {
-      return parse(readFileSync(pathOf(id), "utf8"), id);
-    } catch (error) {
-      if (isMissing(error)) return null;
-      throw error;
-    } // went away since the folder was listed
-  }
 
   return {
     trouble,
     pathOf,
     // A card about a folder that belongs to another notebook isn't shown here.
     load: (): Card[] =>
-      readdirSync(dir)
-        .filter((name) => name.endsWith(".md") && !name.startsWith("."))
-        .flatMap((name) => read(name.slice(0, -3)) ?? [])
+      readAll()
+        .map(({ id, text }) => parse(text, id))
         .filter((card) => !card.dir || owns(expand(card.dir))),
     setStatus: (id: string, status: Status): void =>
       change(id, (text) => setFront(text, "status", status)),
@@ -361,7 +297,7 @@ export function openStore({ dir, claudeDir, machine, owns }: Notebook) {
     addSession: (id: string, session: NewSession): void =>
       change(id, (text) => withSession(text, session)),
     update: (id: string, what: Change): void => change(id, (text) => withChange(text, what)),
-    addIdea: (title: string): string => create(title, "idea"),
+    addIdea: (title: string): string => newCard(title, "idea"),
     addCard: ({
       title,
       question = "",
@@ -370,7 +306,7 @@ export function openStore({ dir, claudeDir, machine, owns }: Notebook) {
       session,
       ...what
     }: NewCard): string =>
-      create(oneLine(title, 80) || "Session", "active", (text) => {
+      newCard(oneLine(title, 80) || "Session", "active", (text) => {
         const placed = withWork(text, folder, branch),
           started = oneLine(question, 400);
         return withSession(
