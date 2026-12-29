@@ -1,11 +1,11 @@
 // The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
-import type { EngineInterface } from 'claude-code'
-import type { Change, Start } from '../src/card.ts'
-import { readAnswer, readPast } from '../src/protocol.ts'
-import type { RunningSession, Wanted } from '../src/protocol.ts'
+import type { EngineInterface } from "claude-code";
+import type { Change, Start } from "../src/card.ts";
+import { readAnswer, readPast } from "../src/protocol.ts";
+import type { RunningSession, Wanted } from "../src/protocol.ts";
 
-export type $ = EngineInterface
+export type $ = EngineInterface;
 
 // Read inside the hook: after a /clear, the same process goes on as another session.
 export async function thisSession($: $): Promise<RunningSession> {
@@ -14,46 +14,51 @@ export async function thisSession($: $): Promise<RunningSession> {
     folder: await $.session.root(),
     cwd: await $.session.cwd(),
     transcript: (await $.session.info()).transcriptPath,
-  }
+  };
 }
 
 // The bridge runs on the session's Node, which a project can set to an older one than package.json asks for.
-const OLDEST_NODE = 26
+const OLDEST_NODE = 26;
 async function nodeTooOld($: $): Promise<string> {
-  const { stdout } = await $.process.run(['node', '--version'], { cwd: $.plugin.root, timeoutMs: 5_000 })
-  const version = stdout.trim().replace(/^v/, '')
-  return Number.parseInt(version) < OLDEST_NODE ? `. Node ${version} is too old: it needs ${OLDEST_NODE} or later` : ''
+  const { stdout } = await $.process.run(["node", "--version"], {
+    cwd: $.plugin.root,
+    timeoutMs: 5_000,
+  });
+  const version = stdout.trim().replace(/^v/, "");
+  return Number.parseInt(version) < OLDEST_NODE
+    ? `. Node ${version} is too old: it needs ${OLDEST_NODE} or later`
+    : "";
 }
 
 async function request($: $, session: RunningSession, wanted: Wanted): Promise<unknown> {
-  const run = await $.process.run(['node', `${$.plugin.root}/src/bridge.ts`], {
+  const run = await $.process.run(["node", `${$.plugin.root}/src/bridge.ts`], {
     cwd: $.plugin.root,
     stdin: JSON.stringify({ ...session, ...wanted }),
     timeoutMs: 10_000,
-  })
+  });
   if (run.exitCode !== 0) {
-    const reason = run.stderr.match(/^\w*Error: .*/m)?.[0] ?? 'the notebook did not answer'
-    throw new Error(reason + (await nodeTooOld($)))
+    const reason = run.stderr.match(/^\w*Error: .*/m)?.[0] ?? "the notebook did not answer";
+    throw new Error(reason + (await nodeTooOld($)));
   }
-  return JSON.parse(run.stdout)
+  return JSON.parse(run.stdout);
 }
 
 export async function findCard($: $, session: RunningSession) {
-  return readAnswer(await request($, session, { do: 'find' }))
+  return readAnswer(await request($, session, { do: "find" }));
 }
 // The card, once the branch that the work got since the time `since` is noted on it.
 export async function cardAfterReply($: $, session: RunningSession, said: string, since: number) {
-  return readAnswer(await request($, session, { do: 'replied', said, since }))
+  return readAnswer(await request($, session, { do: "replied", said, since }));
 }
 export async function readConversation($: $, session: RunningSession) {
-  return readPast(await request($, session, { do: 'read' }))
+  return readPast(await request($, session, { do: "read" }));
 }
 export async function changeCard($: $, session: RunningSession, card: string, what: Change) {
-  return readAnswer(await request($, session, { do: 'update', card, what }))
+  return readAnswer(await request($, session, { do: "update", card, what }));
 }
 export async function joinCard($: $, session: RunningSession, card: string) {
-  return readAnswer(await request($, session, { do: 'keep', card }))
+  return readAnswer(await request($, session, { do: "keep", card }));
 }
 export async function createCard($: $, session: RunningSession, title: string, what: Start) {
-  return readAnswer(await request($, session, { do: 'keep', title, what }))
+  return readAnswer(await request($, session, { do: "keep", title, what }));
 }

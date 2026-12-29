@@ -19,4 +19,13 @@ export type Ui = {
 // Selected in place of a card: the line under the results that notes what was searched for as an idea.
 export const NOTE_IT = "+";
 
-export const newUi = (): Ui => ({ selected: null, opened: false, search: null, input: null, message: null, top: 0, cardTop: 0, follow: true });
+export const newUi = (): Ui => ({
+  selected: null,
+  opened: false,
+  search: null,
+  input: null,
+  message: null,
+  top: 0,
+  cardTop: 0,
+  follow: true,
+});

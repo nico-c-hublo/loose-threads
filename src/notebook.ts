@@ -31,12 +31,18 @@ export type Notebook = {
 
 // A folder we can't look into holds no notebook that we could open.
 function isDir(path: AbsolutePath): boolean {
-  try { return statSync(path).isDirectory(); } catch (error) { if (isOutOfReach(error)) return false; throw error; }
+  try {
+    return statSync(path).isDirectory();
+  } catch (error) {
+    if (isOutOfReach(error)) return false;
+    throw error;
+  }
 }
 // The real path of the part that exists: a link must not lead from one notebook to another.
 function real(path: AbsolutePath): AbsolutePath {
-  try { return expand(realpathSync.native(path)); }
-  catch (error) {
+  try {
+    return expand(realpathSync.native(path));
+  } catch (error) {
     if (!isOutOfReach(error)) throw error;
     const parent = inside(path, "..");
     return parent === path ? path : inside(real(parent), basename(path));
@@ -60,23 +66,53 @@ function configIn(json: unknown): Config {
     if (value !== null && !isText(value)) throw new Error(`"${name}" must be a text`);
     return value;
   };
-  return { claudeConfigDir: text("claudeConfigDir"), lang: langOf(fields["lang"]), machine: text("machine") };
+  return {
+    claudeConfigDir: text("claudeConfigDir"),
+    lang: langOf(fields["lang"]),
+    machine: text("machine"),
+  };
 }
 function readConfig(file: AbsolutePath): Config {
-  try { return configIn(JSON.parse(readFileSync(file, "utf8"))); }
-  catch (error) { if (isMissing(error)) return configIn(null); throw new Error(`${file}: ${messageOf(error)}`, { cause: error }); }
+  try {
+    return configIn(JSON.parse(readFileSync(file, "utf8")));
+  } catch (error) {
+    if (isMissing(error)) return configIn(null);
+    throw new Error(`${file}: ${messageOf(error)}`, { cause: error });
+  }
 }
 
-export function openNotebook(cwd: AbsolutePath = expand(process.cwd()), env: NodeJS.ProcessEnv = process.env): Notebook {
-  const { XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR } = env, root = ownerOf(cwd);
-  const home = root ? inside(root, MARKER) : inside(expand(XDG_CONFIG_HOME || "~/.config", process.cwd()), "loose-threads");
+export function openNotebook(
+  cwd: AbsolutePath = expand(process.cwd()),
+  env: NodeJS.ProcessEnv = process.env,
+): Notebook {
+  const { XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR } = env,
+    root = ownerOf(cwd);
+  const home = root
+    ? inside(root, MARKER)
+    : inside(expand(XDG_CONFIG_HOME || "~/.config", process.cwd()), "loose-threads");
   const { claudeConfigDir, lang, machine } = readConfig(inside(home, "config.json"));
   const owns = (path: AbsolutePath): boolean => ownerOf(path) === root;
   // CLAUDE_CONFIG_DIR may be left over from the other side of the fence: it counts only if it's ours.
-  const usual = expand("~/.claude"), inherited = CLAUDE_CONFIG_DIR ? expand(CLAUDE_CONFIG_DIR) : null;
-  const claudeDir = claudeConfigDir ? expand(claudeConfigDir, root ?? expand("~")) : inherited && owns(inherited) ? inherited : usual;
+  const usual = expand("~/.claude"),
+    inherited = CLAUDE_CONFIG_DIR ? expand(CLAUDE_CONFIG_DIR) : null;
+  const claudeDir = claudeConfigDir
+    ? expand(claudeConfigDir, root ?? expand("~"))
+    : inherited && owns(inherited)
+      ? inherited
+      : usual;
   // A session whose transcript is kept elsewhere can't be resumed from this notebook: it isn't one of its own.
-  const keeps = (transcript: AbsolutePath): boolean => real(transcript).startsWith(real(projectsOf(claudeDir)) + sep);
-  return { root, home, dir: inside(home, "threads"), cwd: real(cwd), claudeDir, claudeIsUsual: claudeDir === usual, owns, keeps,
-    lang, machine: machine ?? hostname().replace(/\..*$/, "") };
+  const keeps = (transcript: AbsolutePath): boolean =>
+    real(transcript).startsWith(real(projectsOf(claudeDir)) + sep);
+  return {
+    root,
+    home,
+    dir: inside(home, "threads"),
+    cwd: real(cwd),
+    claudeDir,
+    claudeIsUsual: claudeDir === usual,
+    owns,
+    keeps,
+    lang,
+    machine: machine ?? hostname().replace(/\..*$/, ""),
+  };
 }

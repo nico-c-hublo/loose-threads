@@ -7,23 +7,33 @@ import type { Wanted } from "../src/protocol.ts";
 import { workOf } from "../src/worktree.ts";
 import { bridge, git, gitOn, newRepository, tempHome, uuid, writeTranscript } from "./helpers.ts";
 
-const HOME = tempHome(), at = (...parts: string[]) => inside(HOME, ...parts);
-const past = Date.parse("2021-01-01"), future = Date.now() + 3600e3, longAgo = gitOn("2020-01-01T10:00:00Z");
-const app = newRepository(at("app")), other = newRepository(at("other"));
-git(app, "worktree", "add", at("login"), "-b", "fix/login"); git(app, "worktree", "add", at("pay"), "-b", "feat/pay");
+const HOME = tempHome(),
+  at = (...parts: string[]) => inside(HOME, ...parts);
+const past = Date.parse("2021-01-01"),
+  future = Date.now() + 3600e3,
+  longAgo = gitOn("2020-01-01T10:00:00Z");
+const app = newRepository(at("app")),
+  other = newRepository(at("other"));
+git(app, "worktree", "add", at("login"), "-b", "fix/login");
+git(app, "worktree", "add", at("pay"), "-b", "feat/pay");
 
 test("the work is on the branch the session stands in, unless everybody shares it", () => {
   mkdirSync(at("login", "src"));
   assert.deepEqual(workOf(at("login", "src")), { dir: at("login"), branch: "fix/login" });
   for (const nowhere of [app, HOME, at("gone")]) assert.equal(workOf(nowhere), null, nowhere);
-  git(other, "switch", "-c", "release"); git(other, "update-ref", "refs/remotes/origin/release", "HEAD");
+  git(other, "switch", "-c", "release");
+  git(other, "update-ref", "refs/remotes/origin/release", "HEAD");
   git(other, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/release");
   assert.equal(workOf(other), null);
 });
 
 test("from the folder above, it is the one worktree that was named", () => {
-  assert.deepEqual(workOf(app, { said: "Pushed `fix/login`." }), { dir: at("login"), branch: "fix/login" });
-  for (const said of ["fix/login and feat/pay", "fix/login-2, not/fix/login", ""]) assert.equal(workOf(app, { said }), null, said);
+  assert.deepEqual(workOf(app, { said: "Pushed `fix/login`." }), {
+    dir: at("login"),
+    branch: "fix/login",
+  });
+  for (const said of ["fix/login and feat/pay", "fix/login-2, not/fix/login", ""])
+    assert.equal(workOf(app, { said }), null, said);
 });
 
 test("after a reply, only what was made since counts", () => {
@@ -38,7 +48,10 @@ test("after a reply, only what was made since counts", () => {
 test("a bare repository, which logs no branch, is told by its worktrees", () => {
   git(HOME, "clone", "--bare", app, at("bare"));
   git(at("bare"), "worktree", "add", at("bare", "ci"), "-b", "fix/ci", "main");
-  assert.deepEqual(workOf(at("bare"), { since: past, said: "See fix/ci" }), { dir: at("bare", "ci"), branch: "fix/ci" });
+  assert.deepEqual(workOf(at("bare"), { since: past, said: "See fix/ci" }), {
+    dir: at("bare", "ci"),
+    branch: "fix/ci",
+  });
   assert.equal(workOf(at("bare"), { since: future, said: "See fix/ci" }), null);
 });
 
@@ -50,10 +63,16 @@ test("another repository than the card's, or another notebook's folder, is left 
 });
 
 test("a card follows the branch its session makes, and keeps it when the worktree is reused", () => {
-  const desk = newRepository(at("desk")), transcript = writeTranscript(at(".claude"), desk, uuid(1));
-  const ask = (wanted: Wanted, cwd: AbsolutePath = desk, session = uuid(1)) => bridge({ session, folder: desk, cwd, transcript, ...wanted }).card!;
+  const desk = newRepository(at("desk")),
+    transcript = writeTranscript(at(".claude"), desk, uuid(1));
+  const ask = (wanted: Wanted, cwd: AbsolutePath = desk, session = uuid(1)) =>
+    bridge({ session, folder: desk, cwd, transcript, ...wanted }).card!;
   const { id } = ask({ do: "keep", title: "Slow desk", what: {} });
-  const front = () => /^---\n([\s\S]*?)\n---/.exec(readFileSync(at(".config", "loose-threads", "threads", `${id}.md`), "utf8"))![1]!.split("\n").slice(3);
+  const front = () =>
+    /^---\n([\s\S]*?)\n---/
+      .exec(readFileSync(at(".config", "loose-threads", "threads", `${id}.md`), "utf8"))![1]!
+      .split("\n")
+      .slice(3);
   assert.deepEqual(front(), ["dir: ~/desk"]);
   ask({ do: "replied", said: "Looking.", since: past });
   assert.deepEqual(front(), ["dir: ~/desk"]);

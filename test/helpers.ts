@@ -37,9 +37,15 @@ export function write(file: AbsolutePath, text: string): AbsolutePath {
 
 // Neither the person's git configuration nor their hooks have a say in the tests' repositories.
 export const GIT_ALONE = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-const gitWith = (env: Record<string, string>) => (dir: AbsolutePath, ...args: string[]): void => {
-  execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { env: { ...process.env, ...GIT_ALONE, ...env }, stdio: "ignore" });
-};
+const gitWith =
+  (env: Record<string, string>) =>
+  (dir: AbsolutePath, ...args: string[]): void => {
+    execFileSync(
+      "git",
+      ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
+      { env: { ...process.env, ...GIT_ALONE, ...env }, stdio: "ignore" },
+    );
+  };
 export const git = gitWith({});
 // As if it were done on that date.
 export const gitOn = (date: string) => gitWith({ GIT_COMMITTER_DATE: date });
@@ -52,18 +58,34 @@ export function newRepository(dir: AbsolutePath, run = git): AbsolutePath {
 
 export const uuid = (n: number): string => `3b5452ce-1e8d-42d8-bc86-${String(n).padStart(12, "0")}`;
 // A line of a transcript: what one of the two said in a session of the folder `cwd`.
-export const said = (type: "user" | "assistant", content: unknown, cwd: AbsolutePath, more: object = {}): object =>
-  ({ type, cwd, timestamp: "2026-12-20T12:00:00Z", message: { content }, ...more });
+export const said = (
+  type: "user" | "assistant",
+  content: unknown,
+  cwd: AbsolutePath,
+  more: object = {},
+): object => ({ type, cwd, timestamp: "2026-12-20T12:00:00Z", message: { content }, ...more });
 // Puts a transcript where Claude Code keeps it. A line that is a text is written as it is.
-export const writeTranscript = (claudeDir: AbsolutePath, cwd: AbsolutePath, id: string, lines: (object | string)[] = []): AbsolutePath =>
-  write(transcriptOf(claudeDir, cwd, id), lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n"));
+export const writeTranscript = (
+  claudeDir: AbsolutePath,
+  cwd: AbsolutePath,
+  id: string,
+  lines: (object | string)[] = [],
+): AbsolutePath =>
+  write(
+    transcriptOf(claudeDir, cwd, id),
+    lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n"),
+  );
 
 // What the bridge prints for a request, whether or not the request can be right. An error when it fails.
 export function runBridge(request: unknown, env: Record<string, string> = {}): unknown {
   const { PATH, HOME } = process.env;
-  const run = spawnSync(process.execPath, [fileURLToPath(new URL("../src/bridge.ts", import.meta.url))],
-    { input: JSON.stringify(request), encoding: "utf8", env: { PATH, HOME, ...GIT_ALONE, ...env } });
+  const run = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("../src/bridge.ts", import.meta.url))],
+    { input: JSON.stringify(request), encoding: "utf8", env: { PATH, HOME, ...GIT_ALONE, ...env } },
+  );
   if (run.status !== 0) throw new Error(run.stderr);
   return JSON.parse(run.stdout);
 }
-export const bridge = (request: Request, env: Record<string, string> = {}): Answer => readAnswer(runBridge(request, env));
+export const bridge = (request: Request, env: Record<string, string> = {}): Answer =>
+  readAnswer(runBridge(request, env));

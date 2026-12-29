@@ -6,8 +6,12 @@ import { inside, shorten } from "../src/paths.ts";
 import { workOf } from "../src/worktree.ts";
 import { folder, tempFolder, write } from "./helpers.ts";
 
-const tmp = tempFolder(), { PATH } = process.env, card = { dir: shorten(tmp), branch: "feat/x" };
-after(() => { process.env["PATH"] = PATH; });
+const tmp = tempFolder(),
+  { PATH } = process.env,
+  card = { dir: shorten(tmp), branch: "feat/x" };
+after(() => {
+  process.env["PATH"] = PATH;
+});
 // From here on, `git` is that script, or isn't there at all.
 function withGit(name: string, script: string | null): void {
   const bin = folder(tmp, name);

@@ -16,14 +16,21 @@ import { workOf } from "./worktree.ts";
 import type { Work } from "./worktree.ts";
 
 const request = readRequest(JSON.parse(readFileSync(0, "utf8")));
-const folder = expand(request.folder), notebook = openNotebook(folder);
+const folder = expand(request.folder),
+  notebook = openNotebook(folder);
 
-const forMod = ({ id, title, status, question, where, asks, blocked, todo }: Card, path: WrittenPath): CardForMod =>
-  ({ id, title, status, path, question, where, asks, blocked, todo });
+const forMod = (
+  { id, title, status, question, where, asks, blocked, todo }: Card,
+  path: WrittenPath,
+): CardForMod => ({ id, title, status, path, question, where, asks, blocked, todo });
 
 function readPast(): Pick<Transcript, "cwd" | "title" | "prompts" | "replies"> {
-  try { return readTranscript(request.transcript); }
-  catch (error) { if (isMissing(error)) return { cwd: null, title: "", prompts: [], replies: [] }; throw error; } // nothing said yet
+  try {
+    return readTranscript(request.transcript);
+  } catch (error) {
+    if (isMissing(error)) return { cwd: null, title: "", prompts: [], replies: [] };
+    throw error;
+  } // nothing said yet
 }
 
 // The branch that the session works on, for the card it is on or is about to be.
@@ -31,29 +38,47 @@ const workFor = (card: Card | null, hints: { said: string; since?: number }): Wo
   workOf(expand(request.cwd), { dir: card?.dir ?? null, owns: notebook.owns, ...hints });
 
 function handle(store: Store): Found | (Found & Past) {
-  const cards = store.load(), linked = cards.find((card) => card.sessions.some((session) => session.id === request.session));
+  const cards = store.load(),
+    linked = cards.find((card) => card.sessions.some((session) => session.id === request.session));
   const shown = (card: Card): CardForMod => forMod(card, shorten(store.pathOf(card.id)));
   const found = (card: Card | undefined): Found => ({ card: card ? shown(card) : null });
   const changed = (id: string): Found => found(store.load().find((card) => card.id === id));
 
   switch (request.do) {
-    case "find": return found(linked);
+    case "find":
+      return found(linked);
     case "replied": {
       const work = linked && workFor(linked, { said: request.said, since: request.since });
       if (work) store.setWork(linked.id, work);
       return found(linked);
     }
-    case "update": store.update(request.card, request.what); return changed(request.card);
+    case "update":
+      store.update(request.card, request.what);
+      return changed(request.card);
     case "read": {
-      const { title, prompts, replies } = readPast(), recent = cards.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
-      return { ...found(linked), title, prompts, reply: replies.at(-1) ?? "", cards: recent.map(shown) };
+      const { title, prompts, replies } = readPast(),
+        recent = cards.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+      return {
+        ...found(linked),
+        title,
+        prompts,
+        reply: replies.at(-1) ?? "",
+        cards: recent.map(shown),
+      };
     }
     case "keep": {
       if (linked) return found(linked);
-      const past = readPast(), said = [...past.prompts.slice(-3), past.replies.at(-1) ?? ""].join("\n");
+      const past = readPast(),
+        said = [...past.prompts.slice(-3), past.replies.at(-1) ?? ""].join("\n");
       // Claude Code finds a session by the folder it started in, which its transcript knows best.
       const cwd = past.cwd && notebook.owns(past.cwd) ? past.cwd : folder;
-      const session = { id: request.session, date: today(), machine: notebook.machine, title: past.title || "Session", cwd };
+      const session = {
+        id: request.session,
+        date: today(),
+        machine: notebook.machine,
+        title: past.title || "Session",
+        cwd,
+      };
       if ("card" in request) {
         const card = cards.find(({ id }) => id === request.card);
         if (!card) throw new Error(`no such card: ${request.card}`);
@@ -63,14 +88,27 @@ function handle(store: Store): Found | (Found & Past) {
         if (card.status === "idea") store.setStatus(card.id, "active");
         return changed(card.id);
       }
-      const { title, what } = request, holdsAll = cwd === expand("~") || cwd === notebook.root; // such a folder says nothing of a thread
+      const { title, what } = request,
+        holdsAll = cwd === expand("~") || cwd === notebook.root; // such a folder says nothing of a thread
       const work = workFor(null, { said }) ?? { dir: holdsAll ? null : cwd, branch: null };
-      return changed(store.addCard({ ...what, ...work, title, session: { ...session, title: past.title || title || "Session" } }));
+      return changed(
+        store.addCard({
+          ...what,
+          ...work,
+          title,
+          session: { ...session, title: past.title || title || "Session" },
+        }),
+      );
     }
   }
 }
 
 const weekday = new Date().toLocaleDateString("en-GB", { weekday: "long" });
-const answer: Answer = { lang: notebook.lang, today: `${weekday} ${today()}`,
-  ...(notebook.keeps(expand(request.transcript)) ? handle(openStore(notebook)) : { card: null, mismatched: true }) };
+const answer: Answer = {
+  lang: notebook.lang,
+  today: `${weekday} ${today()}`,
+  ...(notebook.keeps(expand(request.transcript))
+    ? handle(openStore(notebook))
+    : { card: null, mismatched: true }),
+};
 process.stdout.write(JSON.stringify(answer));

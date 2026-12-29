@@ -12,7 +12,11 @@ import { expand, shorten } from "./paths.ts";
 export type Drift = { gone: true } | { now: string; at: WrittenPath | null };
 
 // null when there is nothing to say.
-export function drift(dir: WrittenPath | null, branch: string | null, owns: (path: AbsolutePath) => boolean = () => true): Drift | null {
+export function drift(
+  dir: WrittenPath | null,
+  branch: string | null,
+  owns: (path: AbsolutePath) => boolean = () => true,
+): Drift | null {
   if (!dir || !branch) return null;
   const path = expand(dir);
   if (!existsSync(path)) return { gone: true };
@@ -25,13 +29,21 @@ export function drift(dir: WrittenPath | null, branch: string | null, owns: (pat
 // The screen asks at each redraw: what git said is kept for `keep` ms. When git fails, the card says why,
 // as `unknown`: nothing else on the screen depends on it.
 export type Checked = Drift | { unknown: string } | null;
-export function branchCheck(owns: (path: AbsolutePath) => boolean, keep = 5000): (card: Pick<Card, "dir" | "branch">) => Checked {
+export function branchCheck(
+  owns: (path: AbsolutePath) => boolean,
+  keep = 5000,
+): (card: Pick<Card, "dir" | "branch">) => Checked {
   const seen = new Map<string, { when: number; said: Checked }>();
   const look = ({ dir, branch }: Pick<Card, "dir" | "branch">): Checked => {
-    try { return drift(dir, branch, owns); } catch (error) { return { unknown: messageOf(error) }; }
+    try {
+      return drift(dir, branch, owns);
+    } catch (error) {
+      return { unknown: messageOf(error) };
+    }
   };
   return (card) => {
-    const key = `${card.dir}\n${card.branch}`, last = seen.get(key);
+    const key = `${card.dir}\n${card.branch}`,
+      last = seen.get(key);
     if (last && Date.now() - last.when <= keep) return last.said;
     const said = look(card);
     seen.set(key, { when: Date.now(), said });

@@ -18,18 +18,25 @@ export type Wanted =
   | { do: "keep"; title: string; what: Start }; // on a new one
 export type Request = RunningSession & Wanted;
 
-export type CardForMod = Pick<Card, "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "todo"> & { path: WrittenPath };
+export type CardForMod = Pick<
+  Card,
+  "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "todo"
+> & { path: WrittenPath };
 
 // The card the session is on once the request is done.
 export type Found = { mismatched?: false; card: CardForMod | null };
 // What `read` gets as well: what was said so far, and the cards it could be about, latest first.
 export type Past = { title: string; prompts: string[]; reply: string; cards: CardForMod[] };
 // A mismatched session is on neither notebook, whatever it asks.
-export type Answer<T extends Found = Found> = { lang: Lang; today: string } & (T | { mismatched: true; card: null });
+export type Answer<T extends Found = Found> = { lang: Lang; today: string } & (
+  | T
+  | { mismatched: true; card: null }
+);
 
 // The two sides are installed together: one that doesn't get what it needs is a mistake, or a session that
 // still runs the mod of before an update.
-const missing = (name: string): Error => new Error(`the mod and the notebook don't agree: no ${name}`);
+const missing = (name: string): Error =>
+  new Error(`the mod and the notebook don't agree: no ${name}`);
 function textIn(json: unknown, name: string): string {
   const text = fieldsOf(json)[name];
   if (!isText(text)) throw missing(name);
@@ -39,12 +46,23 @@ const given = (json: unknown): string | undefined => (isText(json) ? json : unde
 
 function changeIn(json: unknown): Change {
   const { where, asks, blocked, done, add } = fieldsOf(json);
-  return { where: given(where), asks: given(asks), blocked: given(blocked), done: listOf(done).filter(isText), add: listOf(add).filter(isText) };
+  return {
+    where: given(where),
+    asks: given(asks),
+    blocked: given(blocked),
+    done: listOf(done).filter(isText),
+    add: listOf(add).filter(isText),
+  };
 }
 
 export function readRequest(json: unknown): Request {
   const { do: wanted, card, since, what } = fieldsOf(json);
-  const session = { session: textIn(json, "session"), folder: textIn(json, "folder"), cwd: textIn(json, "cwd"), transcript: textIn(json, "transcript") };
+  const session = {
+    session: textIn(json, "session"),
+    folder: textIn(json, "folder"),
+    cwd: textIn(json, "cwd"),
+    transcript: textIn(json, "transcript"),
+  };
   switch (wanted) {
     case "find":
     case "read":
@@ -56,7 +74,12 @@ export function readRequest(json: unknown): Request {
       return { ...session, do: wanted, card: textIn(json, "card"), what: changeIn(what) };
     case "keep":
       if (isText(card)) return { ...session, do: wanted, card };
-      return { ...session, do: wanted, title: textIn(json, "title"), what: { ...changeIn(what), question: given(fieldsOf(what)["question"]) } };
+      return {
+        ...session,
+        do: wanted,
+        title: textIn(json, "title"),
+        what: { ...changeIn(what), question: given(fieldsOf(what)["question"]) },
+      };
     default:
       throw new Error(`unknown request: ${JSON.stringify(wanted)}`);
   }
@@ -66,17 +89,36 @@ function cardIn(json: unknown): CardForMod {
   const { status, path, todo } = fieldsOf(json);
   if (!isStatus(status)) throw missing("status");
   if (!isWritten(path)) throw missing("path");
-  return { id: textIn(json, "id"), title: textIn(json, "title"), status, path, question: textIn(json, "question"), where: textIn(json, "where"),
-    asks: textIn(json, "asks"), blocked: textIn(json, "blocked"), todo: listOf(todo).filter(isText) };
+  return {
+    id: textIn(json, "id"),
+    title: textIn(json, "title"),
+    status,
+    path,
+    question: textIn(json, "question"),
+    where: textIn(json, "where"),
+    asks: textIn(json, "asks"),
+    blocked: textIn(json, "blocked"),
+    todo: listOf(todo).filter(isText),
+  };
 }
 
 export function readAnswer(json: unknown): Answer {
-  const { lang, card, mismatched } = fieldsOf(json), context = { lang: langOf(lang), today: textIn(json, "today") };
-  return mismatched === true ? { ...context, mismatched, card: null } : { ...context, card: card ? cardIn(card) : null };
+  const { lang, card, mismatched } = fieldsOf(json),
+    context = { lang: langOf(lang), today: textIn(json, "today") };
+  return mismatched === true
+    ? { ...context, mismatched, card: null }
+    : { ...context, card: card ? cardIn(card) : null };
 }
 
 export function readPast(json: unknown): Answer<Found & Past> {
-  const answer = readAnswer(json), { prompts, cards } = fieldsOf(json);
+  const answer = readAnswer(json),
+    { prompts, cards } = fieldsOf(json);
   if (answer.mismatched) return answer;
-  return { ...answer, title: textIn(json, "title"), prompts: listOf(prompts).filter(isText), reply: textIn(json, "reply"), cards: listOf(cards).map(cardIn) };
+  return {
+    ...answer,
+    title: textIn(json, "title"),
+    prompts: listOf(prompts).filter(isText),
+    reply: textIn(json, "reply"),
+    cards: listOf(cards).map(cardIn),
+  };
 }

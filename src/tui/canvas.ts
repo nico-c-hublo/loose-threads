@@ -4,14 +4,21 @@ import { ESC } from "./codes.ts";
 import { width } from "./text.ts";
 import type { Color } from "./theme.ts";
 
-export type Style = { fg?: Color; bg?: Color; bold?: boolean; italic?: boolean; underline?: boolean };
+export type Style = {
+  fg?: Color;
+  bg?: Color;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+};
 // A clickable part, from column x0 up to x1, not included.
 export type Placed<Hit> = Hit & { x0: number; x1: number };
 
 const RESET = `${ESC}[0m`;
 
 function sgr(style: Style, lineBg: Color | null): string {
-  const codes = ["0"], bg = style.bg ?? lineBg;
+  const codes = ["0"],
+    bg = style.bg ?? lineBg;
   if (style.bold) codes.push("1");
   if (style.italic) codes.push("3");
   if (style.underline) codes.push("4");
@@ -28,7 +35,9 @@ export class Line<Hit extends object> {
   // When hits overlap, the one added last wins: add a whole card's area first, then the buttons on it.
   hits: Placed<Hit>[] = [];
 
-  constructor({ bg = null }: { bg?: Color | null } = {}) { this.bg = bg; }
+  constructor({ bg = null }: { bg?: Color | null } = {}) {
+    this.bg = bg;
+  }
 
   add(text: string, style: Style = {}, hit: Hit | null = null): this {
     if (!text) return this;
@@ -41,7 +50,9 @@ export class Line<Hit extends object> {
   }
 
   // Spaces up to column `col` (in this line's background, or the style's).
-  to(col: number, style: Style = {}): this { return col > this.x ? this.add(" ".repeat(col - this.x), style) : this; }
+  to(col: number, style: Style = {}): this {
+    return col > this.x ? this.add(" ".repeat(col - this.x), style) : this;
+  }
 
   // Another line's content, from column `col`: its hits move along with it.
   put(line: Line<Hit>, col: number): this {
@@ -56,7 +67,11 @@ export class Line<Hit extends object> {
 }
 
 // What's at column x, line y (both from 1, as the terminal reports them) of lines drawn by paint().
-export const hitAt = <Hit extends object>(lines: readonly Line<Hit>[], x: number, y: number): Placed<Hit> | null =>
+export const hitAt = <Hit extends object>(
+  lines: readonly Line<Hit>[],
+  x: number,
+  y: number,
+): Placed<Hit> | null =>
   lines[y - 1]?.hits.findLast((hit) => x - 1 >= hit.x0 && x - 1 < hit.x1) ?? null;
 
 // The sequences that put the lines on screen, each at its row. Pass a full screen of them: nothing below

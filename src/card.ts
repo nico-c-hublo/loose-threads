@@ -5,7 +5,8 @@
 declare const form: unique symbol;
 export type WrittenPath = string & { readonly [form]: "written" };
 export type AbsolutePath = string & { readonly [form]: "absolute" };
-export const isWritten = (path: unknown): path is WrittenPath => typeof path === "string" && path !== "";
+export const isWritten = (path: unknown): path is WrittenPath =>
+  typeof path === "string" && path !== "";
 
 export type Status = "idea" | "active" | "paused" | "done";
 // In the order the panel lists them. `tone` is a color of its theme, `next` what the `s` key changes it to.
@@ -15,14 +16,16 @@ export const STATUSES = {
   paused: { sign: "‖", tone: "muted", next: "done" },
   done: { sign: "✓", tone: "ok", next: "active" },
 } as const satisfies Record<Status, { sign: string; tone: string; next: Status }>;
-export const isStatus = (text: unknown): text is Status => typeof text === "string" && Object.hasOwn(STATUSES, text);
+export const isStatus = (text: unknown): text is Status =>
+  typeof text === "string" && Object.hasOwn(STATUSES, text);
 
 // Waiting isn't a status, but such threads are listed apart, and first.
 export const STANDINGS = { waiting: { sign: "●", tone: "pending" }, ...STATUSES } as const;
 export type Standing = keyof typeof STANDINGS;
 const isStanding = (text: string): text is Standing => Object.hasOwn(STANDINGS, text);
 export const standingsInOrder: Standing[] = Object.keys(STANDINGS).filter(isStanding);
-export const standingOf = ({ status, asks }: Pick<Card, "status" | "asks">): Standing => (status === "active" && asks ? "waiting" : status);
+export const standingOf = ({ status, asks }: Pick<Card, "status" | "asks">): Standing =>
+  status === "active" && asks ? "waiting" : status;
 
 export type Session = {
   id: string;

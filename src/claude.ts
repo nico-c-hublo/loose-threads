@@ -14,26 +14,52 @@ import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 
 type Ran = { ok: boolean; out: string; err: string };
-const rex = (args: string[], stdin = ""): Promise<Ran> => new Promise((resolve) => {
-  const child = spawn("rex", args, { stdio: ["pipe", "pipe", "pipe"], timeout: 15000 });
-  let out = "", err = "";
-  child.stdout.on("data", (chunk: Buffer) => { out += chunk.toString(); });
-  child.stderr.on("data", (chunk: Buffer) => { err += chunk.toString(); });
-  child.stdin.on("error", () => {}); // rex stopped before reading it: "close" tells how it ended
-  child.stdin.end(stdin);
-  child.on("error", (error) => resolve({ ok: false, out, err: error.message }));
-  child.on("close", (code) => resolve({ ok: code === 0, out, err: err.trim() }));
-});
+const rex = (args: string[], stdin = ""): Promise<Ran> =>
+  new Promise((resolve) => {
+    const child = spawn("rex", args, { stdio: ["pipe", "pipe", "pipe"], timeout: 15000 });
+    let out = "",
+      err = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      out += chunk.toString();
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      err += chunk.toString();
+    });
+    child.stdin.on("error", () => {}); // rex stopped before reading it: "close" tells how it ended
+    child.stdin.end(stdin);
+    child.on("error", (error) => resolve({ ok: false, out, err: error.message }));
+    child.on("close", (code) => resolve({ ok: code === 0, out, err: err.trim() }));
+  });
 const label = (title: string): string => fit(title.replace(/^[-\s]+/, "") || "Loose threads", 28);
 
 // The arguments of the tab that runs `command`. --interactive: it reads the shell's startup files,
 // so tools that set the environment per folder (mise, direnv) do their work there too. The Claude
 // configuration is named only when it isn't the usual one: naming ~/.claude isn't the same as
 // leaving it out, Claude Code would look for its login elsewhere.
-export const tabArgs = ({ claudeDir, claudeIsUsual }: Notebook, title: string, cwd: AbsolutePath, command: string[]): string[] =>
-  ["window", "new", label(title), "--json", "--interactive", "-c", cwd, ...(claudeIsUsual ? [] : ["--env", `CLAUDE_CONFIG_DIR=${claudeDir}`]), "--", ...command];
+export const tabArgs = (
+  { claudeDir, claudeIsUsual }: Notebook,
+  title: string,
+  cwd: AbsolutePath,
+  command: string[],
+): string[] => [
+  "window",
+  "new",
+  label(title),
+  "--json",
+  "--interactive",
+  "-c",
+  cwd,
+  ...(claudeIsUsual ? [] : ["--env", `CLAUDE_CONFIG_DIR=${claudeDir}`]),
+  "--",
+  ...command,
+];
 
-type Surroundings = { notebook: Notebook; store: Store; strings: PanelStrings; say: (text: string, tone?: Tone) => void };
+type Surroundings = {
+  notebook: Notebook;
+  store: Store;
+  strings: PanelStrings;
+  say: (text: string, tone?: Tone) => void;
+};
 // What to open: the `session` that was chosen, if one was, and what to type into Claude's prompt.
 type Wanted = { text?: string; session?: Session | null };
 
@@ -46,16 +72,24 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
     if (!REX_BLOCK) return say(strings.noRex, "failed");
     if (session) {
       const found = store.resumable(session);
-      if (!found.ok) return say(strings.notResumed(strings.why[found.why](session.machine)), "failed");
+      if (!found.ok)
+        return say(strings.notResumed(strings.why[found.why](session.machine)), "failed");
     }
-    const resumed = session ?? card.sessions.find((past) => store.resumable(past).ok), shown = resumed && open.get(resumed.id);
-    if (shown && !text && (await rex(["focus", shown])).ok) return say(strings.already(card.title), "ok");
+    const resumed = session ?? card.sessions.find((past) => store.resumable(past).ok),
+      shown = resumed && open.get(resumed.id);
+    if (shown && !text && (await rex(["focus", shown])).ok)
+      return say(strings.already(card.title), "ok");
     say(strings.opening);
     const folders = [card.dir && expand(card.dir), card.sessions[0]?.cwd];
-    const cwd = resumed?.cwd ?? folders.find((folder) => folder && notebook.owns(folder)) ?? notebook.cwd;
+    const cwd =
+      resumed?.cwd ?? folders.find((folder) => folder && notebook.owns(folder)) ?? notebook.cwd;
     const id = resumed?.id ?? randomUUID();
-    const prompt = text || (resumed ? "" : card.status === "idea" ? card.title : strings.pickUp(store.pathOf(card.id)));
-    const tab = await rex(tabArgs(notebook, card.title, cwd, ["claude", resumed ? "--resume" : "--session-id", id]));
+    const prompt =
+      text ||
+      (resumed ? "" : card.status === "idea" ? card.title : strings.pickUp(store.pathOf(card.id)));
+    const tab = await rex(
+      tabArgs(notebook, card.title, cwd, ["claude", resumed ? "--resume" : "--session-id", id]),
+    );
     const block = /block:[0-9a-f-]{36}/.exec(tab.out)?.[0];
     if (!tab.ok || !block) return say(tab.err || strings.noTab, "failed");
     open.set(id, block);
@@ -78,15 +112,28 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
   function link(card: Card, id: string, cwd: AbsolutePath): string | null {
     try {
       if (card.status === "idea") store.setStatus(card.id, "active");
-      store.addSession(card.id, { id, date: today(), machine: notebook.machine, title: card.title, cwd });
+      store.addSession(card.id, {
+        id,
+        date: today(),
+        machine: notebook.machine,
+        title: card.title,
+        cwd,
+      });
       return null;
-    } catch (error) { return strings.notLinked(card.title, messageOf(error)); }
+    } catch (error) {
+      return strings.notLinked(card.title, messageOf(error));
+    }
   }
 
   async function openEditor(card: Card): Promise<void> {
     const path = store.pathOf(card.id);
     if (!REX_BLOCK) return say(path);
-    const tab = await rex(tabArgs(notebook, strings.card(card.title), notebook.dir, [...(EDITOR || "vi").split(" "), path]));
+    const tab = await rex(
+      tabArgs(notebook, strings.card(card.title), notebook.dir, [
+        ...(EDITOR || "vi").split(" "),
+        path,
+      ]),
+    );
     say(tab.ok ? strings.edited : tab.err, tab.ok ? "ok" : "failed");
   }
   return { openClaude, openEditor };

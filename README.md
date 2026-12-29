@@ -7,15 +7,15 @@ were, what Claude asked and what's left to do; one key picks the thread up again
 
 Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code. No other dependency.
 
-| Key | |
-|---|---|
-| `⏎` | Resume the thread's latest session in a tab. For an idea, or when the transcript is gone, start a session and link it to the card |
-| `e` | Reply to what Claude asked |
-| `/` | Search. If nothing fits, `⏎` notes what you typed as an idea |
-| `n` | Note an idea |
-| `s` | Next status: in progress, paused, done |
-| `o` | Open the card in `$EDITOR` |
-| `→` `←` | Open and close the card on a narrow screen |
+| Key     |                                                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `⏎`     | Resume the thread's latest session in a tab. For an idea, or when the transcript is gone, start a session and link it to the card |
+| `e`     | Reply to what Claude asked                                                                                                        |
+| `/`     | Search. If nothing fits, `⏎` notes what you typed as an idea                                                                      |
+| `n`     | Note an idea                                                                                                                      |
+| `s`     | Next status: in progress, paused, done                                                                                            |
+| `o`     | Open the card in `$EDITOR`                                                                                                        |
+| `→` `←` | Open and close the card on a narrow screen                                                                                        |
 
 What's meant for Claude is typed into its prompt and never sent: that stays up to you.
 
@@ -28,10 +28,10 @@ threads only. Launched anywhere else, you see everything but them.
 
     mkdir ~/personal/.loose-threads
 
-| Launched | Cards and settings | Shows |
-|---|---|---|
+| Launched                 | Cards and settings           | Shows             |
+| ------------------------ | ---------------------------- | ----------------- |
 | in `~/personal` or below | `~/personal/.loose-threads/` | `~/personal` only |
-| elsewhere | `~/.config/loose-threads/` | everything else |
+| elsewhere                | `~/.config/loose-threads/`   | everything else   |
 
 A path belongs to the nearest folder above it that holds `.loose-threads`. A session or a card's `dir`
 that belongs to another notebook is never shown as resumable, opened or used.

@@ -3,7 +3,8 @@
 import { readFileSync } from "node:fs";
 
 const manifest = readFileSync(new URL("../package.json", import.meta.url), "utf8");
-const needed = Number(/"node": "\D*(\d+)/.exec(manifest)?.[1]), { node } = process.versions; // of its "engines"
+const needed = Number(/"node": "\D*(\d+)/.exec(manifest)?.[1]),
+  { node } = process.versions; // of its "engines"
 if (Number.parseInt(node, 10) < needed) {
   console.error(`loose-threads: Node ${node} is too old: it needs ${needed} or later`);
   process.exit(1);

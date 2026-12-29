@@ -1,17 +1,12 @@
 {
-  "plugins": [
-    "typescript",
-    "import"
-  ],
+  "plugins": ["typescript", "import"],
   "options": {
     "typeAware": true
   },
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": [
-    ".claude-plugin/types"
-  ],
+  "ignorePatterns": [".claude-plugin/types"],
   "rules": {
     "import/no-cycle": "error",
     "import/no-default-export": "error",
@@ -30,10 +25,7 @@
         "assertionStyle": "never"
       }
     ],
-    "typescript/consistent-type-definitions": [
-      "error",
-      "type"
-    ],
+    "typescript/consistent-type-definitions": ["error", "type"],
     "typescript/no-explicit-any": "error",
     "typescript/no-floating-promises": [
       "error",
@@ -42,9 +34,7 @@
           {
             "from": "package",
             "package": "node:test",
-            "name": [
-              "test"
-            ]
+            "name": ["test"]
           }
         ]
       }
@@ -61,26 +51,20 @@
   },
   "overrides": [
     {
-      "files": [
-        "src/paths.ts"
-      ],
+      "files": ["src/paths.ts"],
       "rules": {
         "typescript/consistent-type-assertions": "off"
       }
     },
     {
-      "files": [
-        "src/tui/**"
-      ],
+      "files": ["src/tui/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": [
-                  "../*"
-                ],
+                "group": ["../*"],
                 "message": "src/tui imports nothing from the rest of src."
               }
             ]
@@ -89,18 +73,14 @@
       }
     },
     {
-      "files": [
-        "hooks/**"
-      ],
+      "files": ["hooks/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": [
-                  "node:*"
-                ],
+                "group": ["node:*"],
                 "message": "The mod has no Node."
               },
               {
@@ -120,22 +100,14 @@
       }
     },
     {
-      "files": [
-        "src/card.ts",
-        "src/errors.ts",
-        "src/json.ts",
-        "src/protocol.ts",
-        "src/strings/**"
-      ],
+      "files": ["src/card.ts", "src/errors.ts", "src/json.ts", "src/protocol.ts", "src/strings/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": [
-                  "node:*"
-                ],
+                "group": ["node:*"],
                 "message": "The mod imports this module, and has no Node."
               }
             ]
@@ -144,18 +116,13 @@
       }
     },
     {
-      "files": [
-        "test/**",
-        "tests/**"
-      ],
+      "files": ["test/**", "tests/**"],
       "rules": {
         "typescript/no-non-null-assertion": "off"
       }
     },
     {
-      "files": [
-        "types/**"
-      ],
+      "files": ["types/**"],
       "rules": {
         "typescript/consistent-type-definitions": "off"
       }

@@ -4,4 +4,5 @@ export const dayOf = (date: Date): string => date.toLocaleDateString("sv"); // Y
 export const today = (): string => dayOf(new Date());
 export const noon = (day: string): Date => new Date(`${day}T12:00`); // far enough from midnight for a day to stay itself when clocks change
 // Written by hand, it can look like a day and not be one: 2026-13-45, or 2026-02-30, which would pass for March 2.
-export const isDay = (text: string): boolean => /^\d{4}-\d\d-\d\d$/.test(text) && dayOf(noon(text)) === text;
+export const isDay = (text: string): boolean =>
+  /^\d{4}-\d\d-\d\d$/.test(text) && dayOf(noon(text)) === text;

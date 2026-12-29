@@ -11,25 +11,56 @@ import type { Notebook } from "./notebook.ts";
 import { expand } from "./paths.ts";
 
 // `prompts` is what the person said, `replies` Claude's last words each time.
-export type Transcript = { id: string; cwd: AbsolutePath | null; date: string; title: string; prompts: string[]; replies: string[] };
+export type Transcript = {
+  id: string;
+  cwd: AbsolutePath | null;
+  date: string;
+  title: string;
+  prompts: string[];
+  replies: string[];
+};
 
 function textOf(content: unknown): string {
-  const texts = isText(content) ? [content] : listOf(content).flatMap((block) => {
-    const { type, text } = fieldsOf(block);
-    return type === "text" && isText(text) ? [text] : [];
-  });
-  return texts.join("\n").replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
+  const texts = isText(content)
+    ? [content]
+    : listOf(content).flatMap((block) => {
+        const { type, text } = fieldsOf(block);
+        return type === "text" && isText(text) ? [text] : [];
+      });
+  return texts
+    .join("\n")
+    .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "")
+    .trim();
 }
 
 export function readTranscript(file: string): Transcript {
-  const folder = basename(dirname(file)), prompts: string[] = [], replies: string[] = [];
-  let cwd: AbsolutePath | null = null, custom = "", auto = "", last = "", when = 0;
+  const folder = basename(dirname(file)),
+    prompts: string[] = [],
+    replies: string[] = [];
+  let cwd: AbsolutePath | null = null,
+    custom = "",
+    auto = "",
+    last = "",
+    when = 0;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const said = line.includes('"type":"user"') || line.includes('"type":"assistant"');
     if (!said && !line.includes('-title"')) continue;
     let json: unknown;
-    try { json = JSON.parse(line); } catch { continue; } // a line still being written
-    const { type, customTitle, aiTitle, isSidechain, isMeta, message, cwd: ranIn, timestamp } = fieldsOf(json);
+    try {
+      json = JSON.parse(line);
+    } catch {
+      continue;
+    } // a line still being written
+    const {
+      type,
+      customTitle,
+      aiTitle,
+      isSidechain,
+      isMeta,
+      message,
+      cwd: ranIn,
+      timestamp,
+    } = fieldsOf(json);
     if (type === "custom-title" && isText(customTitle)) custom = customTitle;
     if (type === "ai-title" && isText(aiTitle)) auto = aiTitle;
     if (isSidechain || isMeta || !message) continue;
@@ -38,26 +69,54 @@ export function readTranscript(file: string): Transcript {
     if (at && (!cwd || (folderFor(cwd) !== folder && folderFor(at) === folder))) cwd = at;
     when = Math.max(when, (isText(timestamp) && Date.parse(timestamp)) || 0);
     const text = textOf(fieldsOf(message)["content"]);
-    if (type === "assistant") { if (text) last = text; }
-    else if (text && !text.startsWith("<") && !text.startsWith("[Request interrupted") && !text.startsWith("This session is being continued")) {
+    if (type === "assistant") {
+      if (text) last = text;
+    } else if (
+      text &&
+      !text.startsWith("<") &&
+      !text.startsWith("[Request interrupted") &&
+      !text.startsWith("This session is being continued")
+    ) {
       if (last) replies.push(last);
-      last = ""; prompts.push(text);
+      last = "";
+      prompts.push(text);
     }
   }
   if (last) replies.push(last);
-  return { id: basename(file, ".jsonl"), cwd, date: dayOf(new Date(when || statSync(file).mtimeMs)), title: custom || auto, prompts, replies };
+  return {
+    id: basename(file, ".jsonl"),
+    cwd,
+    date: dayOf(new Date(when || statSync(file).mtimeMs)),
+    title: custom || auto,
+    prompts,
+    replies,
+  };
 }
 
 // Nothing in a folder that isn't there, or in a file that stands among the folders.
 function namesIn(dir: string): string[] {
-  try { return readdirSync(dir); } catch (error) { if (isMissing(error)) return []; throw error; }
+  try {
+    return readdirSync(dir);
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
 }
 
 // Those where something was said, latest first.
-export function listTranscripts({ claudeDir, owns }: Notebook): (Transcript & { cwd: AbsolutePath })[] {
+export function listTranscripts({
+  claudeDir,
+  owns,
+}: Notebook): (Transcript & { cwd: AbsolutePath })[] {
   const root = projectsOf(claudeDir);
   return namesIn(root)
-    .flatMap((folder) => namesIn(join(root, folder)).filter((name) => name.endsWith(".jsonl")).map((name) => readTranscript(join(root, folder, name))))
-    .flatMap(({ cwd, ...rest }) => (cwd && rest.prompts.length && owns(cwd) ? [{ cwd, ...rest }] : []))
+    .flatMap((folder) =>
+      namesIn(join(root, folder))
+        .filter((name) => name.endsWith(".jsonl"))
+        .map((name) => readTranscript(join(root, folder, name))),
+    )
+    .flatMap(({ cwd, ...rest }) =>
+      cwd && rest.prompts.length && owns(cwd) ? [{ cwd, ...rest }] : [],
+    )
     .sort((a, b) => b.date.localeCompare(a.date));
 }
