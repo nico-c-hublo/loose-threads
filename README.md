@@ -32,6 +32,10 @@ Text you paste goes into the field you're typing in, on one line. With no field 
 It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
 What changes in the notebook shows at once.
 
+- At the top, the sessions of the last six weeks at most, by project and by day. A click chooses the project.
+- Below, its threads, each under its parent. The arrows go from one to the next, `→` and `←` unfold and fold.
+  A terminal beside a thread means that one of its sessions is open; it is red while Claude works.
+
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says
 when it wasn't.
 
@@ -125,7 +129,7 @@ you, and `⏎` still resumes a session in the folder it ran in.
 
 `parent` and `needs` name cards by their file, without `.md`: a title can change, a file's name shouldn't.
 A card whose parent is gone goes back to the root of the tree, and so does one that is under itself. A done
-card leaves its priority to another. The panel shows none of this yet: `loose-threads tree` does.
+card leaves its priority to another. The panel shows none of this: the web interface and `loose-threads tree` do.
 
 Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise. The card stays,
 and tells you when a session is about to go.

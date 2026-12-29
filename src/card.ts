@@ -1,5 +1,7 @@
 // What a card and a project hold, and where a thread stands. The mod uses this module too, and has no Node.
 
+import { daysBetween } from "./dates.ts";
+
 // A path as written on a card (`~/app`), and as the system takes it (`/Users/me/app`): two types, so that
 // neither passes for the other. src/paths.ts goes from one to the other.
 declare const form: unique symbol;
@@ -26,6 +28,13 @@ const isStanding = (text: string): text is Standing => Object.hasOwn(STANDINGS, 
 export const standingsInOrder: Standing[] = Object.keys(STANDINGS).filter(isStanding);
 export const standingOf = ({ status, asks }: Pick<Card, "status" | "asks">): Standing =>
   status === "active" && asks ? "waiting" : status;
+
+// An active thread with nothing new for a week. What it asks is no longer pressing.
+const AWAKE = 7; // days
+export const isDormant = (
+  { status, date }: Pick<Card, "status" | "date">,
+  today: string,
+): boolean => status === "active" && daysBetween(date, today) > AWAKE;
 
 // The three places for the threads that the person puts first.
 export const PRIORITIES = [1, 2, 3] as const;

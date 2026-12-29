@@ -5,6 +5,9 @@ import { PRIORITIES, latestFirst } from "./card.ts";
 import type { Card, Project } from "./card.ts";
 
 export type TreeNode = { card: Card; under: TreeNode[] };
+// A thread with no session of its own, there for those under it.
+export const isUmbrella = ({ card, under }: TreeNode): boolean =>
+  card.sessions.length === 0 && under.length > 0;
 // `project` is null for the threads that are in none.
 export type Tree = { project: Project | null; roots: TreeNode[] };
 

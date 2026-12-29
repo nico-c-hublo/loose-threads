@@ -1,0 +1,67 @@
+// The timeline: one line for each project, which chooses it.
+import type { CSSProperties } from "react";
+import type { Timeline } from "./timeline.ts";
+import { useDay, useWords } from "./words.ts";
+
+type Shown = {
+  timeline: Timeline;
+  project: string | null; // the id of the one chosen, null for the threads that are in none
+  colorOf: (project: string | null) => CSSProperties;
+  choose: (project: string | null) => void;
+};
+export function TimelineView({ timeline: { from, strands, weeks }, project, ...rest }: Shown) {
+  const { web, cli } = useWords(),
+    day = useDay();
+  return (
+    <section>
+      <h2>{web.since(day(from))}</h2>
+      <p className="small">{web.marks}</p>
+      <div className="timeline">
+        {strands.map(({ project: one, marks, count }) => {
+          const id = one?.id ?? null,
+            [first, last] = [marks[0], marks.at(-1)];
+          return (
+            <button
+              key={id}
+              className="strand"
+              style={rest.colorOf(id)}
+              aria-pressed={id === project}
+              onClick={() => rest.choose(id)}
+            >
+              <span>{one?.title ?? cli.noProject}</span>
+              <span className="run" aria-hidden="true">
+                {first && last && (
+                  <i
+                    className="thread"
+                    style={{ left: `${first.at}%`, right: `${100 - last.at}%` }}
+                  />
+                )}
+                {marks.map((mark) => (
+                  <i
+                    key={mark.day}
+                    className="mark"
+                    style={{ left: `${mark.at}%`, height: Math.min(26, 6 + mark.count * 3) }}
+                    title={web.onDay(day(mark.day), web.sessions(mark.count))}
+                  />
+                ))}
+              </span>
+              <span className="count" title={web.sessions(count)}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+        <div className="weeks" aria-hidden="true">
+          <span />
+          <span>
+            {weeks.map((week) => (
+              <em key={week.day} style={{ left: `${week.at}%` }}>
+                {day(week.day)}
+              </em>
+            ))}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}

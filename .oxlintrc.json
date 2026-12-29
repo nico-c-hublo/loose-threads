@@ -116,6 +116,7 @@
                   "../../src/*",
                   "!../../src/card.ts",
                   "!../../src/dates.ts",
+                  "!../../src/errors.ts",
                   "!../../src/search.ts",
                   "!../../src/snapshot.ts",
                   "!../../src/strings",
@@ -168,7 +169,7 @@
       }
     },
     {
-      "files": ["types/**"],
+      "files": ["types/**", "web/types/**"],
       "rules": {
         "typescript/consistent-type-definitions": "off"
       }

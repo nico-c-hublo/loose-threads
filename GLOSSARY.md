@@ -45,6 +45,10 @@ _Avoid_: epic, group
 The threads of a project, each under its parent.
 _Avoid_: hierarchy, graph
 
+**Umbrella**:
+A thread with no session of its own, there for those under it: a broad question that several threads answer.
+_Avoid_: group, epic, folder
+
 **Needs**:
 The threads that must be done before this one can go on.
 _Avoid_: waits, dependency
@@ -120,6 +124,10 @@ _Avoid_: notebook, app, interface
 **Web interface**:
 The notebook in the browser: a page, and the server that tells it what the notebook holds.
 _Avoid_: site, app, dashboard
+
+**Timeline**:
+On the page, the sessions of the last weeks: one line for each project, one mark for each day.
+_Avoid_: chart, history
 
 **CLI**:
 What `loose-threads` does when it is given a command: read the cards and put them in their place from a
