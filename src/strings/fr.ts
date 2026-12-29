@@ -149,7 +149,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     below: (count) => (count > 1 ? `${count} fils dessous` : `${count} fil dessous`),
     kinds: {
       busy: "Claude travaille",
-      umbrella: "Grande question",
+      epic: "Epic",
       dormant: "Endormi",
       complete: "Étapes finies",
     },

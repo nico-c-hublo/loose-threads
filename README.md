@@ -51,10 +51,10 @@ What changes in the notebook shows at once.
   its title says how far it is, and the name of its step.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is. Once they all are, the button says “Mark as done”: a thread is never done by itself.
-- In a project, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, whose
-  steps are all done, that Claude is working on, that is in progress, dormant, paused or done. A task is a square, an exploration a
-  circle. The signs that are used are named above the threads. The arrows go from one thread to the next, `→`
-  and `←` unfold and fold. The done ones are behind a link.
+- In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,
+  one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress, dormant,
+  paused or done. A task is a square, an exploration a circle. The signs that are used are named above the threads. The
+  arrows go from one thread to the next, `→` and `←` unfold and fold. The done ones are behind a link.
 - A branch where everything is dormant or paused is folded at first. One that is folded says how many threads are in
   it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a

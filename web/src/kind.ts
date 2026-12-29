@@ -1,4 +1,4 @@
-// What a thread is, for the one who looks at its tree: a broad question, an idea, or where it stands. The page
+// What a thread is, for the one who looks at its tree: an epic, an idea, or where it stands. The page
 // gives each kind a sign and a color of its own, and the sign of a task another shape.
 import { isDormant, standingOf } from "../../src/card.ts";
 import type { Card, Standing } from "../../src/card.ts";
@@ -6,13 +6,13 @@ import { isBusy } from "../../src/snapshot.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { isAtEnd } from "../../src/steps.ts";
 import type { Way, Ways } from "../../src/steps.ts";
-import { isUmbrella } from "../../src/tree.ts";
+import { isEpic } from "../../src/tree.ts";
 import type { Tree, TreeNode } from "../../src/tree.ts";
 import { useWords } from "./words.ts";
 
 // In the order of their legend.
 export const KINDS = [
-  "umbrella",
+  "epic",
   "waiting",
   "complete",
   "busy",
@@ -21,7 +21,7 @@ export const KINDS = [
   "dormant",
   "paused",
   "done",
-] as const satisfies (Standing | "busy" | "umbrella" | "dormant" | "complete")[];
+] as const satisfies (Standing | "busy" | "epic" | "dormant" | "complete")[];
 export type Kind = (typeof KINDS)[number];
 export type Kinds = ReadonlyMap<string, Kind>; // by the id of the card
 
@@ -42,7 +42,7 @@ export function kindOf(
   const { card } = node;
   if (isBusy(card, now.sessions)) return "busy";
   if (card.status === "done") return "done";
-  if (isUmbrella(node)) return isOver(card, way) ? "complete" : "umbrella";
+  if (isEpic(node)) return isOver(card, way) ? "complete" : "epic";
   if (isDormant(card, now.today)) return "dormant";
   return isOver(card, way) ? "complete" : standingOf(card);
 }
@@ -62,16 +62,16 @@ export function kindsOf(
   return kinds;
 }
 
-// An umbrella is only there for the threads under it, whatever its type.
+// An epic is only there for the threads under it, whatever its type.
 export const isTask = (kind: Kind, { type }: Pick<Card, "type">): boolean =>
-  type === "task" && kind !== "umbrella";
+  type === "task" && kind !== "epic";
 
 // A task says that it is one. The others are explorations, as most threads are.
 export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string {
   const { web, panel } = useWords();
   return (kind, card) => {
     const name =
-      kind === "busy" || kind === "umbrella" || kind === "dormant" || kind === "complete"
+      kind === "busy" || kind === "epic" || kind === "dormant" || kind === "complete"
         ? web.kinds[kind]
         : panel.standing[kind];
     return card && isTask(kind, card) ? `${web.types.task} · ${name}` : name;

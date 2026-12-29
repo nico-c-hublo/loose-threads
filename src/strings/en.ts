@@ -155,7 +155,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     below: (count: number) => (count === 1 ? "1 thread under it" : `${count} threads under it`),
     kinds: {
       busy: "Claude is working",
-      umbrella: "Broad question",
+      epic: "Epic",
       dormant: "Dormant",
       complete: "Steps all done",
     },

@@ -8,7 +8,7 @@ import type { Snapshot } from "../src/snapshot.ts";
 import { wayOf, waysOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
-import { isUmbrella, treeOf } from "../src/tree.ts";
+import { isEpic, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
 import { beforeWhich } from "../web/src/drop.ts";
@@ -97,9 +97,9 @@ test("a branch is folded at first when all that is in it is dormant or paused", 
   ];
   const kinds = new Map<string, Kind>([
     ["asleep", "active"], // what is under it counts, not itself
-    ["a", "umbrella"],
+    ["a", "epic"],
     ["b", "paused"],
-    ["awake", "umbrella"],
+    ["awake", "epic"],
     ["c", "dormant"],
     ["d", "dormant"],
     ["e", "waiting"],
@@ -118,8 +118,8 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
     sessions: [{ id: uuid(n), date: TODAY, machine: "Mac", title: "S", cwd: null }],
   });
   const cards = [
-    card("umbrella"),
-    { ...one("active", 1, under("umbrella")), asks: "" },
+    card("epic"),
+    { ...one("active", 1, under("epic")), asks: "" },
     one("waiting", 2),
     one("busy", 3, ["date: 2026-11-01"]),
     one("dormant", 4, ["date: 2026-11-01"]),
@@ -134,7 +134,7 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
       .flatMap((node) => [node, ...node.under])
       .map((node) => [node.card.id, kindOf(node, now)]);
   assert.deepEqual(Object.fromEntries(kinds ?? []), {
-    umbrella: "umbrella",
+    epic: "epic",
     active: "active",
     waiting: "waiting",
     busy: "busy",
@@ -159,8 +159,8 @@ test("a thread whose steps are all done is the person's to move, until they say 
       plan("paused", "- [x] Two", ["status: paused"]),
       plan("old", "- [x] Two", ["date: 2026-11-01"]),
       plan("over", "- [x] Two", ["status: done"]),
-      plan("umbrella", "- [x] Two"),
-      card("under", ["parent: umbrella", "status: done"]),
+      plan("epic", "- [x] Two"),
+      card("under", ["parent: epic", "status: done"]),
     ],
     trees = treeOf(cards, []),
     kinds = kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards));
@@ -171,14 +171,14 @@ test("a thread whose steps are all done is the person's to move, until they say 
     paused: "paused",
     old: "dormant",
     over: "done",
-    umbrella: "complete",
+    epic: "complete",
     under: "done",
   });
   const { groups } = resumeOf(trees, kinds);
   assert.deepEqual(groups.flatMap(({ threads }) => threads.map((one) => one.card.id)).toSorted(), [
     "all",
     "asks",
-    "umbrella",
+    "epic",
   ]);
   assert.deepEqual(newlyYours(new Map([["all", "active"]]), new Map([["all", "complete"]])), [
     "all",
@@ -203,7 +203,7 @@ test("a thread calls for the person when it starts to wait, not as long as it do
   assert.deepEqual(newlyYours(now, now), []);
 });
 
-test("an umbrella has threads under it and no session of its own", () => {
+test("an epic has threads under it and no session of its own", () => {
   const cards = [
       card("a"),
       card("b", ["parent: a"]),
@@ -212,7 +212,7 @@ test("an umbrella has threads under it and no session of its own", () => {
     ],
     [tree] = treeOf(cards, []);
   assert.deepEqual(
-    (tree?.roots ?? []).map((node) => [node.card.id, isUmbrella(node)]),
+    (tree?.roots ?? []).map((node) => [node.card.id, isEpic(node)]),
     [
       ["a", true],
       ["c", false],

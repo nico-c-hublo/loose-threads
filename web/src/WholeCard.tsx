@@ -152,7 +152,7 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
         <Knot kind={kind} card={card} />
         {nameOf(kind, card)}, {day(card.date)}
       </p>
-      {kind !== "umbrella" && <SessionButton {...going} />}
+      {kind !== "epic" && <SessionButton {...going} />}
       <div className="parts">
         <div className="said">
           <Kept card={card} title={panel.asks} said={card.asks}>

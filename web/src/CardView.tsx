@@ -88,7 +88,7 @@ export function CardView({ project, kind, way, choose, see, close, ...going }: S
               </p>
             </>
           )}
-          {kind !== "umbrella" && <SessionButton {...going} />}
+          {kind !== "epic" && <SessionButton {...going} />}
           <Drift card={card} now={going.now} />
           {card.where && (
             <section ref={lights.where} className="where">

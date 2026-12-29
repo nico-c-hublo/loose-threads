@@ -145,7 +145,7 @@ Depth is a lighter blue. Only a window has a shadow (`0 24px 70px #03071880`), o
 
 - A line is 6px wide. It turns at 45 degrees, and only to become a branch.
 - A stop is round for an exploration and square for a task, like a box to tick. The one that is chosen has a second
-  ring. An umbrella is round, and the only one filled with white: it is no stop, the threads under it are. Only a task
+  ring. An epic is round, and the only one filled with white: it is no stop, the threads under it are. Only a task
   is square.
 - No borders around zones, rows or parts of a card. Space separates them.
 

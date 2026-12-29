@@ -20,7 +20,7 @@ const ICONS = {
   complete: Flag,
   busy: SquareTerminal,
   active: Ellipsis,
-  umbrella: Layers,
+  epic: Layers,
   idea: Lightbulb,
   dormant: Moon,
   paused: Pause,

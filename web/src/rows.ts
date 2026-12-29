@@ -29,7 +29,7 @@ export const unfinished = (nodes: TreeNode[]): TreeNode[] =>
 function isAtRest({ card, under }: TreeNode, kinds: Kinds): boolean {
   const kind = kinds.get(card.id);
   return (
-    (kind === "dormant" || kind === "paused" || kind === "umbrella") &&
+    (kind === "dormant" || kind === "paused" || kind === "epic") &&
     under.every((node) => isAtRest(node, kinds))
   );
 }

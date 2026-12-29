@@ -45,9 +45,9 @@ _Avoid_: epic, group
 The threads of a project, each under its parent.
 _Avoid_: hierarchy, graph
 
-**Umbrella**:
+**Epic**:
 A thread with no session of its own, there for those under it: a broad question that several threads answer.
-_Avoid_: group, epic, folder
+_Avoid_: umbrella, group, folder
 
 **Needs**:
 The threads that must be done before this one can go on.
@@ -158,7 +158,7 @@ each project.
 _Avoid_: inbox, queue, home
 
 **Kind**:
-What the page says a thread is, by one sign: an umbrella, busy, dormant, complete, or else its standing.
+What the page says a thread is, by one sign: an epic, busy, dormant, complete, or else its standing.
 _Avoid_: type, which is what the thread is for; state
 
 **Call**:
