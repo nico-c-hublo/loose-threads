@@ -12,6 +12,7 @@ import { CardView } from "./CardView.tsx";
 import { showSession, useConnection } from "./connection.ts";
 import { DensityChoice } from "./DensityChoice.tsx";
 import { useKept } from "./kept.ts";
+import { LargeCard } from "./LargeCard.tsx";
 import { SearchView } from "./SearchView.tsx";
 import { sideOf } from "./side.ts";
 import { SideView } from "./SideView.tsx";
@@ -85,7 +86,8 @@ function Notebook({ now }: { now: Snapshot }) {
     [opening, setOpening] = useState<string | null>(null), // the id of a session
     [reply, setReply] = useState<Reply | null>(null),
     [sideFolded, foldSide] = useKept("side-folded", readFolded),
-    [query, look] = useState("");
+    [query, look] = useState(""),
+    [large, enlarge] = useState(false); // the card, in a window of its own
   const trees = useMemo(() => treeOf(now.cards, now.projects), [now]),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     side = useMemo(() => sideOf(trees, now.today), [trees, now.today]),
@@ -131,6 +133,18 @@ function Notebook({ now }: { now: Snapshot }) {
     look("");
     goTo({ project: id });
   };
+  const drawn = (isLarge: boolean) =>
+    shown && spot ? (
+      <CardView
+        card={shown}
+        large={isLarge}
+        {...{ spot, now, opening, select, choose, enlarge }}
+        show={(session) => void show(shown.id, session)}
+        close={() => goTo({ project })}
+      />
+    ) : null;
+  // In the window while there is one: what is under it can't be reached.
+  const toast = <Toast reply={reply} close={() => setReply(null)} />;
   const threads = (
     <>
       <TimelineView {...{ timeline, project, colorOf, choose }} />
@@ -186,21 +200,17 @@ function Notebook({ now }: { now: Snapshot }) {
             threads
           )}
         </div>
-        <aside className={asked ? "card" : "card unasked"} style={colorOf(project)}>
-          {shown && spot ? (
-            <CardView
-              key={shown.id}
-              card={shown}
-              {...{ spot, now, opening, select }}
-              show={(session) => void show(shown.id, session)}
-              choose={choose}
-              close={() => goTo({ project })}
-            />
-          ) : (
-            <p className="small hint">{web.chooseThread}</p>
-          )}
+        <aside className={asked ? "card pane" : "card pane unasked"} style={colorOf(project)}>
+          {drawn(false) ?? <p className="small hint">{web.chooseThread}</p>}
         </aside>
-        <Toast reply={reply} close={() => setReply(null)} />
+        {large && shown ? (
+          <LargeCard label={shown.title} style={colorOf(project)} close={() => enlarge(false)}>
+            {drawn(true)}
+            {toast}
+          </LargeCard>
+        ) : (
+          toast
+        )}
       </main>
     </>
   );

@@ -670,15 +670,41 @@ pre {
   white-space: pre-wrap;
 }
 .card {
+  --gutter: 24px;
+  container-type: inline-size;
+  padding: 0 var(--gutter) var(--pad);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scroll-padding-top: 90px; /* what the keyboard goes to isn't left under the actions */
+}
+.card p,
+.card li {
+  max-width: 75ch;
+}
+.pane {
   position: sticky;
   top: 0;
   align-self: stretch;
   max-height: 100vh;
-  padding: 0 24px var(--pad);
-  overflow: auto;
-  overflow-wrap: anywhere;
-  scroll-padding-top: 90px; /* what the keyboard goes to isn't left under the actions */
   border-left: 1px solid var(--line);
+}
+/* With enough room, what is around the thread goes beside what it says. */
+@container (min-width: 52rem) {
+  .parts {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+    gap: 0 44px;
+  }
+  .around {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+  .parts:has(.around:empty),
+  .parts:has(.here:empty + .around + .rest:empty) {
+    display: block;
+  }
 }
 .card .hint {
   padding-top: var(--pad);
@@ -690,18 +716,109 @@ pre {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 0 -24px calc(var(--pad) * 0.7);
-  padding: calc(var(--pad) * 0.6) 24px;
+  margin: 0 calc(-1 * var(--gutter)) calc(var(--pad) * 0.7);
+  padding: calc(var(--pad) * 0.6) var(--gutter);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
-.actions > :first-child:not(.only) {
+.actions > :first-child:not(.last) {
   flex: 1;
 }
 .actions > .only {
   align-self: stretch;
-  min-height: 40px;
+  min-height: 2.5rem;
+}
+.actions > .last {
   margin-left: auto;
+}
+
+/* the card in a window */
+.large {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: visible; /* its edges can be caught from a little outside */
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 24px 70px #0006;
+}
+.large::backdrop {
+  background: light-dark(#17181c80, #000000a0);
+}
+.large .card {
+  height: 100%;
+  padding-bottom: 48px; /* the end of the text isn't left under the corner */
+  border-radius: 11px;
+  outline: 0;
+}
+.large .button.main {
+  flex: 0 1 26rem;
+}
+:root:has(.large) {
+  overflow: hidden;
+}
+.edge {
+  position: absolute;
+  inset: -8px;
+  touch-action: none;
+}
+.edge.left,
+.edge.right {
+  width: 12px;
+  cursor: ew-resize;
+}
+.edge.top,
+.edge.bottom {
+  height: 12px;
+  cursor: ns-resize;
+}
+.edge.left {
+  right: auto;
+}
+.edge.right {
+  left: auto;
+}
+.edge.top {
+  bottom: auto;
+}
+.edge.bottom {
+  top: auto;
+}
+.corner {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--soft);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.corner:hover {
+  border-color: var(--ink);
+  background: var(--pale);
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .large,
+  .large::backdrop {
+    transition: opacity 160ms ease-out;
+  }
+  @starting-style {
+    .large,
+    .large::backdrop {
+      opacity: 0;
+    }
+  }
 }
 .card nav {
   font-size: 0.875rem;
@@ -861,7 +978,7 @@ pre {
   main.slim {
     grid-template-columns: 68px minmax(0, 1fr);
   }
-  .card {
+  .pane {
     position: fixed;
     inset: auto 0 0;
     z-index: 5;
@@ -871,8 +988,8 @@ pre {
     background: var(--bg);
     box-shadow: 0 -10px 40px #0004;
   }
-  .card.unasked,
-  .card:has(.hint) {
+  .pane.unasked,
+  .pane:has(.hint) {
     display: none;
   }
 }
@@ -896,9 +1013,11 @@ pre {
 @media (max-width: 620px) {
   header,
   .side,
-  .middle,
-  .card {
+  .middle {
     padding-inline: 16px;
+  }
+  .card {
+    --gutter: 16px;
   }
   .strand,
   .weeks {

@@ -1,4 +1,5 @@
 // A card, and what can be done from it: these actions stay in sight, however long the card is.
+import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import {
   Bookmark,
@@ -9,8 +10,10 @@ import {
   Hourglass,
   Lightbulb,
   ListTodo,
+  Maximize2,
   MessageCircleQuestionMark,
   MessagesSquare,
+  Minimize2,
   Square,
   SquareTerminal,
   TextAlignStart,
@@ -36,6 +39,8 @@ type Shown = {
   show: (session: string) => void;
   select: (card: string) => void;
   choose: (project: string | null) => void;
+  large: boolean; // in a window of its own
+  enlarge: (large: boolean) => void;
   close: () => void;
 };
 
@@ -144,9 +149,14 @@ function Links({ cards, now, select }: { cards: Card[]; now: Snapshot; select: S
   );
 }
 
-export function CardView({ card, spot, now, opening, show, select, choose, close }: Shown) {
+export function CardView({ card, spot, now, opening, show, select, choose, ...pane }: Shown) {
   const { web, panel, cli } = useWords(),
-    day = useDay();
+    day = useDay(),
+    actions = useRef<HTMLDivElement>(null);
+  // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
+  useLayoutEffect(() => {
+    actions.current?.parentElement?.scrollTo(0, 0);
+  }, [card.id]);
   const drift = now.drifts[card.id],
     needs = now.cards.filter(({ id }) => card.needs.includes(id)),
     neededBy = now.cards.filter((other) => other.needs.includes(card.id)),
@@ -155,16 +165,34 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
   const umbrella = isUmbrella({ card, under });
   return (
     <>
-      <div className="actions" role="group" aria-label={web.actions}>
+      <div ref={actions} className="actions" role="group" aria-label={web.actions}>
         {!umbrella && <MainButton {...{ card, now, opening, show }} />}
-        <button
-          className="button only"
-          aria-label={panel.close}
-          title={panel.close}
-          onClick={close}
-        >
-          <X />
-        </button>
+        {pane.large ? (
+          <button className="button last" onClick={() => pane.enlarge(false)}>
+            <Minimize2 aria-hidden="true" />
+            {web.reduce}
+          </button>
+        ) : (
+          <>
+            <button
+              className="button only last"
+              aria-label={web.enlarge}
+              title={web.enlarge}
+              aria-haspopup="dialog"
+              onClick={() => pane.enlarge(true)}
+            >
+              <Maximize2 />
+            </button>
+            <button
+              className="button only"
+              aria-label={panel.close}
+              title={panel.close}
+              onClick={pane.close}
+            >
+              <X />
+            </button>
+          </>
+        )}
       </div>
       <nav>
         <button className="link" onClick={() => choose(spot.project?.id ?? null)}>
@@ -198,83 +226,91 @@ export function CardView({ card, spot, now, opening, show, select, choose, close
           {driftText(panel, card.branch ?? "", drift)}
         </p>
       )}
-      {card.asks && (
-        <section className={standing === "waiting" ? "asks" : ""}>
-          <h3>
-            <MessageCircleQuestionMark aria-hidden="true" />
-            {panel.asks}
-          </h3>
-          <p>
-            <Said text={card.asks} />
-          </p>
-        </section>
-      )}
-      {card.where && (
-        <Section icon={Bookmark} title={panel.where}>
-          <p>
-            <Said text={card.where} />
-          </p>
-        </Section>
-      )}
-      {card.todo.length + card.done.length > 0 && (
-        <Section icon={ListTodo} title={panel.todo}>
-          <ul className="tasks">
-            {card.todo.map((task) => (
-              <li key={task}>
-                <Square aria-hidden="true" />
-                <span>
-                  <Said text={task} />
-                </span>
-              </li>
-            ))}
-            {card.done.map((task) => (
-              <li key={task} className="done">
-                <Check aria-hidden="true" />
-                <span>
-                  <Said text={task} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {card.blocked && (
-        <Section icon={Hourglass} title={panel.blocked}>
-          <p>
-            <Said text={card.blocked} />
-          </p>
-        </Section>
-      )}
-      {needs.length > 0 && (
-        <Section icon={Hourglass} title={cli.needs}>
-          <Links cards={needs} now={now} select={select} />
-        </Section>
-      )}
-      {neededBy.length > 0 && (
-        <Section icon={CircleQuestionMark} title={cli.neededBy}>
-          <Links cards={neededBy} now={now} select={select} />
-        </Section>
-      )}
-      {spot.under.length > 0 && (
-        <Section icon={FolderTree} title={web.under}>
-          <Links cards={spot.under} now={now} select={select} />
-        </Section>
-      )}
-      {card.sessions.length > 0 && (
-        <Section icon={MessagesSquare} title={panel.sessions}>
-          <Sessions {...{ card, now, opening, show }} />
-        </Section>
-      )}
-      {card.known.length > 0 && (
-        <Section icon={Lightbulb} title={panel.known}>
-          <Facts facts={card.known} />
-        </Section>
-      )}
-      {card.notes.map(({ title, lines }, n) => (
-        <Section key={n} icon={TextAlignStart} title={title}>
-          <Lines lines={lines} />
-        </Section>
-      ))}
+      <div className="parts">
+        <div className="here">
+          {card.asks && (
+            <section className={standing === "waiting" ? "asks" : ""}>
+              <h3>
+                <MessageCircleQuestionMark aria-hidden="true" />
+                {panel.asks}
+              </h3>
+              <p>
+                <Said text={card.asks} />
+              </p>
+            </section>
+          )}
+          {card.where && (
+            <Section icon={Bookmark} title={panel.where}>
+              <p>
+                <Said text={card.where} />
+              </p>
+            </Section>
+          )}
+          {card.todo.length + card.done.length > 0 && (
+            <Section icon={ListTodo} title={panel.todo}>
+              <ul className="tasks">
+                {card.todo.map((task) => (
+                  <li key={task}>
+                    <Square aria-hidden="true" />
+                    <span>
+                      <Said text={task} />
+                    </span>
+                  </li>
+                ))}
+                {card.done.map((task) => (
+                  <li key={task} className="done">
+                    <Check aria-hidden="true" />
+                    <span>
+                      <Said text={task} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {card.blocked && (
+            <Section icon={Hourglass} title={panel.blocked}>
+              <p>
+                <Said text={card.blocked} />
+              </p>
+            </Section>
+          )}
+        </div>
+        <div className="around">
+          {needs.length > 0 && (
+            <Section icon={Hourglass} title={cli.needs}>
+              <Links cards={needs} now={now} select={select} />
+            </Section>
+          )}
+          {neededBy.length > 0 && (
+            <Section icon={CircleQuestionMark} title={cli.neededBy}>
+              <Links cards={neededBy} now={now} select={select} />
+            </Section>
+          )}
+          {spot.under.length > 0 && (
+            <Section icon={FolderTree} title={web.under}>
+              <Links cards={spot.under} now={now} select={select} />
+            </Section>
+          )}
+          {card.sessions.length > 0 && (
+            <Section icon={MessagesSquare} title={panel.sessions}>
+              <Sessions {...{ card, now, opening, show }} />
+            </Section>
+          )}
+        </div>
+        <div className="rest">
+          {card.known.length > 0 && (
+            <Section icon={Lightbulb} title={panel.known}>
+              <Facts facts={card.known} />
+            </Section>
+          )}
+          {card.notes.map(({ title, lines }, n) => (
+            <Section key={n} icon={TextAlignStart} title={title}>
+              <Lines lines={lines} />
+            </Section>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

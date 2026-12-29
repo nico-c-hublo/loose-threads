@@ -12,6 +12,7 @@ import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { parentsIn, rowsOf } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
+import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { sideOf } from "../web/src/side.ts";
 import type { Placed } from "../web/src/side.ts";
 import { timelineOf } from "../web/src/timeline.ts";
@@ -183,6 +184,18 @@ test("an excerpt starts a little before the word that was searched for", () => {
 test("a density that isn't known is the normal one", () => {
   assert.deepEqual(DENSITIES.map(readDensity), [...DENSITIES]);
   for (const kept of [null, "", "huge"]) assert.equal(readDensity(kept), "normal");
+});
+
+test("the window's edge follows the pointer, and it is never too small to read", () => {
+  const page = { width: 1600, height: 1000 },
+    size = { width: 900, height: 700 };
+  assert.deepEqual(sizeAt({ x: 1300, y: 40 }, page, "x", size), { width: 1000, height: 700 });
+  assert.deepEqual(sizeAt({ x: 300, y: 900 }, page, "xy", size), { width: 1000, height: 800 }); // either side
+  assert.deepEqual(sizeAt({ x: 800, y: 500 }, page, "xy", size), LEAST);
+  assert.deepEqual(readSize(writeSize(size)), size);
+  assert.deepEqual(readSize("10x99999"), { width: LEAST.width, height: 99999 }); // the styles hold it in the page
+  for (const kept of [null, "", "900", "900x", "-900x700", "1e3x700"])
+    assert.deepEqual(readSize(kept), FIRST);
 });
 
 test("the address brings back what was shown, whatever its name", () => {
