@@ -122,7 +122,7 @@ function Notebook({ now }: { now: Snapshot }) {
           label={web.threadsOf(title)}
           roots={tree.roots}
           selected={card}
-          {...{ kinds, select, folds, fold }}
+          {...{ kinds, ways, select, folds, fold }}
         />
       ) : (
         <p>{web.emptyProject}</p>

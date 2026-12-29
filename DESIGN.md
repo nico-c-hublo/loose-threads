@@ -163,11 +163,14 @@ else may use a ring, or be as strong.
 - **A branch unfolds or folds**: its threads come out of their parent, for 350ms, and go back into it, for 250ms. At 200ms,
   the eye only saw that it was done.
 - **A thread comes, leaves or changes place**: the others slide, for 400ms.
+- **A step ends**: the marker goes to the next stop, for 900ms, and the name of the new step fades in. On the card, the
+  steps slide, for 400ms. A marker that pulsed all day was tried, and would have weakened the ring.
 - **Another card**: it comes in from the side of the list, for 300ms, except when the arrows go through many.
 - **The card changes**: the part that did lights up, for two seconds. It is behind the text, which stays readable.
 - **A message or a window**: it fades in, for 250ms.
 
-For those who asked their system for less motion, nothing slides or fades in and there is no ring. Colors still change
+For those who asked their system for less motion, nothing slides or fades in, a marker is at its new stop at once, and there
+is no ring. Colors still change
 gradually, and what has changed still lights up.
 
 ## Components
@@ -187,6 +190,11 @@ idea, pale for what is dormant, paused or done. A branch passes under the signs 
 
 A branch where everything is dormant or paused is folded at first. A folded one says how many threads are in it, before
 its arrow: yellow and bold when one of them waits for the person, soft ink otherwise.
+
+A thread that has steps shows its way under its title: a small line, 3px wide, with a stop for each step, a white
+marker on the one it is at, and the name of that one, cut when it is too long. The stops get closer when there are many. It is
+the one thing that a row holds besides a title, and few rows have it. A count such as 4/9 would pass for the number of
+threads in a folded branch.
 
 ### The projects
 
@@ -236,7 +244,7 @@ They fade in for 250ms.
 
 ### Don't:
 
-- **Don't** put a question, a date or a button on a row of the tree.
+- **Don't** put a question, a date or a button on a row of the tree. A thread's way is all that it can have.
 - **Don't** show a choice that is made once: it goes in the settings.
 - **Don't** add a second theme, or a color for a project.
 - **Don't** use yellow for a heading, a link or a chart.

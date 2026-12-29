@@ -491,8 +491,12 @@ main {
   padding: calc(var(--half) - 0.6 * var(--name)) 0 0.25rem calc(var(--x) + 2.125rem);
   scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
 }
-.thread b {
+.says {
+  display: grid;
   flex: 1;
+  gap: 0.3rem;
+}
+.thread b {
   font-size: var(--name);
   font-weight: 400;
   line-height: 1.2;
@@ -638,6 +642,72 @@ main {
 }
 .row[data-expanded] .chevron svg {
   rotate: 90deg;
+}
+/* The way of a thread, as a small line. Its stops get closer when there are many. */
+.way {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  margin-bottom: 0.45rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.way .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini {
+  --marker: 0.875rem;
+  --pitch: min(0.8125rem, 6.5rem / max(1, var(--count) - 1));
+  --size: clamp(0.25rem, var(--pitch) - 0.1875rem, 0.5rem);
+  position: relative;
+  flex: none;
+  width: calc((var(--count) - 1) * var(--pitch) + var(--marker));
+  height: var(--marker);
+}
+.mini::before,
+.mini::after {
+  position: absolute;
+  top: calc(50% - 1.5px);
+  left: calc(var(--marker) / 2);
+  width: calc((var(--count) - 1) * var(--pitch));
+  height: 3px;
+  background: var(--track);
+  content: "";
+}
+.mini::after {
+  width: calc(var(--at) * var(--pitch));
+  background: var(--soft);
+}
+.mini i {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - var(--size) / 2);
+  left: calc(var(--marker) / 2 + var(--n) * var(--pitch) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--deep);
+}
+.mini .past {
+  border-color: var(--soft);
+  background: var(--soft);
+}
+.mini .marker {
+  top: 0;
+  left: calc(var(--at) * var(--pitch));
+  width: var(--marker);
+  height: var(--marker);
+  border: 2px solid var(--deep);
+  background: var(--ink);
+}
+.row:is(.dormant, .paused, .idea) .name {
+  color: var(--soft);
+}
+.row:is(.dormant, .paused, .idea) .marker {
+  background: var(--soft);
 }
 .ended {
   margin: 1.25rem 0 0;
@@ -1308,6 +1378,18 @@ h3 > span {
   }
   .chevron svg {
     transition: rotate 250ms ease-out;
+  }
+  /* The marker goes to the next stop, as on the line of a train. The one that it leaves fills up behind it. */
+  .mini::after,
+  .marker {
+    transition:
+      width 900ms cubic-bezier(0.3, 0.3, 0.1, 1),
+      left 900ms cubic-bezier(0.3, 0.3, 0.1, 1);
+  }
+  .mini i:not(.marker) {
+    transition:
+      background-color 300ms 300ms,
+      border-color 300ms 300ms;
   }
   .row[data-expanded] .chevron svg {
     transition-duration: 350ms;

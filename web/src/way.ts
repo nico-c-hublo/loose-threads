@@ -1,6 +1,8 @@
 // What the page shows of the way of a thread.
 import type { Stage, Way } from "../../src/steps.ts";
+import { spansOf } from "./blocks.ts";
 import { startOf } from "./start.ts";
+import { useWords } from "./words.ts";
 
 const SOME = 4;
 // The last step that is done, the one that the thread is at, and those that come next. `later` counts the others.
@@ -12,3 +14,16 @@ export function nearby({ steps, at }: Way): { shown: Stage[]; later: number } {
 // Changes when a step does.
 export const saidOf = (way: Way | null): string =>
   way?.steps.map(({ name, done }) => `${done ? "x" : " "} ${name}`).join("\n") ?? "";
+
+// The step that a thread is at, or that they are all done, in one line of plain text.
+export function useWayName(): (way: Way) => string {
+  const { web } = useWords();
+  return ({ steps, at }) => {
+    const here = steps[at];
+    return here
+      ? spansOf(here.name)
+          .map(({ text }) => text)
+          .join("")
+      : web.allDone;
+  };
+}

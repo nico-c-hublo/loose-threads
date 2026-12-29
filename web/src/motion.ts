@@ -140,3 +140,17 @@ export function useLight<Part extends HTMLElement>(
   }, [card, said]);
   return part;
 }
+
+// Once the marker of a way has gone to another step, the name of that step comes in.
+export function useNewStep(name: RefObject<HTMLElement | null>, at: number): void {
+  const last = useRef(at);
+  useLayoutEffect(() => {
+    if (last.current === at) return;
+    last.current = at;
+    if (!isStill())
+      name.current?.animate(
+        { opacity: [0, 1] },
+        { duration: 500, delay: 350, easing: "ease-out", fill: "backwards" },
+      );
+  }, [name, at]);
+}

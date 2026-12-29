@@ -5,5 +5,7 @@ declare module "react" {
   interface CSSProperties {
     "--c"?: string | undefined;
     "--n"?: number | undefined;
+    "--count"?: number | undefined;
+    "--at"?: number | undefined;
   }
 }

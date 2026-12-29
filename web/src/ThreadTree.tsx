@@ -3,15 +3,18 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { Button, Collection, Tree, TreeItem, TreeItemContent } from "react-aria-components";
 import { ChevronRight } from "lucide-react";
 import type { Card } from "../../src/card.ts";
+import type { Way, Ways } from "../../src/steps.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
 import { KINDS, isTask, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
+import { MiniWay } from "./MiniWay.tsx";
 import { useGlide } from "./motion.ts";
 import { cardsIn, foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
 import { useUnfold } from "./unfold.ts";
+import { useWayName } from "./way.ts";
 import { useWords } from "./words.ts";
 
 // The lines that pass on their way down, then this thread's own: from the one before it on the same line, or
@@ -37,11 +40,12 @@ function Lines({ row: { first, goesOn }, holds }: { row: Row; holds: boolean }) 
 type ThreadShown = {
   row: Row;
   kind: Kind;
+  way: Way | null;
   isChosen: boolean;
   isOpen: boolean; // whether those under it show
   under: { count: number; yours: string[]; said: string };
 };
-function Thread({ row, kind, isChosen, isOpen, under }: ThreadShown) {
+function Thread({ row, kind, way, isChosen, isOpen, under }: ThreadShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     calls = useCalls(),
@@ -60,7 +64,10 @@ function Thread({ row, kind, isChosen, isOpen, under }: ThreadShown) {
       <span className="at" title={nameOf(kind, card)}>
         <Knot kind={kind} card={card} />
       </span>
-      <b>{card.title}</b>
+      <span className="says">
+        <b>{card.title}</b>
+        {way && <MiniWay way={way} />}
+      </span>
       {under.count > 0 && !isOpen && (
         <small className={`below ${yours}`} title={under.said}>
           {under.count}
@@ -75,11 +82,14 @@ function Thread({ row, kind, isChosen, isOpen, under }: ThreadShown) {
   );
 }
 
-function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
+type RowShown = { row: Row; kinds: Kinds; ways: Ways };
+function ThreadRow({ row, kinds, ways }: RowShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
+    wayName = useWayName(),
     { card } = row,
-    kind = kinds.get(card.id) ?? card.status;
+    kind = kinds.get(card.id) ?? card.status,
+    way = (kind !== "done" && ways.get(card.id)) || null;
   const below = idsIn(row.under),
     yours = below.filter((id) => kinds.get(id) === "waiting"),
     said = [below.length && web.below(below.length), yours.length && web.toYou(yours.length)];
@@ -87,15 +97,19 @@ function ThreadRow({ row, kinds }: { row: Row; kinds: Kinds }) {
   return (
     <TreeItem
       id={card.id}
-      textValue={[card.title, nameOf(kind, card), under.said].filter(Boolean).join(", ")}
+      textValue={[card.title, nameOf(kind, card), way && wayName(way), under.said]
+        .filter(Boolean)
+        .join(", ")}
       className={`row ${kind}`}
     >
       <TreeItemContent>
         {({ isExpanded, isSelected }) => (
-          <Thread {...{ row, kind, under }} isChosen={isSelected} isOpen={isExpanded} />
+          <Thread {...{ row, kind, way, under }} isChosen={isSelected} isOpen={isExpanded} />
         )}
       </TreeItemContent>
-      <Collection items={row.under}>{(one) => <ThreadRow row={one} kinds={kinds} />}</Collection>
+      <Collection items={row.under}>
+        {(one) => <ThreadRow row={one} kinds={kinds} ways={ways} />}
+      </Collection>
     </TreeItem>
   );
 }
@@ -136,12 +150,13 @@ type Shown = {
   label: string;
   roots: TreeNode[];
   kinds: Kinds;
+  ways: Ways;
   selected: string | null;
   select: (card: string) => void;
   folds: Folds;
   fold: (folds: Folds) => void;
 };
-export function ThreadTree({ label, roots, kinds, selected, select, folds, fold }: Shown) {
+export function ThreadTree({ label, roots, kinds, ways, selected, select, folds, fold }: Shown) {
   const { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
@@ -178,7 +193,7 @@ export function ThreadTree({ label, roots, kinds, selected, select, folds, fold 
           fold(new Map([...folds, ...changed.map((id) => [id, !keys.has(id)] as const)]));
         }}
       >
-        {(row) => <ThreadRow row={row} kinds={kinds} />}
+        {(row) => <ThreadRow row={row} kinds={kinds} ways={ways} />}
       </Tree>
       {done > 0 && (
         <button className="link ended" aria-expanded={whole} onClick={() => showDone(!whole)}>
