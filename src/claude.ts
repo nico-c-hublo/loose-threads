@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Tone } from "./tui/theme.ts";
+import { isBare } from "./card.ts";
 import type { AbsolutePath, Card, Session } from "./card.ts";
 import { today } from "./dates.ts";
 import { messageOf } from "./errors.ts";
@@ -11,7 +12,7 @@ import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import { expand, shorten } from "./paths.ts";
 import { inPane, isThere, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
-import { stepAt, wayOf } from "./steps.ts";
+import { originOf, stepAt, wayOf } from "./steps.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
@@ -126,12 +127,18 @@ export function createTabs({
   }
 
   // What picks a thread up: the step that it is at, with what is written under it, such as when it is done. One that
-  // became a thread has a card of its own to start from.
+  // became a thread has a card of its own to start from, but what is under it stays on the card of the plan.
   function promptFor(card: Card): string {
-    const step = stepAt(wayOf(card, store.load())),
+    const cards = store.load(),
+      step = stepAt(wayOf(card, cards)),
       path = store.pathOf(card.id);
     if (step && !step.card) return `${strings.goOn(path, step.name)} ${step.detail}`;
-    return card.status === "idea" ? card.title : strings.pickUp(path);
+    const origin = originOf(card, cards);
+    if (origin) {
+      const { name, detail } = origin.step;
+      return `${strings.pickUp(path)} ${strings.stepOf(store.pathOf(origin.card.id), name)} ${detail}`;
+    }
+    return card.status === "idea" && isBare(card) ? card.title : strings.pickUp(path);
   }
 
   // Puts the session just started on its card. What went wrong, if something did.

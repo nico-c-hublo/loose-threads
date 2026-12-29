@@ -89,6 +89,7 @@ export const fr: Strings = {
     card: (title) => `Fiche ${title}`,
     pickUp: (path) => `Lis la fiche ${path} et reprenons ce sujet.`,
     goOn: (path, step) => `Lis la fiche ${path} et passons à l'étape « ${step} ».`,
+    stepOf: (path, step) => `C'est l'étape « ${step} » de la fiche ${path}.`,
     failed: (why) => `Ça n'a pas marché : ${why}`,
     notLinked: (title, why) =>
       `Onglet ouvert, mais la fiche « ${title} » n'a pas été mise à jour : ${why}`,

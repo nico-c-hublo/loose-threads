@@ -29,6 +29,14 @@ export const waysOf = (cards: Card[]): Ways =>
       return way ? [[card.id, way] as const] : [];
     }),
   );
+// The step of another thread that this one became, and the card that has it. null when there is none.
+export function originOf({ id }: Card, cards: Card[]): { step: Stage; card: Card } | null {
+  for (const card of cards) {
+    const step = wayOf(card, cards)?.steps.find((one) => one.card?.id === id);
+    if (step) return { step, card };
+  }
+  return null;
+}
 // All the steps are done: it is for the person to say that the thread is too.
 export const isAtEnd = (way: Way | null): boolean => way !== null && way.at === way.steps.length;
 // The one it is at, null when there are no steps or when they are all done.

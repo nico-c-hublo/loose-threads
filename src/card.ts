@@ -84,6 +84,16 @@ export type Card = {
   notes: Note[]; // the sections that aren't any of the above
 };
 
+// There is nothing to read on a card but its title.
+export const isBare = (card: Card): boolean =>
+  !card.question &&
+  !card.where &&
+  !card.asks &&
+  !card.blocked &&
+  [card.steps, card.todo, card.done, card.aside, card.known, card.sessions, card.notes].every(
+    (all) => !all.length,
+  );
+
 // When a card's folder is no longer on the card's branch. `now` is the branch it is on, "" when on none, and
 // `at` the worktree that holds the card's, if this notebook owns one.
 export type Drift = { gone: true } | { now: string; at: WrittenPath | null };

@@ -52,7 +52,7 @@ What changes in the notebook shows at once.
   its title says how far it is, and the name of its step.
 - “Start the next step” starts a new session for the step that the thread is at. Its prompt names the card and the step,
   with what says when it is done: read it, and send it. A step that became a thread is started from the card of that
-  thread, or gone to if Claude is there already. When a session of the thread is open, going to it comes first.
+  thread, and its prompt names both cards; if Claude is there already, it is gone to. When a session of the thread is open, going to it comes first.
 - The three dots hold what is rarer: “New session”, even when there is one to resume, and “Open the card in the editor”,
   the one that `$EDITOR` names, in a Rex tab.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a

@@ -345,6 +345,32 @@ test("the step that a thread is at is in the prompt, on one line", within, async
   ]);
 });
 
+test(
+  "the card of an idea is in the prompt when it says more than its title, and so is the step it was",
+  within,
+  async (context) => {
+    const { card, notebook, asked, post } = await served(context),
+      idea = (name: string, more: string) =>
+        write(
+          inside(notebook.dir, `${name}.md`),
+          `---\ntitle: ${name}\nstatus: idea\n---\n${more}`,
+        );
+    write(card, "## Steps\n\n- [ ] Sort all of it [[step]]\n  Done when it is sorted.\n");
+    idea("bare", "");
+    const full = idea("full", "\n## To do\n\n- [ ] Look\n"),
+      step = idea("step", "");
+    for (const id of ["bare", "full", "step"]) await post("/api/start", { card: id });
+    assert.deepEqual(
+      asked().flatMap((line) => /--prefill=(.*)$/.exec(line)?.[1] ?? []),
+      [
+        "bare",
+        `Read the card ${full} and let's pick this up.`,
+        `Read the card ${step} and let's pick this up. It is the step “Sort all of it” of the card ${card}. Done when it is sorted.`,
+      ],
+    );
+  },
+);
+
 test("a card opens in the person's editor, in a tab", within, async (context) => {
   const { card, asked, post } = await served(context),
     before = readFileSync(card, "utf8"),

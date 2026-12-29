@@ -94,6 +94,7 @@ export const en = {
     pickUp: (path: string) => `Read the card ${path} and let's pick this up.`,
     goOn: (path: string, step: string) =>
       `Read the card ${path} and let's move on to the step “${step}”.`,
+    stepOf: (path: string, step: string) => `It is the step “${step}” of the card ${path}.`,
     failed: (why: string) => `That didn't work: ${why}`,
     notLinked: (title: string, why: string) =>
       `Tab opened, but the card “${title}” wasn't updated: ${why}`,
