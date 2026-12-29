@@ -16,6 +16,7 @@ import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf } from "../web/src/resume.ts";
 import type { Placed } from "../web/src/resume.ts";
+import { startOf } from "../web/src/start.ts";
 import { timelineOf } from "../web/src/timeline.ts";
 import { uuid } from "./helpers.ts";
 
@@ -260,6 +261,12 @@ test("an excerpt starts a little before the word that was searched for", () => {
   const long = `${"avant ".repeat(40)}cible ${"apres ".repeat(60)}`;
   assert.match(shown(long, "cible"), /^…(avant ){9,10}\[cible\] (apres )+.*…$/);
   assert.match(shown(`${"x".repeat(100)}cible`, "cible"), /\[cible\]$/);
+});
+
+test("a long list is cut, unless only one would be left out", () => {
+  assert.deepEqual(startOf([1, 2, 3, 4], 2), [1, 2]);
+  assert.deepEqual(startOf([1, 2, 3], 2), [1, 2, 3]);
+  assert.deepEqual(startOf([], 2), []);
 });
 
 test("a density that isn't known is the normal one", () => {

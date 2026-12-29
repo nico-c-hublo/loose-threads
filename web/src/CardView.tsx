@@ -1,5 +1,5 @@
-// What it takes to go back to a thread: what Claude asks, the session, and where the person was. The rest of the
-// card is one click away.
+// What it takes to go back to a thread: what Claude asks, the session, where the person was and what comes next.
+// The rest of the card is one click away.
 import { useLayoutEffect, useRef } from "react";
 import { TriangleAlert, X } from "lucide-react";
 import type { Snapshot } from "../../src/snapshot.ts";
@@ -9,6 +9,8 @@ import type { Kind } from "./kind.ts";
 import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
+import { startOf } from "./start.ts";
+import { Tasks } from "./Tasks.tsx";
 import { useWords } from "./words.ts";
 
 export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
@@ -25,7 +27,9 @@ export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
 }
 
 // Where the whole card opens.
-export type Part = "start" | "sessions";
+export type Part = "start" | "sessions" | "tasks";
+
+const SOME = 5; // of what is to be done
 
 type Shown = Going & {
   project: Project | null;
@@ -43,44 +47,61 @@ export function CardView({ project, kind, choose, see, close, ...going }: Shown)
     box.current?.scrollTo(0, 0); // returns a promise in Chrome, which React would call to clean up
   }, [card.id]);
   const lead = card.asks || card.question,
-    sessions = card.sessions.length;
+    sessions = card.sessions.length,
+    next = startOf(card.todo, SOME),
+    left = card.todo.length - next.length;
   return (
     <article ref={box} className="card">
       <button className="cross" aria-label={panel.close} title={panel.close} onClick={close}>
         <X />
       </button>
-      <button className="plain" onClick={() => choose(project?.id ?? null)}>
-        {project?.title ?? cli.noProject}
-      </button>
-      <h2>{card.title}</h2>
-      {lead && (
-        <>
-          <h3 className="unseen">{card.asks ? panel.asks : panel.question}</h3>
-          <p className="lead">
-            <Said text={lead} />
-          </p>
-        </>
-      )}
-      {kind !== "umbrella" && <SessionButton {...going} />}
-      <Drift card={card} now={going.now} />
-      {card.where && (
-        <section>
-          <h3>{panel.where}</h3>
-          <p>
-            <Said text={card.where} />
-          </p>
-        </section>
-      )}
-      <p className="further">
-        {sessions > 0 && (
-          <button className="link" aria-haspopup="dialog" onClick={() => see("sessions")}>
-            {web.sessions(sessions)}
+      <div className={next.length ? "short beside" : "short"}>
+        <div>
+          <button className="plain" onClick={() => choose(project?.id ?? null)}>
+            {project?.title ?? cli.noProject}
           </button>
+          <h2>{card.title}</h2>
+          {lead && (
+            <>
+              <h3 className="unseen">{card.asks ? panel.asks : panel.question}</h3>
+              <p className="lead">
+                <Said text={lead} />
+              </p>
+            </>
+          )}
+          {kind !== "umbrella" && <SessionButton {...going} />}
+          <Drift card={card} now={going.now} />
+          {card.where && (
+            <section>
+              <h3>{panel.where}</h3>
+              <p>
+                <Said text={card.where} />
+              </p>
+            </section>
+          )}
+        </div>
+        {next.length > 0 && (
+          <section className="next">
+            <h3>{panel.todo}</h3>
+            <Tasks todo={next} />
+            {left > 0 && (
+              <button className="link" aria-haspopup="dialog" onClick={() => see("tasks")}>
+                {web.more(left)}
+              </button>
+            )}
+          </section>
         )}
-        <button className="link" aria-haspopup="dialog" onClick={() => see("start")}>
-          {web.seeAll}
-        </button>
-      </p>
+        <p className="further">
+          {sessions > 0 && (
+            <button className="link" aria-haspopup="dialog" onClick={() => see("sessions")}>
+              {web.sessions(sessions)}
+            </button>
+          )}
+          <button className="link" aria-haspopup="dialog" onClick={() => see("start")}>
+            {web.seeAll}
+          </button>
+        </p>
+      </div>
     </article>
   );
 }

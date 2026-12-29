@@ -37,9 +37,10 @@ What changes in the notebook shows at once.
 
 - It opens on what to pick up. On the yellow line, the three places, then the threads that wait for your answer;
   on the blue one, those that Claude is working on. The dormant ones are behind a link.
-- On the right, the thread that is chosen: what Claude asks, a button, and where you were. The button goes to the
-  tab of the session that is open, or resumes the latest, and Rex comes to the front. What can't be resumed says
-  why. “See everything” opens the whole card in a window: its edges set its size, which this browser remembers.
+- On the right, the thread that is chosen: what Claude asks, a button, where you were, and the first five things
+  left to do. The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the
+  front. What can't be resumed says why. “See everything” opens the whole card in a window: its edges set its
+  size, which this browser remembers.
 - “Projects” gives each project a line, over the last six weeks at most, with a mark for each day: the taller it
   is, the more sessions there were. A click opens the threads of a project, each under its parent.
 - There, the sign of a thread says what it is: a broad question, an idea, one that waits for your answer, that

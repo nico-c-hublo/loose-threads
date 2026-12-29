@@ -1,5 +1,5 @@
 // A window over the page, to read a long card. Its size is the person's.
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { MoveDiagonal2 } from "lucide-react";
 import { useKept } from "./kept.ts";
@@ -34,7 +34,8 @@ export function LargeCard({ label, close, children }: Shown) {
     box.current?.style.setProperty("width", `${next.width}px`);
     box.current?.style.setProperty("height", `${next.height}px`);
   }
-  useEffect(() => {
+  // Before what it holds scrolls to one of its parts.
+  useLayoutEffect(() => {
     resize(size.current);
   }, []);
 

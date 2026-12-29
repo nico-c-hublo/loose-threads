@@ -12,6 +12,7 @@ import { Knot } from "./Knot.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
+import { Tasks } from "./Tasks.tsx";
 import { useDay, useWords } from "./words.ts";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -95,6 +96,7 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
     { card, now } = going,
     box = useRef<HTMLDivElement>(null),
     sessions = useRef<HTMLDivElement>(null),
+    tasks = useRef<HTMLDivElement>(null),
     kind = kinds.get(card.id) ?? card.status;
   // Another card is read from its start.
   useLayoutEffect(() => {
@@ -104,6 +106,7 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
   useEffect(() => {
     box.current?.focus();
     if (part === "sessions") sessions.current?.scrollIntoView({ block: "nearest" });
+    if (part === "tasks") tasks.current?.scrollIntoView();
   }, [part]);
   const links = { kinds, select };
   return (
@@ -138,21 +141,11 @@ export function WholeCard({ spot, kinds, select, choose, part, ...going }: Shown
           )}
           <Text title={panel.where} text={card.where} />
           {card.todo.length + card.done.length > 0 && (
-            <Section title={panel.todo}>
-              <ul className="tasks">
-                {card.todo.map((task) => (
-                  <li key={task}>
-                    <Said text={task} />
-                  </li>
-                ))}
-                {card.done.map((task) => (
-                  <li key={task} className="done">
-                    <span className="unseen">{panel.standing.done}, </span>
-                    <Said text={task} />
-                  </li>
-                ))}
-              </ul>
-            </Section>
+            <div ref={tasks}>
+              <Section title={panel.todo}>
+                <Tasks todo={card.todo} done={card.done} />
+              </Section>
+            </div>
           )}
           <Text title={panel.blocked} text={card.blocked} />
           <Text title={panel.question} text={card.question} />

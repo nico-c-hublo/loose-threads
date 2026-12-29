@@ -164,6 +164,11 @@ idea, pale for what is dormant, paused or done.
 One mark for each day, taller when there were more sessions, on a scale that is the same for every project. The
 scale never starts lower than six sessions, so that a quiet week doesn't look like a busy one.
 
+### The short card
+
+What it takes to go back, and the first five tasks to do. They go beside the rest when the card has 50rem, under it
+otherwise. The other tasks, and those that are done, are in the window.
+
 ### Buttons
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
