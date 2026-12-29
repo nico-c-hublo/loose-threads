@@ -64,6 +64,12 @@ export type Card = {
   notes: Note[]; // the sections that aren't any of the above
 };
 
+// When a card's folder is no longer on the card's branch. `now` is the branch it is on, "" when on none, and
+// `at` the worktree that holds the card's, if this notebook owns one.
+export type Drift = { gone: true } | { now: string; at: WrittenPath | null };
+// `unknown` says why git couldn't tell. null when there is nothing to say.
+export type Checked = Drift | { unknown: string } | null;
+
 export const latestFirst = (a: Card, b: Card): number =>
   b.date.localeCompare(a.date) || a.title.localeCompare(b.title);
 

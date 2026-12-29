@@ -15,7 +15,13 @@ import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
 
-type Place = { notebook: Notebook; store: Store; strings: PanelStrings };
+// `bringForward` puts Rex in front, for who asks from another app. What went wrong, if something did.
+type Place = {
+  notebook: Notebook;
+  store: Store;
+  strings: PanelStrings;
+  bringForward?: () => Promise<string | null>;
+};
 
 // The pane that shows a session, with what to say of it, or why none does.
 export type Shown = { ok: true; pane: string; said: string } | { ok: false; why: string };
@@ -23,7 +29,13 @@ export type Shown = { ok: true; pane: string; said: string } | { ok: false; why:
 // How long Claude Code may take to list a session as open, once its tab is.
 const STARTING = 15_000;
 
-export function createTabs({ notebook, store, strings }: Place) {
+export type Tabs = ReturnType<typeof createTabs>;
+export function createTabs({
+  notebook,
+  store,
+  strings,
+  bringForward = () => Promise.resolve(null),
+}: Place) {
   const starting = new Map<string, string>(); // session id -> the pane of the tab just opened for it
 
   async function openTab(title: string, cwd: AbsolutePath, id: string, how: string) {
@@ -51,11 +63,10 @@ export function createTabs({ notebook, store, strings }: Place) {
   }
 
   // The one to show for a card: a session that is open, or else the latest that can be resumed.
-  function mainSession(card: Card): Session | null {
-    const open = new Set(openSessions(notebook.claudeDir).map(({ id }) => id)),
-      ours = card.sessions.filter(({ cwd }) => cwd && notebook.owns(cwd));
+  function mainSession(card: Card, open = openSessions(notebook.claudeDir)): Session | null {
+    const ours = card.sessions.filter(({ cwd }) => cwd && notebook.owns(cwd));
     return (
-      ours.find(({ id }) => open.has(id)) ??
+      ours.find(({ id }) => open.some((one) => one.id === id)) ??
       ours.find((session) => store.resumable(session).ok) ??
       null
     );
@@ -74,20 +85,24 @@ export function createTabs({ notebook, store, strings }: Place) {
       pane = open ? await paneOf(open.pid) : starting.get(session.id);
     if (open && !pane) return { ok: false, why: strings.notInRex };
     if (pane) {
-      const { ok, err } = await rex(["focus", pane]);
-      if (ok) return { ok, pane, said: strings.already(card.title) };
+      const behind = await bringForward(),
+        { ok, err } = await rex(["focus", pane]);
+      if (ok) return { ok, pane, said: withRex(strings.already(card.title), behind) };
       if (open) return { ok, why: err };
     }
     if (!found.ok) return refusal(found.why);
-    const cwd = folderFor(card, session),
+    const behind = await bringForward(),
+      cwd = folderFor(card, session),
       tab = await openTab(card.title, cwd, session.id, "--resume");
     if (!tab.ok) return tab;
     const said =
       cwd === session.cwd
         ? strings.opened(card.title)
         : strings.openedElsewhere(card.title, shorten(cwd));
-    return { ...tab, said };
+    return { ...tab, said: withRex(said, behind) };
   }
+  const withRex = (said: string, behind: string | null): string =>
+    behind ? `${said}. ${strings.behind(behind)}` : said;
 
   return { folderFor, mainSession, show, openTab };
 }

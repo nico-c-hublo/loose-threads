@@ -117,6 +117,10 @@ _Avoid_: outside
 The screen in a Rex tab, where the person reads and changes the cards.
 _Avoid_: notebook, app, interface
 
+**Web interface**:
+The notebook in the browser: a page, and the server that tells it what the notebook holds.
+_Avoid_: site, app, dashboard
+
 **CLI**:
 What `loose-threads` does when it is given a command: read the cards and put them in their place from a
 terminal, for Claude as for the person.

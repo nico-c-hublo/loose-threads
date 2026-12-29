@@ -10,16 +10,24 @@
   "type": "module",
   "scripts": {
     "start": "node bin/loose-threads.js",
+    "build": "vite build web",
     "format": "oxfmt",
-    "types": "TSRS_FAST=0 tsrs -p tsconfig.json && TSRS_FAST=0 tsrs -p hooks/tsconfig.json",
+    "types": "TSRS_FAST=0 tsrs -p tsconfig.json && TSRS_FAST=0 tsrs -p hooks/tsconfig.json && TSRS_FAST=0 tsrs -p web/tsconfig.json",
     "lint": "TSRS_FAST=0 oxlint",
     "test": "oxfmt --check && pnpm types && pnpm lint && node --test test/*.spec.ts && claude plugin test ."
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "lucide-react": "1.96.0",
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
-    "tsrs": "7.1.0"
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "tsrs": "7.1.0",
+    "vite": "8.4.6"
   },
   "engines": {
     "node": ">=26"

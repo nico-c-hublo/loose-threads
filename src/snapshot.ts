@@ -1,0 +1,32 @@
+// What the server tells the web interface: the whole notebook, again each time something changes in it. This
+// module has no Node: the interface uses it too.
+import type { Card, Checked, Project, WrittenPath } from "./card.ts";
+import { fieldsOf } from "./json.ts";
+import type { Lang } from "./strings/index.ts";
+
+// Where a session is. `until` is the day its transcript is deleted, if that is soon.
+export type SessionState =
+  | { is: "open"; busy: boolean }
+  | { is: "closed"; until: string | null }
+  | { is: "lost"; why: "outside" | "elsewhere" | "deleted" };
+
+export type Snapshot = {
+  home: WrittenPath; // the folder of the notebook
+  lang: Lang;
+  today: string;
+  cards: Card[]; // latest first
+  projects: Project[];
+  sessions: Record<string, SessionState>; // by the id of the session
+  folders: Record<string, WrittenPath>; // where each session ran
+  main: Record<string, string>; // the session to go to, by the id of the card
+  drifts: Record<string, Checked>; // by the id of the card, for those that have something to say
+  trouble: string | null;
+};
+export type News = { ok: true; snapshot: Snapshot } | { ok: false; why: string };
+// What became of a request to go to a session.
+export type Reply = { ok: boolean; said: string };
+
+// Both ends come from this repository: seeing which case it is tells the rest.
+export const isNews = (json: unknown): json is News => typeof fieldsOf(json)["ok"] === "boolean";
+export const isReply = (json: unknown): json is Reply =>
+  typeof fieldsOf(json)["said"] === "string" && typeof fieldsOf(json)["ok"] === "boolean";

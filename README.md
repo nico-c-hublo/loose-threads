@@ -5,7 +5,8 @@ were, what Claude asked and what's left to do; one key picks the thread up again
 
     node /path/to/loose-threads/bin/loose-threads.js
 
-Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code. No other dependency.
+Needs Node 26 or later, [Rex](https://www.superlogical.com/rex) and Claude Code. No other dependency, except to
+build the web interface.
 
 | Key     |                                                                                                                                   |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,6 +25,20 @@ folder is gone, such as a worktree that was removed, is resumed in the folder of
 
 Text you paste goes into the field you're typing in, on one line. With no field open, it does nothing.
 
+## In the browser
+
+    loose-threads web
+
+It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
+What changes in the notebook shows at once.
+
+The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says
+when it wasn't.
+
+The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
+one port for each notebook; it refuses any other host name, and any request to open something that another site
+makes; and it takes the ids of a card and of its session, never a command nor a path.
+
 ## From a terminal
 
 Given a command, the same program answers it instead of opening the panel. Claude can use it too: it saves
@@ -33,6 +48,7 @@ it from editing cards by hand, and refuses what makes no sense.
 
 | Command                                                       |                                                       |
 | ------------------------------------------------------------- | ----------------------------------------------------- |
+| `loose-threads web`                                           | Open the notebook in the browser, as above            |
 | `loose-threads tree [PROJECT]`                                | Every thread, under its parent                        |
 | `loose-threads search WORDS`                                  | The cards that have these words                       |
 | `loose-threads show CARD`                                     | A card, and what is around it in the tree             |
@@ -164,17 +180,20 @@ for the lines at their top, `src/projects.ts` does the same for the projects, `s
 under one another, `src/search.ts` finds them, `src/claude.ts` goes to a session or starts one, with
 `src/open-sessions.ts` for those that are open and `src/rex.ts` to talk to Rex, `src/ui.ts` holds the state
 of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields,
-`src/cli.ts` answers the commands, `src/strings/` holds what the panel, the commands and the mod say, one
-table per language, `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code
-keeps them, `src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git,
-`src/paths.ts` goes from `~/app` to the whole path and back, `src/dates.ts` from a date to a day,
-`src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON written elsewhere,
+`src/cli.ts` answers the commands, `src/web.ts` starts the web interface: `src/server.ts` is its server,
+`src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, and `web/` is the page. `src/strings/`
+holds what the panel, the commands, the web interface and the mod say, one table per language,
+`src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them,
+`src/branch.ts` compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from
+`~/app` to the whole path and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and
+capitals off a text, `src/json.ts` reads JSON written elsewhere, `src/run.ts` runs another program,
 `src/errors.ts` tells a missing file from an error. `hooks/` is the mod, which reaches the cards through
 `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts` tells which branch a session works on.
 `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
-runs the tests (`test/` for the notebook, `tests/` for the mod). `pnpm format` does the formatting.
+runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the
+formatting.
 
 The mod's types come from Claude Code and aren't in git. In a new copy of this repository, start
 `claude --plugin-dir .` once: it writes them, and `pnpm test` can check the mod.

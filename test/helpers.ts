@@ -88,8 +88,9 @@ export const writeTranscript = (
     lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n"),
   );
 
-// A `rex` for the programs that run with this folder in their PATH. It knows the panes given, each with the
-// process in front in it, does what `onNewTab` says when a tab is opened, and notes what it is asked to do.
+// A `rex` and the system's `open`, for the programs that run with this folder in their PATH. Rex knows the panes
+// given, each with the process in front in it, and does what `onNewTab` says when a tab is opened. Both note
+// what they are asked to do.
 type FakeRex = { panes?: Record<string, number>; onNewTab?: string };
 export const NEW_PANE = "block:01a2bdcb-4c1f-7b74-bfc3-960fc419d296";
 export function fakeRex(bin: AbsolutePath, { panes = {}, onNewTab = ":" }: FakeRex = {}) {
@@ -111,6 +112,7 @@ capture*) echo "❯ ";;
 *) echo "rex $*" >> "${log}";;
 esac`,
   );
+  script(inside(bin, "open"), `echo "open $*" >> "${log}"`);
   return { asked: (): string[] => readFileSync(log, "utf8").split("\n").filter(Boolean) };
 }
 export function script(file: AbsolutePath, text: string): void {

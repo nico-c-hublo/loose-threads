@@ -1,0 +1,212 @@
+// The server of the web interface, asked over HTTP. Rex, the browser and Claude Code are simulated.
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { request } from "node:http";
+import { createServer } from "node:net";
+import { rmSync, utimesSync } from "node:fs";
+import { fieldsOf } from "../src/json.ts";
+import { openNotebook } from "../src/notebook.ts";
+import { inside } from "../src/paths.ts";
+import { openServer } from "../src/server.ts";
+import { isNews } from "../src/snapshot.ts";
+import type { News, Snapshot } from "../src/snapshot.ts";
+import { runWeb } from "../src/web.ts";
+import {
+  NEW_PANE,
+  fakeRex,
+  folder,
+  tempHome,
+  uuid,
+  write,
+  writeOpen,
+  writeTranscript,
+} from "./helpers.ts";
+
+const HOME = tempHome(),
+  usualPath = process.env["PATH"];
+let made = 0;
+
+const freePort = (): Promise<number> =>
+  new Promise((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const at = probe.address();
+      probe.close(() => resolve(at && typeof at === "object" ? at.port : 0));
+    });
+  });
+
+// A notebook with one card and its two sessions, the first of them in the pane "block:a".
+async function served(context: TestContext) {
+  const root = folder(HOME, `n${++made}`),
+    book = folder(root, ".loose-threads"),
+    cwd = folder(root, "app"),
+    claudeDir = folder(root, ".claude"),
+    page = folder(root, "page");
+  write(inside(book, "config.json"), JSON.stringify({ claudeConfigDir: claudeDir }));
+  const session = (n: number) => `- 2026-12-1${n} · Mac · S${n} · \`${uuid(n)}\` · ${cwd}`;
+  const card = write(
+    inside(book, "threads", "ci.md"),
+    ["---\ntitle: Slow CI\n---\n\n## Sessions\n", session(2), session(1), ""].join("\n"),
+  );
+  for (const id of [uuid(1), uuid(2)]) writeTranscript(claudeDir, cwd, id);
+  writeOpen(claudeDir, uuid(1));
+  write(inside(page, "index.html"), "<p>the page</p>");
+  write(inside(page, "assets", "a.js"), "1;");
+  const { asked } = fakeRex(folder(root, "bin"), { panes: { "block:a": process.pid } });
+  process.env["PATH"] = `${inside(root, "bin")}:${usualPath}`;
+
+  const notebook = openNotebook(root, {}),
+    port = await freePort(),
+    server = await openServer({ notebook, page, port });
+  context.after(server.close);
+  const ours = `127.0.0.1:${port}`;
+  const ask = (path: string, { method = "GET", body = "", ...headers }: Asked = {}) =>
+    new Promise<{ status: number | undefined; text: string }>((resolve, reject) => {
+      const sent = request({ port, path, method, host: "127.0.0.1", headers }, (response) => {
+        let text = "";
+        response.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
+        response.on("end", () => resolve({ status: response.statusCode, text }));
+      });
+      sent.on("error", reject).end(body);
+    });
+  const show = (what: unknown, origin = `http://${ours}`) =>
+    ask("/api/show", { method: "POST", body: JSON.stringify(what), origin });
+  return { notebook, claudeDir, page, card, ours, asked, ask, show };
+}
+type Asked = { method?: string; body?: string; host?: string; origin?: string };
+
+// Each thing that the server tells, until the one that is looked for. `then` is done after the first.
+async function news(ours: string, until: (now: News) => boolean, then = (): void => {}) {
+  const { body } = await fetch(`http://${ours}/api/events`);
+  let text = "",
+    first = true;
+  for await (const chunk of body?.pipeThrough(new TextDecoderStream()) ?? []) {
+    text += chunk;
+    for (let end = text.indexOf("\n\n"); end >= 0; end = text.indexOf("\n\n")) {
+      const now: unknown = JSON.parse(text.slice("data: ".length, end));
+      text = text.slice(end + 2);
+      assert.ok(isNews(now));
+      if (until(now)) return now;
+      if (first) then();
+      first = false;
+    }
+  }
+  return assert.fail("the server stopped telling");
+}
+async function told(ours: string, until: (now: Snapshot) => boolean, then?: () => void) {
+  const now = await news(ours, (one) => one.ok && until(one.snapshot), then);
+  return now.ok ? now.snapshot : assert.fail(now.why);
+}
+const within = { timeout: 5000 };
+
+test("the page is given to this computer only, under its own name", within, async (context) => {
+  const { ask, ours } = await served(context);
+  assert.deepEqual(await ask("/"), { status: 200, text: "<p>the page</p>" });
+  assert.equal((await ask("/assets/a.js")).status, 200);
+  assert.equal((await ask("/", { host: ours.replace("127.0.0.1", "localhost") })).status, 200);
+  for (const host of ["evil.example", "evil.example:80", ours.replace(/\d+$/, "1")])
+    for (const path of ["/", "/api/events", "/api/notebook"])
+      assert.deepEqual(await ask(path, { host }), { status: 403, text: "" }, `${host} ${path}`);
+});
+
+test("nothing but the page's own files is given", within, async (context) => {
+  const { ask, card } = await served(context);
+  const paths = ["/assets/../../.loose-threads/threads/ci.md", "/assets/%2e%2e/index.html"];
+  for (const path of [...paths, "/assets/", "/index.html", "/assets/b.js", card])
+    assert.deepEqual(await ask(path), { status: 404, text: "" }, path);
+});
+
+test("another site can't have a session opened", within, async (context) => {
+  const { ask, show, asked } = await served(context),
+    what = { card: "ci", session: uuid(1) };
+  for (const origin of ["http://evil.example", "null", ""])
+    assert.equal((await show(what, origin)).status, 403, origin);
+  const unsigned = { method: "POST", body: JSON.stringify(what) };
+  assert.equal((await ask("/api/show", unsigned)).status, 403);
+  assert.deepEqual(asked(), []);
+});
+
+test("only a session that is on the card is opened", within, async (context) => {
+  const { show, asked } = await served(context),
+    said = JSON.stringify({ ok: false, said: "This session is no longer on the card." });
+  const wrong = [{ card: "ci", session: uuid(3) }, { card: "../ci", session: uuid(1) }, {}, null];
+  for (const what of [...wrong, { card: "ci", session: "x".repeat(9000) }])
+    assert.equal((await show(what)).text, said);
+  assert.deepEqual(asked(), []);
+});
+
+test("Rex comes to the front, then goes to the session's pane", within, async (context) => {
+  const { show, asked } = await served(context),
+    { text } = await show({ card: "ci", session: uuid(1) });
+  assert.deepEqual(JSON.parse(text), { ok: true, said: "Already open: Slow CI" });
+  assert.deepEqual(asked(), ["open -a Rex", "rex focus block:a"]);
+});
+
+test("asked twice for a session that is closed, one tab opens", within, async (context) => {
+  const { show, asked } = await served(context),
+    what = { card: "ci", session: uuid(2) };
+  const [one, two] = await Promise.all([show(what), show(what)]);
+  assert.deepEqual(JSON.parse(one.text), { ok: true, said: "Opened in a tab: Slow CI" });
+  assert.equal(two.text, one.text);
+  assert.equal(asked().filter((line) => line.startsWith("rex window new")).length, 1);
+  await show(what); // Claude Code hasn't listed it yet
+  assert.equal(asked().at(-1), `rex focus ${NEW_PANE}`);
+});
+
+test("a card, a project or a session that changes is told at once", within, async (context) => {
+  const { ours, notebook, card, claudeDir } = await served(context);
+  const now = await told(ours, () => true);
+  assert.deepEqual(now.sessions, {
+    [uuid(1)]: { is: "open", busy: false },
+    [uuid(2)]: { is: "closed", until: null },
+  });
+  assert.deepEqual(now.main, { ci: uuid(1) });
+  await told(
+    ours,
+    ({ cards }) => cards[0]?.title === "Fast CI",
+    () => write(card, "---\ntitle: Fast CI\n---\n"),
+  );
+  await told(
+    ours,
+    ({ projects }) => projects[0]?.id === "app",
+    () => write(inside(notebook.projectsDir, "app.md"), ""),
+  );
+  write(card, `---\ntitle: CI\n---\n\n## Sessions\n\n- a · b · c · ${uuid(1)} · ${notebook.cwd}\n`);
+  const busyNow = ({ sessions }: Snapshot) => fieldsOf(sessions[uuid(1)])["busy"] === true;
+  await told(ours, busyNow, () => writeOpen(claudeDir, uuid(1), process.pid, "busy"));
+});
+
+test("a notebook that can't be read says why, and is back when it can", within, async (context) => {
+  const { ours, notebook } = await served(context),
+    inTheWay = inside(notebook.dir, "folder.md");
+  const failed = await news(
+    ours,
+    (now) => !now.ok,
+    () => folder(inTheWay),
+  );
+  assert.match(failed.ok ? "" : failed.why, /^That didn't work: EISDIR/);
+  await told(
+    ours,
+    ({ cards }) => cards.length === 1,
+    () => rmSync(inTheWay, { recursive: true }),
+  );
+});
+
+test("web opens the page, and the same one when asked again", within, async (context) => {
+  const { notebook, page, asked } = await served(context),
+    said: string[] = [],
+    note = (text: string): void => void said.push(text);
+  context.mock.method(console, "log", note);
+  context.mock.method(console, "error", note);
+  await assert.rejects(runWeb(notebook, inside(page, "nowhere")), /pnpm install, then pnpm build$/);
+  assert.deepEqual(asked(), []);
+  const server = await runWeb(notebook, page);
+  context.after(() => server?.close());
+  utimesSync(inside(page, "index.html"), 1, 1);
+  assert.equal(await runWeb(notebook, page), null);
+  assert.ok(server);
+  assert.deepEqual(asked(), [`open ${server.address}`, `open ${server.address}`]);
+  assert.equal(said[0], `The notebook is at ${server.address}. Ctrl-C stops it.`);
+  assert.match(said[1] ?? "", /^The web interface is older than its sources/);
+  assert.equal(said[2], `The notebook is open already, at ${server.address}.`);
+});

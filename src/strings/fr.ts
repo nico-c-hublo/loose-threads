@@ -73,6 +73,7 @@ export const fr: Strings = {
     noRex: "Hors de Rex, je ne peux pas ouvrir d'onglet.",
     notResumed: (why) => `${why} : session non rouverte.`,
     already: (title) => `Déjà ouvert : ${title}`,
+    behind: (why) => `Rex n'est pas passé devant : ${why}`,
     notInRex: "Cette session est ouverte, mais pas dans Rex.",
     opening: "Ouverture de l'onglet…",
     opened: (title) => `Ouvert dans un onglet : ${title}`,
@@ -91,6 +92,7 @@ export const fr: Strings = {
   },
   cli: {
     usage: (home) => `loose-threads                                  ouvrir le panneau
+loose-threads web                              ouvrir le carnet dans le navigateur
 loose-threads tree [PROJET] [--json]           tous les fils, chacun sous son parent
 loose-threads search MOTS [--json]             les fiches qui contiennent ces mots
 loose-threads show FICHE [--json]              une fiche, et ce qui l'entoure
@@ -123,6 +125,18 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       place === null
         ? `« ${title} » n'est plus une priorité.`
         : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
+  },
+  web: {
+    started: (address) => `Le carnet est à l'adresse ${address}. Ctrl-C l'arrête.`,
+    already: (address) => `Le carnet est déjà ouvert, à l'adresse ${address}.`,
+    notBuilt: (folder) =>
+      `l'interface web n'est pas compilée. Dans ${folder} : pnpm install, puis pnpm build`,
+    oldBuild: (folder) =>
+      `L'interface web est plus ancienne que son code. Pour la mettre à jour, dans ${folder} : pnpm install, puis pnpm build`,
+    noPort: (first, last) => `tous les ports de ${first} à ${last} sont pris`,
+    noBrowser: (why) => `Le navigateur ne s'est pas ouvert : ${why}`,
+    lost: "Le serveur du carnet s'est arrêté. Pour le relancer : loose-threads web",
+    notThere: "Cette session n'est plus sur la fiche.",
   },
   mod: {
     onCard: (title) => `Fiche : ${title}`,

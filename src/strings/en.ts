@@ -77,6 +77,7 @@ export const en = {
     noRex: "Not in Rex: I can't open a tab.",
     notResumed: (why: string) => `${why}: session not resumed.`,
     already: (title: string) => `Already open: ${title}`,
+    behind: (why: string) => `Rex didn't come to the front: ${why}`,
     notInRex: "This session is open, but not in Rex.",
     opening: "Opening the tab…",
     opened: (title: string) => `Opened in a tab: ${title}`,
@@ -96,6 +97,7 @@ export const en = {
   // What the commands say, in a terminal.
   cli: {
     usage: (home: string) => `loose-threads                                  open the panel
+loose-threads web                              open the notebook in the browser
 loose-threads tree [PROJECT] [--json]          every thread, under its parent
 loose-threads search WORDS [--json]            the cards that have these words
 loose-threads show CARD [--json]               a card, and what is around it
@@ -128,6 +130,19 @@ Notebook: ${home}. It depends on the folder you are in.`,
       place === null
         ? `“${title}” is no longer a priority.`
         : `“${title}” is priority ${place}${before ? `, instead of “${before}”` : ""}.`,
+  },
+  // What the web interface says, and the command that starts it. The rest is the panel's.
+  web: {
+    started: (address: string) => `The notebook is at ${address}. Ctrl-C stops it.`,
+    already: (address: string) => `The notebook is open already, at ${address}.`,
+    notBuilt: (folder: string) =>
+      `the web interface isn't built. In ${folder}: pnpm install, then pnpm build`,
+    oldBuild: (folder: string) =>
+      `The web interface is older than its sources. To update it, in ${folder}: pnpm install, then pnpm build`,
+    noPort: (first: number, last: number) => `every port from ${first} to ${last} is taken`,
+    noBrowser: (why: string) => `The browser didn't open: ${why}`,
+    lost: "The notebook's server has stopped. To start it again: loose-threads web",
+    notThere: "This session is no longer on the card.",
   },
   // What the mod says, inside Claude Code.
   mod: {

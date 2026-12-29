@@ -100,7 +100,8 @@
       }
     },
     {
-      "files": ["src/card.ts", "src/errors.ts", "src/json.ts", "src/protocol.ts", "src/strings/**"],
+      "files": ["web/**"],
+      "plugins": ["typescript", "import", "react", "jsx-a11y"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -108,7 +109,52 @@
             "patterns": [
               {
                 "group": ["node:*"],
-                "message": "The mod imports this module, and has no Node."
+                "message": "The web interface runs in a browser, which has no Node."
+              },
+              {
+                "group": [
+                  "../../src/*",
+                  "!../../src/card.ts",
+                  "!../../src/dates.ts",
+                  "!../../src/search.ts",
+                  "!../../src/snapshot.ts",
+                  "!../../src/strings",
+                  "!../../src/tree.ts"
+                ],
+                "message": "The web interface reaches the rest of src through the server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["web/vite.config.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": [
+        "src/card.ts",
+        "src/dates.ts",
+        "src/errors.ts",
+        "src/json.ts",
+        "src/plain.ts",
+        "src/protocol.ts",
+        "src/search.ts",
+        "src/snapshot.ts",
+        "src/strings/**",
+        "src/tree.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*"],
+                "message": "The mod or the web interface imports this module, and has no Node."
               }
             ]
           }

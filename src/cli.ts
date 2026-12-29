@@ -1,5 +1,5 @@
 // The commands: what `loose-threads` reads and files from a terminal when it is given one, for Claude as for
-// the person. Without a command, it opens the panel.
+// the person. `web` opens the web interface. Without a command, it opens the panel.
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs, styleText } from "node:util";
@@ -16,6 +16,7 @@ import { stringsFor } from "./strings/index.ts";
 import type { CliStrings, PanelStrings } from "./strings/index.ts";
 import { prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
+import { runWeb } from "./web.ts";
 
 const OPTIONS = {
   json: { type: "boolean" },
@@ -246,7 +247,7 @@ const COMMANDS: Record<string, Command> = {
   },
 };
 
-export function runCli(args: string[]): void {
+export async function runCli(args: string[]): Promise<void> {
   const notebook = openNotebook(),
     strings = stringsFor(notebook.lang),
     home = shorten(notebook.home);
@@ -259,6 +260,10 @@ export function runCli(args: string[]): void {
       { help, ...given } = values,
       [name = "", ...rest] = positionals;
     if (help || name === "help") return console.log(strings.cli.usage(home));
+    if (name === "web" && !rest.length && !Object.keys(given).length) {
+      await runWeb(notebook);
+      return;
+    }
     const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
     const usage = strings.cli.usage(home),
       extra = Object.keys(given).some((option) => !command?.options.some((one) => one === option));
