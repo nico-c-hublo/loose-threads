@@ -1,7 +1,7 @@
 // What the mod asks of the notebook and what it gets back: JSON both ways, one request for each run of
 // src/bridge.ts. Both sides use this module, and the mod has no Node.
 import { isStatus, isWritten } from "./card.ts";
-import type { Card, Change, Start, WrittenPath } from "./card.ts";
+import type { Card, Change, Start, Step, WrittenPath } from "./card.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
 import { langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
@@ -20,7 +20,7 @@ export type Request = RunningSession & Wanted;
 
 export type CardForMod = Pick<
   Card,
-  "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "todo"
+  "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "steps" | "todo"
 > & { path: WrittenPath };
 
 // The card the session is on once the request is done.
@@ -45,12 +45,14 @@ function textIn(json: unknown, name: string): string {
 const given = (json: unknown): string | undefined => (isText(json) ? json : undefined);
 
 function changeIn(json: unknown): Change {
-  const { where, asks, blocked, done, add } = fieldsOf(json);
+  const { where, asks, blocked, steps, done, aside, add } = fieldsOf(json);
   return {
     where: given(where),
     asks: given(asks),
     blocked: given(blocked),
+    steps: listOf(steps).filter(isText),
     done: listOf(done).filter(isText),
+    aside: listOf(aside).filter(isText),
     add: listOf(add).filter(isText),
   };
 }
@@ -85,8 +87,17 @@ export function readRequest(json: unknown): Request {
   }
 }
 
+function stepIn(json: unknown): Step {
+  const { done, thread } = fieldsOf(json);
+  return {
+    name: textIn(json, "name"),
+    detail: textIn(json, "detail"),
+    done: done === true,
+    thread: isText(thread) ? thread : null,
+  };
+}
 function cardIn(json: unknown): CardForMod {
-  const { status, path, todo } = fieldsOf(json);
+  const { status, path, steps, todo } = fieldsOf(json);
   if (!isStatus(status)) throw missing("status");
   if (!isWritten(path)) throw missing("path");
   return {
@@ -98,6 +109,7 @@ function cardIn(json: unknown): CardForMod {
     where: textIn(json, "where"),
     asks: textIn(json, "asks"),
     blocked: textIn(json, "blocked"),
+    steps: listOf(steps).map(stepIn),
     todo: listOf(todo).filter(isText),
   };
 }

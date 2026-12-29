@@ -76,6 +76,21 @@ test("a session kept from the terminal gets a card, then finds it again", () => 
   assert.equal(bridge({ do: "keep", ...running, title: "Twice", what: {} }).card?.id, card.id);
 });
 
+test("the mod is given the steps of the card, and ticks them", () => {
+  const path = write(
+    inside(PERSO, "plan.md"),
+    `## Steps\n\n- [ ] One\n  Done when it runs.\n- [ ] Two [[idea]]\n\n## Sessions\n\n- a · b · c · \`${uuid(20)}\`\n`,
+  );
+  const running = session(20, cad, PERSO_CLAUDE),
+    { card } = bridge({ do: "find", ...running });
+  assert.deepEqual(card?.steps, [
+    { name: "One", detail: "Done when it runs.", done: false, thread: null },
+    { name: "Two", detail: "", done: false, thread: "idea" },
+  ]);
+  bridge({ do: "update", ...running, card: "plan", what: { steps: ["One"] } });
+  assert.match(readFileSync(path, "utf8"), /- \[x\] One\n {2}Done when it runs\.\n- \[ \] Two/);
+});
+
 test("a session joins a card that exists; an idea is then under way", () => {
   write(inside(PERSO, "idea.md"), "---\ntitle: Idea\nstatus: idea\ndate: 2026-12-01\n---\n");
   const running = session(2, perso, PERSO_CLAUDE),

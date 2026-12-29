@@ -108,7 +108,9 @@ export type Change = {
   where?: string | undefined;
   asks?: string | undefined;
   blocked?: string | undefined;
+  steps?: string[]; // the steps to tick, by their names
   done?: string[]; // the reminders to tick, as they are on the card
+  aside?: string[]; // those to set aside
   add?: string[]; // new ones
 };
 // What a new card starts with: `question` is what started the thread.

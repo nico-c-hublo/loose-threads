@@ -118,11 +118,11 @@ function stepsAt(lines: string[]): WrittenStep[] {
   return found;
 }
 const stepNamed = (text: string): string => unboxed(text).replace(LINK, "");
-// Ticks a line, or no longer.
-const boxed = (line: string, done: boolean): string =>
+// Puts a line in one of its three states: to do, done or set aside.
+const boxed = (line: string, sign: " " | "x" | "-"): string =>
   line.replace(
     /^(\s*[-*] +)?(\[[ x]\]\s*)?/i,
-    (_, dash: string | undefined) => `${dash ?? "- "}[${done ? "x" : " "}] `,
+    (_, dash: string | undefined) => `${dash ?? "- "}[${sign}] `,
   );
 // "2026-12-26 · Mac · Title · `uuid` · ~/projects/thing"
 function sessionsIn(lines: string[]): Session[] {
@@ -245,30 +245,30 @@ function setSection(text: string, section: Section, body: string[]): string {
   return lines.join(eolOf(text));
 }
 
-// Ticks the reminders named in `done` and adds those of `more` that aren't listed yet.
-function setReminders(text: string, done: string[], more: string[]): string {
+type Reminders = Required<Pick<Change, "done" | "aside" | "add">>;
+// Ticks the reminders named in `done`, sets aside those of `aside` and adds those of `add` that aren't listed yet.
+function setReminders(text: string, { done, aside, add }: Reminders): string {
   const part = splitSections(text).find(({ title }) => sectionOf(title) === "todo"),
     listed = itemsAt(part?.lines ?? []),
     last = listed.at(-1);
   const known = new Set(listed.map((item) => plain(unboxed(item.text)))),
     added: string[] = [];
-  for (const name of more)
+  for (const name of add)
     if (!known.has(plain(name))) {
       known.add(plain(name));
       added.push(`- [ ] ${name}`);
     }
   if (!part || !last) return added.length ? setSection(text, "todo", added) : text;
-  const from = part.at + 1,
+  const lines = text.split(/\r?\n/),
+    from = part.at + 1,
+    dropped = new Set(aside.map(plain)),
     finished = new Set(done.map(plain));
-  const ticked = new Set(
-    listed
-      .filter(
-        (item) =>
-          !isDone(item.text) && !isAside(item.text) && finished.has(plain(unboxed(item.text))),
-      )
-      .map((item) => from + item.first),
-  );
-  const lines = text.split(/\r?\n/).map((line, at) => (ticked.has(at) ? boxed(line, true) : line));
+  for (const item of listed.filter((one) => !isDone(one.text) && !isAside(one.text))) {
+    const name = plain(unboxed(item.text)),
+      sign = finished.has(name) ? "x" : dropped.has(name) ? "-" : null,
+      at = from + item.first;
+    if (sign) lines[at] = boxed(lines[at] ?? "", sign);
+  }
   lines.splice(from + last.last + 1, 0, ...added);
   return lines.join(eolOf(text));
 }
@@ -288,13 +288,13 @@ function withTick(text: string, what: Tickable, done: boolean): string {
   if (!item) return text;
   const lines = text.split(/\r?\n/),
     at = part.at + 1 + item.first;
-  lines[at] = boxed(lines[at] ?? "", done);
+  lines[at] = boxed(lines[at] ?? "", done ? "x" : " ");
   return lines.join(eolOf(text));
 }
 
 function withChange(
   text: string,
-  { where = "", asks, blocked, done = [], add = [] }: Change,
+  { where = "", asks, blocked, steps = [], done = [], aside = [], add = [] }: Change,
 ): string {
   const now = parse(text, ""),
     said = {
@@ -308,7 +308,15 @@ function withChange(
     changed = setSection(changed, "asks", said.asks ? [said.asks] : []);
   if (blocked !== undefined && said.blocked !== now.blocked)
     changed = setSection(changed, "blocked", said.blocked ? [said.blocked] : []);
-  return setReminders(changed, done, add.map((name) => oneLine(name, 200)).filter(Boolean));
+  // The person may have changed one since it was read.
+  for (const step of steps)
+    if (now.steps.some(({ name, done: isTicked }) => name === step && !isTicked))
+      changed = withTick(changed, { step }, true);
+  return setReminders(changed, {
+    done,
+    aside,
+    add: add.map((name) => oneLine(name, 200)).filter(Boolean),
+  });
 }
 
 function withWork(text: string, dir: AbsolutePath | null, branch: string | null): string {

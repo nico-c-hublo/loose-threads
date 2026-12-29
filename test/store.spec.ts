@@ -187,6 +187,29 @@ test("a reminder that is set aside stays so, and isn't noted again", () => {
   assert.match(get("aside"), /goes on\n- \[-\] Two\n\n## My own notes/);
 });
 
+test("an update ticks the steps that are done, and sets aside what no longer matters", () => {
+  const text = [
+    "## Steps",
+    "",
+    "- [x] One",
+    "- [ ] Two",
+    "  Done when it runs.",
+    "- [ ] Three",
+    "",
+    "## To do",
+    "",
+    "- [ ] Four",
+    "- [x] Five",
+    "- [ ] Six",
+    "",
+  ].join("\n");
+  put("way", text);
+  store.update("way", { steps: ["Two", "One", "Gone"], aside: ["Four", "Five", "Gone"] });
+  const after = text.replace("- [ ] Two", "- [x] Two").replace("- [ ] Four", "- [-] Four");
+  assert.equal(get("way"), `---\ndate: ${today()}\n---\n\n${after}`);
+  assert.deepEqual(parse(get("way"), "way").todo, ["Six"]);
+});
+
 test("ticking touches the line of that step or reminder only, and can be undone", () => {
   const text = [
     "## Steps",

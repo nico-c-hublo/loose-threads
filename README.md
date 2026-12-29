@@ -190,8 +190,9 @@ interface and `loose-threads tree` follow it.
 ## Kept up to date by Claude Code
 
 This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
-up to date: where you were, what Claude asks, what blocks, the tasks done and the new ones. The rest is yours
-and stays as you wrote it. The name of the card shows in the line under the prompt.
+up to date: where you were, what Claude asks and what blocks. It ticks the steps and the reminders that are done, sets
+aside the reminders that no longer matter, and notes one more at most. The rest is yours and stays as you wrote it. The
+name of the card shows in the line under the prompt.
 
     claude plugin marketplace add /path/to/loose-threads
     claude plugin install loose-threads@loose-threads

@@ -20,9 +20,9 @@ const folder = expand(request.folder),
   notebook = openNotebook(folder);
 
 const forMod = (
-  { id, title, status, question, where, asks, blocked, todo }: Card,
+  { id, title, status, question, where, asks, blocked, steps, todo }: Card,
   path: WrittenPath,
-): CardForMod => ({ id, title, status, path, question, where, asks, blocked, todo });
+): CardForMod => ({ id, title, status, path, question, where, asks, blocked, steps, todo });
 
 function readPast(): Pick<Transcript, "cwd" | "title" | "prompts" | "replies"> {
   try {

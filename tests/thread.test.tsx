@@ -21,10 +21,24 @@ const CARD: CardForMod = {
   where: "It can.",
   asks: "Which printer?",
   blocked: "",
-  todo: ["Try a part", "Buy filament"],
+  steps: [
+    { name: "Choose a printer", detail: "", done: true, thread: null },
+    { name: "Draw a part", detail: "Done when it opens in the slicer.", done: false, thread: null },
+    { name: "Sort the parts", detail: "", done: false, thread: "parts" },
+    { name: "Print one", detail: "", done: false, thread: null },
+  ],
+  todo: ["Try a part", "Buy filament", "Ask Paul"],
 };
 const PAST: Past = { title: "", prompts: ["Can Claude do CAD?"], reply: "It can.", cards: [] };
-const SAID = { where: "A part is drawn.", asks: "", blocked: "=", done: [1, 9], add: ["Print it"] };
+const SAID = {
+  where: "A part is drawn.",
+  asks: "",
+  blocked: "=",
+  steps: [1, 7],
+  done: [1, 9],
+  aside: [3],
+  add: ["Clean the plate", "Too many"],
+};
 const OPENING = {
   title: "CAD with Claude",
   question: "Can it?",
@@ -168,11 +182,22 @@ test("a reply updates the card the session is on", async ($, on) => {
     cwd: "/work/tree",
     transcript: "/home/u/.claude/projects/-work/s1.jsonl",
     card: "cad",
-    what: { where: "A part is drawn.", asks: "", done: ["Try a part"], add: ["Print it"] },
+    what: {
+      where: "A part is drawn.",
+      asks: "",
+      steps: ["Draw a part"],
+      done: ["Try a part"],
+      aside: ["Ask Paul"],
+      add: ["Clean the plate"],
+    },
   });
   expect(world.prompts[0]).toContain("Today: Monday 2026-12-28");
   expect(world.prompts[0]).toContain("The key is [REDACTED]");
-  expect(world.prompts[0]).toContain("1. Try a part\n2. Buy filament");
+  expect(world.prompts[0]).toContain("1. Try a part\n2. Buy filament\n3. Ask Paul");
+  // Neither the one that is done, nor the one whose thread says when it is.
+  expect(world.prompts[0]).toContain(
+    "1. Draw a part (Done when it opens in the slicer.)\n2. Print one\nOpen tasks:",
+  );
   expect(world.status.at(-1)).toBeUndefined();
   await (await $.ui.mount(HINT)).unmount();
   expect(world.tail).toBe("Thread: CAD");
