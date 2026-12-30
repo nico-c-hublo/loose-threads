@@ -271,15 +271,37 @@ test("a reply updates the card the session is on", async ($, on) => {
   expect(world.prompts[0]).toContain("Today: Monday 2026-12-28");
   expect(world.prompts[0]).toContain("The key is [REDACTED]");
   expect(world.prompts[0]).toContain(
-    '1. Try a part\n2. Buy filament\n3. Ask Paul\n4. Try a part (in the step "Draw a part")\n5. Buy a box (in the step "Sort the parts")\n',
+    '[1] Try a part\n[2] Buy filament\n[3] Ask Paul\n[4] Try a part (in the step "Draw a part")\n[5] Buy a box (in the step "Sort the parts")\n',
   );
   // Neither the one that is done, nor the one whose thread says when it is.
   expect(world.prompts[0]).toContain(
-    "1. Draw a part (Done when it opens in the slicer.)\n2. Print one\nOpen tasks:",
+    "[1] Draw a part (Done when it opens in the slicer.)\n[2] Print one\nOpen tasks:",
   );
   expect(world.status.at(-1)).toBeUndefined();
   await (await $.ui.mount(HINT)).unmount();
   expect(world.tail).toBe("Thread: CAD");
+});
+
+test("a step that has a number in its name isn't taken for another one", async ($, on) => {
+  const step = (name: string, done = false): CardForMod["steps"][number] => ({
+    name,
+    detail: "",
+    tasks: NONE,
+    done,
+    thread: null,
+  });
+  const world = setUp(on, {
+      card: { ...CARD, steps: [step("1. Choose", true), step("2. Draw"), step("3. Print")] },
+      haiku: { ...SAID, steps: [1], done: [], aside: [] },
+    }),
+    clock = mock.clock(on);
+  await $.prompt.submit(typed("Draw it"));
+  await $.turn.complete(ended("Drawn."));
+  await clock.settle();
+  expect(world.prompts[0]).toContain("[1] 2. Draw\n[2] 3. Print\n");
+  expect(last(world, "update")).toMatchObject({
+    what: { steps: ["2. Draw"], done: [], aside: [] },
+  });
 });
 
 test("a session on no card costs no model call", async ($, on) => {
@@ -429,7 +451,7 @@ test("a plan that the person approves is noted, and what Claude proposes next is
   expect(asked).toContain("3. Paint it");
   expect(asked).toContain("ok for all");
   expect(asked).not.toContain("Sell it");
-  expect(updated).toContain("1. Draw it\n2. Print it\n3. Paint it\nOpen tasks:");
+  expect(updated).toContain("[1] Draw it\n[2] Print it\n[3] Paint it\nOpen tasks:");
   expect(planned(world)).toEqual([
     { name: "Draw it", done: true },
     { name: "Print it", done: false },

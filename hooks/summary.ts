@@ -3,7 +3,7 @@ import { keyOf } from "../src/card.ts";
 import type { Change, Start, TaskAt } from "../src/card.ts";
 import { isText, listOf } from "../src/json.ts";
 import type { CardForMod, Past } from "../src/protocol.ts";
-import { ask, excerpt, list, numbered, shape, text } from "./model.ts";
+import { ask, excerpt, list, numbered, pickable, pickedIn, shape, text } from "./model.ts";
 import type { $ } from "./notebook.ts";
 
 const RULES =
@@ -30,10 +30,10 @@ const UPDATE =
   '{"where": "...", "asks": "...", "blocked": "...", "steps": [], "done": [], "aside": [], ' +
   '"add": []}.\n' +
   FIELDS +
-  "- steps: the numbers of the open steps that the exchange shows finished: all that the step says is there, not merely " +
+  "- steps: the numbers in brackets of the open steps that the exchange shows finished: all that the step says is there, not merely " +
   "started, planned or almost there. When it says what finishes it, that must have happened.\n" +
-  "- done: the numbers of the open tasks that the exchange shows finished, not merely started or planned.\n" +
-  "- aside: the numbers of the open tasks that the exchange shows no longer matter: given up, or replaced by something " +
+  "- done: the numbers in brackets of the open tasks that the exchange shows finished, not merely started or planned.\n" +
+  "- aside: the numbers in brackets of the open tasks that the exchange shows no longer matter: given up, or replaced by something " +
   "else. Not those that merely wait. In doubt, leave them.\n" +
   'In where, asks and blocked, write "=" to leave the card as it is: do so for where when the exchange changes nothing ' +
   "about the thread (thanks, small talk, an aside).\n" +
@@ -157,8 +157,8 @@ export async function afterExchange(
       `where: ${card.where}`,
       `asks: ${card.asks}`,
       `blocked: ${card.blocked}`,
-      `Open steps, in their order:\n${numbered(steps.map(({ name, detail }) => (detail ? `${name} (${detail})` : name)))}`,
-      `Open tasks:\n${numbered(tasks.map(({ task, of }) => (of === null ? task : `${task} (in the step "${nameOf(of)}")`)))}`,
+      `Open steps, in their order:\n${pickable(steps.map(({ name, detail }) => (detail ? `${name} (${detail})` : name)))}`,
+      `Open tasks:\n${pickable(tasks.map(({ task, of }) => (of === null ? task : `${task} (in the step "${nameOf(of)}")`)))}`,
       `\nThe developer's latest messages:\n${
         messages
           .slice(-4)
@@ -168,7 +168,7 @@ export async function afterExchange(
       `\nThe agent's final reply:\n${excerpt(answer, 7000)}`,
     ].join("\n"),
   );
-  const ticked = listOf(said["steps"]).flatMap((n) => steps[Number(n) - 1]?.name ?? []),
+  const ticked = pickedIn(said["steps"], steps).map(({ name }) => name),
     plan = planned.map((name) => ({ name, done: ticked.includes(name) }));
   // A plan of which a single step is left isn't worth following.
   const isOne = plan.filter(({ done }) => !done).length > 1;
@@ -176,8 +176,8 @@ export async function afterExchange(
     ...changeIn(said),
     plan: card.steps.length || isOne ? plan : [],
     steps: ticked.filter((name) => !planned.includes(name)),
-    done: listOf(said["done"]).flatMap((n) => tasks[Number(n) - 1] ?? []),
-    aside: listOf(said["aside"]).flatMap((n) => tasks[Number(n) - 1] ?? []),
+    done: pickedIn(said["done"], tasks),
+    aside: pickedIn(said["aside"], tasks),
   };
 }
 
