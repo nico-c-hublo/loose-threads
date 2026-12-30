@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A notebook of the things you explore with Claude Code: one Markdown card per thread, in a Rex tab, to pick any of them up again.",
+  "license": "MIT",
   "bin": {
     "loose-threads": "bin/loose-threads.js",
     "loose-threads-sessions": "bin/loose-threads-sessions.js"
