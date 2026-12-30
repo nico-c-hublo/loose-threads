@@ -1,4 +1,4 @@
-// The box of a step or of a reminder. Only the box ticks it: a line has links in it, and is read more than it is
+// The box of a step or of a task. Only the box ticks it: a line has links in it, and is read more than it is
 // ticked.
 import type { ReactNode } from "react";
 import type { Tickable } from "../../src/card.ts";
@@ -18,7 +18,7 @@ export function TickBox({ className, what, done, tick, children }: Shown) {
       className={className}
       role="checkbox"
       aria-checked={done}
-      aria-label={"step" in what ? what.step : what.reminder}
+      aria-label={"step" in what ? what.step : what.task}
       onClick={() => tick(what, !done)}
     >
       {children}

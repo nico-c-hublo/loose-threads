@@ -9,7 +9,7 @@ import type { Way } from "../../src/steps.ts";
 import type { Kind } from "./kind.ts";
 import { AskSign } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
-import { Reminders } from "./Reminders.tsx";
+import { Tasks } from "./Tasks.tsx";
 import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
@@ -35,7 +35,7 @@ export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
 // Where the whole card opens.
 export type Part = "start" | "sessions" | "steps" | "todo";
 
-// How many reminders are shown, and beside the steps, which come first.
+// How many tasks are shown, and beside the steps, which come first.
 const SOME = 5,
   FEW = 2;
 
@@ -135,7 +135,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
             {next.length > 0 && (
               <section ref={lights.todo} className="next">
                 <h3>{panel.todo}</h3>
-                <Reminders todo={next} tick={tick} />
+                <Tasks todo={next} tick={tick} />
                 {left > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("todo")}>
                     {web.more(left)}

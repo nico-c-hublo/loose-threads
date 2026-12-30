@@ -240,7 +240,7 @@ test("an update keeps Windows line ends, and fills an empty card", () => {
   assert.deepEqual(get(id).match(/^## .*/gm), ["## Where I was", "## Claude asks", "## To do"]);
 });
 
-test("a reminder that is set aside stays so, and isn't noted again", () => {
+test("a task that is set aside stays so, and isn't noted again", () => {
   put("aside", CARD.replace("- [x] Two", "- [-] Two"));
   assert.deepEqual(parse(get("aside"), "aside").aside, ["Two"]);
   store.update("aside", { done: ["Two"], add: ["two"] });
@@ -296,7 +296,7 @@ test("new steps go after the others, once each", () => {
   );
 });
 
-test("ticking touches the line of that step or reminder only, and can be undone", () => {
+test("ticking touches the line of that step or task only, and can be undone", () => {
   const text = [
     "## Steps",
     "",
@@ -321,21 +321,21 @@ test("ticking touches the line of that step or reminder only, and can be undone"
   assert.equal(after({ step: "One" }, false), text.replace("- [x] One", "- [ ] One"));
   assert.equal(after({ step: "Four" }, true), text.replace("* Four", "* [x] Four"));
   assert.equal(after({ step: "One" }, true), text); // it was already
-  const ticked = after({ reminder: "Three" }, true);
+  const ticked = after({ task: "Three" }, true);
   assert.equal(ticked, text.replace("\r\n- [ ] Three", "\r\n- [x] Three"));
-  assert.equal(after({ reminder: "Three" }, false, ticked), text);
-  assert.equal(after({ reminder: "`Five`" }, false), text.replace("[X]", "[ ]"));
+  assert.equal(after({ task: "Three" }, false, ticked), text);
+  assert.equal(after({ task: "`Five`" }, false), text.replace("[X]", "[ ]"));
   // What is under a step isn't one, and what is set aside isn't ticked.
   assert.throws(() => after({ step: "Three" }, true), /no longer on the card: Three/);
-  assert.throws(() => after({ reminder: "Four" }, true), /no longer on the card: Four/);
+  assert.throws(() => after({ task: "Four" }, true), /no longer on the card: Four/);
   assert.equal(get("ticks"), text);
 });
 
-test("of two reminders that have the same name, one is ticked at a time", () => {
+test("of two tasks that have the same name, one is ticked at a time", () => {
   put("twice", "## To do\n\n- [ ] Same\n- [ ] Same\n");
-  store.tick("twice", { reminder: "Same" }, true);
+  store.tick("twice", { task: "Same" }, true);
   assert.equal(get("twice"), "## To do\n\n- [x] Same\n- [ ] Same\n");
-  store.tick("twice", { reminder: "Same" }, true);
+  store.tick("twice", { task: "Same" }, true);
   assert.equal(get("twice"), "## To do\n\n- [x] Same\n- [x] Same\n");
 });
 

@@ -42,7 +42,8 @@ fit rather than forcing it.
 - **A thread** is under the epic or the thread that it is a part of, or came out of, and otherwise at the root of its
   project. A ticket about the work of an epic goes under that epic, whoever reported it. Sharing a tool, a folder
   or a word is not enough.
-- **Its type**: a task when the outcome is known from the start, an exploration when there is something to find out.
+- **Its type**: a build when there is something to make and its outcome is known from the start, an exploration when there is something
+  to find out.
 
 Don't make an epic for one thread, nor a project for one epic, unless I named it.
 
@@ -78,7 +79,7 @@ those sessions. Leave out a section you have nothing for.
 ---
 title: "Slow CI on main"
 status: active
-type: task
+type: build
 date: 2026-12-18
 dir: ~/code/app
 branch: fix/slow-ci
@@ -104,7 +105,7 @@ The question Claude's last message left open, if I never answered it.
 
 ## To do
 
-- [ ] Something small not to forget
+- [ ] One thing to do, the one that matters most first
 
 ## Blocked by
 
@@ -125,7 +126,7 @@ What I was waiting for.
 
 - `status`: `active` when something is left to do, `paused` when I stopped for now, `aside` when I gave up
   on it, `done` when it's settled.
-- `type`: `task` or `epic`. Leave it out for an exploration.
+- `type`: `build` or `epic`. Leave it out for an exploration.
 - `parent`: the file, without `.md`, of the card that it is under. At the root of a project, `project` instead, with the
   file of the project: never both.
 - `needs`: the files of the cards that must be done before this one can go on, if a session says so.

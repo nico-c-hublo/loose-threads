@@ -76,13 +76,13 @@ What changes in the notebook shows at once.
   notes what you typed, in the project you are in.
 - “Undo” takes back a change of status, of priority or of place, an idea, or what you said of a session to review, for a
   few seconds, unless the lines at the top of the card have changed since, or, for a session, anything on the card.
-- A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
+- A click on the box of a step or of a task ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, a broad question that the threads under it answer, an
   idea, one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress,
   dormant, paused, done or set aside. An epic that waits for your answer, or whose steps are all done, has that sign
-  instead, as any other thread. A task is a square, an exploration a circle. The signs that are used are named above
+  instead, as any other thread. A build is a square, an exploration a circle. The signs that are used are named above
   the threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. Those that are done or set aside
   are behind a link, except the one that is chosen.
 - A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
@@ -134,7 +134,7 @@ it from editing cards by hand, and refuses what makes no sense.
 | `loose-threads move CARD --under CARD` or `--project PROJECT` | Put a card under another, or at the root of a project |
 | `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
 | `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
-| `loose-threads type CARD task` or `epic`                      | Say that a thread is a task or an epic                |
+| `loose-threads type CARD build` or `epic`                     | Say that a thread is a build or an epic               |
 
 - A card or a project goes by the name of its file, or by any part of that name or of the title that only
   one has.
@@ -190,7 +190,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     ---
     title: "Slow CI on main"
     status: active           (idea, active, paused, done, or aside if you gave up on it)
-    type: task               (if it is something to do, or epic; without it, something to find out)
+    type: build              (if it is something to make, or epic; without it, something to find out)
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
     branch: fix/slow-ci      (if its work is on one)
@@ -212,6 +212,8 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
 
 A card is about a thread, not a session: several sessions can share one. Keep the headings in English;
 write the rest in any language.
+
+A build was called a task at first: a card that says `type: task` is still read as one.
 
 With `branch`, `dir` is the worktree the work is in. Worktrees get reused: when `dir` is on another
 branch, or is gone, the card says so, and names the worktree that holds the branch. Nothing is changed for
@@ -250,8 +252,8 @@ interface and `loose-threads tree` follow it.
 ## Kept up to date by Claude Code
 
 This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
-up to date: where you were, what Claude asks and what blocks. It ticks the steps and the reminders that are done, sets
-aside the reminders that no longer matter, and notes one more at most. The rest is yours and stays as you wrote it. The
+up to date: where you were, what Claude asks and what blocks. It ticks the steps and the tasks that are done, sets
+aside the tasks that no longer matter, and notes one more at most. The rest is yours and stays as you wrote it. The
 name of the card shows in the line under the prompt.
 
     claude plugin marketplace add /path/to/loose-threads

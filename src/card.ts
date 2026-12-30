@@ -46,10 +46,13 @@ export const isDormant = (
   today: string,
 ): boolean => status === "active" && daysBetween(date, today) > AWAKE;
 
-// What a thread is for: something to do, whose outcome is known, or a broad question that those under it answer.
+// What a thread is for: something to make, whose outcome is known, or a broad question that those under it answer.
 // Without a type, it is something to find out.
-export const TYPES = ["task", "epic"] as const;
+export const TYPES = ["build", "epic"] as const;
 export type Type = (typeof TYPES)[number];
+// As a card says it. A build was written `task` at first, and there are cards that still are.
+export const typeNamed = (text: string | undefined): Type | null =>
+  text === "task" ? "build" : (TYPES.find((one) => one === text) ?? null);
 
 // The three places for the threads that the person puts first.
 export const PRIORITIES = [1, 2, 3] as const;
@@ -94,7 +97,7 @@ export type Card = {
   asks: string;
   blocked: string;
   steps: Step[];
-  todo: string[]; // the reminders
+  todo: string[]; // the tasks, in the person's order
   done: string[];
   aside: string[]; // those that no longer matter
   known: string[];
@@ -129,7 +132,7 @@ export type Project = {
 };
 
 // What can be ticked on a card, by its name as it is written there.
-export type Tickable = { step: string } | { reminder: string };
+export type Tickable = { step: string } | { task: string };
 
 export type Planned = Pick<Step, "name" | "done">;
 // What a session changes on its card. What isn't given stays as it is, and what is given empty goes.
@@ -139,7 +142,7 @@ export type Change = {
   blocked?: string | undefined;
   steps?: string[]; // the steps to tick, by their names
   plan?: Planned[]; // new ones, in their order
-  done?: string[]; // the reminders to tick, as they are on the card
+  done?: string[]; // the tasks to tick, as they are on the card
   aside?: string[]; // those to set aside
   add?: string[]; // new ones
 };

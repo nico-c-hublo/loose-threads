@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { Card } from "../../src/card.ts";
 import { useCalls } from "./calls.ts";
-import { isTask } from "./kind.ts";
+import { isBuild } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
 const ICONS = {
@@ -45,7 +45,10 @@ export function AskSign({ kind }: { kind: Kind }) {
 export function Knot({ kind, card }: { kind: Kind; card?: Pick<Card, "id" | "type"> }) {
   const Icon = ICONS[kind];
   return (
-    <span className={`knot ${kind}${card && isTask(kind, card) ? " task" : ""}`} aria-hidden="true">
+    <span
+      className={`knot ${kind}${card && isBuild(kind, card) ? " build" : ""}`}
+      aria-hidden="true"
+    >
       <Icon strokeWidth={2.5} />
       {card && <Ring card={card.id} />}
     </span>

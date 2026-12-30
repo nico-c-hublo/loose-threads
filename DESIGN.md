@@ -144,8 +144,8 @@ Depth is a lighter blue. Only a window and a menu have a shadow (`0 24px 70px #0
 ## Shapes
 
 - A line is 6px wide. It turns at 45 degrees, and only to become a branch.
-- A stop is round for an exploration and square for a task, like a box to tick. The one that is chosen has a second
-  ring. An epic is round, and the only one filled with white: it is no stop, the threads under it are. Only a task
+- A stop is round for an exploration and square for a build. The one that is chosen has a second
+  ring. An epic is round, and the only one filled with white: it is no stop, the threads under it are. Only a build
   is square.
 - No borders around zones, rows or parts of a card. Space separates them.
 
@@ -195,7 +195,7 @@ for them: they can wait.
 The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign
 is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
 idea, pale for what is dormant, paused, done or set aside. The title of one that is set aside is struck through, as a
-reminder's is. A branch passes under the signs that it joins.
+task's is. A branch passes under the signs that it joins.
 
 A branch where everything is dormant or paused is folded when the project opens. After that, only the person folds
 and unfolds, and what they do on a thread changes no other: a thread that they finish stays in its place as long as it is
@@ -228,8 +228,8 @@ scale never starts lower than six sessions, so that a quiet week doesn't look li
 
 ### The short card
 
-What it takes to go back, and the first five reminders. They go beside the rest when the card has 50rem, under it
-otherwise. The other ones, those that are done and those that were set aside are in the window. A reminder has a box
+What it takes to go back, and the first five tasks. They go beside the rest when the card has 50rem, under it
+otherwise. The other ones, those that are done and those that were set aside are in the window. A task has a box
 with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
 For a thread that was done in another, a line close under the title leads to that one.
 
@@ -242,7 +242,7 @@ The way of a thread, on its card: a line that goes down, 4px wide, soft behind t
 step it is at is the largest stop, a white ring, in bold, with what is written under it. Neither yellow nor blue: a
 step is nobody's move. Once they are all done, the line ends with a yellow flag, the sign of the thread is one too, and
 the main button marks it as done: that is the person's move. The short card shows the last one that is done, that one and those that come next, then two
-reminders; under one another, the steps come before where the person was, since they say where to go on from.
+tasks; under one another, the steps come before where the person was, since they say where to go on from.
 
 ### Buttons
 

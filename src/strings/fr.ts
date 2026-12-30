@@ -111,7 +111,7 @@ loose-threads move FICHE --under FICHE         ranger une fiche sous une autre
 loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; none pour aucun
 loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
 loose-threads priority FICHE 1|2|3|none        la mettre en avant, ou l'en retirer
-loose-threads type FICHE task|epic|none        quelque chose à faire, un epic, ou quelque chose à trouver
+loose-threads type FICHE build|epic|none       quelque chose à réaliser, un epic, ou quelque chose à trouver
 
 FICHE et PROJET : le nom du fichier, ou un morceau de ce nom ou du titre, s'il n'y en a qu'un.
 Carnet : ${home}. Il dépend du dossier où tu es.`,
@@ -139,7 +139,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
         ? `« ${title} » n'est plus une priorité.`
         : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
     typed: (title, type) =>
-      `« ${title} » est ${{ task: "une tâche", epic: "un epic", none: "une exploration" }[type ?? "none"]}.`,
+      `« ${title} » est ${{ build: "un chantier", epic: "un epic", none: "une exploration" }[type ?? "none"]}.`,
   },
   web: {
     started: (address) => `Le carnet est à l'adresse ${address}. Ctrl-C l'arrête.`,
@@ -163,7 +163,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       dormant: "Endormi",
       complete: "Étapes finies",
     },
-    types: { task: "Tâche", exploration: "Exploration" },
+    types: { build: "Chantier", exploration: "Exploration" },
     toYou: (count) => `${count} à toi`,
     allProjects: "Tous les projets",
     closed: (done, aside) =>
@@ -313,7 +313,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     undone: "Tout est comme avant.",
     notUndone: (why) => `Impossible d'annuler : ${why}`,
     tooLate: "Il est trop tard pour annuler.",
-    ticked: (reminder) => `Coché : ${reminder}`,
+    ticked: (task) => `Coché : ${task}`,
     fewer: "Moins",
     projects: "Projets",
     results: (count) => (count > 1 ? `${count} fils` : `${count} fil`),

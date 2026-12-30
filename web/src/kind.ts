@@ -1,5 +1,5 @@
 // What a thread is, for the one who looks at its tree: an epic, an idea, or where it stands. The page
-// gives each kind a sign and a color of its own, and the sign of a task another shape.
+// gives each kind a sign and a color of its own, and the sign of a build another shape.
 import { isClosed, isDormant, standingOf } from "../../src/card.ts";
 import type { Card, Standing } from "../../src/card.ts";
 import { isBusy } from "../../src/snapshot.ts";
@@ -69,10 +69,10 @@ export function kindsOf(
 }
 
 // An epic is only there for the threads under it, whatever its type.
-export const isTask = (kind: Kind, { type }: Pick<Card, "type">): boolean =>
-  type === "task" && kind !== "epic";
+export const isBuild = (kind: Kind, { type }: Pick<Card, "type">): boolean =>
+  type === "build" && kind !== "epic";
 
-// A task says that it is one, and so does an epic whose sign says something else. The others are explorations, as most
+// A build says that it is one, and so does an epic whose sign says something else. The others are explorations, as most
 // threads are.
 export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string {
   const { web, panel } = useWords();
@@ -81,7 +81,7 @@ export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string
       kind === "busy" || kind === "epic" || kind === "dormant" || kind === "complete"
         ? web.kinds[kind]
         : panel.standing[kind];
-    if (card && isTask(kind, card)) return `${web.types.task} · ${name}`;
+    if (card && isBuild(kind, card)) return `${web.types.build} · ${name}`;
     return card?.type === "epic" && kind !== "epic" ? `${web.kinds.epic} · ${name}` : name;
   };
 }

@@ -269,9 +269,9 @@ export function render({
     }
     if (card.todo.length || card.done.length || card.aside.length) {
       head(strings.todo);
-      for (const reminder of card.todo) add(reminder, text, open);
-      for (const reminder of card.done) add(reminder, muted, ticked);
-      for (const reminder of card.aside) add(reminder, muted, { mark: "– ", markStyle: muted });
+      for (const task of card.todo) add(task, text, open);
+      for (const task of card.done) add(task, muted, ticked);
+      for (const task of card.aside) add(task, muted, { mark: "– ", markStyle: muted });
     }
     if (card.blocked) {
       head(strings.blocked);

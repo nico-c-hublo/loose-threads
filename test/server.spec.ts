@@ -245,7 +245,7 @@ test("what the page ticks is written on the card, and told", within, async (cont
     ({ cards }) => cards[0]?.steps[0]?.done === true,
     () => void post("/api/tick", { card: "ci", step: "One", done: true }),
   );
-  assert.deepEqual(await said("/api/tick", { card: "ci", reminder: "Two", done: true }), [
+  assert.deepEqual(await said("/api/tick", { card: "ci", task: "Two", done: true }), [
     200,
     { ok: true, said: "Ticked: Two" },
   ]);
@@ -450,14 +450,14 @@ test("the title of an idea is only a title, whatever is typed", within, async (c
 
 test("a thread is made an epic from the page, and no longer is one", within, async (context) => {
   const { card, post } = await served(context),
-    text = "---\ntitle: CI\ntype: task\n---\n\n## To do\n\n- [ ] Look\n",
+    text = "---\ntitle: CI\ntype: build\n---\n\n## To do\n\n- [ ] Look\n",
     read = (): string => readFileSync(card, "utf8"),
     ask = async (path: string, what: unknown) =>
       fieldsOf(JSON.parse((await post(path, what)).text));
   write(card, text);
   const made = await ask("/api/epic", { card: "ci", epic: true });
   assert.equal(made["said"], "“CI” is an epic.");
-  assert.equal(read(), text.replace("task", "epic"));
+  assert.equal(read(), text.replace("build", "epic"));
   await ask("/api/undo", { change: made["undo"] });
   assert.equal(read(), text);
   await ask("/api/epic", { card: "ci", epic: true });
@@ -465,7 +465,7 @@ test("a thread is made an epic from the page, and no longer is one", within, asy
     (await ask("/api/epic", { card: "ci", epic: false }))["said"],
     "“CI” is an exploration.",
   );
-  assert.equal(read(), text.replace("type: task\n", ""));
+  assert.equal(read(), text.replace("type: build\n", ""));
   assert.equal((await ask("/api/epic", { card: "../ci", epic: true }))["ok"], false);
   for (const wrong of [{ card: "ci" }, { card: "ci", epic: "epic" }, { card: 1, epic: true }])
     assert.equal((await post("/api/epic", wrong)).status, 400);

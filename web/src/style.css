@@ -628,7 +628,7 @@ main {
 .row:is(.done, .aside, .dormant, .paused):not([data-selected]) b {
   color: var(--soft);
 }
-/* As a reminder that is set aside. */
+/* As a task that is set aside. */
 .row.aside b {
   text-decoration: line-through;
   text-decoration-color: var(--edge);
@@ -684,7 +684,7 @@ main {
   background: #34437d;
   color: var(--soft);
 }
-.knot.task {
+.knot.build {
   border-radius: 18%;
 }
 .knot.shape {
@@ -1478,7 +1478,7 @@ section p {
 .facts li + li {
   margin-top: 0.375rem;
 }
-.reminders li {
+.tasks li {
   position: relative;
   margin-top: 0.375rem;
   padding-left: 1.9rem;
@@ -1505,17 +1505,17 @@ button:is(.box, .tick)::after {
 button:is(.box, .tick):hover {
   border-color: var(--ink);
 }
-.reminders :is(.done, .aside) {
+.tasks :is(.done, .aside) {
   color: var(--soft);
 }
-.reminders .done .box {
+.tasks .done .box {
   background: var(--soft);
   color: var(--behind);
 }
-.reminders .aside .box {
+.tasks .aside .box {
   border-color: var(--edge);
 }
-.reminders .aside {
+.tasks .aside {
   text-decoration: line-through;
   text-decoration-color: var(--edge);
 }

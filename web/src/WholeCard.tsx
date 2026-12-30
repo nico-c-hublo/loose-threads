@@ -11,7 +11,7 @@ import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
-import { Reminders } from "./Reminders.tsx";
+import { Tasks } from "./Tasks.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
@@ -183,7 +183,7 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
               title={panel.todo}
               said={[...card.todo, "", ...card.done, "", ...card.aside].join("\n").trim()}
             >
-              <Reminders {...card} tick={tick} />
+              <Tasks {...card} tick={tick} />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

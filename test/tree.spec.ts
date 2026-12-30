@@ -54,17 +54,26 @@ test("a card says its project, its parent, what it needs and its priority", () =
   ]);
 });
 
-test("a card says that its thread is a task or an epic, and is an exploration otherwise", () => {
-  const { store } = notebookOf({ a: [], b: ["type: task"], c: ["type: epic"], d: ["type: x"] });
+test("a card says that its thread is a build or an epic, and is an exploration otherwise", () => {
+  const { store } = notebookOf({ a: [], b: ["type: build"], c: ["type: epic"], d: ["type: x"] });
   const types = () =>
     Object.fromEntries(store.load().map((card): [string, Card["type"]] => [card.id, card.type]));
-  assert.deepEqual(types(), { a: null, b: "task", c: "epic", d: null });
-  store.setType("a", "task");
+  assert.deepEqual(types(), { a: null, b: "build", c: "epic", d: null });
+  store.setType("a", "build");
   store.undo(store.setType("c", null));
   store.setType("b", null);
-  assert.deepEqual(types(), { a: "task", b: null, c: "epic", d: null });
-  assert.equal(get(store, "a"), text("a", ["type: task"]));
+  assert.deepEqual(types(), { a: "build", b: null, c: "epic", d: null });
+  assert.equal(get(store, "a"), text("a", ["type: build"]));
   assert.equal(get(store, "b"), text("b", []));
+});
+
+test("a card that still says task is a build, and is only written again when its type changes", () => {
+  const { store } = notebookOf({ a: ["type: task"] });
+  assert.equal(store.load()[0]?.type, "build");
+  store.setStatus("a", "paused");
+  assert.match(get(store, "a"), /^type: task$/m);
+  store.setType("a", "build");
+  assert.match(get(store, "a"), /^type: build$/m);
 });
 
 test("a tree has every project, and a card is in the one of its parent", () => {

@@ -50,7 +50,7 @@ and without having to remember what was in progress.
 ## Capabilities and Constraints
 
 - Today the page shows the notebook, goes to sessions and starts them, for the next step too, opens a card in the
-  editor, puts the projects in order, ticks steps and reminders, changes the status of a thread, says in which other
+  editor, puts the projects in order, ticks steps and tasks, changes the status of a thread, says in which other
   it was done, puts it in one of the three places, moves it under another or to another project, and notes ideas.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,
   where the question is with what led to it.

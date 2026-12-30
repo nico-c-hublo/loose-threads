@@ -1,7 +1,7 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { PRIORITIES, TYPES, isClosed, isStatus, isWritten } from "./card.ts";
+import { PRIORITIES, isClosed, isStatus, isWritten, typeNamed } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -152,7 +152,7 @@ export function parse(text: string, id: string): Card {
     id,
     title: title || id,
     status,
-    type: TYPES.find((one) => one === type) ?? null,
+    type: typeNamed(type),
     date: isDay(date) ? date : today(),
     dir: isWritten(dir) ? dir : null,
     branch: branch || null,
@@ -252,9 +252,9 @@ function setSection(text: string, section: Section, body: string[]): string {
   return lines.join(eolOf(text));
 }
 
-type Reminders = Required<Pick<Change, "done" | "aside" | "add">>;
-// Ticks the reminders named in `done`, sets aside those of `aside` and adds those of `add` that aren't listed yet.
-function setReminders(text: string, { done, aside, add }: Reminders): string {
+type TaskChanges = Required<Pick<Change, "done" | "aside" | "add">>;
+// Ticks the tasks named in `done`, sets aside those of `aside` and adds those of `add` that aren't listed yet.
+function setTasks(text: string, { done, aside, add }: TaskChanges): string {
   const part = splitSections(text).find(({ title }) => sectionOf(title) === "todo"),
     listed = itemsAt(part?.lines ?? []),
     last = listed.at(-1);
@@ -299,10 +299,10 @@ function withPlan(text: string, plan: Planned[]): string {
   return lines.join(eolOf(text));
 }
 
-// Ticks a step or a reminder, or no longer. Of two that have the same name, the first that isn't so already.
+// Ticks a step or a task, or no longer. Of two that have the same name, the first that isn't so already.
 function withTick(text: string, what: Tickable, done: boolean): string {
   const isStep = "step" in what,
-    name = isStep ? what.step : what.reminder,
+    name = isStep ? what.step : what.task,
     part = splitSections(text).find(
       ({ title }) => sectionOf(title) === (isStep ? "steps" : "todo"),
     ),
@@ -342,7 +342,7 @@ function withChange(
     changed,
     plan.map((step) => ({ ...step, name: oneLine(step.name, 120) })).filter(({ name }) => name),
   );
-  return setReminders(changed, {
+  return setTasks(changed, {
     done,
     aside,
     add: add.map((name) => oneLine(name, 200)).filter(Boolean),

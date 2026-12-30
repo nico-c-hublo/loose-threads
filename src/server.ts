@@ -206,8 +206,8 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
   const tick = (id: string, what: Tickable, done: boolean): Reply =>
     change(id, () => {
       store.tick(id, what, done);
-      const isHidden = "reminder" in what && done; // it is no longer in sight
-      return { said: isHidden ? strings.web.ticked(what.reminder) : "" };
+      const isHidden = "task" in what && done; // it is no longer in sight
+      return { said: isHidden ? strings.web.ticked(what.task) : "" };
     });
   // How many threads go on under one that no longer does.
   const leftUnder = (cards: Card[], id: string): number =>
@@ -358,8 +358,8 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
         return answer(response, 200, place(project, before));
       }
       case "POST /api/tick": {
-        const { card, step, reminder, done } = fieldsOf(await bodyOf(request)),
-          what = isText(step) ? { step } : isText(reminder) ? { reminder } : null;
+        const { card, step, task, done } = fieldsOf(await bodyOf(request)),
+          what = isText(step) ? { step } : isText(task) ? { task } : null;
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
         return answer(response, 200, tick(card, what, done));
       }

@@ -66,7 +66,7 @@ export const editCard = (card: string): Promise<Reply | null> => ask("/api/edit"
 // Puts a project before another, or last.
 export const placeProject = (project: string, before: string | null): Promise<Reply | null> =>
   ask("/api/order", { project, before });
-// Ticks a step or a reminder of a card, or no longer.
+// Ticks a step or a task of a card, or no longer.
 export const tick = (card: string, what: Tickable, done: boolean): Promise<Reply | null> =>
   ask("/api/tick", { card, ...what, done });
 // Says that a thread is done, paused or in progress.

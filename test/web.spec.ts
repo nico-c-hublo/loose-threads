@@ -351,7 +351,7 @@ test("a thread is made an epic whatever its sessions, and no longer is one when 
   const below = [card("b", under("a"))],
     thread = (front: string[], days: string[] = [TODAY]): Card => card("a", front, days);
   assert.equal(canBeEpic(thread([]), []), true);
-  assert.equal(canBeEpic(thread(["type: task"]), below), true);
+  assert.equal(canBeEpic(thread(["type: build"]), below), true);
   assert.equal(canBeEpic(thread(["type: epic"]), below), false);
   assert.equal(canBeEpic(thread(["type: epic"], []), []), false);
   // With threads under it and no session of its own, it is an epic anyway.

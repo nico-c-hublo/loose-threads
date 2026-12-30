@@ -16,7 +16,7 @@ import { allUnder } from "../../src/tree.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
 import { takes } from "./destinations.ts";
-import { KINDS, isClosedKind, isTask, isYours, useKindName } from "./kind.ts";
+import { KINDS, isClosedKind, isBuild, isYours, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { MiniWay } from "./MiniWay.tsx";
@@ -134,11 +134,11 @@ function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
     seen = new Set(cards.map(kindIn));
   return (
     <ul className="legend">
-      {cards.some((card) => isTask(kindIn(card), card)) && (
+      {cards.some((card) => isBuild(kindIn(card), card)) && (
         <>
           <li>
-            <i className="knot shape task" />
-            {web.types.task}
+            <i className="knot shape build" />
+            {web.types.build}
           </li>
           <li>
             <i className="knot shape" />

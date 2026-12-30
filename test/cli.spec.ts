@@ -151,11 +151,11 @@ test("a command changes the card and says how it is now", () => {
     "“Énigme” is priority 1, instead of “Slow CI”.",
   );
   assert.equal(run(book, "priority", "boules", "none").out, "“Énigme” is no longer a priority.");
-  assert.equal(run(book, "type", "ci", "task").out, "“Slow CI” is a task.");
-  assert.match(book.get("ci"), /^type: task$/m);
+  assert.equal(run(book, "type", "ci", "build").out, "“Slow CI” is a build.");
+  assert.match(book.get("ci"), /^type: build$/m);
   assert.equal(
     fieldsOf(fieldsOf(JSON.parse(run(book, "show", "ci", "--json").out))["card"])["type"],
-    "task",
+    "build",
   );
   assert.equal(run(book, "type", "ci", "epic").out, "“Slow CI” is an epic.");
   assert.match(book.get("ci"), /^type: epic$/m);

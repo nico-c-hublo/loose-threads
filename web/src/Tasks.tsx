@@ -1,5 +1,5 @@
-// What is not to be forgotten on a card, then what is done and what was set aside, in the order in which it is
-// written.
+// The tasks of a card: those to do, then those that are done and those that were set aside, each in the order in which
+// they are written.
 import { useLayoutEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import type { Card } from "../../src/card.ts";
@@ -9,7 +9,7 @@ import type { Tick } from "./TickBox.tsx";
 import { useWords } from "./words.ts";
 
 type Shown = Pick<Card, "todo"> & Partial<Pick<Card, "done" | "aside">> & { tick: Tick };
-export function Reminders({ todo, done = [], aside = [], tick }: Shown) {
+export function Tasks({ todo, done = [], aside = [], tick }: Shown) {
   const { web } = useWords(),
     list = useRef<HTMLUListElement>(null),
     ticked = useRef<number | null>(null), // its place in the list
@@ -25,7 +25,7 @@ export function Reminders({ todo, done = [], aside = [], tick }: Shown) {
   const box = (said: string, isDone: boolean, n: number) => (
     <TickBox
       className="box"
-      what={{ reminder: said }}
+      what={{ task: said }}
       done={isDone}
       tick={(what, to) => {
         ticked.current = n;
@@ -36,7 +36,7 @@ export function Reminders({ todo, done = [], aside = [], tick }: Shown) {
     </TickBox>
   );
   return (
-    <ul ref={list} className="reminders">
+    <ul ref={list} className="tasks">
       {todo.map((said, n) => (
         <li key={said}>
           {box(said, false, n)}

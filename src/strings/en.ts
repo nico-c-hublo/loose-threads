@@ -118,7 +118,7 @@ loose-threads move CARD --under CARD           put a card under another
 loose-threads move CARD --project PROJECT      or at the root of a project; none for no project
 loose-threads needs CARD CARD...               what must be done first, in full; none for nothing
 loose-threads priority CARD 1|2|3|none         put a card first, or no longer
-loose-threads type CARD task|epic|none         something to do, an epic, or something to find out
+loose-threads type CARD build|epic|none        something to make, an epic, or something to find out
 
 CARD and PROJECT: the name of the file, or any part of it or of the title that only one has.
 Notebook: ${home}. It depends on the folder you are in.`,
@@ -146,7 +146,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
         ? `“${title}” is no longer a priority.`
         : `“${title}” is priority ${place}${before ? `, instead of “${before}”` : ""}.`,
     typed: (title: string, type: Type | null) =>
-      `“${title}” is ${{ task: "a task", epic: "an epic", none: "an exploration" }[type ?? "none"]}.`,
+      `“${title}” is ${{ build: "a build", epic: "an epic", none: "an exploration" }[type ?? "none"]}.`,
   },
   // What the web interface says, and the command that starts it. The rest is the panel's.
   web: {
@@ -171,7 +171,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
       dormant: "Dormant",
       complete: "Steps all done",
     },
-    types: { task: "Task", exploration: "Exploration" },
+    types: { build: "Build", exploration: "Exploration" },
     toYou: (count: number) => `${count} for you`,
     allProjects: "All projects",
     // How many threads of a project are closed, of each sort.
@@ -332,7 +332,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     undone: "It is as it was before.",
     notUndone: (why: string) => `This can't be undone: ${why}`,
     tooLate: "It is too late to undo this.",
-    ticked: (reminder: string) => `Ticked: ${reminder}`,
+    ticked: (task: string) => `Ticked: ${task}`,
     fewer: "Fewer",
     projects: "Projects",
     results: (count: number) => (count === 1 ? "1 thread" : `${count} threads`),
