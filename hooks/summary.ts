@@ -109,7 +109,7 @@ async function planFrom(
   if (!answered.length || !(isListed(before) || answered.some(isListed) || isNamed)) return [];
   const { plan } = await ask(
     $,
-    { model: "Haiku", system: PLAN, schema: PLANNED },
+    { model: "haiku", system: PLAN, schema: PLANNED },
     [
       `The card "${card.title}"`,
       `Steps it has:\n${numbered(card.steps.map(({ name }) => name))}`,
@@ -137,7 +137,7 @@ export async function afterExchange(
   ];
   const said = await ask(
     $,
-    { model: "Haiku", system: UPDATE, schema: UPDATED },
+    { model: "haiku", system: UPDATE, schema: UPDATED },
     [
       `Today: ${today}`,
       `\nThe card "${card.title}"`,
@@ -176,7 +176,7 @@ export async function fromConversation($: $, today: string, past: Past): Promise
   const [first = "", ...rest] = past.prompts;
   const said = await ask(
     $,
-    { model: "Haiku", system: OPEN, schema: OPENED },
+    { model: "haiku", system: OPEN, schema: OPENED },
     [
       `Today: ${today}`,
       `\nExisting cards:\n${numbered(past.cards.map((c) => `${c.title} — ${excerpt(c.question || c.where, 160)}`))}`,

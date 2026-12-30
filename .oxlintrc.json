@@ -90,6 +90,7 @@
                   "!../src/errors.ts",
                   "!../src/json.ts",
                   "!../src/protocol.ts",
+                  "!../src/settings.ts",
                   "!../src/strings"
                 ],
                 "message": "The mod reaches the rest of src through the bridge."

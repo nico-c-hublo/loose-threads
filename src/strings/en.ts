@@ -204,11 +204,21 @@ Notebook: ${home}. It depends on the folder you are in.`,
       "It is written on the sessions started here. Those that are on a card already keep the one they have.",
     save: "Save",
     filing: "Filing of new sessions",
-    whoFiles: { off: "Off", ask: "Opus proposes", auto: "Automatic" },
+    whoFiles: { off: "Off", ask: "Claude proposes", auto: "Automatic" },
     aboutFiling: {
       off: "You put a session on a card yourself, with /thread. No model is called for that.",
-      ask: "Opus says where each one goes, and it waits for you under “To review”. It takes one call to Opus or two for each new session.",
-      auto: "Opus puts each one on a card. One that it isn't sure of waits for you under “To review”. It takes one call to Opus or two for each new session.",
+      ask: (model: string) =>
+        `${model} says where each one goes, and it waits for you under “To review”. It takes one call to ${model} or two for each new session.`,
+      auto: (model: string) =>
+        `${model} puts each one on a card. One that it isn't sure of waits for you under “To review”. It takes one call to ${model} or two for each new session.`,
+    },
+    filingModel: "Model that files them",
+    aboutModels: {
+      opus: "When it was tried, it was never both sure and wrong.",
+      sonnet:
+        "When it was tried, it was right as often as Opus, for half the price. Once, it was sure and wrong.",
+      haiku:
+        "It costs next to nothing. When it was tried, it was wrong one time out of nine, and sometimes sure of it.",
     },
     notSaved: (why: string) => `The settings stay as they were: ${why}`,
     density: "Density",

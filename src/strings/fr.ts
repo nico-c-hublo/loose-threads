@@ -193,11 +193,21 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       "Il est écrit sur les sessions lancées ici. Celles qui sont déjà sur une fiche gardent le leur.",
     save: "Enregistrer",
     filing: "Classement des nouvelles sessions",
-    whoFiles: { off: "Éteint", ask: "Opus propose", auto: "Automatique" },
+    whoFiles: { off: "Éteint", ask: "Claude propose", auto: "Automatique" },
     aboutFiling: {
       off: "Tu mets toi-même une session sur une fiche, avec /thread. Aucun modèle n'est appelé pour ça.",
-      ask: "Opus dit où va chaque session, et elle t'attend dans « À relire ». Compte un ou deux appels à Opus par nouvelle session.",
-      auto: "Opus met chaque session sur une fiche. S'il hésite, elle t'attend dans « À relire ». Compte un ou deux appels à Opus par nouvelle session.",
+      ask: (model) =>
+        `${model} dit où va chaque session, et elle t'attend dans « À relire ». Compte un ou deux appels à ${model} par nouvelle session.`,
+      auto: (model) =>
+        `${model} met chaque session sur une fiche. S'il hésite, elle t'attend dans « À relire ». Compte un ou deux appels à ${model} par nouvelle session.`,
+    },
+    filingModel: "Modèle qui les classe",
+    aboutModels: {
+      opus: "À l'essai, il ne s'est jamais trompé en étant sûr de lui.",
+      sonnet:
+        "À l'essai, il a eu raison aussi souvent qu'Opus, pour moitié moins cher. Une fois, il s'est trompé en étant sûr de lui.",
+      haiku:
+        "Il ne coûte presque rien. À l'essai, il s'est trompé une fois sur neuf, parfois en étant sûr de lui.",
     },
     notSaved: (why) => `Les paramètres restent comme avant : ${why}`,
     density: "Densité",

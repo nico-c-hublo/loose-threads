@@ -7,6 +7,7 @@ import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
 import { readPast } from "../src/protocol.ts";
 import type { RunningSession } from "../src/protocol.ts";
+import type { Settings } from "../src/settings.ts";
 import { openStore } from "../src/store.ts";
 import {
   bridge,
@@ -152,12 +153,15 @@ test("a session emptied by /clear can go on another card, and leaves one that is
 });
 
 // A notebook of its own, where a model files the new sessions, and one of its sessions.
-function filing(name: string, filing = "auto") {
+function filing(name: string, filing = "auto", settings: Partial<Settings> = {}) {
   const root = folder(HOME, name),
     home = folder(root, ".loose-threads"),
     app = folder(root, "app"),
     claude = inside(root, ".claude");
-  write(inside(home, "config.json"), JSON.stringify({ claudeConfigDir: claude, filing }));
+  write(
+    inside(home, "config.json"),
+    JSON.stringify({ claudeConfigDir: claude, filing, ...settings }),
+  );
   const card = (id: string, front: string[] = [], text = ""): void =>
     void write(
       inside(home, "threads", `${id}.md`),
@@ -186,6 +190,13 @@ function filing(name: string, filing = "auto") {
   const read = (...path: string[]): string => readFileSync(inside(home, ...path), "utf8");
   return { root, home, app, card, running, replied, file, read };
 }
+
+test("the model that files is the one that the notebook names, Opus when it names none", () => {
+  const modelOf = ({ running, replied }: ReturnType<typeof filing>) =>
+    replied(running(1, "Why?", "Because."), "Because.")?.model;
+  assert.equal(modelOf(filing("unnamed")), "opus");
+  assert.equal(modelOf(filing("named", "ask", { filingModel: "sonnet" })), "sonnet");
+});
 
 test("a new session is told to the model with the latest cards and those of its folder", () => {
   const { home, app, card, running, replied } = filing("told");

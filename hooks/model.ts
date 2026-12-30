@@ -1,5 +1,7 @@
 // Asking a model for one JSON object, on the session's own Claude plan.
 import { fieldsOf } from "../src/json.ts";
+import { MODEL_NAMES } from "../src/settings.ts";
+import type { Model } from "../src/settings.ts";
 import type { $ } from "./notebook.ts";
 
 export const text = { type: "string" };
@@ -17,14 +19,14 @@ export const excerpt = (s: string, size: number) =>
 export const numbered = (lines: string[]): string =>
   lines.map((line, i) => `${i + 1}. ${line}`).join("\n") || "(none)";
 
-type Asked = { model: "Haiku" | "Opus"; system: string; schema: Record<string, unknown> };
+type Asked = { model: Model; system: string; schema: Record<string, unknown> };
 export async function ask(
   $: $,
   { model, system, schema }: Asked,
   prompt: string,
 ): Promise<Record<string, unknown>> {
   const reply = await $.model.complete({
-    model: model.toLowerCase(),
+    model,
     system,
     schema,
     // A key pasted in the conversation must not end up in a file that stays.
@@ -32,6 +34,6 @@ export async function ask(
     maxTokens: 800,
     timeoutMs: 45_000,
   });
-  if (!reply.isAnswered) throw new Error(`${model}: ${reply.reason}`);
+  if (!reply.isAnswered) throw new Error(`${MODEL_NAMES[model]}: ${reply.reason}`);
   return fieldsOf(JSON.parse(reply.text.match(/\{[\s\S]*\}/)?.[0] ?? ""));
 }

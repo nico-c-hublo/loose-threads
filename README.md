@@ -43,7 +43,7 @@ What changes in the notebook shows at once.
 - “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
   are behind a link.
-- “To review” has the new sessions that wait for you to say where they go: those that Opus wasn't sure of, or all of them
+- “To review” has the new sessions that wait for you to say where they go: those that the model wasn't sure of, or all of them
   if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
   out: it is then on no card, and doesn't come back. The next one takes its place.
 - On the right, the thread that is chosen: what Claude asks, after the sign of a question, or else what started the
@@ -90,9 +90,10 @@ What changes in the notebook shows at once.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
-- The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the language,
-  the name of the machine, and who puts a new session on a card. A change counts at once, here as in the file. Those of
-  this browser are how much it shows: “Compact” for more threads at once, “Large” to read from a distance.
+- The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
+  language, the name of the machine, who puts a new session on a card, and with which model. A change counts at once,
+  here as in the file. Those of this browser are how much it shows: “Compact” for more threads at once, “Large” to
+  read from a distance.
 - A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
 
@@ -160,15 +161,20 @@ that belongs to another notebook is never shown as resumable, opened or used.
       "claudeConfigDir": "~/personal/.claude",
       "lang": "en",
       "machine": "Mac",
-      "filing": "auto"
+      "filing": "auto",
+      "filingModel": "opus"
     }
 
 - `claudeConfigDir`: the Claude Code configuration this notebook reads and opens sessions with. By
   default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`.
 - `lang`: `en` or `fr`, for the interface.
 - `machine`: the name written on the sessions started here. By default the host name.
-- `filing`: who puts a new session on a card, as below. `auto`: Opus does, and what it isn't sure of waits for you.
-  `ask`: Opus proposes, and each one waits for you. `off`, the default: you do, with `/thread`.
+- `filing`: who puts a new session on a card, as below. `auto`: a model does, and what it isn't sure of waits for you.
+  `ask`: it proposes, and each one waits for you. `off`, the default: you do, with `/thread`.
+- `filingModel`: that model, `opus` by default, `sonnet` or `haiku`. The same 51 sessions were filed four to seven
+  times by each. Opus was wrong 9 times out of 306, and never when it said that it was sure. Sonnet was 11 times out
+  of 357, once while sure, for half the price. Haiku was 22 times out of 204, 4 of them while sure, for next to
+  nothing.
 
 ## A card
 
@@ -249,24 +255,24 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 
 - A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
   the one that is already about this; `/thread <title>` asks nothing.
-- What becomes of a session that you don't put on a card is up to `filing`, in the `config.json` of its notebook. When it
-  is `off`, the session is never written down, and costs no model call. When it is `auto` or `ask`, each new session costs
-  one call to Opus or two, even one that ends up on no card.
-- Opus says where a new session goes after your first exchange: on a card that is there, on a new one, or on none when
-  there is nothing to come back to. With `auto`, the session goes there at once, unless Opus isn't sure: it then waits
-  under “To review” on the page, as they all do with `ask`. When Opus says none, or isn't sure, it is asked once more
-  after the second exchange. It is told the folder, what was said, your projects, and the titles and questions of your ten latest
-  cards and of those of the same folder, but not of the threads that are done or set aside. It takes about two seconds,
-  and each time a little of your Claude plan. What a program asks with `claude -p` isn't filed, nor is a session that
-  has gone on for longer: that is for `/thread`.
+- What becomes of a session that you don't put on a card is up to `filing`, in the `config.json` of its notebook. When
+  it is `off`, the session is never written down, and costs no model call. When it is `auto` or `ask`, each new
+  session costs one call or two to the model that `filingModel` names, even one that ends up on no card.
+- That model says where a new session goes after your first exchange: on a card that is there, on a new one, or on
+  none when there is nothing to come back to. With `auto`, the session goes there at once, unless the model isn't
+  sure: it then waits under “To review” on the page, as they all do with `ask`. When the model says none, or isn't
+  sure, it is asked once more after the second exchange. It is told the folder, what was said, your projects, and the
+  titles and questions of your ten latest cards and of those of the same folder, but not of the threads that are done
+  or set aside. It takes about two seconds, and each time a little of your Claude plan. What a program asks with
+  `claude -p` isn't filed, nor is a session that has gone on for longer: that is for `/thread`.
 - After a `/clear`, Claude Code goes on as another session, and that one stays on the card: your first message puts it
   there, and no model is asked. It is on none if the thread was done or set aside by then. To put it on another card,
   type `/thread <title>` before that message.
 - It notes `branch` and `dir` when the work has a branch: the one the session is on when you type `/thread`,
   then any that is created or renamed between two replies. A worktree that has moved on to other work
   changes nothing on the card.
-- Haiku writes the update, on the session's own Claude plan, from the card, your last messages and the
-  reply. Keys and passwords that Claude Code recognises are masked first, as they are for Opus.
+- Haiku writes the update, on the session's own Claude plan, from the card, your last messages and the reply. Keys and
+  passwords that Claude Code recognises are masked first, as they are for the model that files.
 - When you approve a plan that Claude proposes, give one or ask for one more step, it notes the steps on the card. What
   Claude proposes and you haven't answered is never noted, and a plan that is done at once isn't either. It misses some,
   rather than note one you didn't decide on: you can always write them yourself.

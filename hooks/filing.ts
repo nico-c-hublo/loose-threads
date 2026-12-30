@@ -1,6 +1,6 @@
-// Where Opus would put a new session that is on no card. A wrong answer sends all that follows to the wrong card, so
+// Where a model would put a new session that is on no card. A wrong answer sends all that follows to the wrong card, so
 // this is worth a better model than the one that keeps the cards up to date: tried on the same sessions, Haiku was
-// wrong one time out of nine.
+// wrong one time out of nine. The notebook says which one, Opus unless the person chose another.
 import { isText } from "../src/json.ts";
 import type { Unfiled, Verdict } from "../src/protocol.ts";
 import { ask, excerpt, numbered, shape, text } from "./model.ts";
@@ -39,11 +39,11 @@ const FILED = shape({
 
 // null when there is nothing to keep.
 export async function whereToFile($: $, unfiled: Unfiled): Promise<Verdict | null> {
-  const { folder, projects, cards, exchanges } = unfiled;
+  const { model, folder, projects, cards, exchanges } = unfiled;
   const which = ["first", "second"];
   const { keep, project, card, title, question, parent, sure } = await ask(
     $,
-    { model: "Opus", system: FILE, schema: FILED },
+    { model, system: FILE, schema: FILED },
     [
       `Folder: ${folder}`,
       `\nProjects:\n${numbered(projects.map((one) => `${one.title} — ${one.description}`))}`,

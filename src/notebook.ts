@@ -6,12 +6,13 @@
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { AbsolutePath } from "./card.ts";
 import { projectsOf } from "./claude-files.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { isFolder, replaceFile } from "./files.ts";
 import { expand, inside } from "./paths.ts";
-import { configIn, withSettings } from "./settings.ts";
+import { configIn, settingsOf, withSettings } from "./settings.ts";
 import type { Config, Settings } from "./settings.ts";
 
 const MARKER = ".loose-threads";
@@ -75,14 +76,9 @@ function readConfig(home: AbsolutePath): Chosen & Pick<Config, "claudeConfigDir"
 // The notebook with its settings as they are now, and the same one when none has changed. Another `claudeConfigDir` is for
 // the next time that it is opened: what is shown and opened depends on it.
 export function upToDate(notebook: Notebook): Notebook {
-  const { lang, machine, filing, isSetUp } = readConfig(notebook.home),
-    now: Chosen = { lang, machine, filing, isSetUp };
-  const isSame =
-    lang === notebook.lang &&
-    machine === notebook.machine &&
-    filing === notebook.filing &&
-    isSetUp === notebook.isSetUp;
-  return isSame ? notebook : { ...notebook, ...now };
+  const chosen = (one: Chosen): Chosen => ({ ...settingsOf(one), isSetUp: one.isSetUp }),
+    now = chosen(readConfig(notebook.home));
+  return isDeepStrictEqual(now, chosen(notebook)) ? notebook : { ...notebook, ...now };
 }
 export function saveSettings({ home }: Notebook, changes: Partial<Settings>): void {
   readConfig(home); // one that can't be read is for the person to mend, not to write over

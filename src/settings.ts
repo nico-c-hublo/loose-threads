@@ -1,5 +1,5 @@
-// What the person chooses for a notebook, in its config.json: its language, the name of the machine, and who puts a new
-// session on a card. This module has no Node: the page offers the same choices.
+// What the person chooses for a notebook, in its config.json: its language, the name of the machine, who puts a new
+// session on a card, and with which model. This module has no Node: the page offers the same choices.
 import { fieldsOf, isText } from "./json.ts";
 import { isLang, langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
@@ -9,7 +9,23 @@ export const WHO_FILES = ["off", "ask", "auto"] as const;
 export type WhoFiles = (typeof WHO_FILES)[number];
 const whoFiles = (json: unknown): WhoFiles | undefined => WHO_FILES.find((one) => one === json);
 
-export type Settings = { lang: Lang; machine: string; filing: WhoFiles };
+// Those that filed the same sessions, to compare them. Claude Code knows each by this short name, as the latest one.
+export const MODELS = ["opus", "sonnet", "haiku"] as const;
+export type Model = (typeof MODELS)[number];
+export const MODEL_NAMES: Record<Model, string> = {
+  opus: "Opus",
+  sonnet: "Sonnet",
+  haiku: "Haiku",
+};
+export const modelIn = (json: unknown): Model | undefined => MODELS.find((one) => one === json);
+
+export type Settings = { lang: Lang; machine: string; filing: WhoFiles; filingModel: Model };
+export const settingsOf = ({ lang, machine, filing, filingModel }: Settings): Settings => ({
+  lang,
+  machine,
+  filing,
+  filingModel,
+});
 
 // A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
 // wrong `claudeConfigDir`, the notebook would show another's sessions.
@@ -26,8 +42,11 @@ export function configIn(json: unknown): Config {
   };
   const filing = whoFiles(text("filing") ?? "off");
   if (!filing) throw new Error('"filing" must be "auto", "ask" or "off"');
+  const filingModel = modelIn(text("filingModel") ?? "opus");
+  if (!filingModel) throw new Error('"filingModel" must be "opus", "sonnet" or "haiku"');
   return {
     filing,
+    filingModel,
     claudeConfigDir: text("claudeConfigDir"),
     lang: langOf(fields["lang"]),
     machine: text("machine"),
@@ -53,7 +72,7 @@ export const machineIn = (text: string): string =>
 
 // What the page asks to change, null when one of them can't be, or when there is none.
 export function changesIn(json: unknown): Partial<Settings> | null {
-  const { lang, machine, filing } = fieldsOf(json),
+  const { lang, machine, filing, filingModel } = fieldsOf(json),
     changes: Partial<Settings> = {};
   if (lang !== undefined) {
     if (!isLang(lang)) return null;
@@ -68,6 +87,11 @@ export function changesIn(json: unknown): Partial<Settings> | null {
     const who = whoFiles(filing);
     if (!who) return null;
     changes.filing = who;
+  }
+  if (filingModel !== undefined) {
+    const model = modelIn(filingModel);
+    if (!model) return null;
+    changes.filingModel = model;
   }
   return Object.keys(changes).length ? changes : null;
 }

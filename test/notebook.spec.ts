@@ -141,6 +141,8 @@ test("a broken configuration is reported, not ignored", () => {
     () => openNotebook(bad, {}),
     /config\.json: "filing" must be "auto", "ask" or "off"/,
   );
+  write(config, '{ "filingModel": "gpt" }');
+  assert.throws(() => openNotebook(bad, {}), /"filingModel" must be "opus", "sonnet" or "haiku"/);
 });
 
 test("a notebook without a config.json has the usual settings, and says that none was chosen", () => {
@@ -189,14 +191,21 @@ test("a notebook has its settings as the file says now, and is the same one when
 });
 
 test("the settings that the page asks for are among the known ones, and a machine has a plain name", () => {
-  assert.deepEqual(changesIn({ lang: "fr", filing: "ask" }), { lang: "fr", filing: "ask" });
+  const known = { lang: "fr", filing: "ask", filingModel: "haiku" };
+  assert.deepEqual(changesIn(known), known);
   assert.deepEqual(changesIn({ machine: " My\n Mac \u001b[31m · 2 " }), {
     machine: "My Mac [31m - 2",
   });
   assert.equal(changesIn({ machine: "x".repeat(99) })?.machine?.length, 40);
   for (const wrong of [
     ...[null, "fr", {}, { claudeConfigDir: "/x" }, { lang: "toString" }, { lang: "de" }],
-    ...[{ filing: "yes" }, { filing: null }, { machine: " " }, { machine: 1 }],
+    ...[
+      { filing: "yes" },
+      { filing: null },
+      { filingModel: "gpt" },
+      { machine: " " },
+      { machine: 1 },
+    ],
     { lang: "fr", filing: "yes" },
   ])
     assert.equal(changesIn(wrong), null, JSON.stringify(wrong));

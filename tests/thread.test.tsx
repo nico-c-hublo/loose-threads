@@ -51,6 +51,7 @@ const OPENING = {
 };
 
 const UNFILED: Unfiled = {
+  model: "opus",
   folder: written("~/app"),
   exchanges: [{ said: "Why is CI slow? The key is sk-secret", answer: "The cache is cold." }],
   projects: [
@@ -82,6 +83,7 @@ type World = {
   choice: string; // what the person picks when asked
   requests: Request[];
   prompts: string[];
+  models: string[];
   status: (string | undefined)[];
   tail: string | undefined;
   options: string[][]; // what the person could pick, each time
@@ -102,6 +104,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     choice: "",
     requests: [],
     prompts: [],
+    models: [],
     status: [],
     tail: undefined,
     options: [],
@@ -141,7 +144,8 @@ function setUp(on: On, given: Partial<World> = {}): World {
   });
   on("model.complete", (_, event) => {
     world.prompts.push(event.prompt);
-    const said = event.model === "opus" ? world.opus : world.haiku;
+    world.models.push(event.model);
+    const said = event.model === "haiku" ? world.haiku : world.opus;
     const usage = {
       input_tokens: 1,
       output_tokens: 1,
@@ -341,6 +345,23 @@ test("Opus says that there is nothing to keep, or doubts it: that is for the per
   await clock.settle();
   expect(last(world, "file")).toMatchObject({ verdict: { isSure: false } });
   expect(world.prompts.at(-1)).toContain("second message:\nAnd now?");
+});
+
+test("the model that the notebook names is the one that files, and Haiku still keeps the card", async ($, on) => {
+  const world = setUp(on, {
+      card: null,
+      unfiled: { ...UNFILED, model: "sonnet" },
+      opus: { ...FILED, card: 1 },
+    }),
+    clock = mock.clock(on);
+  await firstReply($);
+  await clock.settle();
+  expect(world.models).toEqual(["sonnet", "haiku"]);
+  world.card = null;
+  world.opus = null;
+  await firstReply($);
+  await clock.settle();
+  expect(world.status.at(-1)).toContain("could not be put on a card: Sonnet: aborted");
 });
 
 test("what a program asks isn't filed", async ($, on) => {

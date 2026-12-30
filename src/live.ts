@@ -15,6 +15,7 @@ import { openSessions } from "./open-sessions.ts";
 import type { OpenSession } from "./open-sessions.ts";
 import { shorten } from "./paths.ts";
 import { ORDER } from "./projects.ts";
+import { settingsOf } from "./settings.ts";
 import type { News, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
@@ -45,8 +46,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
 
   function look(): Snapshot {
     const followed = current(),
-      { store, tabs } = followed,
-      { lang, machine, filing, isSetUp } = followed.notebook;
+      { store, tabs } = followed;
     strings = followed.strings;
     const cards = store.load().toSorted(latestFirst),
       sessions = cards.flatMap((card) => card.sessions),
@@ -56,8 +56,8 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     return {
       home: shorten(notebook.home),
       claudeDir: shorten(notebook.claudeDir),
-      settings: { lang, machine, filing },
-      isSetUp,
+      settings: settingsOf(followed.notebook),
+      isSetUp: followed.notebook.isSetUp,
       today: today(),
       cards,
       projects: store.loadProjects(),

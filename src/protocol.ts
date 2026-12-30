@@ -12,6 +12,8 @@ import type {
   WrittenPath,
 } from "./card.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
+import { modelIn } from "./settings.ts";
+import type { Model } from "./settings.ts";
 import { langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
 
@@ -47,6 +49,7 @@ export type Candidate = Pick<Card, "id" | "title" | "question"> & { project: str
 export type Exchanged = { said: string; answer: string };
 // What the model is told of a new session that is on no card: what was said in it so far, and where it could go.
 export type Unfiled = {
+  model: Model; // the one to ask
   folder: WrittenPath;
   exchanges: Exchanged[];
   projects: Pick<Project, "id" | "title" | "description">[];
@@ -181,9 +184,12 @@ function cardIn(json: unknown): CardForMod {
 }
 
 function unfiledIn(json: unknown): Unfiled {
-  const { folder, exchanges, projects, cards } = fieldsOf(json);
+  const { model: asked, folder, exchanges, projects, cards } = fieldsOf(json),
+    model = modelIn(asked);
+  if (!model) throw missing("model");
   if (!isWritten(folder)) throw missing("folder");
   return {
+    model,
     folder,
     exchanges: listOf(exchanges).map((one) => ({
       said: textIn(one, "said"),

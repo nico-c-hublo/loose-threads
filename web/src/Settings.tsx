@@ -2,7 +2,7 @@
 // writes, and how much the page shows at once, which this browser keeps. The first time, only those of the notebook.
 import { useId, useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { LONGEST_MACHINE, WHO_FILES, machineIn } from "../../src/settings.ts";
+import { LONGEST_MACHINE, MODELS, MODEL_NAMES, WHO_FILES, machineIn } from "../../src/settings.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { LANGS, isLang } from "../../src/strings/index.ts";
@@ -63,18 +63,34 @@ const LangChoice = ({ settings, change }: Chosen) => (
   />
 );
 function FilingChoice({ settings, change }: Chosen) {
-  const { web } = useWords();
+  const { web } = useWords(),
+    { filing: who, filingModel: model } = settings,
+    about = web.aboutFiling[who];
   return (
-    <Choice
-      name="filing"
-      label={web.filing}
-      all={WHO_FILES}
-      names={web.whoFiles}
-      chosen={settings.filing}
-      choose={(filing) => change({ filing })}
-    >
-      {web.aboutFiling[settings.filing]}
-    </Choice>
+    <>
+      <Choice
+        name="filing"
+        label={web.filing}
+        all={WHO_FILES}
+        names={web.whoFiles}
+        chosen={who}
+        choose={(filing) => change({ filing })}
+      >
+        {typeof about === "string" ? about : about(MODEL_NAMES[model])}
+      </Choice>
+      {who !== "off" && (
+        <Choice
+          name="model"
+          label={web.filingModel}
+          all={MODELS}
+          names={MODEL_NAMES}
+          chosen={model}
+          choose={(filingModel) => change({ filingModel })}
+        >
+          {web.aboutModels[model]}
+        </Choice>
+      )}
+    </>
   );
 }
 type Typed = { value: string; type: (value: string) => void; children?: ReactNode };

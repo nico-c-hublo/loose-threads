@@ -19,8 +19,8 @@ A set of cards and their settings, for the folders that belong to it. Notebooks 
 _Avoid_: instance, workspace; notebook for the panel
 
 **Settings**:
-What the person chooses for a notebook, in its `config.json`: its language, the name of the machine, and who files the new
-sessions. How dense the page is belongs to the browser.
+What the person chooses for a notebook, in its `config.json`: its language, the name of the machine, who files the new
+sessions, and with which model. How dense the page is belongs to the browser.
 _Avoid_: preferences; configuration, which is Claude Code's
 
 **Session**:

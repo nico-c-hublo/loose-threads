@@ -838,17 +838,18 @@ test(
       config = inside(notebook.home, "config.json"),
       before = readFileSync(config, "utf8");
     const first = await told(ours, () => true);
-    assert.deepEqual(first.settings, { lang: "en", machine: notebook.machine, filing: "off" });
+    const { machine } = notebook;
+    assert.deepEqual(first.settings, { lang: "en", machine, filing: "off", filingModel: "opus" });
     assert.equal(first.isSetUp, true);
     assert.equal(first.claudeDir, shorten(notebook.claudeDir));
 
-    const { text } = await post("/api/settings", { lang: "fr", machine: "Mini", filing: "ask" });
+    const chosen = { lang: "fr", machine: "Mini", filing: "ask", filingModel: "sonnet" };
+    const { text } = await post("/api/settings", chosen);
     assert.deepEqual(JSON.parse(text), { ok: true, said: "" });
-    assert.deepEqual((await told(ours, () => true)).settings, {
-      ...{ lang: "fr", machine: "Mini", filing: "ask" },
-    });
+    assert.deepEqual((await told(ours, () => true)).settings, chosen);
     assert.deepEqual(JSON.parse(readFileSync(config, "utf8")), {
-      ...{ ...fieldsOf(JSON.parse(before)), lang: "fr", machine: "Mini", filing: "ask" },
+      ...fieldsOf(JSON.parse(before)),
+      ...chosen,
     });
     write(card, "---\ntitle: Slow CI\n---\n");
     await post("/api/start", { card: "ci", session: null });

@@ -70,7 +70,7 @@ async function startOnCard($: $, session: RunningSession) {
   await show($, lang, card);
 }
 
-// Puts a new session on the card that Opus is sure of, and gives that card. What it isn't sure of waits on the page.
+// Puts a new session on the card that the model is sure of, and gives that card. What it isn't sure of waits on the page.
 async function fileNew($: $, session: RunningSession, lang: Lang, unfiled: Unfiled) {
   try {
     const { card } = await fileSession($, session, await whereToFile($, unfiled));

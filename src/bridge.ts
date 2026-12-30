@@ -80,6 +80,7 @@ function handle(store: Store): Found | (Found & Past) {
     if (!prompts.length || before.length >= REPLIES) return undefined;
     const folder = startedIn(cwd);
     return {
+      model: notebook.filingModel,
       folder: shorten(folder),
       exchanges: [...before, answer].map((reply, n) => ({
         said: (n < before.length ? prompts[n] : prompts.slice(n).join("\n")) ?? "",
