@@ -11,8 +11,13 @@ import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
-import { destinationsFor, doersFor, joinableIn } from "../web/src/destinations.ts";
-import { beforeWhich } from "../web/src/drop.ts";
+import {
+  destinationsFor,
+  doersFor,
+  joinableIn,
+  taskDestinationsFor,
+} from "../web/src/destinations.ts";
+import { beforeWhich, rowsFor } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
@@ -645,6 +650,58 @@ test("the steps around the one that a thread is at are shown, and the others are
   assert.deepEqual(near(4, 9), ["3456", 2]);
   assert.deepEqual(near(5, 9), ["45678", 0]); // the last one takes no more room than its count
   assert.deepEqual(near(9, 9), ["8", 0]);
+});
+
+test("a task goes before the next one of the whole list, even when it has the name of another", () => {
+  const rows = rowsFor(["Test", "Draw", "Test"]),
+    ids = rows.map(({ id }) => id);
+  assert.deepEqual(
+    rows.map(({ said }) => said),
+    ["Test", "Draw", "Test"],
+  );
+  assert.equal(new Set(ids).size, 3);
+  const [first = "", draw = "", last = ""] = ids;
+  assert.equal(beforeWhich(ids, first, draw, true), last);
+  assert.equal(beforeWhich(ids, first, last, true), null);
+  // One that comes from another list.
+  assert.equal(beforeWhich(ids, "", draw, false), draw);
+});
+
+test("a task can go to the steps that aren't done, to none, and to the threads that aren't closed", () => {
+  const cards = [
+    parse(
+      "---\nproject: home\n---\n## Steps\n- [x] One\n- [ ] Two\n- [ ] Three\n- [ ] Four [[four]]\n- [ ] Five [[gone]]\n",
+      "plan",
+    ),
+    parse("---\ntitle: The fourth\nparent: plan\n---\n", "four"),
+    parse("---\ntitle: Over\nstatus: done\nparent: plan\n---\n", "over"),
+    parse("---\ntitle: Away\n---\n", "away"),
+  ];
+  const trees = treeOf(cards, []),
+    way = wayOf(cards[0]!, cards);
+  const from = (of: string | null, query = "") =>
+    taskDestinationsFor(
+      { trees, way, card: "plan", what: { task: "Test", of }, query },
+      "In no step",
+    );
+  assert.deepEqual(from("Two").steps, [
+    { name: "Three", to: { of: "Three", before: null } },
+    { name: "Four", to: { card: "four" } },
+    { name: "Five", to: { of: "gone", before: null } },
+    { name: "In no step", to: { of: null, before: null } },
+  ]);
+  assert.deepEqual(
+    from(null).steps.map(({ name }) => name),
+    ["Two", "Three", "Four", "Five"],
+  );
+  const titles = (query: string): string[] => from("Two", query).threads.map((one) => one.card.id);
+  assert.deepEqual(titles(""), ["four"]);
+  assert.deepEqual(titles("away"), ["away"]);
+  assert.deepEqual([titles("over"), titles("plan")], [[], []]);
+  assert.deepEqual(
+    from("Two", "no st").steps.map(({ name }) => name),
+    ["In no step"],
+  );
 });
 
 test("what a plan says changes with a step, and with a task in one", () => {

@@ -76,8 +76,16 @@ What changes in the notebook shows at once.
 - Note an idea where it belongs: under a thread from its three dots, or at the root of a project from the link under its
   tree. It only takes a title, and the page stays on the thread you were on. From the search, when nothing fits, `⏎`
   notes what you typed, in the project you are in.
-- “Undo” takes back a change of status, of priority or of place, an idea, or what you said of a session to review, for a
-  few seconds, unless the lines at the top of the card have changed since, or, for a session, anything on the card.
+- Drag a task to put it before another, in its step or in another one, on the name of a step, or on a thread of the list
+  to give it to that one. With the keyboard, the space bar ticks the task that you are on: go to its handle with `→`, then
+  `⏎`, the arrows or `Tab`, and `⏎` again. The arrow after its text asks where to put it: in another step, in none, or in
+  a thread that you find by a part of its title. Neither a step that is done nor a thread that is done or set aside takes
+  one.
+- The branch after the name of a step makes it a thread, under the one of its plan. Its tasks go with it, on the new card,
+  and what says when it is done stays in the plan. It is an idea until you start a session from it.
+- “Undo” takes back a change of status, of priority or of place, an idea, a step that became a thread, or what you said
+  of a session to review, for a few seconds, unless the lines at the top of the card have changed since, or, for a
+  session, a task or a step, anything on the card.
 - A click on the box of a step or of a task ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
@@ -112,12 +120,13 @@ title of an idea and the command that starts Claude Code. The name is 40 letters
 200 letters long at most, and only writes it on a card. It reaches Claude as any title does: in a prompt that you send
 yourself, and among the titles of your cards that Haiku reads when you type `/thread`. The command is the name of a
 program, a function or an alias, 40 letters long at most: letters, digits, `.`, `_` and `-`. It never takes a path, an
-argument, nor anything else that a shell would read.
+argument, nor anything else that a shell would read. The page also names steps and tasks: such a name only says which
+one of the card is meant, and does nothing when the card has none.
 
-What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread,
-in which other it was done, whether it is an epic, the three places, where a thread is in the tree, the ideas that you
-note, the card of a session to review, and the settings. The only card it can delete is one that it has just made,
-when you undo it and nothing was written on it since.
+What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, in
+which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
+steps that become threads, the ideas that you note, the card of a session to review, and the settings. The only card it
+can delete is one that it has just made, when you undo it and nothing was written on it since.
 
 ## From a terminal
 

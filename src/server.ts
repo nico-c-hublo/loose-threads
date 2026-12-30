@@ -1,7 +1,8 @@
 // The server of the web interface, for one notebook. It can open sessions and change what the notebook holds, so
 // it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
-// of a project, the settings, each among a few but the name of the machine, and the title of an idea. These two texts are
-// only ever written, on cards and in the settings: never a command nor a path.
+// of a project, the names of steps and tasks that are on a card, the settings, each among a few but the name of the
+// machine, and the title of an idea. These two texts are only ever written, on cards and in the settings: never a command
+// nor a path.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -9,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs, nothingOpening } from "./claude.ts";
 import type { Opening, Shown } from "./claude.ts";
-import { isClosed, isDecision, isPriority } from "./card.ts";
+import { isClosed, isDecision, isPriority, keyOf } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -17,6 +18,8 @@ import type {
   Destination,
   Priority,
   Proposal,
+  TaskAt,
+  TaskDestination,
   Tickable,
 } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
@@ -38,7 +41,7 @@ import { stringsFor } from "./strings/index.ts";
 import { allUnder, prioritiesOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
-const LARGEST = 4096; // of a request: two ids, or one and a title, are far less
+const LARGEST = 16_384; // of a request: an id, a step and two tasks, whose names can be long, are less
 const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -77,6 +80,18 @@ async function bodyOf(request: IncomingMessage): Promise<unknown> {
 function destinationIn({ parent, project }: Record<string, unknown>): Destination | null {
   if (isText(parent)) return project === undefined ? { parent } : null;
   return parent === undefined && (project === null || isText(project)) ? { project } : null;
+}
+
+// Where a task is to go: in a step or in none, or else on another card.
+function taskDestinationIn({
+  step,
+  before,
+  other,
+}: Record<string, unknown>): TaskDestination | null {
+  if (isText(other)) return step === undefined && before === undefined ? { card: other } : null;
+  const isIn = step === null || isText(step),
+    isBefore = before === null || isText(before);
+  return other === undefined && isIn && isBefore ? { of: step, before } : null;
 }
 
 const replyOf = (shown: Shown): Reply =>
@@ -208,6 +223,23 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       store.tick(id, what, done);
       const isHidden = "task" in what && done; // it is no longer in sight
       return { said: isHidden ? strings.web.ticked(what.task) : "" };
+    });
+  // What was put before another in the same step says it by itself.
+  const moveTask = (id: string, what: TaskAt, to: TaskDestination): Reply =>
+    change(id, ({ steps }, cards) => {
+      const written = store.moveTask(id, what, to);
+      if ("card" in to) {
+        const title = cards.find((card) => card.id === to.card)?.title ?? to.card;
+        return { written, said: strings.web.taskGiven(what.task, title) };
+      }
+      const step = steps.find((one) => keyOf(one) === to.of)?.name || to.of;
+      return { written, said: to.of === what.of ? "" : strings.web.taskMoved(what.task, step) };
+    });
+  const makeThread = (id: string, name: string): Reply =>
+    change(id, ({ steps }) => {
+      const written = store.makeThread(id, name),
+        tasks = steps.find((step) => step.name === name && !step.done)?.tasks.todo ?? [];
+      return { written, said: strings.web.stepIsThread(name, tasks.length) };
     });
   // How many threads go on under one that no longer does.
   const leftUnder = (cards: Card[], id: string): number =>
@@ -366,6 +398,17 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
               : null;
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
         return answer(response, 200, tick(card, what, done));
+      }
+      case "POST /api/task": {
+        const { card, task, of, ...where } = fieldsOf(await bodyOf(request)),
+          to = taskDestinationIn(where);
+        if (!isText(card) || !isText(task) || !to) return answer(response, 400);
+        return answer(response, 200, moveTask(card, { task, of: isText(of) ? of : null }, to));
+      }
+      case "POST /api/thread": {
+        const { card, step } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isText(step)) return answer(response, 400);
+        return answer(response, 200, makeThread(card, step));
       }
       case "POST /api/status": {
         const { card, status, doneIn } = fieldsOf(await bodyOf(request));

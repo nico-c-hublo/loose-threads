@@ -21,6 +21,8 @@ type Shown = {
   folds: Folds;
   fold: (folds: Folds) => void;
   move: (card: string, to: Destination) => void;
+  isGiving: boolean;
+  give: (card: string) => void;
   note: () => void; // asks for an idea, for the root of the project
 };
 export function ProjectView({ tree: { project, roots }, move, note, ...tree }: Shown) {
@@ -34,7 +36,7 @@ export function ProjectView({ tree: { project, roots }, move, note, ...tree }: S
     </button>
   );
   return (
-    <section className={dragged === null ? "" : "dragging"}>
+    <section className={dragged === null && !tree.isGiving ? "" : "dragging"}>
       <Name
         {...{ project, title }}
         drop={canGoToRoot ? () => move(dragged, { project: project?.id ?? null }) : null}

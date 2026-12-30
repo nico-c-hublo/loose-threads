@@ -72,7 +72,8 @@ when it has others under it and no session of its own.
 _Avoid_: umbrella, group, folder
 
 **Destination**:
-Where a thread is put: under a parent, or at the root of a project, or of none.
+Where a thread is put: under a parent, or at the root of a project, or of none. That of a task is a step of its thread,
+none of them, or another thread.
 _Avoid_: place, which is for the three priorities; target
 
 **Needs**:

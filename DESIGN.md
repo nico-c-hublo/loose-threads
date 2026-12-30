@@ -162,7 +162,7 @@ else may use a ring, or be as strong.
   since the card may still have a question that is settled.
 - **A branch unfolds or folds**: its threads come out of their parent, for 350ms, and go back into it, for 250ms. At 200ms,
   the eye only saw that it was done.
-- **A thread comes, leaves or changes place**: the others slide, for 400ms.
+- **A thread or a task comes, leaves or changes place**: the others slide, for 400ms.
 - **A step ends**: the marker goes to the next stop, for 900ms, and the name of the new step fades in. On the card, the
   steps slide, for 400ms. A marker that pulsed all day was tried, and would have weakened the ring.
 - **Another card**: it comes in from the side of the list, for 300ms, except when the arrows go through many.
@@ -245,14 +245,21 @@ line ends with a yellow flag, the sign of the thread is one too, and the main bu
 person's move. The short card shows the last one that is done, that one and those that come next, then two tasks that
 are in no step; under one another, the steps come before where the person was, since they say where to go on from.
 
+The handle of a task is before its box, on the row that has the pointer or the keyboard. After the last word come two
+icons, seen at the same time only: an arrow puts a task elsewhere, a branch makes a step a thread. They take no room, so
+the text never moves for them. While a task is dragged, a line of ink says where it will go in a list, and the names of
+the steps that can take it have an edge, as the name of a project has for a thread. In the list on the left, the thread
+that would take it is raised. A step that is done takes none, and shows it by having no edge.
+
 ### Buttons
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
   pressed, at 60% while a session opens. It is the likeliest move: say that the thread is done, go to the session that
   is open, start the next step, resume the latest session, or else start one.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
-  the settings, for resizing and for the menu of a card, with its name for those who don't see it.
-- **Finder**: the window that asks where to put a thread, or in which other it was done. Its title names the thread, a line
+  the settings, for resizing, for the menu of a card and for putting a task or a step elsewhere, with its name for those
+  who don't see it.
+- **Finder**: the window that asks where to put a thread or a task, or in which other it was done. Its title names the thread, a line
   says where it is and how many follow it, or what choosing one will do. A field, then what can be chosen, in
   rows as those of a menu, under a name for each group. The first one that matches is ready for `⏎`. Its height doesn't
   change while something is typed.

@@ -334,6 +334,23 @@ Notebook: ${home}. It depends on the folder you are in.`,
     notUndone: (why: string) => `This can't be undone: ${why}`,
     tooLate: "It is too late to undo this.",
     ticked: (task: string) => `Ticked: ${task}`,
+    // Where a task goes: in a step, null for none, or on the card of another thread.
+    taskMoved: (task: string, step: string | null) =>
+      step === null ? `“${task}” is in no step now.` : `“${task}” is now in the step “${step}”.`,
+    taskGiven: (task: string, thread: string) => `“${task}” is now a task of “${thread}”.`,
+    taskIsIn: (step: string | null) =>
+      step === null ? "It is in no step." : `It is in the step “${step}”.`,
+    noStep: "In no step",
+    inThisThread: "In this thread",
+    inAnotherThread: "In another thread",
+    stepOrThread: "A step or a thread",
+    noStepNorThread: "No step nor thread has this name.",
+    intoStep: (step: string) => `In the step “${step}”`,
+    // `count` is how many tasks it has to do.
+    stepIsThread: (step: string, count: number) =>
+      count === 0
+        ? `“${step}” is a thread now.`
+        : `“${step}” is a thread now, with its ${count === 1 ? "task" : `${count} tasks`}.`,
     fewer: "Fewer",
     projects: "Projects",
     results: (count: number) => (count === 1 ? "1 thread" : `${count} threads`),

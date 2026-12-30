@@ -1,7 +1,14 @@
 // What the server says of the notebook, and what the page asks of it.
 import { useSyncExternalStore } from "react";
 import { LONGEST, isNews, isReply } from "../../src/snapshot.ts";
-import type { Decision, Destination, Priority, Tickable } from "../../src/card.ts";
+import type {
+  Decision,
+  Destination,
+  Priority,
+  TaskAt,
+  TaskDestination,
+  Tickable,
+} from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
 
@@ -69,6 +76,14 @@ export const placeProject = (project: string, before: string | null): Promise<Re
 // Ticks a step or a task of a card, or no longer.
 export const tick = (card: string, what: Tickable, done: boolean): Promise<Reply | null> =>
   ask("/api/tick", { card, ...what, done });
+// Puts a task before another, in a step or in none, or on the card of another thread.
+export const putTask = (card: string, what: TaskAt, to: TaskDestination): Promise<Reply | null> => {
+  const where = "card" in to ? { other: to.card } : { step: to.of, before: to.before };
+  return ask("/api/task", { card, ...what, ...where });
+};
+// Makes a step a thread of its own, with its tasks.
+export const makeThread = (card: string, step: string): Promise<Reply | null> =>
+  ask("/api/thread", { card, step });
 // Says that a thread is done, paused or in progress.
 export const setStatus = (card: string, status: Decision): Promise<Reply | null> =>
   ask("/api/status", { card, status });

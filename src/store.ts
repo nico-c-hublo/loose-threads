@@ -16,6 +16,7 @@ import type {
   Status,
   Step,
   TaskAt,
+  TaskDestination,
   Tasks,
   Tickable,
   Type,
@@ -357,6 +358,106 @@ function withTick(text: string, what: Tickable, done: boolean): string {
   return lines.join(eolOf(text));
 }
 
+// A task is told by its name and by its step: the first one that is to do.
+const isOpen = ({ text }: Item): boolean => !isDone(text) && !isAside(text);
+const openIn = (text: string, of: string | null): WrittenTask[] =>
+  tasksIn(text).filter((task) => task.of === of && isOpen(task));
+function openTask(text: string, { task: name, of }: TaskAt): WrittenTask {
+  const task = openIn(text, of).find((one) => unboxed(one.text) === name);
+  if (!task) throw new Error(`no longer to do on the card: ${name}`);
+  return task;
+}
+
+const indentOf = (line = ""): string => /^\s*/.exec(line)?.[0] ?? "";
+// The lines of a task, for another place: what goes on under it stays further in. In no step, a dash would start
+// another task, and in one, a task has to have a box.
+function linesOf(text: string, task: Item, indent: string, isInStep: boolean): string[] {
+  const [first = "", ...others] = text.split(/\r?\n/).slice(task.first, task.last + 1),
+    own = indentOf(first),
+    line = first.trimStart();
+  return [
+    indent + (isOpen(task) ? boxed(line, " ") : line),
+    ...others
+      .filter((other) => other.trim())
+      .map((other) => {
+        const more = other.startsWith(own) ? other.slice(own.length) : other.trimStart(),
+          said = isInStep ? more : more.replace(/^(\s*)[-*] +/, "$1");
+        return `${indent}${indentOf(said) ? "" : "  "}${said}`;
+      }),
+  ];
+}
+// Without these tasks. The section of those that are in no step goes with the last of them.
+function without(text: string, tasks: Item[]): string {
+  const left = text
+    .split(/\r?\n/)
+    .filter((_, at) => !tasks.some(({ first, last }) => first <= at && at <= last))
+    .join(eolOf(text));
+  const todo = splitSections(left).find(({ title }) => sectionOf(title) === "todo");
+  return tasks.length && todo && !todo.lines.some((line) => line.trim())
+    ? setSection(left, "todo", [])
+    : left;
+}
+// Puts a task, whose lines are asked for as far in as they have to be, before the one named, or after all those that
+// are to do. The one named may have been ticked since.
+function withTask(
+  text: string,
+  { of, before }: { of: string | null; before: string | null },
+  written: (indent: string) => string[],
+): string {
+  const lines = text.split(/\r?\n/),
+    open = openIn(text, of),
+    next = open.find((task) => unboxed(task.text) === before),
+    last = open.at(-1),
+    closed = tasksIn(text).find((task) => task.of === of),
+    beside = next ?? last ?? closed;
+  const insert = (at: number, indent: string): string => {
+    lines.splice(at, 0, ...written(indent));
+    return lines.join(eolOf(text));
+  };
+  if (beside)
+    return insert(
+      beside === last && !next ? beside.last + 1 : beside.first,
+      indentOf(lines[beside.first]),
+    );
+  if (of === null) return setSection(text, "todo", written(""));
+  const step = planIn(text).find((one) => keyOf(stepIn(one)) === of);
+  if (!step) throw new Error(`no longer on the card: ${of}`);
+  return insert(step.last + 1, `${indentOf(lines[step.first])}  `);
+}
+function withTaskMoved(
+  text: string,
+  what: TaskAt,
+  to: { of: string | null; before: string | null },
+) {
+  const steps = planIn(text).filter((step) => keyOf(stepIn(step)) === to.of);
+  if (to.of !== what.of && steps.length && steps.every((step) => isDone(step.text)))
+    throw new Error(`this step is done: ${to.of}`);
+  const task = openTask(text, what),
+    open = openIn(text, what.of),
+    after = open[open.findIndex(({ first }) => first === task.first) + 1];
+  if (to.of === what.of && (after ? unboxed(after.text) : null) === to.before) return text;
+  return withTask(without(text, [task]), to, (indent) =>
+    linesOf(text, task, indent, to.of !== null),
+  );
+}
+
+// The step that becomes a thread, by its name. One that is done has nothing left for a thread to do.
+function stepToGo(text: string, name: string): WrittenStep {
+  const step = planIn(text).find((one) => {
+    const { name: named, done, thread } = stepIn(one);
+    return named === name && !done && thread === null;
+  });
+  if (!name || !step) throw new Error(`no longer a step to do on the card: ${name}`);
+  return step;
+}
+// What is under the step stays there, but its tasks, which are on the card of the thread from then on.
+function withThread(text: string, name: string, thread: string): string {
+  const step = stepToGo(text, name),
+    lines = text.split(/\r?\n/);
+  lines[step.first] = `${lines[step.first]?.trimEnd()} [[${thread}]]`;
+  return without(lines.join(eolOf(text)), step.tasks);
+}
+
 function withChange(
   text: string,
   { where = "", asks, blocked, steps = [], plan = [], done = [], aside = [], add = [] }: Change,
@@ -611,6 +712,40 @@ export function openStore(notebook: Notebook) {
       question: oneLine(question, 400),
     });
   }
+  function moveTask(id: string, what: TaskAt, to: TaskDestination): Written[] {
+    if (!("card" in to)) return [rewrite(id, (text) => withTaskMoved(text, what, to))];
+    const cards = load(),
+      other = cards.find((card) => card.id === to.card);
+    if (!other) throw new Error(`no such card: ${to.card}`);
+    if (isClosed(other)) throw new Error(`"${to.card}" is done or set aside`);
+    if (other.id === id) throw new Error(`"${what.task}" is on this card already`);
+    const text = read(id) ?? "",
+      task = openTask(text, what),
+      written = (indent: string): string[] => linesOf(text, task, indent, false);
+    // On the other card first: were this to stop halfway, it would be on both rather than on none.
+    return [
+      rewrite(other.id, (theirs) => withTask(theirs, { of: null, before: null }, written)),
+      rewrite(id, (ours) => without(ours, [openTask(ours, what)])),
+    ];
+  }
+  // A step becomes a thread, under the one that has the plan, and takes its tasks. It is an idea until a session starts
+  // from it. The number that a step has in its plan isn't a part of the title.
+  function makeThread(id: string, name: string): Written[] {
+    const plan = load().find((card) => card.id === id),
+      text = read(id) ?? "",
+      { tasks } = stepToGo(text, name),
+      place = placing(load(), { parent: id });
+    const thread = newCard(oneLine(name.replace(/^\d+[.)] +/, ""), 120), "idea", (made) => {
+      const placed = setFront(place(made), "type", plan?.type === "build" ? "build" : null),
+        inFolder = plan?.dir ? setFront(placed, "dir", plan.dir) : placed;
+      return setSection(
+        inFolder,
+        "todo",
+        tasks.flatMap((task) => linesOf(text, task, "", false)),
+      );
+    });
+    return [made(thread), rewrite(id, (now) => withThread(now, name, thread))];
+  }
   // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
   function setNeeds(id: string, needs: string[]): void {
     const cards = load(),
@@ -681,6 +816,8 @@ export function openStore(notebook: Notebook) {
     ],
     tick: (id: string, what: Tickable, done: boolean): void =>
       change(id, (text) => withTick(text, what, done)),
+    moveTask,
+    makeThread,
     // The branch the work is on, and the worktree that holds it.
     setWork: (id: string, work: Work): void =>
       change(id, (text) => withWork(text, work.dir, work.branch)),

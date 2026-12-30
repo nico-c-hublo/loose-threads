@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
-import type { TaskAt, Tickable } from "../src/card.ts";
+import type { TaskAt, TaskDestination, Tickable } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
@@ -396,6 +396,172 @@ test("a thread is found by a task of one of its steps", () => {
     found.map(({ card, excerpt }) => [card.id, excerpt]),
     [["in", "Test it on the phone"]],
   );
+});
+
+const MOVES = `---
+title: Plan
+type: build
+dir: ~/app
+---
+
+## Steps
+
+- [x] 1. Read
+  - [ ] Left over
+- [ ] 2. Draw
+  Done when it opens.
+  - [ ] Choose
+    a printer
+  - [x] Measure
+  - [ ] Print
+- [ ] 3. Sort
+  Done when each has a box.
+- [ ] Paint [[other]]
+
+## To do
+
+- [ ] Alone
+- Bare
+  on two lines
+- [x] Done
+
+## What we know
+
+- A fact.
+`;
+const moving = (what: TaskAt, to: TaskDestination, text = MOVES): string => {
+  put("mv", text);
+  store.moveTask("mv", what, to);
+  return get("mv");
+};
+const cut = (text: string, ...lines: string[]): string =>
+  lines.reduce((left, line) => {
+    assert.ok(left.includes(line), line);
+    return left.replace(line, "");
+  }, text);
+
+test("a task goes before another of its step or after them, and the rest stays as it was", () => {
+  const choose = "  - [ ] Choose\n    a printer\n",
+    print = "  - [ ] Print\n",
+    task = { task: "Choose a printer", of: "2. Draw" };
+  assert.equal(
+    moving(task, { of: "2. Draw", before: null }),
+    cut(MOVES, choose).replace(print, print + choose),
+  );
+  assert.equal(
+    moving({ task: "Print", of: "2. Draw" }, { of: "2. Draw", before: "Choose a printer" }),
+    cut(MOVES, print).replace(choose, print + choose),
+  );
+  // Where it is already, whatever is between the two.
+  assert.equal(moving(task, { of: "2. Draw", before: "Print" }), MOVES);
+  assert.equal(moving({ task: "Print", of: "2. Draw" }, { of: "2. Draw", before: null }), MOVES);
+  // The one it was to go before has been ticked since.
+  assert.equal(
+    moving(task, { of: "2. Draw", before: "Measure" }),
+    cut(MOVES, choose).replace(print, print + choose),
+  );
+});
+
+test("a task goes from a step to another, or to none, as far in as it has to be", () => {
+  const choose = "  - [ ] Choose\n    a printer\n",
+    task = { task: "Choose a printer", of: "2. Draw" };
+  assert.equal(
+    moving(task, { of: "3. Sort", before: null }),
+    cut(MOVES, choose).replace("each has a box.\n", `each has a box.\n${choose}`),
+  );
+  assert.equal(
+    moving(task, { of: null, before: "Alone" }),
+    cut(MOVES, choose).replace("- [ ] Alone", "- [ ] Choose\n  a printer\n- [ ] Alone"),
+  );
+  assert.equal(
+    moving({ task: "Bare on two lines", of: null }, { of: "2. Draw", before: "Print" }),
+    cut(MOVES, "- Bare\n  on two lines\n").replace(
+      "  - [ ] Print",
+      "  - [ ] Bare\n    on two lines\n  - [ ] Print",
+    ),
+  );
+  // Among those that are done, it comes first.
+  const done = "## Steps\n\n- [ ] One\n  - [x] Two\n\n## To do\n\n- [ ] Three\n";
+  assert.equal(
+    moving({ task: "Three", of: null }, { of: "One", before: null }, done),
+    "## Steps\n\n- [ ] One\n  - [ ] Three\n  - [x] Two\n",
+  );
+  // The section comes back in its place.
+  assert.equal(moving({ task: "Three", of: "One" }, { of: null, before: null }, get("mv")), done);
+});
+
+test("what is under a task goes with it, and doesn't become other tasks", () => {
+  const text = "## Steps\n\n- [ ] One\n  - [ ] Two\n    - in its box\n      or not\n- [ ] Three\n";
+  assert.equal(
+    moving({ task: "Two in its box or not", of: "One" }, { of: "Three", before: null }, text),
+    "## Steps\n\n- [ ] One\n- [ ] Three\n  - [ ] Two\n    - in its box\n      or not\n",
+  );
+  moving({ task: "Two in its box or not", of: "One" }, { of: null, before: null }, text);
+  assert.deepEqual(parse(get("mv"), "mv").todo, ["Two in its box or not"]);
+  const lazy = "## Steps\r\n\r\n- [ ] One\r\n\r\n## To do\r\n\r\n- [ ] Two\r\nmore\r\n";
+  assert.equal(
+    moving({ task: "Two more", of: null }, { of: "One", before: null }, lazy),
+    "## Steps\r\n\r\n- [ ] One\r\n  - [ ] Two\r\n    more\r\n",
+  );
+});
+
+test("a task doesn't move when it is gone or done, nor to a step that is", () => {
+  const to = { of: "3. Sort", before: null };
+  for (const what of [own("Done"), own("Choose a printer"), { task: "Measure", of: "2. Draw" }])
+    assert.throws(() => moving(what, to), /no longer to do/);
+  assert.throws(() => moving(own("Alone"), { of: "Gone", before: null }), /no longer on the card/);
+  assert.throws(() => moving(own("Alone"), { of: "1. Read", before: null }), /is done/);
+  assert.equal(get("mv"), MOVES);
+  // What is left in a step that is done can still go elsewhere.
+  assert.match(
+    moving({ task: "Left over", of: "1. Read" }, to),
+    /has a box\.\n {2}- \[ \] Left over\n/,
+  );
+});
+
+test("a task goes to another thread, and comes back", () => {
+  put("taker", "---\ntitle: Taker\n---\n\n## Where I was\n\nHere.\n");
+  put("closed", "---\ntitle: Closed\nstatus: done\n---\n");
+  put("mv", MOVES);
+  const before = get("taker"),
+    task = { task: "Choose a printer", of: "2. Draw" };
+  const written = store.moveTask("mv", task, { card: "taker" });
+  assert.equal(get("mv"), cut(MOVES, "  - [ ] Choose\n    a printer\n"));
+  assert.equal(get("taker"), `${before}\n## To do\n\n- [ ] Choose\n  a printer\n`);
+  store.undo(written);
+  assert.deepEqual([get("mv"), get("taker")], [MOVES, before]);
+  for (const [card, why] of [
+    ["closed", /is done or set aside/],
+    ["nowhere", /no such card/],
+    ["mv", /already/],
+  ] as const)
+    assert.throws(() => store.moveTask("mv", task, { card }), why);
+  assert.equal(get("mv"), MOVES);
+});
+
+test("a step becomes a thread under the one of its plan, and takes its tasks", () => {
+  put("mv", MOVES);
+  const written = store.makeThread("mv", "2. Draw"),
+    made = store.load().find(({ parent }) => parent === "mv");
+  assert.ok(made);
+  assert.deepEqual(
+    [made.id, made.title, made.status, made.type, made.dir],
+    ["draw", "Draw", "idea", "build", "~/app"],
+  );
+  assert.deepEqual([made.todo, made.done], [["Choose a printer", "Print"], ["Measure"]]);
+  assert.equal(
+    get("mv"),
+    cut(MOVES, "  - [ ] Choose\n    a printer\n", "  - [x] Measure\n", "  - [ ] Print\n").replace(
+      "2. Draw",
+      "2. Draw [[draw]]",
+    ),
+  );
+  store.undo(written);
+  assert.equal(get("mv"), MOVES);
+  assert.ok(!store.load().some(({ id }) => id === "draw"));
+  for (const gone of ["1. Read", "Paint", "Gone", ""])
+    assert.throws(() => store.makeThread("mv", gone), /no longer a step/);
+  assert.equal(get("mv"), MOVES);
 });
 
 test("of two tasks that have the same name, one is ticked at a time", () => {

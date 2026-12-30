@@ -328,6 +328,65 @@ test(
   },
 );
 
+test(
+  "a task goes elsewhere from the page, and a step becomes a thread",
+  within,
+  async (context) => {
+    const { card, notebook, post } = await served(context),
+      text =
+        "---\ntitle: CI\n---\n\n## Steps\n\n- [ ] One\n  - [ ] Two\n- [ ] Three\n\n## To do\n\n- [ ] Four\n",
+      other = write(inside(notebook.dir, "other.md"), "---\ntitle: Other\n---\n"),
+      ask = async (path: string, what: unknown) =>
+        fieldsOf(JSON.parse((await post(path, what)).text)),
+      put = (what: object) => ask("/api/task", { card: "ci", task: "Two", of: "One", ...what }),
+      read = (): string => readFileSync(card, "utf8");
+    write(card, text);
+    const moves = [
+      [{ step: "Three", before: null }, "“Two” is now in the step “Three”."],
+      [{ step: null, before: "Four" }, "“Two” is in no step now."],
+      [{ other: "other" }, "“Two” is now a task of “Other”."],
+    ] as const;
+    for (const [to, said] of moves) {
+      const moved = await put(to);
+      assert.equal(moved["said"], said);
+      assert.notEqual(read(), text);
+      await ask("/api/undo", { change: moved["undo"] });
+      assert.equal(read(), text);
+    }
+    assert.equal(readFileSync(other, "utf8"), "---\ntitle: Other\n---\n");
+    // Its place among the others shows by itself.
+    const same = await put({ task: "Four", of: null, step: null, before: null });
+    assert.deepEqual([same["ok"], same["said"]], [true, ""]);
+    assert.deepEqual(await put({ task: "Gone", step: null, before: null }), {
+      ok: false,
+      said: "The card stays as it was: no longer to do on the card: Gone",
+    });
+
+    const made = await ask("/api/thread", { card: "ci", step: "One" });
+    assert.equal(made["said"], "“One” is a thread now, with its task.");
+    assert.equal(
+      readFileSync(inside(notebook.dir, "one.md"), "utf8").replace(/^date: .*\n/m, ""),
+      '---\ntitle: "One"\nstatus: idea\nparent: ci\n---\n\n## To do\n\n- [ ] Two\n',
+    );
+    assert.match(read(), /- \[ \] One \[\[one\]\]\n- \[ \] Three\n/);
+    await ask("/api/undo", { change: made["undo"] });
+    assert.equal(read(), text);
+    assert.ok(!existsSync(inside(notebook.dir, "one.md")));
+
+    const isRefused = async (path: string, what: object, origin?: string) =>
+      (await post(path, { card: "ci", ...what }, origin)).status;
+    for (const to of [{}, { step: null }, { before: null }, { step: 1, before: null }])
+      assert.equal(await isRefused("/api/task", { task: "Two", ...to }), 400);
+    const both = { task: "Two", other: "other", step: null, before: null };
+    assert.equal(await isRefused("/api/task", both), 400);
+    assert.equal(await isRefused("/api/thread", {}), 400);
+    const evil = "http://evil.example";
+    assert.equal(await isRefused("/api/task", { task: "Two", other: "other" }, evil), 403);
+    assert.equal(await isRefused("/api/thread", { step: "One" }, evil), 403);
+    assert.equal(read(), text);
+  },
+);
+
 test("a thread is put in one of the three places from the page", within, async (context) => {
   const { card, notebook, post } = await served(context),
     other = write(inside(notebook.dir, "other.md"), "---\ntitle: Other\npriority: 2\n---\n"),

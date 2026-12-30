@@ -314,6 +314,23 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     undone: "Tout est comme avant.",
     notUndone: (why) => `Impossible d'annuler : ${why}`,
     tooLate: "Il est trop tard pour annuler.",
+    taskMoved: (task, step) =>
+      step === null
+        ? `« ${task} » n'est plus dans une étape.`
+        : `« ${task} » est maintenant dans l'étape « ${step} ».`,
+    taskGiven: (task, thread) => `« ${task} » est maintenant une tâche de « ${thread} ».`,
+    taskIsIn: (step) =>
+      step === null ? "Elle n'est dans aucune étape." : `Elle est dans l'étape « ${step} ».`,
+    noStep: "Hors des étapes",
+    inThisThread: "Dans ce fil",
+    inAnotherThread: "Dans un autre fil",
+    stepOrThread: "Une étape ou un fil",
+    noStepNorThread: "Aucune étape ni fil de ce nom.",
+    intoStep: (step) => `Dans l'étape « ${step} »`,
+    stepIsThread: (step, count) =>
+      count === 0
+        ? `« ${step} » est maintenant un fil.`
+        : `« ${step} » est maintenant un fil, avec ${count === 1 ? "sa tâche" : `ses ${count} tâches`}.`,
     ticked: (task) => `Coché : ${task}`,
     fewer: "Moins",
     projects: "Projets",

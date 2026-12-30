@@ -1,4 +1,12 @@
-// Which project the one that is dropped goes before: null for the last place, undefined when it stays where it is.
+// The rows of a list of names, each with a key of its own: two of them may be the same.
+export type Named = { id: string; said: string };
+export const rowsFor = (names: string[]): Named[] =>
+  names.map((said, n) => ({
+    id: `${names.slice(0, n).filter((name) => name === said).length} ${said}`,
+    said,
+  }));
+
+// Which one the one that is dropped goes before: null for the last place, undefined when it stays where it is.
 export function beforeWhich(
   ids: string[],
   moved: string,

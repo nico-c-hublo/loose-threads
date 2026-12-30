@@ -10,6 +10,7 @@ import {
   useDragAndDrop,
 } from "react-aria-components";
 import { ChevronRight, GripVertical } from "lucide-react";
+import { isClosed } from "../../src/card.ts";
 import type { Card, Destination } from "../../src/card.ts";
 import type { Way, Ways } from "../../src/steps.ts";
 import { allUnder } from "../../src/tree.ts";
@@ -188,11 +189,13 @@ type Shown = {
   dragged: string | null; // the thread that is on its way elsewhere
   drag: (card: string | null) => void;
   move: (card: string, to: Destination) => void;
+  isGiving: boolean; // a task of the thread that is chosen is on its way
+  give: (card: string) => void;
   children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
   const { label, roots, kinds, ways, today, selected, select } = shown,
-    { folds, fold, dragged, drag, move } = shown,
+    { folds, fold, dragged, drag, move, isGiving, give } = shown,
     { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
@@ -233,7 +236,14 @@ export function ThreadTree({ children, ...shown }: Shown) {
         target.type === "item" && target.dropPosition === "on"
           ? cards.find(({ id }) => id === target.key)
           : undefined;
-      return over && dragged !== null && takes(cards, dragged)(over) ? "move" : "cancel";
+      if (!over) return "cancel";
+      const canTake = isGiving
+        ? over.id !== selected && !isClosed(over)
+        : dragged !== null && takes(cards, dragged)(over);
+      return canTake ? "move" : "cancel";
+    },
+    onItemDrop({ target, isInternal }) {
+      if (!isInternal && isGiving) give(String(target.key));
     },
     onMove: ({ keys: [key], target }) => move(String(key), { parent: String(target.key) }),
     renderDragPreview: ([item]) => <Held {...{ cards, kinds }} id={item?.[CARD]} />,

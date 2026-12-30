@@ -348,29 +348,39 @@ main {
   opacity: 0;
   cursor: grab;
 }
+/* Beside its box: under a step, the line of the steps is close. */
+.task .grip {
+  top: calc(0.75em - 1.375rem);
+  left: -1.375rem;
+  width: 1.375rem;
+}
 .thread > .grip {
   top: calc((var(--stop) - 2.75rem) / 2);
   opacity: 0; /* `--shown` would show it on every row */
 }
-:is(.one, .row):is(:hover, [data-focus-visible], [data-focus-visible-within]) .grip.grip,
+:is(.one, .row, .task):is(:hover, [data-focus-visible], [data-focus-visible-within]) .grip.grip,
 .grip.grip[data-focus-visible] {
   opacity: 1;
 }
-.one[data-dragging] {
+:is(.one, .task)[data-dragging] {
   opacity: 0.5;
 }
-.projects .react-aria-DropIndicator[data-drop-target] {
+:is(.projects, .tasks) .react-aria-DropIndicator[data-drop-target] {
   position: relative;
   z-index: 1;
   outline: 0;
 }
-.projects .react-aria-DropIndicator[data-drop-target]::after {
+:is(.projects, .tasks) .react-aria-DropIndicator[data-drop-target]::after {
   position: absolute;
   inset: -1.5px 0 auto;
   height: 3px;
   border-radius: 2px;
   background: var(--ink);
   content: "";
+}
+/* Between two tasks, not on the box of the first one. */
+.tasks .react-aria-DropIndicator[data-drop-target]::after {
+  inset-block-start: 2px;
 }
 .projects .yours {
   color: var(--yours);
@@ -1478,7 +1488,13 @@ section p {
 .facts li + li {
   margin-top: 0.375rem;
 }
-.tasks li {
+.tasks {
+  position: relative;
+}
+.task [role="gridcell"] {
+  display: contents;
+}
+:is(.task, .tasks li) {
   position: relative;
   margin-top: 0.375rem;
   padding-left: 1.9rem;
@@ -1518,6 +1534,56 @@ button:is(.box, .tick):hover {
 .tasks .aside {
   text-decoration: line-through;
   text-decoration-color: var(--edge);
+}
+
+/* What puts a task or a step elsewhere comes after its last word. It takes no room: the text is as it would be without. */
+.beyond {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.5rem;
+  margin: -0.25rem -1.75rem -0.25rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft);
+  vertical-align: middle;
+  opacity: 0;
+}
+.beyond svg {
+  width: 1rem;
+  height: 1rem;
+}
+.beyond:hover {
+  color: var(--ink);
+}
+:is(.task, .steps > li > div):hover > .beyond,
+.task:is([data-focus-visible], [data-focus-visible-within]) .beyond,
+.beyond:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .beyond {
+    opacity: 1;
+  }
+}
+/* Where a task that is dragged can go, beside the lists. Nothing moves when it shows. */
+.into {
+  position: relative;
+  outline: 0;
+}
+.into::before {
+  position: absolute;
+  inset: -0.25rem -0.5rem;
+  z-index: -1;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--track);
+  content: "";
+}
+.into[data-drop-target]::before {
+  background: var(--pale);
+  box-shadow: inset 0 0 0 3px var(--ink);
 }
 
 /* the steps of a thread, as the stops of a line that goes down. The one it is at is the largest */

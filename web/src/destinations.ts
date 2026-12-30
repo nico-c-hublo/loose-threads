@@ -1,7 +1,8 @@
-// Where a thread can be put, and in which it may have been done, from what is typed. This module draws nothing.
-import { isClosed, latestFirst } from "../../src/card.ts";
-import type { Card, Project } from "../../src/card.ts";
+// Where a thread or a task can be put, and in which thread one may have been done, from what is typed. This module draws nothing.
+import { isClosed, keyOf, latestFirst } from "../../src/card.ts";
+import type { Card, Project, TaskAt, TaskDestination } from "../../src/card.ts";
 import { holds, wordsIn } from "../../src/search.ts";
+import type { Way } from "../../src/steps.ts";
 import { allUnder, spotOf, wouldLoop } from "../../src/tree.ts";
 import type { Tree } from "../../src/tree.ts";
 import { cardsIn } from "./rows.ts";
@@ -70,6 +71,30 @@ export function joinableIn(
       .filter((one) => (words.length ? holds(one.card.title, words) : isHere(one)))
       .filter(({ card }) => !isClosed(card))
       .toSorted((a, b) => Number(isHere(b)) - Number(isHere(a)) || latestFirst(a.card, b.card)),
+  };
+}
+
+// Where a task can go: in the other steps that aren't done, in none, and in the threads that aren't closed. A step that
+// became a thread is on its own card. Until something is typed, the threads are those of the project.
+type Asked = { trees: Tree[]; way: Way | null; card: string; what: TaskAt; query: string };
+export function taskDestinationsFor(
+  { trees, way, card, what, query }: Asked,
+  noStep: string, // how the page calls it
+): { words: string[]; steps: { name: string; to: TaskDestination }[]; threads: Offered[] } {
+  const project = spotOf(trees, card)?.project?.id ?? null,
+    { words, threads } = joinableIn(trees, project, query),
+    others = (way?.steps ?? []).filter((step) => !step.done && keyOf(step) !== what.of);
+  const steps = others.map((step) => ({
+    name: step.name,
+    to: step.card ? { card: step.card.id } : { of: keyOf(step), before: null },
+  }));
+  return {
+    words,
+    steps: [
+      ...steps,
+      ...(what.of === null ? [] : [{ name: noStep, to: { of: null, before: null } }]),
+    ].filter(({ name }) => holds(name, words)),
+    threads: threads.filter((one) => one.card.id !== card),
   };
 }
 

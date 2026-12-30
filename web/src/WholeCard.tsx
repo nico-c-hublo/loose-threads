@@ -5,7 +5,7 @@ import type { Card } from "../../src/card.ts";
 import { isDay } from "../../src/dates.ts";
 import type { Way } from "../../src/steps.ts";
 import type { Spot } from "../../src/tree.ts";
-import { Drift } from "./CardView.tsx";
+import { Drift, NoStep } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
@@ -15,6 +15,7 @@ import { Tasks } from "./Tasks.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { SessionButton, useNote } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
+import type { Sort } from "./sort.ts";
 import { StepCount, Steps } from "./Steps.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { saidOf } from "./way.ts";
@@ -106,10 +107,11 @@ type Shown = Going &
     spot: Spot;
     way: Way | null;
     tick: Tick;
+    sort: Sort;
     choose: (project: string | null) => void;
     part: Part;
   };
-export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...going }: Shown) {
+export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     day = useDay(),
     nameOf = useKindName(),
@@ -172,18 +174,19 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
                 <Steps
                   key={card.id}
                   isOver={going.moves[0]?.is === "end"}
-                  {...{ way, select, tick }}
+                  {...{ way, select, tick, sort }}
                 />
               </Kept>
             )}
           </div>
           <div ref={todo}>
+            {card.todo.length === 0 && <NoStep sort={sort} />}
             <Kept
               card={card}
               title={panel.todo}
               said={[...card.todo, "", ...card.done, "", ...card.aside].join("\n").trim()}
             >
-              <Tasks {...card} of={null} tick={tick} />
+              <Tasks {...card} label={panel.todo} of={null} {...{ tick, sort }} />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

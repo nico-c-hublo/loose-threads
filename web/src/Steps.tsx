@@ -1,11 +1,14 @@
 // The way of a thread, as the stops of a line: what is behind it, where it is, and what comes next.
 import { useRef } from "react";
-import { Check, Flag } from "lucide-react";
+import type { ReactNode } from "react";
+import { DropZone } from "react-aria-components";
+import { Check, Flag, GitBranch } from "lucide-react";
 import { keyOf } from "../../src/card.ts";
 import { isAtEnd } from "../../src/steps.ts";
 import type { Stage, Way } from "../../src/steps.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
+import type { Sort } from "./sort.ts";
 import { startOf } from "./start.ts";
 import { Tasks } from "./Tasks.tsx";
 import { TickBox } from "./TickBox.tsx";
@@ -19,20 +22,39 @@ export function StepCount({ way: { steps } }: { way: Way }) {
 
 const FEW = 5;
 // What there is to do in the step that the thread is at, until the rest is asked for.
-function NextTasks({ step, tick, see }: { step: Stage; tick: Tick; see: () => void }) {
+type Next = { step: Stage; tick: Tick; sort: Sort; see: () => void };
+function NextTasks({ step, see, ...acting }: Next) {
   const { web } = useWords(),
     { todo } = step.tasks,
-    next = startOf(todo, FEW);
+    left = todo.length - startOf(todo, FEW).length;
   return (
     <>
-      <Tasks todo={next} of={keyOf(step)} tick={tick} />
-      {todo.length > next.length && (
+      <Tasks {...{ todo }} few={FEW} label={step.name} of={keyOf(step)} {...acting} />
+      {left > 0 && (
         <button className="link rest" aria-haspopup="dialog" onClick={see}>
-          {web.more(todo.length - next.length)}
+          {web.more(left)}
         </button>
       )}
     </>
   );
+}
+
+// Where a task that is dragged can be dropped, after the others: on the name of another step that isn't done, or on
+// that of the thread for one that became one. It is there while a task is dragged only, as it holds a button for the
+// keyboard.
+type Into = { label: string; drop: (() => void) | null; children: ReactNode };
+export const DropInto = ({ label, drop, children }: Into) =>
+  drop ? (
+    <DropZone className="into" aria-label={label} getDropOperation={() => "move"} onDrop={drop}>
+      {children}
+    </DropZone>
+  ) : (
+    <div>{children}</div>
+  );
+function dropOn({ thread, name, card, done }: Stage, { dragged, put }: Sort): (() => void) | null {
+  const of = keyOf({ thread, name });
+  if (!dragged || done || dragged.of === of) return null;
+  return () => put(dragged, card ? { card: card.id } : { of, before: null });
 }
 
 type Shown = {
@@ -42,8 +64,9 @@ type Shown = {
   isOver: boolean; // it is for the person to say that the thread is done
   select: (card: string) => void;
   tick: Tick;
+  sort: Sort;
 };
-export function Steps({ way, brief, isOver, select, tick }: Shown) {
+export function Steps({ way, brief, isOver, select, tick, sort }: Shown) {
   const { web, panel } = useWords(),
     list = useRef<HTMLOListElement>(null);
   useGlide(list, ":scope > li", { opens: 400, closes: 400 });
@@ -60,34 +83,48 @@ export function Steps({ way, brief, isOver, select, tick }: Shown) {
             className={done ? "past" : isHere ? "here" : ""}
             aria-current={isHere ? "step" : undefined}
           >
+            {/* The thread of a step that became one says whether it is done. */}
             {card ? (
-              // Its thread says whether it is done.
-              <>
-                <i className="tick">{mark}</i>
-                {done && <span className="unseen">{panel.standing.done}, </span>}
-                <button className="link" onClick={() => select(card.id)}>
-                  {name}
-                </button>
-              </>
+              <i className="tick">{mark}</i>
             ) : (
-              <>
-                <TickBox className="tick" what={{ step: name }} done={done} tick={tick}>
-                  {mark}
-                </TickBox>
-                <span>
-                  <Said text={name} />
-                </span>
-              </>
+              <TickBox className="tick" what={{ step: name }} done={done} tick={tick}>
+                {mark}
+              </TickBox>
             )}
+            <DropInto label={web.intoStep(name)} drop={dropOn(step, sort)}>
+              {card ? (
+                <>
+                  {done && <span className="unseen">{panel.standing.done}, </span>}
+                  <button className="link" onClick={() => select(card.id)}>
+                    {name}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Said text={name} />
+                  {!done && step.thread === null && (
+                    <button
+                      className="beyond"
+                      aria-label={`${web.makeThread}, ${name}`}
+                      title={web.makeThread}
+                      onClick={() => sort.makeThread(name)}
+                    >
+                      <GitBranch aria-hidden="true" />
+                    </button>
+                  )}
+                </>
+              )}
+            </DropInto>
             {detail && (isHere || !brief) && (
               <p>
                 <Said text={detail} />
               </p>
             )}
             {brief
-              ? isHere && tasks.todo.length > 0 && <NextTasks see={brief.see} {...{ step, tick }} />
+              ? isHere &&
+                tasks.todo.length > 0 && <NextTasks see={brief.see} {...{ step, tick, sort }} />
               : [tasks.todo, tasks.done, tasks.aside].some((all) => all.length > 0) && (
-                  <Tasks {...tasks} of={keyOf(step)} tick={tick} />
+                  <Tasks {...tasks} label={name} of={keyOf(step)} {...{ tick, sort }} />
                 )}
           </li>
         );

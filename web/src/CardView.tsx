@@ -13,8 +13,9 @@ import { Tasks } from "./Tasks.tsx";
 import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
+import type { Sort } from "./sort.ts";
 import { startOf } from "./start.ts";
-import { StepCount, Steps } from "./Steps.tsx";
+import { DropInto, StepCount, Steps } from "./Steps.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { nearby, saidOf } from "./way.ts";
 import { useWords } from "./words.ts";
@@ -32,6 +33,18 @@ export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
   );
 }
 
+// A task that is dragged out of its step has no list to go to when there is no other one.
+export function NoStep({ sort: { dragged, put } }: { sort: Sort }) {
+  const { web } = useWords();
+  return (
+    dragged && (
+      <DropInto label={web.noStep} drop={() => put(dragged, { of: null, before: null })}>
+        {web.noStep}
+      </DropInto>
+    )
+  );
+}
+
 // Where the whole card opens.
 export type Part = "start" | "sessions" | "steps" | "todo";
 
@@ -45,13 +58,14 @@ type Shown = Going & {
   way: Way | null;
   select: (card: string) => void;
   tick: Tick;
+  sort: Sort;
   choose: (project: string | null) => void;
   see: (part: Part) => void;
   close: () => void; // on a narrow screen, where the card is over the list
 };
 export function CardView({ kind, project, way, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
-    { card, select, tick, moves } = going,
+    { card, select, tick, sort, moves } = going,
     box = useRef<HTMLElement>(null);
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -62,8 +76,9 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
     sessions = card.sessions.length,
     doneIn = going.now.cards.find(({ id }) => id === card.doneIn),
     near = way && nearby(way),
-    next = startOf(card.todo, way ? FEW : SOME),
-    left = card.todo.length - next.length;
+    few = way ? FEW : SOME,
+    left = card.todo.length - startOf(card.todo, few).length,
+    hasTasks = card.todo.length > 0;
   const lights = {
     title: useLight<HTMLHeadingElement>(card.id, card.title),
     lead: useLight<HTMLParagraphElement>(card.id, lead),
@@ -76,7 +91,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
       <button className="cross" aria-label={panel.close} title={panel.close} onClick={close}>
         <X />
       </button>
-      <div className={way || next.length ? "short beside" : "short"}>
+      <div className={way || hasTasks ? "short beside" : "short"}>
         <div>
           <button className="plain" onClick={() => choose(project?.id ?? null)}>
             {project?.title ?? cli.noProject}
@@ -112,7 +127,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
             </section>
           )}
         </div>
-        {(way || next.length > 0) && (
+        {(way || hasTasks) && (
           <div className="side">
             {way && near && (
               <section ref={lights.steps} className="plan">
@@ -123,7 +138,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
                   key={card.id}
                   brief={{ shown: near.shown, see: () => see("steps") }}
                   isOver={moves[0]?.is === "end"}
-                  {...{ way, select, tick }}
+                  {...{ way, select, tick, sort }}
                 />
                 {near.later > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("steps")}>
@@ -132,10 +147,11 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
                 )}
               </section>
             )}
-            {next.length > 0 && (
+            {!hasTasks && <NoStep sort={sort} />}
+            {hasTasks && (
               <section ref={lights.todo} className="next">
                 <h3>{panel.todo}</h3>
-                <Tasks todo={next} of={null} tick={tick} />
+                <Tasks todo={card.todo} label={panel.todo} of={null} {...{ few, tick, sort }} />
                 {left > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("todo")}>
                     {web.more(left)}

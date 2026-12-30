@@ -141,6 +141,8 @@ export type Project = {
 
 // A task by its name, as it is written on the card. `of` is what its step goes by, null when it is in none.
 export type TaskAt = { task: string; of: string | null };
+// Where one goes: in a step or in none, before another one that is to do or else after them, or on another card.
+export type TaskDestination = { of: string | null; before: string | null } | { card: string };
 // What can be ticked on a card.
 export type Tickable = { step: string } | TaskAt;
 

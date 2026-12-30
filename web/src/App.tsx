@@ -7,7 +7,7 @@ import { search } from "../../src/search.ts";
 import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
-import type { Decision, Destination, Priority, Proposal } from "../../src/card.ts";
+import type { Decision, Destination, Priority, Proposal, TaskAt } from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
@@ -22,9 +22,11 @@ import {
   fileSession,
   finishIn,
   leaveOut,
+  makeThread,
   moveThread,
   noteIdea,
   placeProject,
+  putTask,
   saveSettings,
   setEpic,
   setPriority,
@@ -57,6 +59,8 @@ import type { Folds } from "./ThreadTree.tsx";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
 import type { Tick } from "./TickBox.tsx";
+import type { Sort } from "./sort.ts";
+import { TaskWindow } from "./TaskWindow.tsx";
 import { Toast } from "./Toast.tsx";
 import type { Outcome } from "./Toast.tsx";
 import { Words, langOfReader, useWords } from "./words.ts";
@@ -75,6 +79,8 @@ function Notebook({ now, lang, propose }: Shown) {
     [whole, see] = useState<Part | null>(null), // the card, in a window of its own
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
+    [dragged, drag] = useState<TaskAt | null>(null), // the task of the card on show that is on its way elsewhere
+    [sorting, askTask] = useState<{ card: string; what: TaskAt } | null>(null), // the one to put elsewhere
     [joining, askThread] = useState<string | null>(null), // the session to put on a thread that is to be chosen
     [noting, askIdea] = useState<{ to: Destination; back?: () => void } | null>(null), // where the next idea goes
     // What was noted from the search, until the server tells what the notebook holds from then on.
@@ -161,6 +167,15 @@ function Notebook({ now, lang, propose }: Shown) {
     (id: string): Tick =>
     (what, done) =>
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
+  const sortOn = (id: string): Sort => ({
+    ...{ dragged, drag },
+    put: (what, to) => void change(putTask(id, what, to)),
+    ask: (what) => askTask({ card: id, what }),
+    makeThread: (step) => {
+      uncover({ parent: id });
+      void change(makeThread(id, step));
+    },
+  });
   // The thread that shows by itself, because it comes first, stays when one is changed: another may come first then.
   function stay(): void {
     if (chosen !== null || card === null || place.view === "projects") return;
@@ -258,6 +273,7 @@ function Notebook({ now, lang, propose }: Shown) {
         noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
+        sort: sortOn(shown.id),
       },
     };
   const ofSettings = {
@@ -272,6 +288,10 @@ function Notebook({ now, lang, propose }: Shown) {
       key={project}
       selected={card}
       {...{ tree, kinds, ways, select, folds, fold, move }}
+      isGiving={dragged !== null}
+      give={(to) => {
+        if (card !== null && dragged) sortOn(card).put(dragged, { card: to });
+      }}
       today={now.today}
       note={() => askIdea({ to: here })}
     />
@@ -405,6 +425,15 @@ function Notebook({ now, lang, propose }: Shown) {
           {...{ trees, kinds }}
           join={(id) => file(joined.session.id, id)}
           close={() => askThread(null)}
+        />
+      )}
+      {sorting && (
+        <TaskWindow
+          {...sorting}
+          way={ways.get(sorting.card) ?? null}
+          {...{ trees, kinds }}
+          put={(to) => sortOn(sorting.card).put(sorting.what, to)}
+          close={() => askTask(null)}
         />
       )}
       {moving && moved && (
