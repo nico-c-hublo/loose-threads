@@ -11,7 +11,9 @@ export type Lang = keyof typeof TABLES;
 export type PanelStrings = Strings["panel"];
 export type CliStrings = Strings["cli"];
 
-const isLang = (json: unknown): json is Lang => isText(json) && Object.hasOwn(TABLES, json);
+// What each is called by those who speak it.
+export const LANGS = { en: "English", fr: "Français" } as const satisfies Record<Lang, string>;
+export const isLang = (json: unknown): json is Lang => isText(json) && Object.hasOwn(TABLES, json);
 export const langOf = (json: unknown): Lang => (isLang(json) ? json : "en");
 export const stringsFor = (lang: Lang): Strings => TABLES[lang];
 

@@ -1,0 +1,79 @@
+// What the person chooses for a notebook, in its config.json: its language, the name of the machine, and who puts a new
+// session on a card. This module has no Node: the page offers the same choices.
+import { fieldsOf, isText } from "./json.ts";
+import { isLang, langOf } from "./strings/index.ts";
+import type { Lang } from "./strings/index.ts";
+
+// Who puts a new session on a card: the person alone, the person from what a model proposes, or a model by itself.
+export const WHO_FILES = ["off", "ask", "auto"] as const;
+export type WhoFiles = (typeof WHO_FILES)[number];
+const whoFiles = (json: unknown): WhoFiles | undefined => WHO_FILES.find((one) => one === json);
+
+export type Settings = { lang: Lang; machine: string; filing: WhoFiles };
+
+// A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
+// wrong `claudeConfigDir`, the notebook would show another's sessions.
+export type Config = Omit<Settings, "machine"> & {
+  claudeConfigDir: string | null;
+  machine: string | null;
+};
+export function configIn(json: unknown): Config {
+  const fields = fieldsOf(json);
+  const text = (name: string): string | null => {
+    const value = fields[name] || null;
+    if (value !== null && !isText(value)) throw new Error(`"${name}" must be a text`);
+    return value;
+  };
+  const filing = whoFiles(text("filing") ?? "off");
+  if (!filing) throw new Error('"filing" must be "auto", "ask" or "off"');
+  return {
+    filing,
+    claudeConfigDir: text("claudeConfigDir"),
+    lang: langOf(fields["lang"]),
+    machine: text("machine"),
+  };
+}
+
+// One line, without control characters nor those that turn the text around.
+export const oneLineOf = (text: string, longest: number): string =>
+  Array.from(
+    text
+      .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
+    .slice(0, longest)
+    .join("")
+    .trimEnd();
+
+export const LONGEST_MACHINE = 40; // letters
+// It stands between two dots, on the line of a session.
+export const machineIn = (text: string): string =>
+  oneLineOf(text.replaceAll("·", "-"), LONGEST_MACHINE);
+
+// What the page asks to change, null when one of them can't be, or when there is none.
+export function changesIn(json: unknown): Partial<Settings> | null {
+  const { lang, machine, filing } = fieldsOf(json),
+    changes: Partial<Settings> = {};
+  if (lang !== undefined) {
+    if (!isLang(lang)) return null;
+    changes.lang = lang;
+  }
+  if (machine !== undefined) {
+    const name = isText(machine) ? machineIn(machine) : "";
+    if (!name) return null;
+    changes.machine = name;
+  }
+  if (filing !== undefined) {
+    const who = whoFiles(filing);
+    if (!who) return null;
+    changes.filing = who;
+  }
+  return Object.keys(changes).length ? changes : null;
+}
+
+// The text of config.json with other settings, null when there is no file yet. What else it says stays, in its order.
+export function withSettings(text: string | null, changes: Partial<Settings>): string {
+  const indent = /^[ \t]+(?=")/m.exec(text ?? "")?.[0] ?? "  ";
+  return `${JSON.stringify({ ...fieldsOf(JSON.parse(text ?? "{}")), ...changes }, null, indent)}\n`;
+}

@@ -270,6 +270,10 @@ reminders; under one another, the steps come before where the person was, since 
 The whole card, whose edges can be dragged, and the settings. Escape, the cross or a click beside closes them.
 They fade in for 250ms.
 
+The settings are in two parts, with a line between them: those of the notebook, then those of the browser. A choice counts at
+once, and what it means is under it. Only a name that is typed has a button. The first time, the same choices are under a
+word of welcome, without those of the browser, and one yellow button starts.
+
 ## Do's and Don'ts
 
 ### Do:

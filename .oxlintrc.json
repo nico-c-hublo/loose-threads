@@ -119,6 +119,7 @@
                   "!../../src/errors.ts",
                   "!../../src/order.ts",
                   "!../../src/search.ts",
+                  "!../../src/settings.ts",
                   "!../../src/snapshot.ts",
                   "!../../src/steps.ts",
                   "!../../src/strings",

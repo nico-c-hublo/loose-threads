@@ -1,13 +1,14 @@
 // The server of the web interface, for one notebook. It can open sessions and change what the notebook holds, so
 // it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
-// of a project, and one text, the title of an idea, which is only ever written on a card: never a command nor a path.
+// of a project, the settings, each among a few but the name of the machine, and the title of an idea. These two texts are
+// only ever written, on cards and in the settings: never a command nor a path.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
-import { createTabs } from "./claude.ts";
-import type { Shown } from "./claude.ts";
+import { createTabs, nothingOpening } from "./claude.ts";
+import type { Opening, Shown } from "./claude.ts";
 import { isClosed, isDecision, isPriority } from "./card.ts";
 import type {
   AbsolutePath,
@@ -22,9 +23,13 @@ import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { createFiler } from "./filing.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
+import type { Followed } from "./live.ts";
+import { saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { inside } from "./paths.ts";
 import { bringForward } from "./rex.ts";
+import { changesIn, oneLineOf } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 import { LONGEST } from "./snapshot.ts";
 import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
@@ -74,19 +79,6 @@ function destinationIn({ parent, project }: Record<string, unknown>): Destinatio
   return parent === undefined && (project === null || isText(project)) ? { project } : null;
 }
 
-// The title of an idea, the one text that is written as it was typed: on one line, not too long, and with nothing in it
-// that a terminal would obey or that would turn the text around.
-const titleIn = (text: string): string =>
-  Array.from(
-    text
-      .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim(),
-  )
-    .slice(0, LONGEST)
-    .join("")
-    .trimEnd();
-
 const replyOf = (shown: Shown): Reply =>
   shown.ok
     ? { ok: shown.trouble === null, said: shown.trouble ?? shown.said }
@@ -95,16 +87,28 @@ const replyOf = (shown: Shown): Reply =>
 type Served = { notebook: Notebook; page: AbsolutePath; port: number };
 export type Server = { address: string; close: () => void };
 
-// Rejects when the port is taken, with the code EADDRINUSE.
-export async function openServer({ notebook, page, port }: Served): Promise<Server> {
+// What depends on the settings: the words, and what writes the name of the machine.
+function furnish(notebook: Notebook, opening: Opening) {
   const strings = stringsFor(notebook.lang),
     store = openStore(notebook),
-    filer = createFiler(notebook, store),
-    tabs = createTabs({ notebook, store, strings: strings.panel, bringForward });
+    tabs = createTabs({ notebook, store, strings: strings.panel, bringForward, opening });
+  return { notebook, strings, store, filer: createFiler(notebook, store), tabs };
+}
+
+// Rejects when the port is taken, with the code EADDRINUSE.
+export async function openServer({ notebook: opened, page, port }: Served): Promise<Server> {
+  const opening = nothingOpening();
+  let { notebook, strings, store, filer, tabs } = furnish(opened, opening);
+  // The page changes the settings, and so may the person, in the file.
+  function current(): Followed {
+    const now = upToDate(notebook);
+    if (now !== notebook) ({ notebook, strings, store, filer, tabs } = furnish(now, opening));
+    return { notebook, store, tabs, strings: strings.panel };
+  }
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
     showing = new Map<string, Promise<Reply>>(); // by the id of the session
-  const live = follow({ notebook, store, tabs, strings: strings.panel }, (news) => {
+  const live = follow(current, (news) => {
     for (const open of pages) open.write(`data: ${news}\n\n`);
   });
 
@@ -292,6 +296,17 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       };
     });
 
+  // It shows by itself: the pages are told before this one has its answer.
+  function changeSettings(changes: Partial<Settings>): Reply {
+    try {
+      saveSettings(notebook, changes);
+      live.refresh();
+      return { ok: true, said: "" };
+    } catch (error) {
+      return { ok: false, said: strings.web.notSaved(messageOf(error)) };
+    }
+  }
+
   const setEpic = (id: string, epic: boolean): Reply =>
     change(id, ({ title }) => {
       const type = epic ? "epic" : null;
@@ -363,7 +378,7 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       }
       case "POST /api/idea": {
         const { title: typed, ...where } = fieldsOf(await bodyOf(request)),
-          title = isText(typed) ? titleIn(typed) : "",
+          title = isText(typed) ? oneLineOf(typed, LONGEST) : "",
           to = destinationIn(where);
         if (!title || !to) return answer(response, 400);
         return answer(response, 200, noteIdea(title, to));
@@ -386,6 +401,10 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         const { card, epic } = fieldsOf(await bodyOf(request));
         if (!isText(card) || typeof epic !== "boolean") return answer(response, 400);
         return answer(response, 200, setEpic(card, epic));
+      }
+      case "POST /api/settings": {
+        const changes = changesIn(await bodyOf(request));
+        return changes ? answer(response, 200, changeSettings(changes)) : answer(response, 400);
       }
       case "POST /api/undo": {
         const { change: id } = fieldsOf(await bodyOf(request));

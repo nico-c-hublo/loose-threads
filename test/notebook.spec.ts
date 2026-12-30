@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { symlinkSync, utimesSync } from "node:fs";
+import { existsSync, readFileSync, symlinkSync, utimesSync } from "node:fs";
 import { transcriptOf } from "../src/claude-files.ts";
 import { DAY } from "../src/dates.ts";
-import { openNotebook, ownerOf } from "../src/notebook.ts";
+import { openNotebook, ownerOf, saveSettings, upToDate } from "../src/notebook.ts";
 import { expand, inside } from "../src/paths.ts";
 import { tabArgs } from "../src/rex.ts";
+import { changesIn } from "../src/settings.ts";
 import { openStore } from "../src/store.ts";
 import { folder, tempHome, uuid, write, writeTranscript } from "./helpers.ts";
 
@@ -140,4 +141,63 @@ test("a broken configuration is reported, not ignored", () => {
     () => openNotebook(bad, {}),
     /config\.json: "filing" must be "auto", "ask" or "off"/,
   );
+});
+
+test("a notebook without a config.json has the usual settings, and says that none was chosen", () => {
+  const root = folder(HOME, "fresh"),
+    home = folder(root, ".loose-threads"),
+    config = inside(home, "config.json"),
+    fresh = openNotebook(root, {});
+  assert.deepEqual([fresh.isSetUp, fresh.lang, fresh.filing], [false, "en", "off"]);
+  assert.ok(fresh.machine);
+  assert.equal(existsSync(config), false);
+  saveSettings(fresh, { lang: "fr", machine: "Mac", filing: "ask" });
+  assert.equal(
+    readFileSync(config, "utf8"),
+    '{\n  "lang": "fr",\n  "machine": "Mac",\n  "filing": "ask"\n}\n',
+  );
+  const { isSetUp, lang, machine, filing } = openNotebook(root, {});
+  assert.deepEqual([isSetUp, lang, machine, filing], [true, "fr", "Mac", "ask"]);
+});
+
+test("changing a setting touches that line only", () => {
+  const root = folder(HOME, "tabbed"),
+    text = '{\n\t"claudeConfigDir": "~/x",\n\t"filing": "off",\n\t"mine": "kept"\n}\n',
+    config = write(inside(root, ".loose-threads", "config.json"), text);
+  saveSettings(openNotebook(root, {}), { filing: "auto" });
+  assert.equal(readFileSync(config, "utf8"), text.replace('"off"', '"auto"'));
+});
+
+test("a config.json that can't be read isn't written over", () => {
+  const root = folder(HOME, "mended"),
+    config = write(inside(root, ".loose-threads", "config.json"), "{}"),
+    notebook = openNotebook(root, {});
+  write(config, '{ "lang": "fr", }');
+  assert.throws(() => saveSettings(notebook, { filing: "auto" }), /config\.json: /);
+  assert.throws(() => upToDate(notebook), /config\.json: /);
+  assert.equal(readFileSync(config, "utf8"), '{ "lang": "fr", }');
+});
+
+test("a notebook has its settings as the file says now, and is the same one when nothing changed", () => {
+  const root = folder(HOME, "followed"),
+    config = write(inside(root, ".loose-threads", "config.json"), '{ "machine": "Mac" }'),
+    notebook = openNotebook(root, {});
+  assert.equal(upToDate(notebook), notebook);
+  write(config, '{ "machine": "Mac", "lang": "fr", "claudeConfigDir": "~/elsewhere" }');
+  const now = upToDate(notebook);
+  assert.deepEqual([now.lang, now.machine, now.claudeDir], ["fr", "Mac", notebook.claudeDir]);
+});
+
+test("the settings that the page asks for are among the known ones, and a machine has a plain name", () => {
+  assert.deepEqual(changesIn({ lang: "fr", filing: "ask" }), { lang: "fr", filing: "ask" });
+  assert.deepEqual(changesIn({ machine: " My\n Mac \u001b[31m · 2 " }), {
+    machine: "My Mac [31m - 2",
+  });
+  assert.equal(changesIn({ machine: "x".repeat(99) })?.machine?.length, 40);
+  for (const wrong of [
+    ...[null, "fr", {}, { claudeConfigDir: "/x" }, { lang: "toString" }, { lang: "de" }],
+    ...[{ filing: "yes" }, { filing: null }, { machine: " " }, { machine: 1 }],
+    { lang: "fr", filing: "yes" },
+  ])
+    assert.equal(changesIn(wrong), null, JSON.stringify(wrong));
 });

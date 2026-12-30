@@ -23,6 +23,7 @@ type Place = {
   store: Store;
   strings: PanelStrings;
   bringForward?: () => Promise<string | null>;
+  opening?: Opening;
 };
 
 // The pane of a session, with what to say of it, or why there is none. `trouble` when the pane is there, but not
@@ -33,6 +34,12 @@ export type Shown =
 
 // The tab just opened for a session, until Claude Code lists it as open. `isNew` when nothing was ever said in it.
 type Starting = { pane: string; isNew: boolean };
+// Who has its tabs made again, as with other settings, gives them this, or a tab on its way would be opened twice.
+export type Opening = {
+  starting: Map<string, Starting>; // by the id of the session
+  asked: Map<string, Promise<Shown>>; // the new sessions on their way, by the id of the card
+};
+export const nothingOpening = (): Opening => ({ starting: new Map(), asked: new Map() });
 const LOOK_AGAIN = 1000; // ms
 // The prompt has `text`, or else what picks the thread up. `there` is a session that was open: as long as it is, it is
 // gone to instead.
@@ -44,10 +51,8 @@ export function createTabs({
   store,
   strings,
   bringForward = () => Promise.resolve(null),
+  opening: { starting, asked } = nothingOpening(),
 }: Place) {
-  const starting = new Map<string, Starting>(), // by the id of the session
-    asked = new Map<string, Promise<Shown>>(); // the new sessions on their way, by the id of the card
-
   // More than one when the session was resumed just after its tab was closed: Rex lets the first one go on for a while.
   const processesOf = (id: string): number[] =>
     openSessions(notebook.claudeDir).flatMap((one) => (one.id === id ? [one.pid] : []));

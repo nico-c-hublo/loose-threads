@@ -18,6 +18,11 @@ _Avoid_: thread (for the file or its data), note, sheet
 A set of cards and their settings, for the folders that belong to it. Notebooks never show each other's.
 _Avoid_: instance, workspace; notebook for the panel
 
+**Settings**:
+What the person chooses for a notebook, in its `config.json`: its language, the name of the machine, and who files the new
+sessions. How dense the page is belongs to the browser.
+_Avoid_: preferences; configuration, which is Claude Code's
+
 **Session**:
 One conversation with Claude Code, on one card at most.
 _Avoid_: conversation, chat

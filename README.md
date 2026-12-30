@@ -90,8 +90,11 @@ What changes in the notebook shows at once.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
-- The button at the top right opens the settings: “Compact” for more threads at once, “Large” to read from a
-  distance. This browser remembers it.
+- The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the language,
+  the name of the machine, and who puts a new session on a card. A change counts at once, here as in the file. Those of
+  this browser are how much it shows: “Compact” for more threads at once, “Large” to read from a distance.
+- A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
+  written until you choose “Start”: close the window, and it asks again the next time.
 
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says
 when it wasn't.
@@ -100,15 +103,16 @@ The server can open sessions, so it is careful about who asks. It listens on 127
 one port for each notebook; it refuses any other host name, and any request to open or change something that
 another site makes.
 
-It takes the ids of cards, of a session and of a project, and one text: the title of an idea. The server puts it on
-one line, without control characters and 200 letters long at most, and only writes it on a card. It reaches Claude as any
-title does: in a prompt that you send yourself, and among the titles of your cards that Haiku reads when you type
-`/thread`. It never takes a command nor a path.
+It takes the ids of cards, of a session and of a project, the settings, and two texts: the name of the machine and the
+title of an idea. The name is 40 letters long at most, and only written in `config.json` and on the sessions started
+here. The server puts the title on one line, without control characters and 200 letters long at most, and only writes
+it on a card. It reaches Claude as any title does: in a prompt that you send yourself, and among the titles of your
+cards that Haiku reads when you type `/thread`. It never takes a command nor a path.
 
-What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, in
-which other it was done, whether it is an epic, the three places, where a thread is in the tree, the ideas that you
-note, and the card of a session to review. The only card it can delete is one that it has just made, when you undo it and
-nothing was written on it since.
+What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread,
+in which other it was done, whether it is an epic, the three places, where a thread is in the tree, the ideas that you
+note, the card of a session to review, and the settings. The only card it can delete is one that it has just made,
+when you undo it and nothing was written on it since.
 
 ## From a terminal
 
@@ -150,7 +154,7 @@ threads only. Launched anywhere else, you see everything but them.
 A path belongs to the nearest folder above it that holds `.loose-threads`. A session or a card's `dir`
 that belongs to another notebook is never shown as resumable, opened or used.
 
-`config.json`, beside the cards' `threads/` directory, is optional:
+`config.json`, beside the cards' `threads/` directory, is optional. The page writes all of it but `claudeConfigDir`:
 
     {
       "claudeConfigDir": "~/personal/.claude",
@@ -277,23 +281,23 @@ notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the thread
 
 ## Code
 
-`src/notebook.ts` decides which notebook this is, `src/card.ts` says what a card holds and which statuses there
-are, `src/store.ts` reads and writes the cards, with `src/files.ts` for their files and `src/front.ts` for the
-lines at their top, `src/projects.ts` does the same for the projects, `src/tree.ts` puts the cards under one
-another, `src/steps.ts` says how far a thread is in its plan, `src/order.ts` puts the projects in order, `src/timeline.ts` counts their sessions by day,
-`src/search.ts` finds them, `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for
-those that are open and `src/rex.ts` to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts`
-draws it, `src/app.ts` handles the keys, `src/field.ts` edits the text fields, `src/cli.ts` answers the
-commands, `src/web.ts` starts the web interface: `src/server.ts` is its server, `src/live.ts` tells what
-changes, in the terms of `src/snapshot.ts`, and `web/` is the page. `src/strings/` holds what the panel, the
-commands, the web interface and the mod say, one table per language, `src/transcripts.ts` reads past sessions,
-`src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts` compares a card's branch with its
-folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path and back, `src/dates.ts`
-from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON written
-elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error. `hooks/` is
-the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts`
-tells which branch a session works on. `src/filing.ts` puts a session on a card, and `src/proposals.ts` keeps those
-that wait for you. `src/tui/` comes from `rex-pr-radar`.
+`src/notebook.ts` decides which notebook this is, `src/settings.ts` says what can be chosen for it, `src/card.ts` says
+what a card holds and which statuses there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for
+their files and `src/front.ts` for the lines at their top, `src/projects.ts` does the same for the projects,
+`src/tree.ts` puts the cards under one another, `src/steps.ts` says how far a thread is in its plan, `src/order.ts`
+puts the projects in order, `src/timeline.ts` counts their sessions by day, `src/search.ts` finds them,
+`src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for those that are open and `src/rex.ts`
+to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
+`src/field.ts` edits the text fields, `src/cli.ts` answers the commands, `src/web.ts` starts the web interface:
+`src/server.ts` is its server, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, and `web/` is the
+page. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
+`src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts`
+compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path
+and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts`
+reads JSON written elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error.
+`hooks/` is the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`;
+`src/worktree.ts` tells which branch a session works on. `src/filing.ts` puts a session on a card, and
+`src/proposals.ts` keeps those that wait for you. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the

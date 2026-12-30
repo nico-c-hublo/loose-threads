@@ -8,8 +8,10 @@ import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
 import type { Decision, Destination, Priority, Proposal } from "../../src/card.ts";
+import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
+import type { Lang } from "../../src/strings/index.ts";
 import { askedBy } from "./SessionButton.tsx";
 import { goTo, usePlace } from "./address.ts";
 import { Calls, useCallsOf } from "./calls.ts";
@@ -23,6 +25,7 @@ import {
   moveThread,
   noteIdea,
   placeProject,
+  saveSettings,
   setEpic,
   setPriority,
   setStatus,
@@ -49,16 +52,17 @@ import { ProposalView } from "./ProposalView.tsx";
 import { ProjectView } from "./ProjectView.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
-import { Settings, useDensity } from "./Settings.tsx";
+import { SettingsWindow, SetupWindow, useDensity } from "./Settings.tsx";
 import type { Folds } from "./ThreadTree.tsx";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
 import type { Tick } from "./TickBox.tsx";
 import { Toast } from "./Toast.tsx";
 import type { Outcome } from "./Toast.tsx";
-import { Words, useWords } from "./words.ts";
+import { Words, langOfReader, useWords } from "./words.ts";
 
-function Notebook({ now }: { now: Snapshot }) {
+type Shown = { now: Snapshot; lang: Lang; propose: (lang: Lang) => void };
+function Notebook({ now, lang, propose }: Shown) {
   const { web } = useWords(),
     [folds, fold] = useState<Folds>(new Map()),
     [reached, reach] = useState<string | null>(null), // the last thread that was chosen
@@ -66,7 +70,8 @@ function Notebook({ now }: { now: Snapshot }) {
     [reply, setReply] = useState<Outcome | null>(null),
     [query, look] = useState(""),
     [density, keepDensity] = useDensity(),
-    [isSetting, set] = useState(false),
+    // The first time, that comes first. The window stays the one that it was once the settings are there.
+    [setting, set] = useState<"first" | "any" | null>(now.isSetUp ? null : "first"),
     [whole, see] = useState<Part | null>(null), // the card, in a window of its own
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
@@ -255,6 +260,11 @@ function Notebook({ now }: { now: Snapshot }) {
         tick: tickOn(shown.id),
       },
     };
+  const ofSettings = {
+    now,
+    save: async (changes: Partial<Settings>) => (await saveSettings(changes)) ?? noAnswer,
+    close: () => set(null),
+  };
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
   const inProject = tree && (
@@ -324,7 +334,7 @@ function Notebook({ now }: { now: Snapshot }) {
               aria-label={web.settings}
               title={web.settings}
               aria-haspopup="dialog"
-              onClick={() => set(true)}
+              onClick={() => set(now.isSetUp ? "any" : "first")}
             >
               <SlidersHorizontal />
             </button>
@@ -362,9 +372,8 @@ function Notebook({ now }: { now: Snapshot }) {
           )}
         </main>
       </div>
-      {isSetting && (
-        <Settings density={density} keep={keepDensity} home={now.home} close={() => set(false)} />
-      )}
+      {setting === "any" && <SettingsWindow {...ofSettings} density={density} keep={keepDensity} />}
+      {setting === "first" && <SetupWindow {...ofSettings} {...{ lang, propose }} />}
       {whole && at ? (
         <LargeCard label={at.going.card.title} close={() => see(null)}>
           <WholeCard
@@ -426,10 +435,13 @@ function Notebook({ now }: { now: Snapshot }) {
 }
 
 function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
-  const words = stringsFor(now.lang);
+  // As long as the notebook has no settings, the page is in the language of who reads it, until they choose one.
+  const [proposed, propose] = useState(() => langOfReader(navigator.languages)),
+    lang = now.isSetUp ? now.settings.lang : proposed,
+    words = stringsFor(lang);
   useEffect(() => {
-    document.documentElement.lang = now.lang;
-  }, [now.lang]);
+    document.documentElement.lang = lang;
+  }, [lang]);
   return (
     <I18nProvider locale={words.panel.locale}>
       <Words value={words}>
@@ -439,7 +451,7 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
           </p>
         )}
         {now.trouble && <p className="notice">{now.trouble}</p>}
-        <Notebook now={now} />
+        <Notebook {...{ now, lang, propose }} />
       </Words>
     </I18nProvider>
   );

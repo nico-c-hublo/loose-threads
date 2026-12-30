@@ -948,9 +948,56 @@ main {
   color: var(--soft);
   overflow-wrap: anywhere;
 }
+.settings [role="alert"] {
+  color: var(--ink);
+}
+.settings > p {
+  margin-bottom: 0.75rem;
+}
+.settings > p + :is(form, fieldset) {
+  margin-top: 1.5rem;
+}
+.settings > h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.375rem;
+}
+.settings > :is(form, fieldset, [role="alert"]) + h3 {
+  margin-top: 2rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid #ffffff1f;
+}
+.settings > h3 + fieldset {
+  margin-top: 1rem;
+}
+.settings > fieldset:last-of-type {
+  margin-bottom: 0;
+}
+.settings :is(.choices, .noting) + p {
+  margin-top: 0.5rem;
+}
+.settings .named {
+  margin-bottom: 1.75rem;
+}
+.settings .named > label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.settings .noting {
+  margin-bottom: 0;
+}
+.settings .noting > * {
+  height: 2.75rem;
+}
+.settings .noting .main {
+  min-height: 0;
+  padding-block: 0;
+}
 .choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin-top: 0.5rem;
   padding: 4px;
   border-radius: 10px;

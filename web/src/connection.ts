@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { LONGEST, isNews, isReply } from "../../src/snapshot.ts";
 import type { Decision, Destination, Priority, Tickable } from "../../src/card.ts";
+import type { Settings } from "../../src/settings.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
 
 // `news` is the last that was told, null before the first. `lost` when the server no longer answers.
@@ -90,5 +91,8 @@ export const leaveOut = (session: string): Promise<Reply | null> => ask("/api/le
 // Puts a thread in one of the three places, or in none.
 export const setPriority = (card: string, place: Priority | null): Promise<Reply | null> =>
   ask("/api/priority", { card, place });
+// Changes some of the settings of the notebook.
+export const saveSettings = (changes: Partial<Settings>): Promise<Reply | null> =>
+  ask("/api/settings", changes);
 // Takes back what was changed, by the id that came with the reply.
 export const undo = (change: string): Promise<Reply | null> => ask("/api/undo", { change });

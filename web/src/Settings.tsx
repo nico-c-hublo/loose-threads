@@ -1,7 +1,12 @@
-// What is chosen once and then left alone, in a window of its own: how much the page shows at once. It also says
-// which notebook this is.
-import { useLayoutEffect } from "react";
-import type { Snapshot } from "../../src/snapshot.ts";
+// What is chosen once and then left alone, in a window of its own: the settings of the notebook, which its server
+// writes, and how much the page shows at once, which this browser keeps. The first time, only those of the notebook.
+import { useId, useLayoutEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { LONGEST_MACHINE, WHO_FILES, machineIn } from "../../src/settings.ts";
+import type { Settings } from "../../src/settings.ts";
+import type { Reply, Snapshot } from "../../src/snapshot.ts";
+import { LANGS, isLang } from "../../src/strings/index.ts";
+import type { Lang } from "../../src/strings/index.ts";
 import { DENSITIES, readDensity } from "./density.ts";
 import type { Density } from "./density.ts";
 import { useKept } from "./kept.ts";
@@ -17,35 +22,184 @@ export function useDensity(): [density: Density, keep: (density: Density) => voi
   return [density, keep];
 }
 
+const LANG_CODES = Object.keys(LANGS).filter(isLang);
+
+type Among<T extends string> = {
+  name: string;
+  label: string;
+  all: readonly T[];
+  names: Record<T, string>;
+  chosen: T;
+  choose: (one: T) => void;
+  children?: ReactNode; // what the one that is chosen means
+};
+function Choice<T extends string>({ name, label, all, names, chosen, choose, children }: Among<T>) {
+  const about = useId();
+  return (
+    <fieldset aria-describedby={children ? about : undefined}>
+      <legend>{label}</legend>
+      <div className="choices">
+        {all.map((one) => (
+          <label key={one}>
+            <input type="radio" name={name} checked={one === chosen} onChange={() => choose(one)} />
+            {names[one]}
+          </label>
+        ))}
+      </div>
+      {children && <p id={about}>{children}</p>}
+    </fieldset>
+  );
+}
+
+type Chosen = { settings: Settings; change: (changes: Partial<Settings>) => void };
+const LangChoice = ({ settings, change }: Chosen) => (
+  <Choice
+    name="lang"
+    label={useWords().web.language}
+    all={LANG_CODES}
+    names={LANGS}
+    chosen={settings.lang}
+    choose={(lang) => change({ lang })}
+  />
+);
+function FilingChoice({ settings, change }: Chosen) {
+  const { web } = useWords();
+  return (
+    <Choice
+      name="filing"
+      label={web.filing}
+      all={WHO_FILES}
+      names={web.whoFiles}
+      chosen={settings.filing}
+      choose={(filing) => change({ filing })}
+    >
+      {web.aboutFiling[settings.filing]}
+    </Choice>
+  );
+}
+type Typed = { value: string; type: (value: string) => void; children?: ReactNode };
+function MachineField({ value, type, children }: Typed) {
+  const { web } = useWords(),
+    id = useId();
+  return (
+    <div className="named">
+      <label htmlFor={id}>{web.machine}</label>
+      <div className="noting">
+        <input
+          id={id}
+          aria-describedby={`${id}-about`}
+          maxLength={LONGEST_MACHINE}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          onChange={(event) => type(event.target.value)}
+        />
+        {children}
+      </div>
+      <p id={`${id}-about`}>{web.aboutMachine}</p>
+    </div>
+  );
+}
+
 type Shown = {
-  density: Density;
-  keep: (density: Density) => void;
-  home: Snapshot["home"]; // the folder of the notebook
+  now: Snapshot;
+  save: (changes: Partial<Settings>) => Promise<Reply>;
   close: () => void;
 };
-export function Settings({ density, keep, home, close }: Shown) {
+// Where the notebook is, and which sessions are its own: that is for the file to say.
+function Whose({ now }: Pick<Shown, "now">) {
   const { web } = useWords();
+  return <p>{web.whose(now.home, now.claudeDir)}</p>;
+}
+
+// Each choice is saved at once, but the name of the machine, which takes several letters.
+type Kept = Shown & { density: Density; keep: (density: Density) => void };
+export function SettingsWindow({ now, save, close, density, keep }: Kept) {
+  const { web } = useWords(),
+    { settings } = now,
+    [machine, type] = useState(settings.machine),
+    [trouble, tell] = useState("");
+  const named = machineIn(machine),
+    isSame = !named || named === settings.machine;
+  async function change(changes: Partial<Settings>): Promise<void> {
+    const { ok, said } = await save(changes);
+    tell(ok ? "" : said);
+  }
   return (
     <Window name="settings" label={web.settings} close={close}>
       <h2>{web.settings}</h2>
-      <fieldset>
-        <legend>{web.density}</legend>
-        <div className="choices">
-          {DENSITIES.map((one) => (
-            <label key={one}>
-              <input
-                type="radio"
-                name="density"
-                checked={one === density}
-                onChange={() => keep(one)}
-              />
-              {web.densities[one]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <h3>{web.notebook}</h3>
-      <p>{home}</p>
+      <h3>{web.thisNotebook}</h3>
+      <Whose now={now} />
+      <LangChoice settings={settings} change={(one) => void change(one)} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (isSame) return;
+          type(named); // as it is written
+          void change({ machine: named });
+        }}
+      >
+        <MachineField value={machine} type={type}>
+          <button className="main" aria-disabled={isSame}>
+            {web.save}
+          </button>
+        </MachineField>
+      </form>
+      <FilingChoice settings={settings} change={(one) => void change(one)} />
+      {trouble && <p role="alert">{trouble}</p>}
+      <h3>{web.thisBrowser}</h3>
+      <Choice
+        name="density"
+        label={web.density}
+        all={DENSITIES}
+        names={web.densities}
+        chosen={density}
+        choose={keep}
+      />
+    </Window>
+  );
+}
+
+// For a notebook that has no settings yet. Nothing is written until the person has said so, and the page is in the
+// language that they choose here meanwhile.
+type Proposed = Shown & { lang: Lang; propose: (lang: Lang) => void };
+export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
+  const { web } = useWords(),
+    [draft, edit] = useState(now.settings),
+    [trouble, tell] = useState(""),
+    [isSaving, wait] = useState(false),
+    settings = { ...draft, lang };
+  function change({ lang: other, ...changes }: Partial<Settings>): void {
+    if (other) propose(other);
+    edit({ ...draft, ...changes });
+  }
+  async function start(): Promise<void> {
+    if (isSaving || !machineIn(draft.machine)) return;
+    wait(true);
+    const { ok, said } = await save(settings);
+    if (ok) return close();
+    tell(said);
+    wait(false);
+  }
+  return (
+    <Window name="settings" label={web.welcome} close={close}>
+      <h2>{web.welcome}</h2>
+      <p>{web.notSetUp}</p>
+      <Whose now={now} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void start();
+        }}
+      >
+        <LangChoice {...{ settings, change }} />
+        <MachineField value={draft.machine} type={(machine) => change({ machine })} />
+        <FilingChoice {...{ settings, change }} />
+        {trouble && <p role="alert">{trouble}</p>}
+        <button className="main" aria-disabled={isSaving || !machineIn(draft.machine)}>
+          {web.start}
+        </button>
+      </form>
     </Window>
   );
 }

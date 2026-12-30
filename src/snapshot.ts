@@ -2,7 +2,7 @@
 // module has no Node: the interface uses it too.
 import type { Card, Checked, Project, Proposal, WrittenPath } from "./card.ts";
 import { fieldsOf } from "./json.ts";
-import type { Lang } from "./strings/index.ts";
+import type { Settings } from "./settings.ts";
 
 // Where a session is. `until` is the day its transcript is deleted, if that is soon.
 export type SessionState =
@@ -12,7 +12,9 @@ export type SessionState =
 
 export type Snapshot = {
   home: WrittenPath; // the folder of the notebook
-  lang: Lang;
+  claudeDir: WrittenPath; // the configuration of Claude Code that it reads
+  settings: Settings;
+  isSetUp: boolean; // false until the person has chosen them
   today: string;
   cards: Card[]; // latest first
   projects: Project[];

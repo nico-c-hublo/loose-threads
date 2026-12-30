@@ -9,6 +9,7 @@ import { openSessionsOf } from "./claude-files.ts";
 import type { Tabs } from "./claude.ts";
 import { dayOf, today } from "./dates.ts";
 import { isMissing, messageOf } from "./errors.ts";
+import { CONFIG } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import type { OpenSession } from "./open-sessions.ts";
@@ -18,7 +19,7 @@ import type { News, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 
-type Followed = { notebook: Notebook; store: Store; tabs: Tabs; strings: PanelStrings };
+export type Followed = { notebook: Notebook; store: Store; tabs: Tabs; strings: PanelStrings };
 
 // One whose tab has just been opened is open too, although Claude Code doesn't say so yet.
 function stateOf(
@@ -35,13 +36,18 @@ function stateOf(
   return { is: "closed", until: found.ok && found.until ? dayOf(found.until) : null };
 }
 
-export function follow(
-  { notebook, store, tabs, strings }: Followed,
-  tell: (news: string) => void,
-): { now: () => string; stop: () => void } {
-  const drifted = branchCheck(notebook.owns);
+type Live = { now: () => string; refresh: () => void; stop: () => void };
+// `current` gives the notebook with its settings as they are now, and what goes with them.
+export function follow(current: () => Followed, tell: (news: string) => void): Live {
+  let { strings } = current(); // the last that could be read
+  const { notebook } = current(),
+    drifted = branchCheck(notebook.owns);
 
   function look(): Snapshot {
+    const followed = current(),
+      { store, tabs } = followed,
+      { lang, machine, filing, isSetUp } = followed.notebook;
+    strings = followed.strings;
     const cards = store.load().toSorted(latestFirst),
       sessions = cards.flatMap((card) => card.sessions),
       proposals = store.loadProposals(cards),
@@ -49,7 +55,9 @@ export function follow(
     const drifts = cards.map((card) => [card.id, drifted(card)] as const);
     return {
       home: shorten(notebook.home),
-      lang: notebook.lang,
+      claudeDir: shorten(notebook.claudeDir),
+      settings: { lang, machine, filing },
+      isSetUp,
       today: today(),
       cards,
       projects: store.loadProjects(),
@@ -112,6 +120,7 @@ export function follow(
     ...watched(notebook.projectsDir, ".md"),
     ...watched(notebook.proposalsDir, ".md"),
     ...watched(notebook.home, ORDER),
+    ...watched(notebook.home, CONFIG),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),
   ];
   // They take a few milliseconds to start, and say nothing of what changes meanwhile.
@@ -121,6 +130,7 @@ export function follow(
 
   return {
     now: () => last,
+    refresh,
     stop: () => {
       clearInterval(again);
       clearTimeout(soon);

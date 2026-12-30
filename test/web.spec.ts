@@ -27,6 +27,7 @@ import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { startOf } from "../web/src/start.ts";
 import { nearby } from "../web/src/way.ts";
+import { langOfReader } from "../web/src/words.ts";
 import { uuid } from "./helpers.ts";
 
 const TODAY = "2026-12-29";
@@ -644,6 +645,11 @@ test("the steps around the one that a thread is at are shown, and the others are
   assert.deepEqual(near(4, 9), ["3456", 2]);
   assert.deepEqual(near(5, 9), ["45678", 0]); // the last one takes no more room than its count
   assert.deepEqual(near(9, 9), ["8", 0]);
+});
+
+test("the page is first in the language of who reads it, when it speaks it", () => {
+  assert.equal(langOfReader(["de-DE", "fr-CA", "en"]), "fr");
+  for (const none of [[], ["de"], ["toString"]]) assert.equal(langOfReader(none), "en");
 });
 
 test("a density that isn't known is the normal one", () => {

@@ -830,6 +830,85 @@ test("a notebook that can't be read says why, and is back when it can", within, 
   );
 });
 
+test(
+  "the settings change from the page, and what is said and written follows",
+  within,
+  async (context) => {
+    const { ours, notebook, card, post, asked } = await served(context),
+      config = inside(notebook.home, "config.json"),
+      before = readFileSync(config, "utf8");
+    const first = await told(ours, () => true);
+    assert.deepEqual(first.settings, { lang: "en", machine: notebook.machine, filing: "off" });
+    assert.equal(first.isSetUp, true);
+    assert.equal(first.claudeDir, shorten(notebook.claudeDir));
+
+    const { text } = await post("/api/settings", { lang: "fr", machine: "Mini", filing: "ask" });
+    assert.deepEqual(JSON.parse(text), { ok: true, said: "" });
+    assert.deepEqual((await told(ours, () => true)).settings, {
+      ...{ lang: "fr", machine: "Mini", filing: "ask" },
+    });
+    assert.deepEqual(JSON.parse(readFileSync(config, "utf8")), {
+      ...{ ...fieldsOf(JSON.parse(before)), lang: "fr", machine: "Mini", filing: "ask" },
+    });
+    write(card, "---\ntitle: Slow CI\n---\n");
+    await post("/api/start", { card: "ci", session: null });
+    assert.match(asked()[0] ?? "", / --prefill=Lis la fiche /);
+    assert.match(readFileSync(card, "utf8"), / · Mini · Slow CI · /);
+
+    // The person may write them too.
+    await told(
+      ours,
+      ({ settings }) => settings.lang === "en",
+      () => write(config, before),
+    );
+  },
+);
+
+test(
+  "a tab on its way is still the same one once the settings have changed",
+  within,
+  async (context) => {
+    const { show, post, asked } = await served(context),
+      what = { card: "ci", session: uuid(2) };
+    await show(what);
+    await post("/api/settings", { lang: "fr" });
+    await show(what); // Claude Code hasn't listed it yet
+    assert.equal(asked().filter((line) => line.startsWith("rex window new")).length, 1);
+  },
+);
+
+test(
+  "only the settings that are known change, and from the page alone",
+  within,
+  async (context) => {
+    const { notebook, post, ours } = await served(context),
+      config = inside(notebook.home, "config.json"),
+      before = readFileSync(config, "utf8");
+    for (const wrong of [{}, { lang: "de" }, { filing: "yes" }, { claudeConfigDir: "/tmp" }])
+      assert.equal((await post("/api/settings", wrong)).status, 400);
+    assert.equal((await post("/api/settings", { lang: "fr" }, "http://evil.example")).status, 403);
+    assert.equal(readFileSync(config, "utf8"), before);
+
+    const isBroken = (now: News): boolean => !now.ok;
+    const broken = await news(ours, isBroken, () => write(config, "{"));
+    assert.match(broken.ok ? "" : broken.why, /config\.json/);
+    const { ok, said } = fieldsOf(JSON.parse((await post("/api/settings", { lang: "fr" })).text));
+    assert.deepEqual([ok, /^The settings stay as they were: /.test(String(said))], [false, true]);
+    assert.equal(readFileSync(config, "utf8"), "{");
+  },
+);
+
+test("a notebook without settings says so, until they are chosen", within, async (context) => {
+  const { ours, notebook, post } = await served(context);
+  await told(
+    ours,
+    ({ isSetUp }) => !isSetUp,
+    () => rmSync(inside(notebook.home, "config.json")),
+  );
+  await post("/api/settings", { lang: "fr", machine: "Mac", filing: "off" });
+  assert.equal((await told(ours, () => true)).isSetUp, true);
+});
+
 test("web opens the page, and the same one when asked again", within, async (context) => {
   const { notebook, page, asked } = await served(context),
     said: string[] = [],
