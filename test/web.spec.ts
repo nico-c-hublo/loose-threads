@@ -11,7 +11,7 @@ import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
 import { blocksOf, spansOf } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
-import { destinationsFor, doersFor } from "../web/src/destinations.ts";
+import { destinationsFor, doersFor, joinableIn } from "../web/src/destinations.ts";
 import { beforeWhich } from "../web/src/drop.ts";
 import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
@@ -295,6 +295,20 @@ test("a thread can go where it isn't yet, and never under itself nor under a clo
   assert.deepEqual(to("below", "GARDEN"), [["top", "old", "far"], []]);
   assert.deepEqual(to("it", "away far"), [["far"], []]);
   assert.deepEqual(to("it", "non"), [[], [null]]);
+});
+
+test("a session can go on with any thread that isn't closed, those of its project first", () => {
+  const cards = [
+      card("late", ["date: 2026-12-29"]),
+      card("early", ["date: 2026-12-01", "project: app"]),
+      card("below", ["parent: early"]),
+      card("done", ["project: app", "status: done"]),
+    ],
+    trees = treeOf(cards, [project("app")]),
+    offered = (query: string) => joinableIn(trees, "app", query).threads.map((one) => one.card.id);
+  assert.deepEqual(offered(""), ["below", "early"]);
+  assert.deepEqual(offered("l"), ["below", "early", "late"]);
+  assert.deepEqual(offered("done"), []);
 });
 
 test("a thread may have been done in any other, those above it first", () => {
@@ -653,6 +667,7 @@ test("the address brings back what was shown, whatever its name", () => {
   const places: Place[] = [
     { view: "resume", card: null },
     { view: "resume", card: "é & 100%#" },
+    { view: "review", session: uuid(1) },
     { view: "projects" },
     { view: "project", project: "a b", card: null },
     { view: "project", project: "a&card=b", card: "ci" },
@@ -661,6 +676,6 @@ test("the address brings back what was shown, whatever its name", () => {
   ];
   for (const place of places) assert.deepEqual(readPlace(writePlace(place)), place);
   assert.deepEqual(readPlace("#resume&card=%"), { view: "resume", card: null });
-  for (const hash of ["", "#", "#card=x", "#other=x", "#projects=x", "#resumes"])
+  for (const hash of ["", "#", "#card=x", "#other=x", "#projects=x", "#resumes", "#review="])
     assert.deepEqual(readPlace(hash), { view: "projects" }, hash);
 });

@@ -44,6 +44,7 @@ export function follow(
   function look(): Snapshot {
     const cards = store.load().toSorted(latestFirst),
       sessions = cards.flatMap((card) => card.sessions),
+      proposals = store.loadProposals(cards),
       open = openSessions(notebook.claudeDir);
     const drifts = cards.map((card) => [card.id, drifted(card)] as const);
     return {
@@ -52,12 +53,15 @@ export function follow(
       today: today(),
       cards,
       projects: store.loadProjects(),
+      proposals,
       order: store.loadOrder(),
       sessions: Object.fromEntries(
         sessions.map((one) => [one.id, stateOf(one, { store, tabs }, open)]),
       ),
       folders: Object.fromEntries(
-        sessions.flatMap(({ id, cwd }) => (cwd ? [[id, shorten(cwd)]] : [])),
+        [...sessions, ...proposals.map(({ session }) => session)].flatMap(({ id, cwd }) =>
+          cwd ? [[id, shorten(cwd)]] : [],
+        ),
       ),
       main: Object.fromEntries(
         cards.flatMap((card) => {
@@ -101,10 +105,12 @@ export function follow(
       throw error;
     }
   }
-  mkdirSync(notebook.projectsDir, { recursive: true });
+  for (const dir of [notebook.projectsDir, notebook.proposalsDir])
+    mkdirSync(dir, { recursive: true });
   const watchers = [
     ...watched(notebook.dir, ".md"),
     ...watched(notebook.projectsDir, ".md"),
+    ...watched(notebook.proposalsDir, ".md"),
     ...watched(notebook.home, ORDER),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),
   ];

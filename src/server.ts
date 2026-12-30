@@ -9,8 +9,17 @@ import { extname } from "node:path";
 import { createTabs } from "./claude.ts";
 import type { Shown } from "./claude.ts";
 import { isClosed, isDecision, isPriority } from "./card.ts";
-import type { AbsolutePath, Card, Decision, Destination, Priority, Tickable } from "./card.ts";
+import type {
+  AbsolutePath,
+  Card,
+  Decision,
+  Destination,
+  Priority,
+  Proposal,
+  Tickable,
+} from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
+import { createFiler } from "./filing.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
 import type { Notebook } from "./notebook.ts";
@@ -90,6 +99,7 @@ export type Server = { address: string; close: () => void };
 export async function openServer({ notebook, page, port }: Served): Promise<Server> {
   const strings = stringsFor(notebook.lang),
     store = openStore(notebook),
+    filer = createFiler(notebook, store),
     tabs = createTabs({ notebook, store, strings: strings.panel, bringForward });
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
@@ -154,20 +164,20 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     }
   }
 
-  // What was changed, by an id of its own, the oldest first.
-  const undoable = new Map<string, Written[]>();
-  function keep(written: Written[]): string {
+  // How to take back what was changed, by an id of its own, the oldest first.
+  const undoable = new Map<string, () => void>();
+  function keep(takeBack: () => void): string {
     const id = randomUUID(),
       [oldest] = undoable.keys();
     if (undoable.size >= UNDOABLE && oldest !== undefined) undoable.delete(oldest);
-    undoable.set(id, written);
+    undoable.set(id, takeBack);
     return id;
   }
   function undo(id: string): Reply {
-    const written = undoable.get(id);
-    if (!written) return { ok: false, said: strings.web.tooLate };
+    const takeBack = undoable.get(id);
+    if (!takeBack) return { ok: false, said: strings.web.tooLate };
     try {
-      store.undo(written);
+      takeBack();
       undoable.delete(id);
       return { ok: true, said: strings.web.undone };
     } catch (error) {
@@ -184,7 +194,7 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         card = cards.find((one) => one.id === id);
       if (!card) return { ok: false, said: strings.web.noCard };
       const { said, written } = act(card, cards);
-      return { ok: true, said, ...(written && { undo: keep(written) }) };
+      return { ok: true, said, ...(written && { undo: keep(() => store.undo(written)) }) };
     } catch (error) {
       return { ok: false, said: strings.web.notChanged(messageOf(error)) };
     }
@@ -229,12 +239,48 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
     });
   function noteIdea(title: string, to: Destination): Reply {
     try {
-      const made = keep(store.noteIdea(title, to));
-      return { ok: true, said: strings.web.noted("parent" in to, nameOf(to)), undo: made };
+      const made = store.noteIdea(title, to),
+        said = strings.web.noted("parent" in to, nameOf(to));
+      return { ok: true, said, undo: keep(() => store.undo(made)) };
     } catch (error) {
       return { ok: false, said: strings.web.notNoted(messageOf(error)) };
     }
   }
+
+  // What the person says of a session that a model wasn't sure of. The page only names it: what is written is what was
+  // proposed.
+  function settle(
+    id: string,
+    act: (proposal: Proposal) => { said: string; takeBack: () => void },
+  ): Reply {
+    try {
+      const proposal = store.loadProposals().find(({ session }) => session.id === id);
+      if (!proposal) return { ok: false, said: strings.web.noProposal };
+      const { said, takeBack } = act(proposal);
+      return { ok: true, said, undo: keep(takeBack) };
+    } catch (error) {
+      return { ok: false, said: strings.web.notFiled(messageOf(error)) };
+    }
+  }
+  // On the card given, or on a new one.
+  function file(id: string, cardId: string | null): Reply {
+    const card = store.load().find((one) => one.id === cardId);
+    if (cardId !== null && !card) return { ok: false, said: strings.web.noCard };
+    return settle(id, ({ session, title, question, to }) => {
+      const written = card
+        ? filer.join(card, session)
+        : [filer.start({ title, question, to }, session)];
+      return {
+        said: card ? strings.web.joined(card.title) : strings.web.isThread(title),
+        takeBack: () => store.undo(written),
+      };
+    });
+  }
+  const leaveOut = (id: string): Reply =>
+    settle(id, ({ title }) => {
+      store.leaveOut(id, true);
+      return { said: strings.web.leftOut(title), takeBack: () => store.leaveOut(id, false) };
+    });
 
   const setPriority = (id: string, place: Priority | null): Reply =>
     change(id, (card, cards) => {
@@ -321,6 +367,15 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
           to = destinationIn(where);
         if (!title || !to) return answer(response, 400);
         return answer(response, 200, noteIdea(title, to));
+      }
+      case "POST /api/file": {
+        const { session, card } = fieldsOf(await bodyOf(request));
+        if (!isText(session) || !(card === null || isText(card))) return answer(response, 400);
+        return answer(response, 200, file(session, card));
+      }
+      case "POST /api/leave": {
+        const { session } = fieldsOf(await bodyOf(request));
+        return isText(session) ? answer(response, 200, leaveOut(session)) : answer(response, 400);
       }
       case "POST /api/priority": {
         const { card, place: to } = fieldsOf(await bodyOf(request));

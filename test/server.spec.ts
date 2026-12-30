@@ -8,11 +8,11 @@ import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
-import { inside } from "../src/paths.ts";
+import { inside, shorten } from "../src/paths.ts";
 import { openServer } from "../src/server.ts";
 import { isNews } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
-import { parse } from "../src/store.ts";
+import { openStore, parse } from "../src/store.ts";
 import { runWeb } from "../src/web.ts";
 import {
   NEW_PANE,
@@ -471,6 +471,90 @@ test("a thread is made an epic from the page, and no longer is one", within, asy
     assert.equal((await post("/api/epic", wrong)).status, 400);
   const elsewhere = await post("/api/epic", { card: "ci", epic: true }, "http://evil.example");
   assert.equal(elsewhere.status, 403);
+});
+
+test(
+  "the person says where a session that waits goes, and can take it back",
+  within,
+  async (context) => {
+    const { card, cwd, ours, post, notebook } = await served(context),
+      store = openStore(notebook),
+      before = readFileSync(card, "utf8");
+    write(inside(notebook.projectsDir, "app.md"), "---\ntitle: App\n---\n");
+    const propose = (n: number, on: string | null) =>
+      store.propose({
+        ...{ card: on, title: `Slow ${n}`, question: "Why?", to: { project: "app" } },
+        session: { id: uuid(n), date: "2026-12-20", machine: "Mac", title: `S${n}`, cwd },
+      });
+    const waiting = (count: number, then?: () => void) =>
+      told(ours, (one) => one.proposals.length === count, then);
+    const settle = async (path: string, what: object) => {
+      const { ok, said, undo } = fieldsOf(JSON.parse((await post(path, what)).text));
+      return { ok, said, undo };
+    };
+    const now = await waiting(3, () => {
+      propose(7, "ci");
+      propose(8, "gone");
+      propose(9, null);
+    });
+    assert.deepEqual(
+      new Map(now.proposals.map((one) => [one.session.id, one.card])),
+      new Map([
+        [uuid(7), "ci"],
+        [uuid(8), null], // the card that it named isn't there
+        [uuid(9), null],
+      ]),
+    );
+    assert.equal(now.folders[uuid(7)], shorten(cwd));
+
+    const joined = await settle("/api/file", { session: uuid(7), card: "ci" });
+    assert.deepEqual([joined.ok, joined.said], [true, "Session added to “Slow CI”."]);
+    assert.match(readFileSync(card, "utf8"), new RegExp(`· S7 · \`${uuid(7)}\``));
+    await waiting(2);
+    const twice = await settle("/api/file", { session: uuid(7), card: null });
+    assert.deepEqual([twice.ok, twice.said], [false, "This session no longer waits for you."]);
+    await post("/api/undo", { change: joined.undo });
+    assert.equal(readFileSync(card, "utf8"), before);
+
+    const made = await settle("/api/file", { session: uuid(8), card: null });
+    assert.equal(made.said, "“Slow 8” is a thread now.");
+    const isMade = ({ id }: { id: string }): boolean => id === "slow-8",
+      { cards } = await told(ours, (one) => one.cards.some(isMade)),
+      fresh = cards.find(isMade);
+    assert.deepEqual([fresh?.project, fresh?.question, fresh?.dir], ["app", "Why?", shorten(cwd)]);
+    await post("/api/undo", { change: made.undo });
+    assert.ok(!existsSync(inside(notebook.dir, "slow-8.md")));
+
+    const left = await settle("/api/leave", { session: uuid(9) });
+    assert.equal(left.said, "“Slow 9” is on no card, and won't be proposed again.");
+    const isLeft = ({ session }: { session: { id: string } }): boolean => session.id === uuid(9);
+    await told(ours, (one) => one.proposals.length === 2 && !one.proposals.some(isLeft));
+    await post("/api/undo", { change: left.undo });
+    await waiting(3);
+  },
+);
+
+test("only a session that waits is filed, and from the page alone", within, async (context) => {
+  const { cwd, post, notebook } = await served(context),
+    store = openStore(notebook),
+    session = { id: uuid(7), date: "2026-12-20", machine: "Mac", title: "S", cwd };
+  store.propose({ card: null, title: "T", question: "", to: { project: null }, session });
+  for (const path of ["/api/file", "/api/leave"]) {
+    const what = { session: uuid(7), card: null };
+    assert.equal((await post(path, what, "http://evil.example")).status, 403);
+    assert.equal((await post(path, { ...what, session: 7 })).status, 400);
+  }
+  for (const card of [undefined, 1, ["ci"]])
+    assert.equal((await post("/api/file", { session: uuid(7), card })).status, 400);
+  for (const [session, card] of [
+    ["../threads/ci", "ci"],
+    [uuid(1), "ci"],
+    [uuid(7), "../ci"],
+  ]) {
+    const { text } = await post("/api/file", { session, card });
+    assert.equal(fieldsOf(JSON.parse(text))["ok"], false);
+  }
+  assert.equal(store.loadProposals().length, 1);
 });
 
 test("a change is taken back once, and not over a later one", within, async (context) => {

@@ -7,6 +7,7 @@ import { Ring } from "./Knot.tsx";
 import { useGlide } from "./motion.ts";
 import { writePlace } from "./place.ts";
 import type { Group, Placed, Resume } from "./resume.ts";
+import type { Proposal } from "../../src/card.ts";
 import { startOf } from "./start.ts";
 import { useUnfold } from "./unfold.ts";
 import { useWords } from "./words.ts";
@@ -52,21 +53,26 @@ function Titled({ project, children }: Pick<Group, "project"> & { children: Reac
   );
 }
 
-function Threads({ threads, ...choice }: Pick<Group, "threads"> & Choice) {
+// The first stops of a line, until the others are asked for. Some are never left out.
+type Line<T> = {
+  stops: T[];
+  isKept?: (stop: T) => boolean;
+  idOf: (stop: T) => string;
+  selected: string | null;
+  children: (stop: T) => ReactNode;
+};
+function Line<T>({ stops, isKept = () => false, idOf, selected, children }: Line<T>) {
   const { web } = useWords(),
-    start = startOf(threads, SOME),
-    // What Claude is working on is never left out.
-    brief = threads.filter((one) => one.kind === "busy" || start.includes(one)),
-    rest = threads.filter((one) => !brief.includes(one)),
+    start = startOf(stops, SOME),
+    brief = stops.filter((one) => isKept(one) || start.includes(one)),
+    rest = stops.filter((one) => !brief.includes(one)),
     [whole, setWhole] = useUnfold(
-      choice.selected,
-      rest.some(({ card }) => card.id === choice.selected),
+      selected,
+      rest.some((one) => idOf(one) === selected),
     );
   return (
     <ul className="route">
-      {(whole ? threads : brief).map((thread) => (
-        <Stop key={thread.card.id} thread={thread} {...choice} />
-      ))}
+      {(whole ? stops : brief).map(children)}
       {rest.length > 0 && (
         <li>
           <button className="stop more" aria-expanded={whole} onClick={() => setWhole(!whole)}>
@@ -78,11 +84,55 @@ function Threads({ threads, ...choice }: Pick<Group, "threads"> & Choice) {
   );
 }
 
+const Threads = ({ threads, ...choice }: Pick<Group, "threads"> & Choice) => (
+  <Line
+    stops={threads}
+    isKept={(one) => one.kind === "busy"}
+    idOf={({ card }) => card.id}
+    selected={choice.selected}
+  >
+    {(thread) => <Stop key={thread.card.id} thread={thread} {...choice} />}
+  </Line>
+);
+
+// The sessions that wait for the person to say where they go.
+export type Reviewing = {
+  proposals: Proposal[];
+  reviewed: string | null;
+  review: (session: string) => void;
+};
+function Reviews({ proposals, reviewed, review, today }: Reviewing & Pick<Choice, "today">) {
+  const { web, panel } = useWords();
+  return (
+    <section className="group">
+      <h2>{web.toReview}</h2>
+      <Line stops={proposals} idOf={({ session }) => session.id} selected={reviewed}>
+        {({ title, session: { id, date } }) => (
+          <li key={id}>
+            <button
+              className="stop"
+              aria-current={id === reviewed || undefined}
+              onClick={() => review(id)}
+            >
+              <i className="dot" aria-hidden="true" />
+              <b>{title}</b>
+              <small>{panel.age(daysBetween(date, today))}</small>
+            </button>
+          </li>
+        )}
+      </Line>
+    </section>
+  );
+}
+
 const keyOf = ({ project }: Group): string => project?.id ?? "";
 export function ResumeView({
   resume: { first, groups, dormant },
+  proposals,
+  reviewed,
+  review,
   ...choice
-}: Choice & { resume: Resume }) {
+}: Choice & Reviewing & { resume: Resume }) {
   const { web, panel, cli } = useWords(),
     list = useRef<HTMLDivElement>(null),
     asleep = dormant.flatMap(({ threads }) => threads),
@@ -108,12 +158,15 @@ export function ResumeView({
           </ul>
         </section>
       )}
+      {proposals.length > 0 && (
+        <Reviews {...{ proposals, reviewed, review }} today={choice.today} />
+      )}
       {groups.map((group) => (
         <Titled key={keyOf(group)} project={group.project}>
           <Threads threads={group.threads} {...choice} />
         </Titled>
       ))}
-      {!first.length && !groups.length && <p>{panel.waiting(0)}</p>}
+      {!first.length && !groups.length && !proposals.length && <p>{panel.waiting(0)}</p>}
       {asleep.length > 0 && (
         <div className="asleep">
           <button className="link" aria-expanded={awake} onClick={() => wake(!awake)}>

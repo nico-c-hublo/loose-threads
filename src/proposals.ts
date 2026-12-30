@@ -10,7 +10,7 @@ import { readFront, setFront } from "./front.ts";
 import { expand, shorten } from "./paths.ts";
 
 // One that the person left out is kept, so that it isn't proposed again.
-export type Kept = Proposal & { isLeftOut: boolean };
+export type Kept = { proposal: Proposal; isLeftOut: boolean };
 
 const LEFT_OUT = "left-out";
 const ID = /^[0-9a-f-]{36}$/; // it names a file
@@ -19,22 +19,20 @@ function parse(text: string, id: string): Kept[] {
   const { fields, body } = readFront(text),
     { title = "", card, parent, project, date = "", machine = "", session, dir } = fields;
   if (!isWritten(dir)) return []; // without its folder, a session can't go on a card
-  return [
-    {
-      card: card || null,
-      title,
-      question: body.trim(),
-      to: parent ? { parent } : { project: project || null },
-      session: {
-        id,
-        date: isDay(date) ? date : today(),
-        machine,
-        title: session || title,
-        cwd: expand(dir),
-      },
-      isLeftOut: LEFT_OUT in fields,
+  const proposal: Proposal = {
+    card: card || null,
+    title,
+    question: body.trim(),
+    to: parent ? { parent } : { project: project || null },
+    session: {
+      id,
+      date: isDay(date) ? date : today(),
+      machine,
+      title: session || title,
+      cwd: expand(dir),
     },
-  ];
+  };
+  return [{ proposal, isLeftOut: LEFT_OUT in fields }];
 }
 
 export function openProposals(dir: AbsolutePath) {
@@ -70,7 +68,7 @@ export function openProposals(dir: AbsolutePath) {
     change(id, (text) => setFront(text, LEFT_OUT, isOut ? "yes" : null));
   // Nothing to do when it isn't there.
   function withdraw(id: string): void {
-    if (load().some(({ session }) => session.id === id)) remove(id);
+    if (load().some(({ proposal }) => proposal.session.id === id)) remove(id);
   }
   return { load, write, leaveOut, remove: withdraw };
 }

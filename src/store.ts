@@ -356,11 +356,17 @@ function withWork(text: string, dir: AbsolutePath | null, branch: string | null)
 
 function withSession(text: string, { id, date, machine, title, cwd }: NewSession): string {
   const line = `- ${date} · ${machine} · ${oneLine(title, 120).replaceAll(" · ", " - ")} · \`${id}\` · ${shorten(cwd)}`;
-  const dated = setFront(text, "date", date),
+  // One that waited for the person to say where it goes isn't the latest thing that happened on the card.
+  const last = readFront(text).fields["date"] ?? "",
+    dated = isDay(last) && last > date ? text : setFront(text, "date", date),
     heading = /^## +Sessions[ \t]*(?:\r?\n)+/im.exec(dated);
   if (!heading) return setSection(dated, "sessions", [line]);
-  const at = heading.index + heading[0].length;
-  return `${dated.slice(0, at)}${line}\n${dated.slice(at)}`;
+  const start = heading.index + heading[0].length,
+    listed = dated.slice(start).split(/(?<=\n)/),
+    next = listed.findIndex((one) => (/^- (\d{4}-\d\d-\d\d) /.exec(one)?.[1] ?? "") <= date),
+    later = (next < 0 ? listed : listed.slice(0, next)).join(""),
+    head = dated.slice(0, start) + later;
+  return `${head}${head.endsWith("\n") ? "" : "\n"}${line}\n${dated.slice(head.length)}`;
 }
 
 function mustHave(cards: Card[], id: string): void {
@@ -507,24 +513,37 @@ export function openStore(notebook: Notebook) {
   const isOnCard = (id: string, cards: Card[]): boolean =>
     cards.some((card) => card.sessions.some((session) => session.id === id));
   // Those that wait for the person, latest first. Once its session is on a card, however it got there, a proposal has
-  // nothing left to say.
-  const loadProposals = (cards = load()): Proposal[] =>
-    proposals
+  // nothing left to say. A card or a project that it names may be gone since, and the card be closed.
+  function loadProposals(cards = load()): Proposal[] {
+    const goesOn = (id: string): boolean => cards.some((card) => card.id === id && !isClosed(card)),
+      known = new Set(treeOf(cards, projects.load()).map(({ project }) => project?.id ?? null));
+    const isThere = (to: Destination): boolean =>
+      "parent" in to ? goesOn(to.parent) : known.has(to.project);
+    return proposals
       .load()
-      .filter((one) => !one.isLeftOut && owns(one.session.cwd) && !isOnCard(one.session.id, cards))
+      .filter(({ isLeftOut }) => !isLeftOut)
+      .map(({ proposal }) => proposal)
+      .filter(({ session }) => owns(session.cwd) && !isOnCard(session.id, cards))
+      .map((one) => ({
+        ...one,
+        card: one.card !== null && goesOn(one.card) ? one.card : null,
+        to: isThere(one.to) ? one.to : { project: null },
+      }))
       .toSorted((a, b) => b.session.date.localeCompare(a.session.date));
+  }
   const isLeftOut = (id: string): boolean =>
-    proposals.load().some((one) => one.isLeftOut && one.session.id === id);
+    proposals.load().some((one) => one.isLeftOut && one.proposal.session.id === id);
   // Takes the place of what was proposed before for the same session. What was settled long ago goes: its session has
   // no transcript any more.
   function propose({ title, question, ...proposal }: Proposal): void {
     const cards = load();
-    for (const { session, isLeftOut: isOut } of proposals.load())
-      if (
-        (isOut || isOnCard(session.id, cards)) &&
-        daysBetween(session.date, today()) > Math.max(keepDays, 1)
-      )
-        proposals.remove(session.id);
+    for (const {
+      proposal: { session },
+      isLeftOut: isOut,
+    } of proposals.load()) {
+      const isSettled = isOut || isOnCard(session.id, cards);
+      if (isSettled && daysBetween(session.date, today()) > keepDays) proposals.remove(session.id);
+    }
     proposals.write({
       ...proposal,
       title: oneLine(title, 80) || "Session",

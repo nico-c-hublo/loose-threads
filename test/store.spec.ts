@@ -148,6 +148,27 @@ test("a change at the top of a card is taken back to the letter", () => {
   assert.throws(() => store.undo([{ id: "back", before: "x", after: CARD }]), /has changed since/);
 });
 
+test("a session that waited is listed by its date, and doesn't date the card back", () => {
+  const session = (n: number, date: string) => ({
+    ...{ id: uuid(n), date, machine: "Mac", title: `S${n}` },
+    cwd: inside(HOME, "app"),
+  });
+  put("w", "---\ntitle: W\ndate: 2026-12-01\n---\n");
+  for (const [n, date] of [
+    [1, "2026-12-20"],
+    [2, "2026-12-24"],
+    [3, "2026-12-22"],
+    [4, "2026-12-02"],
+    [5, "2026-12-24"],
+  ] as const)
+    store.join("w", session(n, date));
+  const card = parse(get("w"), "w");
+  assert.deepEqual(
+    [card.date, card.sessions.map(({ title }) => title)],
+    ["2026-12-24", ["S5", "S2", "S3", "S1", "S4"]],
+  );
+});
+
 test("a session put on a card is taken off it to the letter, unless the card has changed", () => {
   const session = {
     ...{ id: uuid(5), date: "2026-12-29", machine: "Mac", title: "Joined" },

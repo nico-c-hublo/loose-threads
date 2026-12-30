@@ -19,13 +19,13 @@ type Shown = {
   query: string;
   type: (query: string) => void;
   close: () => void;
-  back: () => void;
+  back?: () => void; // for the one opened from a menu
   children: ReactNode;
 };
 export function Finder(shown: Shown) {
   const { title, about, field, offered, none, query, type, close, back, children } = shown;
   return (
-    <Window name="finder" label={title} close={close} back={back}>
+    <Window name="finder" label={title} close={close} {...(back && { back })}>
       <h2>{title}</h2>
       <p>{about}</p>
       <Autocomplete inputValue={query} onInputChange={type}>

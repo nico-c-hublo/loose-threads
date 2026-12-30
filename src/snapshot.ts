@@ -1,6 +1,6 @@
 // What the server tells the web interface: the whole notebook, again each time something changes in it. This
 // module has no Node: the interface uses it too.
-import type { Card, Checked, Project, WrittenPath } from "./card.ts";
+import type { Card, Checked, Project, Proposal, WrittenPath } from "./card.ts";
 import { fieldsOf } from "./json.ts";
 import type { Lang } from "./strings/index.ts";
 
@@ -16,9 +16,10 @@ export type Snapshot = {
   today: string;
   cards: Card[]; // latest first
   projects: Project[];
+  proposals: Proposal[]; // the sessions that wait for the person to say where they go, latest first
   order: string[]; // the projects that the person put in place, by their ids
   sessions: Record<string, SessionState>; // by the id of the session
-  folders: Record<string, WrittenPath>; // where each session ran
+  folders: Record<string, WrittenPath>; // where each session ran, those of the proposals too
   main: Record<string, string>; // the session to go to, by the id of the card
   drifts: Record<string, Checked>; // by the id of the card, for those that have something to say
   trouble: string | null;

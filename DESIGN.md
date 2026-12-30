@@ -183,6 +183,13 @@ the line already says what they are, yellow where it is the person's to move, bl
 keeps its place when it goes from one to the other. Three are shown for each project, the latest first, with their
 age: it is what says how they are sorted.
 
+### To review
+
+The sessions that a model didn't know where to put have a line of their own, after the three places: it is yellow, as they
+are the person's to move, and it isn't there when there are none. One that is chosen takes the place of the card, with what
+it takes to decide and no more: its question, where it may go, and one yellow button that does what was proposed. No ring calls
+for them: they can wait.
+
 ### The tree
 
 The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign

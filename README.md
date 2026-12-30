@@ -40,9 +40,12 @@ What changes in the notebook shows at once.
   more sessions there were, and how many threads are yours to move. Drag a project to put it where it matters to
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
   each under its parent.
-- “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer or
+- “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
   are behind a link.
+- “To review” is there when Opus wasn't sure where a new session goes. Choose one: it says what the session is about, the
+  thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
+  out: it is then on no card, and doesn't come back. The next one takes its place.
 - On the right, the thread that is chosen: what Claude asks, after the sign of a question, or else what started the
   thread, a button, where you were, and the first five things left to do. The button goes to the tab of the session
   that is open, or resumes the latest, and Rex comes to the front. For an idea, or if no session can be resumed, it
@@ -71,8 +74,8 @@ What changes in the notebook shows at once.
 - Note an idea where it belongs: under a thread from its three dots, or at the root of a project from the link under its
   tree. It only takes a title, and the page stays on the thread you were on. From the search, when nothing fits, `⏎`
   notes what you typed, in the project you are in.
-- “Undo” takes back a change of status, of priority or of place, or an idea, for a few seconds, unless the lines
-  at the top of the card have changed since.
+- “Undo” takes back a change of status, of priority or of place, an idea, or what you said of a session to review, for a
+  few seconds, unless the lines at the top of the card have changed since, or, for a session, anything on the card.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
@@ -103,9 +106,9 @@ title does: in a prompt that you send yourself, and among the titles of your car
 `/thread`. It never takes a command nor a path.
 
 What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, in
-which other it was done, whether it is an epic, the three places, where a thread is in the tree, and the ideas that you
-note. The only card it can delete is an idea that it has just noted, when you undo it and nothing was written on it
-since.
+which other it was done, whether it is an epic, the three places, where a thread is in the tree, the ideas that you
+note, and the card of a session to review. The only card it can delete is one that it has just made, when you undo it and
+nothing was written on it since.
 
 ## From a terminal
 
@@ -243,7 +246,7 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
   the one that is already about this; `/thread <title>` asks nothing. Unless `filing` is on, a session you don't put on
   a card is never written down, and costs no model call.
 - With `filing` on, Opus says where a new session goes, after your first exchange: on a card that is there, on a new one,
-  or on none when there is nothing to come back to. When it says none, or isn't sure, it is asked once more after the
+  or on none when there is nothing to come back to. When it isn't sure, the session waits under “To review” on the page. When it says none, or isn't sure, it is asked once more after the
   second exchange. It is told the folder, what was said, your projects, and the titles and questions of your ten latest
   cards and of those of the same folder, but not of the threads that are done or set aside. It takes about two seconds,
   and each time a little of your Claude plan. What a program asks with `claude -p` isn't filed, nor is a session that

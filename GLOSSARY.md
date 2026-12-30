@@ -184,9 +184,13 @@ On the page, the sessions of the last weeks: one line for each project, one mark
 _Avoid_: chart, history
 
 **Pick up**:
-The list of what to go back to: the three places, then what is waiting or complete and what Claude is working on in
+The list of what to go back to: the three places, the proposals, then what is waiting or complete and what Claude is working on in
 each project.
 _Avoid_: inbox, queue, home
+
+**To review**:
+On the page, the proposals that wait for the person.
+_Avoid_: inbox, unsorted, waiting, which is for a thread
 
 **Kind**:
 What the page says a thread is, by one sign: an epic, busy, dormant, complete, or else its standing.

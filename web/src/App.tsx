@@ -7,7 +7,7 @@ import { search } from "../../src/search.ts";
 import { waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
-import type { Decision, Destination, Priority } from "../../src/card.ts";
+import type { Decision, Destination, Priority, Proposal } from "../../src/card.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import { askedBy } from "./SessionButton.tsx";
@@ -17,7 +17,9 @@ import { CardView } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import {
   editCard,
+  fileSession,
   finishIn,
+  leaveOut,
   moveThread,
   noteIdea,
   placeProject,
@@ -41,7 +43,9 @@ import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { DoneInWindow } from "./DoneInWindow.tsx";
 import { IdeaWindow } from "./IdeaWindow.tsx";
+import { JoinWindow } from "./JoinWindow.tsx";
 import { MoveWindow } from "./MoveWindow.tsx";
+import { ProposalView } from "./ProposalView.tsx";
 import { ProjectView } from "./ProjectView.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SearchView } from "./SearchView.tsx";
@@ -66,6 +70,7 @@ function Notebook({ now }: { now: Snapshot }) {
     [whole, see] = useState<Part | null>(null), // the card, in a window of its own
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
+    [joining, askThread] = useState<string | null>(null), // the session to put on a thread that is to be chosen
     [noting, askIdea] = useState<{ to: Destination; back?: () => void } | null>(null), // where the next idea goes
     // What was noted from the search, until the server tells what the notebook holds from then on.
     [searched, setSearched] = useState<{ after: Snapshot; query: string } | null>(null),
@@ -85,14 +90,21 @@ function Notebook({ now }: { now: Snapshot }) {
 
   const place = usePlace(),
     project = place.view === "project" ? place.project : null,
-    tree = place.view === "project" && trees.find((one) => (one.project?.id ?? null) === project);
+    tree = place.view === "project" && trees.find((one) => (one.project?.id ?? null) === project),
+    isResume = place.view === "resume" || place.view === "review",
+    proposalOf = (session: string | null) =>
+      now.proposals.find((one) => one.session.id === session) ?? null,
+    // null once it is settled, here or by the session itself: what comes first is shown then.
+    reviewed = found || place.view !== "review" ? null : proposalOf(place.session),
+    joined = proposalOf(joining);
   // Until one is chosen, what comes first is shown: of what is found, or, in a project, of what is to go back to
   // there.
-  const chosen = place.view === "projects" ? null : place.card,
+  const chosen = place.view === "projects" || place.view === "review" ? null : place.card,
     asked = found && !found.some((one) => one.card.id === chosen) ? null : chosen,
-    next = toGoBackTo(resume, place.view === "resume" ? undefined : project),
+    next = toGoBackTo(resume, isResume ? undefined : project),
     [first] = (found ?? [...next, ...(tree ? tree.roots : [])]).map((one) => one.card),
-    card = asked ?? (found || place.view !== "projects" ? (first?.id ?? null) : null),
+    byItself = found || (place.view !== "projects" && !reviewed) ? (first?.id ?? null) : null,
+    card = asked ?? byItself,
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card),
     moved = now.cards.find(({ id }) => id === moving?.card),
@@ -146,7 +158,8 @@ function Notebook({ now }: { now: Snapshot }) {
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
   // The thread that shows by itself, because it comes first, stays when one is changed: another may come first then.
   function stay(): void {
-    if (chosen === null && card !== null && place.view !== "projects") goTo({ ...place, card });
+    if (chosen !== null || card === null || place.view === "projects") return;
+    goTo(place.view === "project" ? { ...place, card } : { view: "resume", card });
   }
   function decide(id: string, status: Decision): void {
     stay();
@@ -182,6 +195,16 @@ function Notebook({ now }: { now: Snapshot }) {
     setSearched(null);
     tell(answer);
   }
+  // The next one to review comes in its place.
+  function settle(session: string, asked: Promise<Reply | null>): void {
+    const next = now.proposals.find((one) => one.session.id !== session);
+    goTo(next ? { view: "review", session: next.session.id } : { view: "resume", card: null });
+    void change(asked);
+  }
+  const file = (session: string, to: string | null): void =>
+    settle(session, fileSession(session, to));
+  const projectOf = ({ to }: Proposal): string | null =>
+    "parent" in to ? (spotOf(trees, to.parent)?.project?.id ?? null) : to.project;
   const placeName = (to: Destination): string =>
     "parent" in to
       ? web.goesTo(true, now.cards.find(({ id }) => id === to.parent)?.title ?? to.parent)
@@ -243,27 +266,27 @@ function Notebook({ now }: { now: Snapshot }) {
       note={() => askIdea({ to: here })}
     />
   );
-  const isEvery = !found && place.view !== "resume" && !tree; // the project may be gone
-  const list =
-    place.view === "resume" ? (
-      <ResumeView
-        today={now.today}
-        selected={card}
-        select={(id) => goTo({ view: "resume", card: id })}
-        resume={resume}
-      />
-    ) : (
-      inProject || (
-        <ProjectsView {...{ timeline, resume, choose }} put={(id, to) => void put(id, to)} />
-      )
-    );
+  const isEvery = !found && !isResume && !tree; // the project may be gone
+  const list = isResume ? (
+    <ResumeView
+      today={now.today}
+      selected={card}
+      select={(id) => goTo({ view: "resume", card: id })}
+      proposals={now.proposals}
+      reviewed={reviewed?.session.id ?? null}
+      review={(session) => goTo({ view: "review", session })}
+      resume={resume}
+    />
+  ) : (
+    inProject || (
+      <ProjectsView {...{ timeline, resume, choose }} put={(id, to) => void put(id, to)} />
+    )
+  );
   // Going elsewhere leaves the search.
   const tab = (to: Place, name: string) => (
     <a
       href={writePlace(to)}
-      aria-current={
-        !found && (place.view === "resume") === (to.view === "resume") ? "page" : undefined
-      }
+      aria-current={!found && isResume === (to.view === "resume") ? "page" : undefined}
       onClick={() => look("")}
     >
       {name}
@@ -290,7 +313,7 @@ function Notebook({ now }: { now: Snapshot }) {
             list
           )}
         </div>
-        <main className={asked === null ? "unasked" : ""}>
+        <main className={asked === null && !reviewed ? "unasked" : ""}>
           <div className="tools">
             <SearchField
               {...{ query, look }}
@@ -308,6 +331,18 @@ function Notebook({ now }: { now: Snapshot }) {
           </div>
           {isEvery ? (
             <DaysView {...{ timeline, choose }} />
+          ) : reviewed ? (
+            <ProposalView
+              proposal={reviewed}
+              folder={now.folders[reviewed.session.id] ?? ""}
+              card={now.cards.find(({ id }) => id === reviewed.card) ?? null}
+              place={placeName(reviewed.to)}
+              select={select}
+              file={(to) => file(reviewed.session.id, to)}
+              askThread={() => askThread(reviewed.session.id)}
+              leaveOut={() => settle(reviewed.session.id, leaveOut(reviewed.session.id))}
+              close={() => goTo({ view: "resume", card: null })}
+            />
           ) : at ? (
             <CardView
               {...at.going}
@@ -352,6 +387,15 @@ function Notebook({ now }: { now: Snapshot }) {
           note={(title) => note(title, noting.to)}
           close={() => askIdea(null)}
           back={noting.back}
+        />
+      )}
+      {joined && (
+        <JoinWindow
+          title={joined.title}
+          project={projectOf(joined)}
+          {...{ trees, kinds }}
+          join={(id) => file(joined.session.id, id)}
+          close={() => askThread(null)}
         />
       )}
       {moving && moved && (

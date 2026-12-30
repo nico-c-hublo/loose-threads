@@ -56,6 +56,23 @@ export function destinationsFor(
   };
 }
 
+// Which thread a session may go on with: any that isn't closed. Until something is typed, those of the project given.
+export function joinableIn(
+  trees: Tree[],
+  project: string | null,
+  query: string,
+): { words: string[]; threads: Offered[] } {
+  const words = wordsIn(query),
+    isHere = (one: Offered): boolean => (one.project?.id ?? null) === project;
+  return {
+    words,
+    threads: threadsIn(trees)
+      .filter((one) => (words.length ? holds(one.card.title, words) : isHere(one)))
+      .filter(({ card }) => !isClosed(card))
+      .toSorted((a, b) => Number(isHere(b)) - Number(isHere(a)) || latestFirst(a.card, b.card)),
+  };
+}
+
 // In which thread one may have been done: any other, done or not, but not one that was set aside, nor one that was
 // itself done in this one. Until something is typed, those of its project are offered: first the ones it is under,
 // since it often becomes a part of them.

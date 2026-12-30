@@ -82,6 +82,11 @@ export const setEpic = (card: string, epic: boolean): Promise<Reply | null> =>
   ask("/api/epic", { card, epic });
 export const noteIdea = (title: string, to: Destination): Promise<Reply | null> =>
   ask("/api/idea", { title: title.slice(0, LONGEST), ...to });
+// Puts a session that waits for the person on a card, or on a new one of its own.
+export const fileSession = (session: string, card: string | null): Promise<Reply | null> =>
+  ask("/api/file", { session, card });
+// Leaves it on none, for good.
+export const leaveOut = (session: string): Promise<Reply | null> => ask("/api/leave", { session });
 // Puts a thread in one of the three places, or in none.
 export const setPriority = (card: string, place: Priority | null): Promise<Reply | null> =>
   ask("/api/priority", { card, place });
