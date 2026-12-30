@@ -37,6 +37,9 @@ function takeBack({ before, messages, answer }: Exchange): void {
 // is put on the card.
 let shown: string | null = null;
 let carried: string | null = null;
+// What this session asked last, as its card has it. It leaves the card with the session. undefined when it asked nothing
+// since it was started or resumed.
+let asked: string | undefined;
 // Whether someone is at the prompt. What a program asks with `claude -p` isn't a thread.
 let isAttended = false;
 // When the last reply came: a branch made since then is this session's work.
@@ -91,7 +94,10 @@ async function updateCard($: $, session: RunningSession, exchange: Exchange, sin
   const card = found.card ?? (unfiled ? await fileNew($, session, lang, unfiled) : null);
   if (!card) return;
   try {
-    await changeCard($, session, card.id, await afterExchange($, today, card, exchange));
+    const what = await afterExchange($, today, card, exchange),
+      { card: now } = await changeCard($, session, card.id, what);
+    if (now?.id === card.id && what.asks !== undefined) asked = now.asks;
+    await show($, lang, now); // the person may have put the session on another card meanwhile
   } catch (error) {
     takeBack(exchange);
     $.ui.status(stringsFor(lang).mod.late(card.title));
@@ -102,20 +108,14 @@ async function updateCard($: $, session: RunningSession, exchange: Exchange, sin
 // The card that the session goes on: one that exists, or a new one with that title.
 type Choice = { join: CardForMod } | { create: string };
 
-// Which thread the session is part of, in the person's words when they gave a title. null when it is on none.
+// Which thread the session is part of, when the person gave no title. null when it is on none.
 async function choose(
   $: $,
   lang: Lang,
   past: Past,
-  title: string,
   opening: Opening | null,
 ): Promise<Choice | null> {
   const strings = stringsFor(lang).mod;
-  const plain = (text: string) => text.trim().toLowerCase();
-  if (title) {
-    const named = past.cards.find((card) => plain(card.title) === plain(title));
-    return named ? { join: named } : { create: title };
-  }
   const suggested =
     opening?.title ||
     past.title ||
@@ -134,25 +134,29 @@ async function choose(
 
 async function keepSession($: $, title: string): Promise<string> {
   const session = await thisSession($, carried);
-  const conversation = await readConversation($, session);
+  const conversation = await readConversation($, session, title);
   const strings = stringsFor(conversation.lang).mod;
   if (conversation.mismatched) return strings.mismatched;
   const { lang, today, card, ...past } = conversation;
-  // After a /clear, a title can still put the session elsewhere.
-  if (card && !(title && session.carried)) return strings.kept(card.title, card.path);
+  // Only a title takes a session off its card.
+  if (card && (!title || past.named?.id === card.id))
+    return `${strings.kept(card.title, card.path)} ${strings.elsewhere}`;
   if (!past.prompts.length && !title) return strings.nothing;
 
-  const opening = past.prompts.length
-    ? await fromConversation($, today, past).catch(() => null)
-    : null; // without Haiku, the card is only less filled
-  const choice = await choose($, lang, past, title, opening);
+  const opening =
+    past.prompts.length && !past.named
+      ? await fromConversation($, today, past, title).catch(() => null)
+      : null; // without Haiku, the card is only less filled
+  const given: Choice = past.named ? { join: past.named } : { create: title },
+    choice = title ? given : await choose($, lang, past, opening);
   if (!choice) return strings.notKept;
   const joins = "join" in choice;
   const kept = joins
-    ? await joinCard($, session, choice.join.id)
-    : await createCard($, session, choice.create, opening?.what ?? {});
+    ? await joinCard($, session, choice.join.id, asked)
+    : await createCard($, session, choice.create, opening?.what ?? {}, asked);
   if (!kept.card) return strings.notKept;
   carried = null;
+  asked = joins ? undefined : kept.card.asks;
   await show($, lang, kept.card);
   if (joins && past.reply)
     await updateCard(
@@ -161,7 +165,9 @@ async function keepSession($: $, title: string): Promise<string> {
       { before: "", messages: past.prompts.slice(-3), answer: past.reply },
       await $.clock.now(),
     );
-  return strings.kept(kept.card.title, kept.card.path);
+  const { title: name, path } = kept.card,
+    put = joins ? strings.kept(name, path) : strings.created(name, path);
+  return card ? `${put} ${strings.left(card.title)}` : put;
 }
 
 // For a hook that fails: Claude Code goes on as if it weren't there.
@@ -254,6 +260,7 @@ export const register: Register = (on) => {
     // Another conversation may follow. It is about the same thread after a /clear only.
     said = [];
     last = null;
+    asked = undefined;
     if (event.reason !== "clear") shown = null;
     carried = shown;
     return next(event);

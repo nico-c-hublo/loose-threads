@@ -260,7 +260,12 @@ name of the card shows in the line under the prompt.
 Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 
 - A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
-  the one that is already about this; `/thread <title>` asks nothing.
+  the one that is already about this; `/thread <title>` asks nothing. On a card, `/thread` says which one.
+- `/thread <title>` also puts a session on another card, at any time: when the subject has changed on the way, or when it
+  was filed on the wrong one. It goes to the card that has this title, whatever its accents and capitals, or else to a
+  new one, and says which of the two it was. A session is on one card only: the one it was on loses it, with what this
+  session asked there. The rest of that card stays, even if no session is left on it: read it again, as this session may
+  have written there.
 - What becomes of a session that you don't put on a card is up to `filing`, in the `config.json` of its notebook. When
   it is `off`, the session is never written down, and costs no model call. When it is `auto` or `ask`, each new
   session costs one call or two to the model that `filingModel` names, even one that ends up on no card.
@@ -272,8 +277,8 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
   or set aside. It takes about two seconds, and each time a little of your Claude plan. What a program asks with
   `claude -p` isn't filed, nor is a session that has gone on for longer: that is for `/thread`.
 - After a `/clear`, Claude Code goes on as another session, and that one stays on the card: your first message puts it
-  there, and no model is asked. It is on none if the thread was done or set aside by then. To put it on another card,
-  type `/thread <title>` before that message.
+  there, and no model is asked. It is on none if the thread was done or set aside by then. For another subject, type
+  `/thread <title>`: before that message, nothing is written on the card of before.
 - It notes `branch` and `dir` when the work has a branch: the one the session is on when you type `/thread`,
   then any that is created or renamed between two replies. A worktree that has moved on to other work
   changes nothing on the card.

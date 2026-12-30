@@ -29,13 +29,15 @@ export type RunningSession = {
 
 export type Wanted =
   | { do: "find" }
-  | { do: "read" }
+  | { do: "read"; title?: string | undefined } // the one that the person gave: which card has it?
   | { do: "started" } // Claude starts on a message
   | { do: "replied"; said: string; since: number } // `since`, in ms: when the reply before this one came
   | { do: "update"; card: string; what: Change }
-  | { do: "keep"; card: string } // on a card that exists
-  | { do: "keep"; title: string; what: Start } // on a new one
+  | ({ do: "keep"; card: string } & Asked) // on a card that exists
+  | ({ do: "keep"; title: string; what: Start } & Asked) // on a new one
   | { do: "file"; verdict: Verdict | null }; // where the model would put it, null for nowhere
+// What the session asked last, as the card it was on until now has it. Not given when that isn't known.
+type Asked = { asked?: string | undefined };
 export type Request = RunningSession & Wanted;
 
 export type CardForMod = Pick<
@@ -65,8 +67,15 @@ export type Found = {
   last?: string | undefined;
   unfiled?: Unfiled | undefined;
 };
-// What `read` gets as well: what was said so far, and the cards it could be about, latest first.
-export type Past = { title: string; prompts: string[]; reply: string; cards: CardForMod[] };
+// What `read` gets as well: what was said so far, the cards it could be about, latest first, and among all of them the
+// one that has the title given.
+export type Past = {
+  title: string;
+  prompts: string[];
+  reply: string;
+  cards: CardForMod[];
+  named: CardForMod | null;
+};
 // A mismatched session is on neither notebook, whatever it asks.
 export type Answer<T extends Found = Found> = { lang: Lang; today: string } & (
   | T
@@ -122,7 +131,7 @@ function verdictIn(json: unknown): Verdict | null {
 }
 
 export function readRequest(json: unknown): Request {
-  const { do: wanted, card, carried, since, what, verdict } = fieldsOf(json);
+  const { do: wanted, asked, card, carried, since, title, what, verdict } = fieldsOf(json);
   const session = {
     session: textIn(json, "session"),
     folder: textIn(json, "folder"),
@@ -132,21 +141,23 @@ export function readRequest(json: unknown): Request {
   };
   switch (wanted) {
     case "find":
-    case "read":
     case "started":
       return { ...session, do: wanted };
+    case "read":
+      return { ...session, do: wanted, title: given(title) };
     case "replied":
       if (typeof since !== "number") throw missing("since");
       return { ...session, do: wanted, said: textIn(json, "said"), since };
     case "update":
       return { ...session, do: wanted, card: textIn(json, "card"), what: changeIn(what) };
     case "keep":
-      if (isText(card)) return { ...session, do: wanted, card };
+      if (isText(card)) return { ...session, do: wanted, card, asked: given(asked) };
       return {
         ...session,
         do: wanted,
         title: textIn(json, "title"),
         what: { ...changeIn(what), question: given(fieldsOf(what)["question"]) },
+        asked: given(asked),
       };
     case "file":
       if (verdict === undefined) throw missing("verdict");
@@ -224,7 +235,7 @@ export function readAnswer(json: unknown): Answer {
 
 export function readPast(json: unknown): Answer<Found & Past> {
   const answer = readAnswer(json),
-    { prompts, cards } = fieldsOf(json);
+    { prompts, cards, named } = fieldsOf(json);
   if (answer.mismatched) return answer;
   return {
     ...answer,
@@ -232,5 +243,6 @@ export function readPast(json: unknown): Answer<Found & Past> {
     prompts: listOf(prompts).filter(isText),
     reply: textIn(json, "reply"),
     cards: listOf(cards).map(cardIn),
+    named: named ? cardIn(named) : null,
   };
 }

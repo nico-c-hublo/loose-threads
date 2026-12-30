@@ -369,6 +369,17 @@ function withSession(text: string, { id, date, machine, title, cwd }: NewSession
   return `${head}${head.endsWith("\n") ? "" : "\n"}${line}\n${dated.slice(head.length)}`;
 }
 
+function withoutSession(text: string, id: string): string {
+  const part = splitSections(text).find(({ title }) => sectionOf(title) === "sessions");
+  if (!part) return text;
+  const gone = itemsAt(part.lines).filter((item) => UUID.exec(item.text)?.[0] === id),
+    left = part.lines.filter((_, at) => !gone.some(({ first, last }) => first <= at && at <= last));
+  if (!left.some((line) => line.trim())) return setSection(text, "sessions", []);
+  const lines = text.split(/\r?\n/);
+  lines.splice(part.at + 1, part.lines.length, ...left);
+  return lines.join(eolOf(text));
+}
+
 function mustHave(cards: Card[], id: string): void {
   if (!cards.some((card) => card.id === id)) throw new Error(`no such card: ${id}`);
 }
@@ -487,6 +498,15 @@ export function openStore(notebook: Notebook) {
         return withSession(isIdea ? withStatus(placed, "active") : placed, session);
       }),
     ];
+  }
+  // Takes a session off a card, for another. What it asked there goes with it: nobody could answer that from this card
+  // any more. `asked` is the last thing it is known to have asked, and one that is alone on a card asked all there is.
+  function takeOff({ id, sessions }: Card, session: string, asked?: string): void {
+    const isAlone = sessions.every((one) => one.id === session);
+    change(id, (text) => {
+      const isIts = isAlone || parse(text, id).asks === asked;
+      return withoutSession(isIts ? setSection(text, "asks", []) : text, session);
+    });
   }
   function addCard({
     title,
@@ -626,6 +646,7 @@ export function openStore(notebook: Notebook) {
     setWork: (id: string, work: Work): void =>
       change(id, (text) => withWork(text, work.dir, work.branch)),
     join,
+    takeOff,
     update: (id: string, what: Change): void => change(id, (text) => withChange(text, what)),
     addIdea: (title: string): string => newCard(title, "idea"),
     noteIdea,

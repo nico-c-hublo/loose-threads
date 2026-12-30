@@ -1,13 +1,14 @@
 // Answers what the Claude Code mod (hooks/) asks of the notebook, one request a run: JSON in, JSON out. The
 // mod has no Node; going through here, it follows the same separation and card format as the panel.
 import { readFileSync } from "node:fs";
-import { isClosed } from "./card.ts";
+import { isClosed, latestFirst } from "./card.ts";
 import type { AbsolutePath, Card, NewSession, WrittenPath } from "./card.ts";
 import { today } from "./dates.ts";
 import { isMissing } from "./errors.ts";
 import { createFiler } from "./filing.ts";
 import { openNotebook } from "./notebook.ts";
 import { expand, shorten } from "./paths.ts";
+import { plain } from "./plain.ts";
 import { readRequest } from "./protocol.ts";
 import type { Answer, CardForMod, Found, Past, Unfiled, Verdict } from "./protocol.ts";
 import { openStore } from "./store.ts";
@@ -106,6 +107,11 @@ function handle(store: Store): Found | (Found & Past) {
     if (filing.card === null) return kept([filer.start(filing, session, { at, said })]);
     return kept(filer.join(cardNamed(filing.card), session, { at, said }));
   }
+  // The person's own words for a card. Of several with that title, one that isn't closed comes first.
+  function titled(title: string): Card | undefined {
+    const same = cards.filter((card) => plain(card.title) === plain(title)).toSorted(latestFirst);
+    return same.find((card) => !isClosed(card)) ?? same[0];
+  }
   function cardNamed(id: string): Card {
     const card = cards.find((one) => one.id === id);
     if (!card) throw new Error(`no such card: ${id}`);
@@ -126,31 +132,44 @@ function handle(store: Store): Found | (Found & Past) {
       return { ...found(current), unfiled: unfiled(said) };
     }
     case "update":
+      // The person put the session on another card while Haiku was writing this.
+      if (linked?.id !== request.card) return found(linked);
       store.update(request.card, request.what);
       return changed(request.card);
     case "read": {
       const { title, prompts, replies } = readPast(),
-        recent = cards.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+        recent = cards.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 60),
+        named = request.title ? titled(request.title) : undefined;
       return {
         ...found(current),
         title,
         prompts,
         reply: replies.at(-1) ?? "",
         cards: recent.map(shown),
+        named: named ? shown(named) : null,
       };
     }
     case "keep": {
-      if (linked) return found(linked);
+      if (linked && "card" in request && linked.id === request.card) return found(linked);
       const past = readPast(),
         said = [...past.prompts.slice(-3), past.replies.at(-1) ?? ""].join("\n");
       const cwd = startedIn(past.cwd);
-      if ("card" in request) {
-        const session = thisSession(past.title || "Session", cwd);
-        return kept(filer.join(cardNamed(request.card), session, { at, said }));
-      }
-      const { title, what } = request,
-        session = thisSession(past.title || title || "Session", cwd);
-      return kept([filer.start({ ...what, title }, session, { at, said })]);
+      // Claude Code may have given it no title: it then keeps the one that it had on the card it leaves.
+      const before = linked?.sessions.find(({ id }) => id === request.session)?.title,
+        called = (title: string): NewSession =>
+          thisSession(past.title || title || before || "Session", cwd);
+      const written =
+        "card" in request
+          ? filer.join(cardNamed(request.card), called(""), { at, said })
+          : [
+              filer.start({ ...request.what, title: request.title }, called(request.title), {
+                at,
+                said,
+              }),
+            ];
+      // Last: when the other card can't be written, the session is still on this one.
+      if (linked) store.takeOff(linked, request.session, request.asked);
+      return kept(written);
     }
     case "file":
       return file(request.verdict);

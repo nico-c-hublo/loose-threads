@@ -55,8 +55,8 @@ export async function cardAtStart($: $, session: RunningSession) {
 export async function cardAfterReply($: $, session: RunningSession, said: string, since: number) {
   return readAnswer(await request($, session, { do: "replied", said, since }));
 }
-export async function readConversation($: $, session: RunningSession) {
-  return readPast(await request($, session, { do: "read" }));
+export async function readConversation($: $, session: RunningSession, title: string) {
+  return readPast(await request($, session, { do: "read", title }));
 }
 export async function changeCard($: $, session: RunningSession, card: string, what: Change) {
   return readAnswer(await request($, session, { do: "update", card, what }));
@@ -65,9 +65,16 @@ export async function changeCard($: $, session: RunningSession, card: string, wh
 export async function fileSession($: $, session: RunningSession, verdict: Verdict | null) {
   return readAnswer(await request($, session, { do: "file", verdict }));
 }
-export async function joinCard($: $, session: RunningSession, card: string) {
-  return readAnswer(await request($, session, { do: "keep", card }));
+// These two take the session off the card it was on, with what it asked there: `asked`, if that is known.
+export async function joinCard($: $, session: RunningSession, card: string, asked?: string) {
+  return readAnswer(await request($, session, { do: "keep", card, asked }));
 }
-export async function createCard($: $, session: RunningSession, title: string, what: Start) {
-  return readAnswer(await request($, session, { do: "keep", title, what }));
+export async function createCard(
+  $: $,
+  session: RunningSession,
+  title: string,
+  what: Start,
+  asked?: string,
+) {
+  return readAnswer(await request($, session, { do: "keep", title, what, asked }));
 }

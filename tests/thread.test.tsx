@@ -30,7 +30,13 @@ const CARD: CardForMod = {
   ],
   todo: ["Try a part", "Buy filament", "Ask Paul"],
 };
-const PAST: Past = { title: "", prompts: ["Can Claude do CAD?"], reply: "It can.", cards: [] };
+const PAST: Past = {
+  title: "",
+  prompts: ["Can Claude do CAD?"],
+  reply: "It can.",
+  cards: [],
+  named: null,
+};
 const SAID = {
   where: "A part is drawn.",
   asks: "",
@@ -596,6 +602,50 @@ test("/thread with a title puts a session emptied by /clear on another card", as
   await clock.settle();
   expect(last(world, "started")).toBeUndefined();
   expect(last(world, "replied")).toMatchObject({ carried: null });
+});
+
+test("/thread with a title takes the session off its card at any time, with what it asked there", async ($, on) => {
+  const world = setUp(on),
+    clock = mock.clock(on);
+  await $.session.start(START);
+  await $.turn.complete(ended("Which printer?"));
+  await clock.settle();
+  world.haiku = OPENING;
+  const { text } = await $.command.run(thread("Painting"));
+  expect(world.options).toEqual([]);
+  expect(world.prompts.at(-1)).toContain("The developer has named the thread: Painting");
+  expect(last(world, "keep")).toMatchObject({
+    title: "Painting",
+    what: { question: "Can it?" },
+    asked: CARD.asks,
+  });
+  expect(text).toContain("on a new card, “Painting”");
+  expect(text).toContain("no longer on “CAD”");
+  await (await $.ui.mount(HINT)).unmount();
+  expect(world.tail).toBe("Thread: Painting");
+});
+
+test("/thread with the title of a card puts the session there, and tells what it asked only when it knows", async ($, on) => {
+  const other = { ...CARD, id: "other", title: "Other" };
+  const world = setUp(on, { past: { ...PAST, named: other } });
+  mock.clock(on);
+  const { text } = await $.command.run(thread("other"));
+  expect(last(world, "keep")).toMatchObject({ card: "other", asked: undefined });
+  expect(last(world, "update")).toMatchObject({ card: "other" });
+  expect(world.prompts).toHaveLength(1); // the card is there: only its update is asked for
+  expect(text).not.toContain("new card");
+  expect(text).toContain("no longer on “CAD”");
+});
+
+test("/thread leaves a session on its card without another title, and says how to change", async ($, on) => {
+  const world = setUp(on, { past: { ...PAST, named: CARD } });
+  for (const title of ["", "cad"]) {
+    const { text } = await $.command.run(thread(title));
+    expect(text).toContain("“CAD”");
+    expect(text).toContain("/thread <title>");
+  }
+  expect(last(world, "keep")).toBeUndefined();
+  expect(world.prompts).toEqual([]);
 });
 
 test("/thread proposes a card from the conversation, and writes it once chosen", async ($, on) => {

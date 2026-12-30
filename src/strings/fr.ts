@@ -352,6 +352,10 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     notNow: "Pas maintenant",
     kept: (title, path) =>
       `Cette session est sur la fiche « ${title} », mise à jour après chaque réponse. ${path}`,
+    created: (title, path) =>
+      `Cette session est sur une nouvelle fiche, « ${title} », mise à jour après chaque réponse. ${path}`,
+    left: (title) => `Elle n'est plus sur « ${title} ».`,
+    elsewhere: "Pour la mettre sur une autre : /thread <titre>",
     notKept: "Cette session n'est sur aucune fiche.",
     mismatched:
       "Cette session tourne dans le dossier d'un carnet avec le Claude de l'autre : elle ne va dans aucun des deux.",

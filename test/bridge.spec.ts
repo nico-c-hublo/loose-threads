@@ -79,7 +79,79 @@ test("a session kept from the terminal gets a card, then finds it again", () => 
   const again = bridge({ do: "find", ...running });
   assert.deepEqual(again.card, card);
   assert.equal(again.mismatched ? null : again.last, "Yes. Which printer?");
-  assert.equal(bridge({ do: "keep", ...running, title: "Twice", what: {} }).card?.id, card.id);
+  const file = inside(PERSO, `${card.id}.md`),
+    before = readFileSync(file, "utf8");
+  assert.equal(bridge({ do: "keep", ...running, card: card.id }).card?.id, card.id);
+  assert.equal(readFileSync(file, "utf8"), before);
+});
+
+// A card written by hand, on which the sessions given are.
+function cardWith(id: string, sessions: number[], more = ""): AbsolutePath {
+  const lines = sessions.map((n) => `- 2026-12-01 · Mac · CAD · \`${uuid(n)}\` · ~/perso/cad\n`);
+  return write(
+    inside(PERSO, `${id}.md`),
+    `---\ntitle: ${id}\nstatus: active\ndate: 2026-12-01\n---\n\n## Where I was\n\nHere.\n\n` +
+      `## Claude asks\n\nWhich one?\n\n${more}## Sessions\n\n${lines.join("")}`,
+  );
+}
+
+test("a session goes from its card to another at any time, with what it asked and nothing else", () => {
+  const mine = "## My notes\n\n- As I wrote them\n\n",
+    from = cardWith("from", [40, 41, 42], mine),
+    running = session(41, cad, PERSO_CLAUDE, [said("user", "Now the paint", cad)]);
+  const before = readFileSync(from, "utf8");
+  const what = { question: "Which paint?" },
+    { card } = bridge({ do: "keep", ...running, title: "The paint", what, asked: "Which one?" });
+  assert.deepEqual([card?.title, card?.question], ["The paint", "Which paint?"]);
+  assert.equal(
+    readFileSync(from, "utf8"),
+    before.replace("## Claude asks\n\nWhich one?\n\n", "").replace(/^.*0041` · .*\n/m, ""),
+  );
+  assert.equal(bridge({ do: "find", ...running }).card?.id, card?.id);
+
+  // What Haiku was writing for the card that it left.
+  const left = readFileSync(from, "utf8"),
+    late = bridge({ do: "update", ...running, card: "from", what: { where: "Painted." } });
+  assert.equal(late.card?.id, card?.id);
+  assert.equal(readFileSync(from, "utf8"), left);
+
+  // And back, under the title that it had there.
+  assert.equal(bridge({ do: "keep", ...running, card: "from" }).card?.id, "from");
+  assert.match(readFileSync(from, "utf8"), /## Sessions\n\n- \S+ · Mac · The paint · `\S+0041` · /);
+  assert.doesNotMatch(readFileSync(inside(PERSO, `${card?.id}.md`), "utf8"), /## Sessions/);
+});
+
+test("what another session may have asked stays on the card that one leaves", () => {
+  write(inside(PERSO, "to.md"), "---\ntitle: To\nstatus: active\n---\n");
+  const shared = cardWith("shared", [43, 44]),
+    alone = cardWith("alone", [45]);
+  for (const n of [43, 45]) bridge({ do: "keep", ...session(n, cad, PERSO_CLAUDE), card: "to" });
+  assert.match(readFileSync(shared, "utf8"), /## Claude asks\n\nWhich one\?/);
+  assert.equal(
+    readFileSync(alone, "utf8"),
+    "---\ntitle: alone\nstatus: active\ndate: 2026-12-01\n---\n\n## Where I was\n\nHere.\n",
+  );
+});
+
+test("a title given in the terminal finds its card, without its accents and however old, an open one first", () => {
+  const old = (id: string, title: string, status: string): void =>
+    void write(
+      inside(PERSO, `${id}.md`),
+      `---\ntitle: "${title}"\nstatus: ${status}\ndate: 2020-01-0${id.length}\n---\n`,
+    );
+  old("a", "Pièce à peindre", "active");
+  old("bb", "Pièce à peindre", "done");
+  old("ccc", "Déjà peinte", "done");
+  const named = (title: string): string | undefined => {
+    const past = readPast(runBridge({ do: "read", ...session(46, cad, PERSO_CLAUDE), title }));
+    return past.mismatched ? undefined : past.named?.id;
+  };
+  assert.deepEqual(["piece a peindre", "Déjà peinte", "Pièce", ""].map(named), [
+    "a",
+    "ccc",
+    undefined,
+    undefined,
+  ]);
 });
 
 test("the mod is given the steps of the card, and ticks them", () => {

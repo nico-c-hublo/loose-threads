@@ -372,6 +372,10 @@ Notebook: ${home}. It depends on the folder you are in.`,
     notNow: "Not now",
     kept: (title: string, path: string) =>
       `This session is on the card “${title}”, updated after each reply. ${path}`,
+    created: (title: string, path: string) =>
+      `This session is on a new card, “${title}”, updated after each reply. ${path}`,
+    left: (title: string) => `It is no longer on “${title}”.`,
+    elsewhere: "To put it on another: /thread <title>",
     notKept: "This session is on no card.",
     mismatched:
       "This session runs in one notebook's folder with the other's Claude: it stays off both.",

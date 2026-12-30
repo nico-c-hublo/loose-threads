@@ -63,6 +63,8 @@ const OPEN =
   "- question: what the developer wanted to know or do when they started, in one sentence.\n" +
   FIELDS +
   "- same: the number of the existing card that is clearly about this very thread, 0 when there is none.\n" +
+  "When the developer has named the thread, the conversation may have begun with another one: the card is only about " +
+  "the thread named, and its question is what they wanted when they came to it.\n" +
   RULES;
 
 const UPDATED = shape({
@@ -172,13 +174,20 @@ export async function afterExchange(
 // What a new card would say, and `same`, the card that is already about this.
 export type Opening = { title: string; what: Start; same: CardForMod | null };
 
-export async function fromConversation($: $, today: string, past: Past): Promise<Opening> {
+// `named` is the title that the developer gave, "" without one.
+export async function fromConversation(
+  $: $,
+  today: string,
+  past: Past,
+  named: string,
+): Promise<Opening> {
   const [first = "", ...rest] = past.prompts;
   const said = await ask(
     $,
     { model: "haiku", system: OPEN, schema: OPENED },
     [
       `Today: ${today}`,
+      ...(named ? [`\nThe developer has named the thread: ${named}`] : []),
       `\nExisting cards:\n${numbered(past.cards.map((c) => `${c.title} — ${excerpt(c.question || c.where, 160)}`))}`,
       `\nHow the developer started:\n${excerpt(first, 2000)}`,
       `\nThe developer's latest messages:\n${
