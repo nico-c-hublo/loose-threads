@@ -226,6 +226,9 @@ otherwise. The other ones, those that are done and those that were set aside are
 with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
 For a thread that was done in another, a line close under the title leads to that one.
 
+What Claude asks comes first, after the sign of a question, which tells it from what started the thread: that one has
+no sign. The sign is yellow when the answer is awaited, and soft on a thread that is dormant, paused or closed.
+
 ### The steps
 
 The way of a thread, on its card: a line that goes down, 4px wide, soft behind the thread and track ahead of it. The

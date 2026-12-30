@@ -33,6 +33,15 @@ const ICONS = {
 export function Ring({ card }: { card: string }) {
   return useCalls().has(card) && <i className="ring" />;
 }
+// In front of what Claude asks, the sign that the thread has in the tree. It is yellow only when the answer is awaited:
+// a thread that is dormant, paused or closed can still have a question.
+export function AskSign({ kind }: { kind: Kind }) {
+  return (
+    <span className={`knot ${kind === "waiting" ? kind : "asked"}`} aria-hidden="true">
+      <MessageCircleQuestionMark strokeWidth={2.5} />
+    </span>
+  );
+}
 export function Knot({ kind, card }: { kind: Kind; card?: Pick<Card, "id" | "type"> }) {
   const Icon = ICONS[kind];
   return (

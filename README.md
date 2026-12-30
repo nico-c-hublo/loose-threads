@@ -42,11 +42,11 @@ What changes in the notebook shows at once.
 - “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
   are behind a link.
-- On the right, the thread that is chosen: what Claude asks, a button, where you were, and the first five things
-  left to do. The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the
-  front. For an idea, or if no session can be resumed, it starts one on the card, in its folder, with a prompt that is
-  ready and that you send. “See everything” opens the whole card in a window: its edges set its size, which this browser
-  remembers.
+- On the right, the thread that is chosen: what Claude asks, after the sign of a question, or else what started the
+  thread, a button, where you were, and the first five things left to do. The button goes to the tab of the session
+  that is open, or resumes the latest, and Rex comes to the front. For an idea, or if no session can be resumed, it
+  starts one on the card, in its folder, with a prompt that is ready and that you send. “See everything” opens the
+  whole card in a window: its edges set its size, which this browser remembers.
 - When the thread has steps, its card shows the last one that is done, the one it is at, with what says when it is
   done, and those that come next. The name of a step that became a thread leads to it. In the tree, a small line under
   its title says how far it is, and the name of its step.

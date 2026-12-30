@@ -6,6 +6,8 @@ import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
 import type { Project } from "../../src/card.ts";
 import type { Way } from "../../src/steps.ts";
+import type { Kind } from "./kind.ts";
+import { AskSign } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
 import { Reminders } from "./Reminders.tsx";
 import { Said } from "./Said.tsx";
@@ -38,6 +40,7 @@ const SOME = 5,
   FEW = 2;
 
 type Shown = Going & {
+  kind: Kind;
   project: Project | null;
   way: Way | null;
   select: (card: string) => void;
@@ -46,7 +49,7 @@ type Shown = Going & {
   see: (part: Part) => void;
   close: () => void; // on a narrow screen, where the card is over the list
 };
-export function CardView({ project, way, choose, see, close, ...going }: Shown) {
+export function CardView({ kind, project, way, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     { card, select, tick, moves } = going,
     box = useRef<HTMLElement>(null);
@@ -90,9 +93,12 @@ export function CardView({ project, way, choose, see, close, ...going }: Shown) 
           {lead && (
             <>
               <h3 className="unseen">{card.asks ? panel.asks : panel.question}</h3>
-              <p ref={lights.lead} className="lead">
-                <Said text={lead} />
-              </p>
+              <div className="asking" title={card.asks ? panel.asks : undefined}>
+                {card.asks && <AskSign kind={kind} />}
+                <p ref={lights.lead} className="lead">
+                  <Said text={lead} />
+                </p>
+              </div>
             </>
           )}
           <SessionButton {...going} />

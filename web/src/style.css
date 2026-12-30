@@ -675,7 +675,7 @@ main {
   border-style: dashed;
   color: var(--idea);
 }
-.knot:is(.dormant, .paused, .aside) {
+.knot:is(.dormant, .paused, .aside, .asked) {
   border-color: var(--edge);
   color: var(--soft);
 }
@@ -1107,6 +1107,14 @@ h3 {
 .lead,
 section p {
   text-wrap: pretty;
+}
+/* What Claude asks, after its sign, which is level with the first line. */
+.asking {
+  display: flex;
+  gap: 0.75rem;
+}
+.asking .knot {
+  margin-top: calc((1.45 * var(--name) - var(--knot)) / 2);
 }
 /* Close to the title, which it completes. */
 .done-in {

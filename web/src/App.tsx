@@ -309,6 +309,7 @@ function Notebook({ now }: { now: Snapshot }) {
           ) : at ? (
             <CardView
               {...at.going}
+              kind={at.kind}
               project={at.spot.project}
               {...{ select, choose, see }}
               close={() =>
