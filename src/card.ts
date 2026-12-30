@@ -149,5 +149,5 @@ export type Start = Change & { question?: string | undefined };
 // Where a session that is on no card goes: on the card named, or on a new one when it is null. The rest says what a new
 // one would be, whatever the card: the person may prefer it.
 export type Filing = { card: string | null; title: string; question: string; to: Destination };
-// What a model wasn't sure of, and that waits for the person.
-export type Proposal = Filing & { session: NewSession };
+// What waits for the person: a model wasn't sure of it, or their notebook lets it put nothing on a card by itself.
+export type Proposal = Filing & { isSure: boolean; session: NewSession };

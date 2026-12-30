@@ -38,8 +38,8 @@ session.
 _Avoid_: sorting, classifying, linking
 
 **Proposal**:
-Where a model would put a session when it isn't sure. It waits for the person, who can also leave the session out: it is
-then on no card, and isn't proposed again.
+Where a model would put a session, when it isn't sure or when the notebook lets it put none on a card by itself. It waits
+for the person, who can also leave the session out: it is then on no card, and isn't proposed again.
 _Avoid_: suggestion, candidate for a proposal
 
 **Transcript**:

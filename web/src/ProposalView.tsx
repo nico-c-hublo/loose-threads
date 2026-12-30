@@ -1,4 +1,4 @@
-// A session that a model didn't know where to put: what it is about, where it may go, and what the person can make
+// A session that waits for the person to say where it goes: what it is about, where a model would put it, and what the person can make
 // of it.
 import { useLayoutEffect, useRef } from "react";
 import type { MouseEvent } from "react";
@@ -28,7 +28,7 @@ type Shown = {
 };
 export function ProposalView(shown: Shown) {
   const { proposal, folder, card, place, select, file, askThread, leaveOut, close } = shown,
-    { title, question, session } = proposal,
+    { title, question, isSure, session } = proposal,
     { web, panel } = useWords(),
     day = useDay(),
     box = useRef<HTMLElement>(null);
@@ -46,13 +46,13 @@ export function ProposalView(shown: Shown) {
         <p className="done-in">
           {card ? (
             <>
-              {web.mayGoOn}{" "}
+              {web.goesOnWith(isSure)}{" "}
               <button className="link" onClick={() => select(card.id)}>
                 {card.title}
               </button>
             </>
           ) : (
-            web.mayBeNew(place)
+            web.isNew(place, isSure)
           )}
         </p>
         {question && (
@@ -77,7 +77,7 @@ export function ProposalView(shown: Shown) {
               {web.leaveOut}
             </button>
           </span>
-          <small>{web.ranIn(day(session.date), folder)}</small>
+          <small>{web.ranIn(day(session.date), folder, isSure)}</small>
         </div>
       </div>
     </article>

@@ -241,10 +241,11 @@ Notebook: ${home}. It depends on the folder you are in.`,
     noEpic: "No longer an epic",
     // A session that a model wasn't sure of, and what the person makes of it.
     toReview: "To review",
-    mayGoOn: "It may go on with",
-    mayBeNew: (place: string) => `It may be a new thread, ${uncapped(place)}.`,
-    ranIn: (day: string, folder: string) =>
-      `Session of ${day}, in ${folder}. Claude isn't sure where it goes.`,
+    goesOnWith: (isSure: boolean): string => (isSure ? "It goes on with" : "It may go on with"),
+    isNew: (place: string, isSure: boolean) =>
+      `${isSure ? "It is" : "It may be"} a new thread, ${uncapped(place)}.`,
+    ranIn: (day: string, folder: string, isSure: boolean) =>
+      `Session of ${day}, in ${folder}.${isSure ? "" : " Claude isn't sure where it goes."}`,
     joinThis: "Add to this thread",
     makeThread: "Make it a thread",
     joinOne: (isOther: boolean): string =>

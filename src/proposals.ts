@@ -1,4 +1,4 @@
-// Where a model would put a session that it wasn't sure of, until the person says: one Markdown file for each, named
+// Where a model would put a session that waits for the person, until they say: one Markdown file for each, named
 // after the session, in the folder beside the cards'. Its text is the question of the card that it could have.
 import { mkdirSync } from "node:fs";
 import { isWritten } from "./card.ts";
@@ -17,13 +17,14 @@ const ID = /^[0-9a-f-]{36}$/; // it names a file
 
 function parse(text: string, id: string): Kept[] {
   const { fields, body } = readFront(text),
-    { title = "", card, parent, project, date = "", machine = "", session, dir } = fields;
+    { title = "", card, parent, project, sure, date = "", machine = "", session, dir } = fields;
   if (!isWritten(dir)) return []; // without its folder, a session can't go on a card
   const proposal: Proposal = {
     card: card || null,
     title,
     question: body.trim(),
     to: parent ? { parent } : { project: project || null },
+    isSure: sure === "yes",
     session: {
       id,
       date: isDay(date) ? date : today(),
@@ -45,13 +46,14 @@ export function openProposals(dir: AbsolutePath) {
       throw error;
     } // nothing was ever proposed
   }
-  function write({ card, title, question, to, session }: Proposal): void {
+  function write({ card, title, question, to, isSure, session }: Proposal): void {
     if (!ID.test(session.id)) throw new Error(`not the id of a session: ${session.id}`);
     const fields = {
       title: JSON.stringify(title),
       card,
       parent: "parent" in to ? to.parent : null,
       project: "project" in to ? to.project : null,
+      sure: isSure ? "yes" : null,
       session: JSON.stringify(session.title),
       date: session.date,
       machine: session.machine,

@@ -483,7 +483,7 @@ test(
     write(inside(notebook.projectsDir, "app.md"), "---\ntitle: App\n---\n");
     const propose = (n: number, on: string | null) =>
       store.propose({
-        ...{ card: on, title: `Slow ${n}`, question: "Why?", to: { project: "app" } },
+        ...{ card: on, title: `Slow ${n}`, question: "Why?", to: { project: "app" }, isSure: true },
         session: { id: uuid(n), date: "2026-12-20", machine: "Mac", title: `S${n}`, cwd },
       });
     const waiting = (count: number, then?: () => void) =>
@@ -498,11 +498,11 @@ test(
       propose(9, null);
     });
     assert.deepEqual(
-      new Map(now.proposals.map((one) => [one.session.id, one.card])),
+      new Map(now.proposals.map((one) => [one.session.id, [one.card, one.isSure]])),
       new Map([
-        [uuid(7), "ci"],
-        [uuid(8), null], // the card that it named isn't there
-        [uuid(9), null],
+        [uuid(7), ["ci", true]],
+        [uuid(8), [null, false]], // the card that it named isn't there
+        [uuid(9), [null, true]],
       ]),
     );
     assert.equal(now.folders[uuid(7)], shorten(cwd));
@@ -538,7 +538,14 @@ test("only a session that waits is filed, and from the page alone", within, asyn
   const { cwd, post, notebook } = await served(context),
     store = openStore(notebook),
     session = { id: uuid(7), date: "2026-12-20", machine: "Mac", title: "S", cwd };
-  store.propose({ card: null, title: "T", question: "", to: { project: null }, session });
+  store.propose({
+    card: null,
+    title: "T",
+    question: "",
+    to: { project: null },
+    isSure: false,
+    session,
+  });
   for (const path of ["/api/file", "/api/leave"]) {
     const what = { session: uuid(7), card: null };
     assert.equal((await post(path, what, "http://evil.example")).status, 403);

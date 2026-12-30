@@ -45,7 +45,7 @@ const thisSession = (title: string, cwd: AbsolutePath): NewSession => ({
 });
 
 // A model is asked where a session goes after the first reply, and after the second one when it saw nothing to keep or
-// wasn't sure: more has been said by then. An older session is for the person to put on a card.
+// wasn't sure: more has been said by then. One that it was sure of waits for the person when the notebook says so. An older session is for the person to put on a card.
 const REPLIES = 2;
 const at = expand(request.cwd);
 
@@ -67,9 +67,13 @@ function handle(store: Store): Found | (Found & Past) {
     const { title, cwd } = readPast();
     store.join(carried.id, thisSession(title || carried.title, startedIn(cwd)));
   }
-  // null when no model is to say where the session goes. Its last reply may not be in the transcript yet.
+  const isToFile = (): boolean =>
+    notebook.filing !== "off" && !current && !store.isLeftOut(request.session);
+  const waitsSurely = (): boolean =>
+    store.loadProposals(cards).some((one) => one.isSure && one.session.id === request.session);
+  // undefined when no model is to say where the session goes. Its last reply may not be in the transcript yet.
   function unfiled(answer: string): Unfiled | undefined {
-    if (!notebook.files || current || store.isLeftOut(request.session)) return undefined;
+    if (!isToFile() || waitsSurely()) return undefined;
     const { prompts, replies, cwd } = readPast(),
       isThere = replies.at(-1) === answer.trim(),
       before = replies.slice(0, isThere ? -1 : undefined).slice(0, prompts.length - 1);
@@ -85,7 +89,7 @@ function handle(store: Store): Found | (Found & Past) {
     };
   }
   function file(verdict: Verdict | null): Found {
-    if (current || !notebook.files || store.isLeftOut(request.session)) return found(current);
+    if (!isToFile()) return found(current);
     if (!verdict) {
       store.withdraw(request.session);
       return found(undefined);
@@ -94,8 +98,8 @@ function handle(store: Store): Found | (Found & Past) {
       past = readPast(),
       session = thisSession(past.title || filing.title, startedIn(past.cwd)),
       said = [...past.prompts, past.replies.at(-1) ?? ""].join("\n");
-    if (!isSure) {
-      store.propose({ ...filing, session });
+    if (!isSure || notebook.filing === "ask") {
+      store.propose({ ...filing, isSure, session });
       return found(undefined);
     }
     if (filing.card === null) return kept([filer.start(filing, session, { at, said })]);

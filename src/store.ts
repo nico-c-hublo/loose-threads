@@ -513,7 +513,8 @@ export function openStore(notebook: Notebook) {
   const isOnCard = (id: string, cards: Card[]): boolean =>
     cards.some((card) => card.sessions.some((session) => session.id === id));
   // Those that wait for the person, latest first. Once its session is on a card, however it got there, a proposal has
-  // nothing left to say. A card or a project that it names may be gone since, and the card be closed.
+  // nothing left to say. A card or a project that it names may be gone since, and the card be closed: where the session
+  // goes is then no longer sure.
   function loadProposals(cards = load()): Proposal[] {
     const goesOn = (id: string): boolean => cards.some((card) => card.id === id && !isClosed(card)),
       known = new Set(treeOf(cards, projects.load()).map(({ project }) => project?.id ?? null));
@@ -528,6 +529,7 @@ export function openStore(notebook: Notebook) {
         ...one,
         card: one.card !== null && goesOn(one.card) ? one.card : null,
         to: isThere(one.to) ? one.to : { project: null },
+        isSure: one.isSure && (one.card === null ? isThere(one.to) : goesOn(one.card)),
       }))
       .toSorted((a, b) => b.session.date.localeCompare(a.session.date));
   }

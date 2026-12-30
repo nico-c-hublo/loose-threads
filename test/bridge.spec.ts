@@ -288,6 +288,32 @@ test("what the model isn't sure of waits, until it is, or until the person decid
   ]);
 });
 
+test("where the notebook asks, what the model is sure of waits too, and it isn't asked twice", () => {
+  const { root, card, running, replied, file, read } = filing("asking", "ask"),
+    waiting = () => openStore(openNotebook(root, {})).loadProposals(),
+    sure = running(1, "One?", "1.", "Two?", "2."),
+    doubtful = running(2, "One?", "1.", "Two?", "2.");
+  card("costs");
+  const before = read("threads", "costs.md");
+  assert.ok(replied(sure, "2."));
+  assert.equal(file(sure, true, { card: "costs" }), null);
+  assert.equal(file(doubtful, false), null);
+  assert.equal(read("threads", "costs.md"), before);
+  assert.deepEqual(
+    new Map(waiting().map((one) => [one.session.id, [one.card, one.isSure]])),
+    new Map([
+      [uuid(1), ["costs", true]],
+      [uuid(2), [null, false]],
+    ]),
+  );
+  assert.equal(replied(sure, "2."), undefined);
+  assert.ok(replied(doubtful, "2."));
+
+  // Once that card is closed, where the session goes is to be said again.
+  card("costs", ["status: done"]);
+  assert.ok(replied(sure, "2."));
+});
+
 test("a session without a transcript yet can be kept; one that can't be read is an error", () => {
   const running = session(7, cad, PERSO_CLAUDE),
     { transcript } = running;

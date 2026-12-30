@@ -43,8 +43,8 @@ What changes in the notebook shows at once.
 - “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
   are behind a link.
-- “To review” is there when Opus wasn't sure where a new session goes. Choose one: it says what the session is about, the
-  thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
+- “To review” has the new sessions that wait for you to say where they go: those that Opus wasn't sure of, or all of them
+  if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
   out: it is then on no card, and doesn't come back. The next one takes its place.
 - On the right, the thread that is chosen: what Claude asks, after the sign of a question, or else what started the
   thread, a button, where you were, and the first five things left to do. The button goes to the tab of the session
@@ -163,7 +163,8 @@ that belongs to another notebook is never shown as resumable, opened or used.
   default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`.
 - `lang`: `en` or `fr`, for the interface.
 - `machine`: the name written on the sessions started here. By default the host name.
-- `filing`: `auto` to have each new session put on a card, as below. By default `off`.
+- `filing`: who puts a new session on a card, as below. `auto`: Opus does, and what it isn't sure of waits for you.
+  `ask`: Opus proposes, and each one waits for you. `off`, the default: you do, with `/thread`.
 
 ## A card
 
@@ -243,11 +244,14 @@ name of the card shows in the line under the prompt.
 Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 
 - A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
-  the one that is already about this; `/thread <title>` asks nothing. Unless `filing` is on, a session you don't put on
-  a card is never written down, and costs no model call.
-- With `filing` on, Opus says where a new session goes, after your first exchange: on a card that is there, on a new one,
-  or on none when there is nothing to come back to. When it isn't sure, the session waits under “To review” on the page. When it says none, or isn't sure, it is asked once more after the
-  second exchange. It is told the folder, what was said, your projects, and the titles and questions of your ten latest
+  the one that is already about this; `/thread <title>` asks nothing.
+- What becomes of a session that you don't put on a card is up to `filing`, in the `config.json` of its notebook. When it
+  is `off`, the session is never written down, and costs no model call. When it is `auto` or `ask`, each new session costs
+  one call to Opus or two, even one that ends up on no card.
+- Opus says where a new session goes after your first exchange: on a card that is there, on a new one, or on none when
+  there is nothing to come back to. With `auto`, the session goes there at once, unless Opus isn't sure: it then waits
+  under “To review” on the page, as they all do with `ask`. When Opus says none, or isn't sure, it is asked once more
+  after the second exchange. It is told the folder, what was said, your projects, and the titles and questions of your ten latest
   cards and of those of the same folder, but not of the threads that are done or set aside. It takes about two seconds,
   and each time a little of your Claude plan. What a program asks with `claude -p` isn't filed, nor is a session that
   has gone on for longer: that is for `/thread`.
@@ -288,8 +292,8 @@ folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole p
 from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON written
 elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error. `hooks/` is
 the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts`
-tells which branch a session works on. `src/filing.ts` puts a session on a card, and `src/proposals.ts` keeps what Opus wasn't
-sure of. `src/tui/` comes from `rex-pr-radar`.
+tells which branch a session works on. `src/filing.ts` puts a session on a card, and `src/proposals.ts` keeps those
+that wait for you. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the

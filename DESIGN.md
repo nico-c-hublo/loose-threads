@@ -185,7 +185,7 @@ age: it is what says how they are sorted.
 
 ### To review
 
-The sessions that a model didn't know where to put have a line of their own, after the three places: it is yellow, as they
+The sessions that wait for the person to say where they go have a line of their own, after the three places: it is yellow, as they
 are the person's to move, and it isn't there when there are none. One that is chosen takes the place of the card, with what
 it takes to decide and no more: its question, where it may go, and one yellow button that does what was proposed. No ring calls
 for them: they can wait.

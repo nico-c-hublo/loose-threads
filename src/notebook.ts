@@ -17,6 +17,10 @@ import type { Lang } from "./strings/index.ts";
 
 const MARKER = ".loose-threads";
 
+// Who puts a new session on a card: a model by itself, the person from what a model proposes, or the person alone.
+const WHO_FILES = ["auto", "ask", "off"] as const;
+export type WhoFiles = (typeof WHO_FILES)[number];
+
 export type Notebook = {
   root: AbsolutePath | null; // the folder that has it, null for the default notebook
   home: AbsolutePath; // where its settings are
@@ -30,7 +34,7 @@ export type Notebook = {
   keeps: (transcript: AbsolutePath) => boolean;
   lang: Lang;
   machine: string;
-  files: boolean; // whether a model puts the new sessions on cards
+  filing: WhoFiles;
 };
 
 // The real path of the part that exists: a link must not lead from one notebook to another.
@@ -57,7 +61,7 @@ type Config = {
   claudeConfigDir: string | null;
   lang: Lang;
   machine: string | null;
-  filing: "auto" | "off";
+  filing: WhoFiles;
 };
 function configIn(json: unknown): Config {
   const fields = fieldsOf(json);
@@ -66,8 +70,9 @@ function configIn(json: unknown): Config {
     if (value !== null && !isText(value)) throw new Error(`"${name}" must be a text`);
     return value;
   };
-  const filing = text("filing") ?? "off";
-  if (filing !== "auto" && filing !== "off") throw new Error('"filing" must be "auto" or "off"');
+  const said = text("filing") ?? "off",
+    filing = WHO_FILES.find((one) => one === said);
+  if (!filing) throw new Error('"filing" must be "auto", "ask" or "off"');
   return {
     filing,
     claudeConfigDir: text("claudeConfigDir"),
@@ -119,6 +124,6 @@ export function openNotebook(
     keeps,
     lang,
     machine: machine ?? hostname().replace(/\..*$/, ""),
-    files: filing === "auto",
+    filing,
   };
 }
