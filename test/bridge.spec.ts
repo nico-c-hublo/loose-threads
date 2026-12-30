@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { AbsolutePath } from "../src/card.ts";
+import type { AbsolutePath, Filing } from "../src/card.ts";
+import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
 import { readPast } from "../src/protocol.ts";
 import type { RunningSession } from "../src/protocol.ts";
+import { openStore } from "../src/store.ts";
 import {
   bridge,
   folder,
@@ -149,6 +151,143 @@ test("a session emptied by /clear can go on another card, and leaves one that is
   }
 });
 
+// A notebook of its own, where a model files the new sessions, and one of its sessions.
+function filing(name: string, filing = "auto") {
+  const root = folder(HOME, name),
+    home = folder(root, ".loose-threads"),
+    app = folder(root, "app"),
+    claude = inside(root, ".claude");
+  write(inside(home, "config.json"), JSON.stringify({ claudeConfigDir: claude, filing }));
+  const card = (id: string, front: string[] = [], text = ""): void =>
+    void write(
+      inside(home, "threads", `${id}.md`),
+      ["---", `title: ${id}`, "date: 2026-12-01", ...front, "---", text].join("\n"),
+    );
+  const running = (n: number, ...texts: string[]): RunningSession => {
+    const lines = texts.map((text, at) => said(at % 2 ? "assistant" : "user", text, app));
+    return session(n, app, claude, lines);
+  };
+  const replied = (running: RunningSession, said: string) => {
+    const answer = bridge({ do: "replied", ...running, said, since: Date.now() });
+    return answer.mismatched ? undefined : answer.unfiled;
+  };
+  const file = (running: RunningSession, isSure: boolean, filing: Partial<Filing> = {}) =>
+    bridge({
+      do: "file",
+      ...running,
+      verdict: {
+        isSure,
+        filing: {
+          ...{ card: null, title: "Slow CI", question: "Why?", to: { project: null } },
+          ...filing,
+        },
+      },
+    }).card;
+  const read = (...path: string[]): string => readFileSync(inside(home, ...path), "utf8");
+  return { root, home, app, card, running, replied, file, read };
+}
+
+test("a new session is told to the model with the latest cards and those of its folder", () => {
+  const { home, app, card, running, replied } = filing("told");
+  write(inside(home, "projects", "site.md"), "---\ntitle: The site\n---\nWhat we sell.\n");
+  for (let n = 10; n < 22; n++) card(`late-${n}`, [`date: 2026-12-${n}`]);
+  card("done", ["date: 2026-12-30", "status: done"]);
+  card("old");
+  card("here", [`dir: ${app}`, "project: site"], "## Question\n\nWhy here?\n");
+  card("ran", ["parent: here"], `## Sessions\n\n- a · b · c · \`${uuid(9)}\` · ${app}/web\n`);
+  const told = replied(running(1, "Why is CI slow?", "The cache."), "The cache.");
+  assert.deepEqual(told?.exchanges, [{ said: "Why is CI slow?", answer: "The cache." }]);
+  assert.equal(told.folder, "~/told/app");
+  assert.deepEqual(told.projects, [
+    { id: "site", title: "The site", description: "What we sell." },
+  ]);
+  assert.deepEqual(
+    told.cards.map(({ id }) => id),
+    [...Array.from({ length: 10 }, (_, n) => `late-${21 - n}`), "here", "ran"],
+  );
+  assert.deepEqual(told.cards.slice(-2), [
+    { id: "here", title: "here", question: "Why here?", project: "The site" },
+    { id: "ran", title: "ran", question: "", project: "The site" },
+  ]);
+});
+
+test("the model is asked after the first two replies only, and where the notebook says so", () => {
+  const { running, replied } = filing("asked"),
+    first = ["One?", "1."],
+    second = [...first, "Two?", "2."];
+  // The transcript may not have the reply yet, nor the text before a tool be the reply.
+  for (const lines of [["One?"], first, ["One?", "Let me look."]])
+    assert.deepEqual(replied(running(1, ...lines), "1.")?.exchanges, [
+      { said: "One?", answer: "1." },
+    ]);
+  for (const lines of [[...first, "Two?"], second])
+    assert.deepEqual(replied(running(2, ...lines), "2.")?.exchanges, [
+      { said: "One?", answer: "1." },
+      { said: "Two?", answer: "2." },
+    ]);
+  assert.equal(replied(running(3, ...second, "Three?", "3."), "3."), undefined);
+  assert.equal(replied(running(4), "1."), undefined);
+  const off = filing("off", "off");
+  assert.equal(off.replied(off.running(1, ...first), "1."), undefined);
+  assert.equal(off.file(off.running(1, ...first), true), null);
+});
+
+test("a session goes on the card that the model is sure of, or on a new one", () => {
+  const { card, running, replied, file, read } = filing("sure");
+  card("costs", ["status: idea"]);
+  const joining = running(1, "One?", "1.");
+  assert.equal(file(joining, true, { card: "costs" })?.status, "active");
+  assert.match(read("threads", "costs.md"), new RegExp(`\\\`${uuid(1)}\\\` · ~/sure/app\\n`));
+  assert.equal(replied(joining, "2."), undefined);
+  assert.equal(file(joining, true)?.id, "costs");
+
+  const made = file(running(2, "Two?", "2."), true, { to: { parent: "costs" } });
+  assert.deepEqual([made?.id, made?.title, made?.question], ["slow-ci", "Slow CI", "Why?"]);
+  assert.match(read("threads", "slow-ci.md"), /\nparent: costs\n/);
+  assert.match(read("threads", "slow-ci.md"), new RegExp(`\\ndir: ~/sure/app\\n`));
+});
+
+test("what the model isn't sure of waits, until it is, or until the person decides", () => {
+  const { root, home, running, replied, file, card } = filing("unsure"),
+    store = () => openStore(openNotebook(root, {})),
+    waiting = () => store().loadProposals();
+  card("costs");
+  const doubtful = running(1, "One?", "1.");
+  assert.equal(file(doubtful, false, { card: "costs", title: "Slow\nCI" }), null);
+  assert.deepEqual(
+    waiting().map(({ card: on, title, question, to, session: { id } }) => ({
+      ...{ on, title, question, to, id },
+    })),
+    [{ on: "costs", title: "Slow CI", question: "Why?", to: { project: null }, id: uuid(1) }],
+  );
+  assert.ok(replied(doubtful, "2."));
+  bridge({ do: "file", ...doubtful, verdict: null });
+  assert.deepEqual(waiting(), []);
+
+  file(doubtful, false);
+  store().leaveOut(uuid(1), true);
+  assert.deepEqual(
+    [waiting(), replied(doubtful, "2."), file(doubtful, true)],
+    [[], undefined, null],
+  );
+  store().leaveOut(uuid(1), false);
+  assert.equal(waiting().length, 1);
+  bridge({ do: "keep", ...doubtful, card: "costs" });
+  assert.deepEqual(waiting(), []);
+
+  // What was settled long ago is no longer kept.
+  const old = { ...running(2, "Two?", "2.") };
+  file(old, false);
+  store().leaveOut(uuid(2), true);
+  const path = inside(home, "proposals", `${uuid(2)}.md`);
+  write(path, readFileSync(path, "utf8").replace(/^date: .*$/m, "date: 2026-01-02"));
+  file(running(3, "Three?", "3."), false);
+  assert.deepEqual(readdirSync(inside(home, "proposals")).toSorted(), [
+    `${uuid(1)}.md`,
+    `${uuid(3)}.md`,
+  ]);
+});
+
 test("a session without a transcript yet can be kept; one that can't be read is an error", () => {
   const running = session(7, cad, PERSO_CLAUDE),
     { transcript } = running;
@@ -170,6 +309,8 @@ test("a request that can't be right is refused, and says why", () => {
     [{ do: "replied", ...running, said: "Yes." }, /no since/],
     [{ do: "keep", ...running }, /no title/],
     [{ do: "forget", ...running }, /unknown request: "forget"/],
+    [{ do: "file", ...running }, /no verdict/],
+    [{ do: "file", ...running, verdict: { isSure: true } }, /no title/],
     [{ do: "keep", ...running, card: "nowhere" }, /no such card: nowhere/],
   ];
   for (const [request, why] of refused) assert.throws(() => runBridge(request), why);

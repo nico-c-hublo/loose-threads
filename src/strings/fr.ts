@@ -293,6 +293,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     late: (title) =>
       `la fiche « ${title} » n'a pas pu être mise à jour ; nouvel essai à la prochaine réponse`,
     failed: (why) => `Loose threads : ${why}`,
+    notFiled: (why) =>
+      `cette session n'a pas pu être mise sur une fiche : ${why}. /thread la met sur une fiche`,
     which: "À quel sujet appartient cette session ?",
     header: "Sujet",
     fresh: (title) => `Nouveau : ${title}`,

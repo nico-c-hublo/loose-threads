@@ -66,6 +66,8 @@ export type Session = {
   title: string;
   cwd: AbsolutePath | null;
 };
+// A session that goes on a card, unlike one read from it, always has its folder.
+export type NewSession = Session & { cwd: AbsolutePath };
 
 // A part of the plan of a thread. `detail` is what is written under it, and `thread` the id of the card that it
 // became, which may be gone.
@@ -143,3 +145,9 @@ export type Change = {
 };
 // What a new card starts with: `question` is what started the thread.
 export type Start = Change & { question?: string | undefined };
+
+// Where a session that is on no card goes: on the card named, or on a new one when it is null. The rest says what a new
+// one would be, whatever the card: the person may prefer it.
+export type Filing = { card: string | null; title: string; question: string; to: Destination };
+// What a model wasn't sure of, and that waits for the person.
+export type Proposal = Filing & { session: NewSession };

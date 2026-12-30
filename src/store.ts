@@ -7,8 +7,10 @@ import type {
   Card,
   Change,
   Destination,
+  NewSession,
   Planned,
   Priority,
+  Proposal,
   Session,
   Start,
   Status,
@@ -16,7 +18,7 @@ import type {
   Type,
 } from "./card.ts";
 import { transcriptOf } from "./claude-files.ts";
-import { DAY, isDay, today } from "./dates.ts";
+import { DAY, daysBetween, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { openFolder } from "./files.ts";
 import { eolOf, frontOf, listed, readFront, setFront, valuesIn } from "./front.ts";
@@ -26,6 +28,7 @@ import { inOrder, putBefore } from "./order.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { openProjects } from "./projects.ts";
+import { openProposals } from "./proposals.ts";
 import { treeOf, wouldLoop } from "./tree.ts";
 import type { Work } from "./worktree.ts";
 
@@ -351,8 +354,6 @@ function withWork(text: string, dir: AbsolutePath | null, branch: string | null)
   return branch ? setFront(placed, "branch", branch) : placed;
 }
 
-// A session that goes on a card, unlike one read from it, always has its folder.
-type NewSession = Session & { cwd: AbsolutePath };
 function withSession(text: string, { id, date, machine, title, cwd }: NewSession): string {
   const line = `- ${date} · ${machine} · ${oneLine(title, 120).replaceAll(" · ", " - ")} · \`${id}\` · ${shorten(cwd)}`;
   const dated = setFront(text, "date", date),
@@ -392,6 +393,7 @@ type NewCard = Start & {
   title: string;
   dir?: AbsolutePath | null;
   branch?: string | null;
+  to?: Destination;
   session: NewSession;
 };
 
@@ -421,7 +423,7 @@ export function openStore(notebook: Notebook) {
       .map(({ id, text }) => parse(text, id))
       .filter((card) => !card.dir || owns(expand(card.dir)));
 
-  function changeFront(id: string, edit: (text: string) => string): Written {
+  function rewrite(id: string, edit: (text: string) => string): Written {
     let before = "",
       after = "";
     change(id, (text) => {
@@ -432,20 +434,19 @@ export function openStore(notebook: Notebook) {
     return { id, before, after };
   }
   // Puts back the lines at the top of each card, or of none when one of them has changed again. The rest of a card
-  // stays as it is by then: Claude may have written there. A card that was made is deleted, if nothing at all was
-  // written on it since.
+  // stays as it is by then: Claude may have written there. A card that was made is deleted, and one on which a session
+  // was put loses it, if nothing at all was written there since.
+  const bodyOf = (text: string): string => text.slice(frontOf(text).length);
   function undo(written: Written[]): void {
     for (const { id, before, after } of written) {
       const now = read(id) ?? "",
-        isSame = before === null ? now === after : frontOf(now) === frontOf(after);
+        isWhole = before === null || bodyOf(before) !== bodyOf(after),
+        isSame = isWhole ? now === after : frontOf(now) === frontOf(after);
       if (!isSame) throw new Error(`"${id}" has changed since`);
     }
     for (const { id, before, after } of written)
       if (before === null) remove(id);
-      else
-        change(id, (text) =>
-          text === after ? before : frontOf(before) + text.slice(frontOf(after).length),
-        );
+      else change(id, (text) => (text === after ? before : frontOf(before) + bodyOf(text)));
   }
 
   // Writes where a card is, once it is known that there is such a place.
@@ -465,11 +466,70 @@ export function openStore(notebook: Notebook) {
       place = placing(cards, to);
     if ("parent" in to && wouldLoop(cards, "parent", id, to.parent))
       throw new Error(`"${id}" can't go under "${to.parent}": that would be under itself`);
-    return [changeFront(id, place)];
+    return [rewrite(id, place)];
   }
-  function noteIdea(title: string, to: Destination): Written[] {
-    const id = newCard(title, "idea", placing(load(), to));
-    return [{ id, before: null, after: read(id) ?? "" }];
+  const made = (id: string): Written => ({ id, before: null, after: read(id) ?? "" });
+  const noteIdea = (title: string, to: Destination): Written[] => [
+    made(newCard(title, "idea", placing(load(), to))),
+  ];
+  // Puts a session on a card, with the branch that it works on. An idea is then under way.
+  function join(id: string, session: NewSession, work: Work | null = null): Written[] {
+    const isIdea = load().some((card) => card.id === id && card.status === "idea");
+    return [
+      rewrite(id, (text) => {
+        const placed = work ? withWork(text, work.dir, work.branch) : text;
+        return withSession(isIdea ? withStatus(placed, "active") : placed, session);
+      }),
+    ];
+  }
+  function addCard({
+    title,
+    question = "",
+    dir: folder = null,
+    branch = null,
+    to,
+    session,
+    ...what
+  }: NewCard): Written {
+    const place = to ? placing(load(), to) : (text: string): string => text;
+    const id = newCard(oneLine(title, 80) || "Session", "active", (text) => {
+      const placed = withWork(place(text), folder, branch),
+        started = oneLine(question, 400);
+      return withSession(
+        withChange(started ? setSection(placed, "question", [started]) : placed, what),
+        session,
+      );
+    });
+    return made(id);
+  }
+
+  const proposals = openProposals(notebook.proposalsDir);
+  const isOnCard = (id: string, cards: Card[]): boolean =>
+    cards.some((card) => card.sessions.some((session) => session.id === id));
+  // Those that wait for the person, latest first. Once its session is on a card, however it got there, a proposal has
+  // nothing left to say.
+  const loadProposals = (cards = load()): Proposal[] =>
+    proposals
+      .load()
+      .filter((one) => !one.isLeftOut && owns(one.session.cwd) && !isOnCard(one.session.id, cards))
+      .toSorted((a, b) => b.session.date.localeCompare(a.session.date));
+  const isLeftOut = (id: string): boolean =>
+    proposals.load().some((one) => one.isLeftOut && one.session.id === id);
+  // Takes the place of what was proposed before for the same session. What was settled long ago goes: its session has
+  // no transcript any more.
+  function propose({ title, question, ...proposal }: Proposal): void {
+    const cards = load();
+    for (const { session, isLeftOut: isOut } of proposals.load())
+      if (
+        (isOut || isOnCard(session.id, cards)) &&
+        daysBetween(session.date, today()) > Math.max(keepDays, 1)
+      )
+        proposals.remove(session.id);
+    proposals.write({
+      ...proposal,
+      title: oneLine(title, 80) || "Session",
+      question: oneLine(question, 400),
+    });
   }
   // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
   function setNeeds(id: string, needs: string[]): void {
@@ -489,7 +549,7 @@ export function openStore(notebook: Notebook) {
     mustHave(cards, other);
     if (wouldLoop(cards, "doneIn", id, other))
       throw new Error(`"${id}" can't be done in "${other}": each would be done in the other`);
-    return [changeFront(id, (text) => withStatus(text, "done", other))];
+    return [rewrite(id, (text) => withStatus(text, "done", other))];
   }
   // There is one card in each place: whichever was there loses it.
   function setPriority(id: string, priority: Priority | null): Written[] {
@@ -501,8 +561,8 @@ export function openStore(notebook: Notebook) {
       throw new Error(`"${id}" is done or set aside: it can't be a priority`);
     const place = priority === null ? null : String(priority);
     return [
-      ...others.map((card) => changeFront(card.id, (text) => setFront(text, "priority", null))),
-      changeFront(id, (text) => setFront(text, "priority", place)),
+      ...others.map((card) => rewrite(card.id, (text) => setFront(text, "priority", null))),
+      rewrite(id, (text) => setFront(text, "priority", place)),
     ];
   }
 
@@ -528,43 +588,32 @@ export function openStore(notebook: Notebook) {
     setNeeds,
     setPriority,
     setType: (id: string, type: Type | null): Written[] => [
-      changeFront(id, (text) => setFront(text, "type", type)),
+      rewrite(id, (text) => setFront(text, "type", type)),
     ],
     undo,
     setStatus: (id: string, status: Status): Written[] => [
-      changeFront(id, (text) => withStatus(text, status)),
+      rewrite(id, (text) => withStatus(text, status)),
     ],
     finishIn,
     // The person goes on with a thread. That is something new: left at its last date, it could be dormant at once.
     goOn: (id: string): Written[] => [
-      changeFront(id, (text) => setFront(withStatus(text, "active"), "date", today())),
+      rewrite(id, (text) => setFront(withStatus(text, "active"), "date", today())),
     ],
     tick: (id: string, what: Tickable, done: boolean): void =>
       change(id, (text) => withTick(text, what, done)),
     // The branch the work is on, and the worktree that holds it.
     setWork: (id: string, work: Work): void =>
       change(id, (text) => withWork(text, work.dir, work.branch)),
-    addSession: (id: string, session: NewSession): void =>
-      change(id, (text) => withSession(text, session)),
+    join,
     update: (id: string, what: Change): void => change(id, (text) => withChange(text, what)),
     addIdea: (title: string): string => newCard(title, "idea"),
     noteIdea,
-    addCard: ({
-      title,
-      question = "",
-      dir: folder = null,
-      branch = null,
-      session,
-      ...what
-    }: NewCard): string =>
-      newCard(oneLine(title, 80) || "Session", "active", (text) => {
-        const placed = withWork(text, folder, branch),
-          started = oneLine(question, 400);
-        return withSession(
-          withChange(started ? setSection(placed, "question", [started]) : placed, what),
-          session,
-        );
-      }),
+    addCard,
+    loadProposals,
+    isLeftOut,
+    propose,
+    withdraw: proposals.remove,
+    leaveOut: proposals.leaveOut,
     resumable: ({
       id,
       cwd,

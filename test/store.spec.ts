@@ -116,14 +116,14 @@ test("a session is linked first in the list, or in a new section", () => {
     cwd: inside(HOME, "app"),
   };
   put("c", CARD);
-  store.addSession("c", session);
+  store.join("c", session);
   assert.deepEqual(
     parse(get("c"), "c").sessions.map(({ title }) => title),
     ["New", "One · two"],
   );
   assert.equal(parse(get("c"), "c").date, "2026-12-28");
   const id = store.addIdea("Alone");
-  store.addSession(id, session);
+  store.join(id, session);
   assert.deepEqual(parse(get(id), id).sessions, [session]);
 });
 
@@ -146,6 +146,24 @@ test("a change at the top of a card is taken back to the letter", () => {
   }
   rmSync(inside(DIR, "back.md"));
   assert.throws(() => store.undo([{ id: "back", before: "x", after: CARD }]), /has changed since/);
+});
+
+test("a session put on a card is taken off it to the letter, unless the card has changed", () => {
+  const session = {
+    ...{ id: uuid(5), date: "2026-12-29", machine: "Mac", title: "Joined" },
+    cwd: inside(HOME, "app"),
+  };
+  for (const text of [CARD, "---\ntitle: Idea\nstatus: idea\n---\n", "Bare.\n"]) {
+    put("joined", text);
+    const written = store.join("joined", session);
+    assert.match(get("joined"), /Joined/);
+    store.undo(written);
+    assert.equal(get("joined"), text);
+    const again = store.join("joined", session);
+    store.update("joined", { where: "Further." });
+    assert.throws(() => store.undo(again), /has changed since/);
+    assert.match(get("joined"), /Joined/);
+  }
 });
 
 test("search ignores accents and case, and wants every word", () => {
@@ -301,7 +319,7 @@ test("of two reminders that have the same name, one is ticked at a time", () => 
 });
 
 test("what a model writes can't break the card", () => {
-  const id = store.addCard({
+  const { id } = store.addCard({
     title: "A\n## B",
     question: "```js",
     where: "## Sessions\n\n- x",

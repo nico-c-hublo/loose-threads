@@ -1,7 +1,8 @@
 // What Haiku makes of an exchange, on the session's own Claude plan.
 import type { Change, Start } from "../src/card.ts";
-import { fieldsOf, isText, listOf } from "../src/json.ts";
+import { isText, listOf } from "../src/json.ts";
 import type { CardForMod, Past } from "../src/protocol.ts";
+import { ask, excerpt, list, numbered, shape, text } from "./model.ts";
 import type { $ } from "./notebook.ts";
 
 const RULES =
@@ -64,14 +65,6 @@ const OPEN =
   "- same: the number of the existing card that is clearly about this very thread, 0 when there is none.\n" +
   RULES;
 
-const text = { type: "string" };
-const shape = (properties: Record<string, unknown>) => ({
-  type: "object",
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
-const list = (type: string) => ({ type: "array", items: { type } });
 const UPDATED = shape({
   where: text,
   asks: text,
@@ -91,31 +84,6 @@ const OPENED = shape({
   add: list("string"),
   same: { type: "integer" },
 });
-
-// The head and the tail of a long text: the summary opens it, the question closes it.
-const excerpt = (s: string, size: number) =>
-  s.length <= size ? s : `${s.slice(0, size / 2)}\n[…]\n${s.slice(-size / 2)}`;
-const numbered = (lines: string[]): string =>
-  lines.map((line, i) => `${i + 1}. ${line}`).join("\n") || "(none)";
-
-async function haiku(
-  $: $,
-  system: string,
-  schema: Record<string, unknown>,
-  prompt: string,
-): Promise<Record<string, unknown>> {
-  const reply = await $.model.complete({
-    model: "haiku",
-    system,
-    schema,
-    // A key pasted in the conversation must not end up in a file that stays.
-    prompt: await $.session.redact(prompt),
-    maxTokens: 800,
-    timeoutMs: 45_000,
-  });
-  if (!reply.isAnswered) throw new Error(`Haiku: ${reply.reason}`);
-  return fieldsOf(JSON.parse(reply.text.match(/\{[\s\S]*\}/)?.[0] ?? ""));
-}
 
 // What Haiku wrote for a field, undefined when it leaves the card as it is.
 const textIn = (json: unknown) => (isText(json) && json.trim() !== "=" ? json : undefined);
@@ -139,10 +107,9 @@ async function planFrom(
   const answered = messages.slice(-4).map((message) => excerpt(message, 2500)),
     isNamed = /\b([ée]tapes?|steps?|phases?|plan)\b/i.test(answered.join("\n"));
   if (!answered.length || !(isListed(before) || answered.some(isListed) || isNamed)) return [];
-  const { plan } = await haiku(
+  const { plan } = await ask(
     $,
-    PLAN,
-    PLANNED,
+    { model: "Haiku", system: PLAN, schema: PLANNED },
     [
       `The card "${card.title}"`,
       `Steps it has:\n${numbered(card.steps.map(({ name }) => name))}`,
@@ -168,10 +135,9 @@ export async function afterExchange(
     ...card.steps.filter(({ done, thread }) => !done && !thread),
     ...planned.map((name) => ({ name, detail: "" })),
   ];
-  const said = await haiku(
+  const said = await ask(
     $,
-    UPDATE,
-    UPDATED,
+    { model: "Haiku", system: UPDATE, schema: UPDATED },
     [
       `Today: ${today}`,
       `\nThe card "${card.title}"`,
@@ -208,10 +174,9 @@ export type Opening = { title: string; what: Start; same: CardForMod | null };
 
 export async function fromConversation($: $, today: string, past: Past): Promise<Opening> {
   const [first = "", ...rest] = past.prompts;
-  const said = await haiku(
+  const said = await ask(
     $,
-    OPEN,
-    OPENED,
+    { model: "Haiku", system: OPEN, schema: OPENED },
     [
       `Today: ${today}`,
       `\nExisting cards:\n${numbered(past.cards.map((c) => `${c.title} — ${excerpt(c.question || c.where, 160)}`))}`,

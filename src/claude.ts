@@ -161,8 +161,7 @@ export function createTabs({
   // Puts the session just started on its card. What went wrong, if something did.
   function link(card: Card, id: string, cwd: AbsolutePath): string | null {
     try {
-      if (card.status === "idea") store.setStatus(card.id, "active");
-      store.addSession(card.id, {
+      store.join(card.id, {
         id,
         date: today(),
         machine: notebook.machine,

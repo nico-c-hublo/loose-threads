@@ -1,7 +1,16 @@
 // What the mod asks of the notebook and what it gets back: JSON both ways, one request for each run of
 // src/bridge.ts. Both sides use this module, and the mod has no Node.
 import { isStatus, isWritten } from "./card.ts";
-import type { Card, Change, Start, Step, WrittenPath } from "./card.ts";
+import type {
+  Card,
+  Change,
+  Destination,
+  Filing,
+  Project,
+  Start,
+  Step,
+  WrittenPath,
+} from "./card.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
 import { langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
@@ -23,7 +32,8 @@ export type Wanted =
   | { do: "replied"; said: string; since: number } // `since`, in ms: when the reply before this one came
   | { do: "update"; card: string; what: Change }
   | { do: "keep"; card: string } // on a card that exists
-  | { do: "keep"; title: string; what: Start }; // on a new one
+  | { do: "keep"; title: string; what: Start } // on a new one
+  | { do: "file"; verdict: Verdict | null }; // where the model would put it, null for nowhere
 export type Request = RunningSession & Wanted;
 
 export type CardForMod = Pick<
@@ -31,9 +41,27 @@ export type CardForMod = Pick<
   "id" | "title" | "status" | "question" | "where" | "asks" | "blocked" | "steps" | "todo"
 > & { path: WrittenPath };
 
+// Where a model would put a session. When it isn't sure, that waits for the person.
+export type Verdict = { isSure: boolean; filing: Filing };
+export type Candidate = Pick<Card, "id" | "title" | "question"> & { project: string | null };
+export type Exchanged = { said: string; answer: string };
+// What the model is told of a new session that is on no card: what was said in it so far, and where it could go.
+export type Unfiled = {
+  folder: WrittenPath;
+  exchanges: Exchanged[];
+  projects: Pick<Project, "id" | "title" | "description">[];
+  cards: Candidate[]; // latest first
+};
+
 // The card the session is on once the request is done.
-// `last` is what Claude said last, and is only given to `find`.
-export type Found = { mismatched?: false; card: CardForMod | null; last?: string | undefined };
+// `last` is what Claude said last, and is only given to `find`. `unfiled` is only given to `replied`, for a session that
+// a model is to file.
+export type Found = {
+  mismatched?: false;
+  card: CardForMod | null;
+  last?: string | undefined;
+  unfiled?: Unfiled | undefined;
+};
 // What `read` gets as well: what was said so far, and the cards it could be about, latest first.
 export type Past = { title: string; prompts: string[]; reply: string; cards: CardForMod[] };
 // A mismatched session is on neither notebook, whatever it asks.
@@ -70,8 +98,28 @@ function changeIn(json: unknown): Change {
   };
 }
 
+const named = (json: unknown): string | null => (isText(json) && json ? json : null);
+function destinationIn(json: unknown): Destination {
+  const { parent, project } = fieldsOf(json);
+  return named(parent) === null ? { project: named(project) } : { parent: textIn(json, "parent") };
+}
+function verdictIn(json: unknown): Verdict | null {
+  if (json === null) return null;
+  const { isSure, filing } = fieldsOf(json),
+    { card, to } = fieldsOf(filing);
+  return {
+    isSure: isSure === true,
+    filing: {
+      card: named(card),
+      title: textIn(filing, "title"),
+      question: textIn(filing, "question"),
+      to: destinationIn(to),
+    },
+  };
+}
+
 export function readRequest(json: unknown): Request {
-  const { do: wanted, card, carried, since, what } = fieldsOf(json);
+  const { do: wanted, card, carried, since, what, verdict } = fieldsOf(json);
   const session = {
     session: textIn(json, "session"),
     folder: textIn(json, "folder"),
@@ -97,6 +145,9 @@ export function readRequest(json: unknown): Request {
         title: textIn(json, "title"),
         what: { ...changeIn(what), question: given(fieldsOf(what)["question"]) },
       };
+    case "file":
+      if (verdict === undefined) throw missing("verdict");
+      return { ...session, do: wanted, verdict: verdictIn(verdict) };
     default:
       throw new Error(`unknown request: ${JSON.stringify(wanted)}`);
   }
@@ -129,12 +180,40 @@ function cardIn(json: unknown): CardForMod {
   };
 }
 
+function unfiledIn(json: unknown): Unfiled {
+  const { folder, exchanges, projects, cards } = fieldsOf(json);
+  if (!isWritten(folder)) throw missing("folder");
+  return {
+    folder,
+    exchanges: listOf(exchanges).map((one) => ({
+      said: textIn(one, "said"),
+      answer: textIn(one, "answer"),
+    })),
+    projects: listOf(projects).map((one) => ({
+      id: textIn(one, "id"),
+      title: textIn(one, "title"),
+      description: textIn(one, "description"),
+    })),
+    cards: listOf(cards).map((one) => ({
+      id: textIn(one, "id"),
+      title: textIn(one, "title"),
+      question: textIn(one, "question"),
+      project: named(fieldsOf(one)["project"]),
+    })),
+  };
+}
+
 export function readAnswer(json: unknown): Answer {
-  const { lang, card, last, mismatched } = fieldsOf(json),
+  const { lang, card, last, mismatched, unfiled } = fieldsOf(json),
     context = { lang: langOf(lang), today: textIn(json, "today") };
   return mismatched === true
     ? { ...context, mismatched, card: null }
-    : { ...context, card: card ? cardIn(card) : null, last: given(last) };
+    : {
+        ...context,
+        card: card ? cardIn(card) : null,
+        last: given(last),
+        unfiled: unfiled ? unfiledIn(unfiled) : undefined,
+      };
 }
 
 export function readPast(json: unknown): Answer<Found & Past> {

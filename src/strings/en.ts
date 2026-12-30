@@ -311,6 +311,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     late: (title: string) =>
       `the card “${title}” could not be updated; the next reply will try again`,
     failed: (why: string) => `Loose threads: ${why}`,
+    notFiled: (why: string) =>
+      `this session could not be put on a card: ${why}. /thread puts it on one`,
     which: "Which thread is this session part of?",
     header: "Thread",
     fresh: (title: string) => `New: ${title}`,

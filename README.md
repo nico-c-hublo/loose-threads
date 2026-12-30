@@ -152,13 +152,15 @@ that belongs to another notebook is never shown as resumable, opened or used.
     {
       "claudeConfigDir": "~/personal/.claude",
       "lang": "en",
-      "machine": "Mac"
+      "machine": "Mac",
+      "filing": "auto"
     }
 
 - `claudeConfigDir`: the Claude Code configuration this notebook reads and opens sessions with. By
   default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`.
 - `lang`: `en` or `fr`, for the interface.
 - `machine`: the name written on the sessions started here. By default the host name.
+- `filing`: `auto` to have each new session put on a card, as below. By default `off`.
 
 ## A card
 
@@ -238,8 +240,14 @@ name of the card shows in the line under the prompt.
 Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 
 - A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
-  the one that is already about this; `/thread <title>` asks nothing. A session you don't put on a card is
-  never written down, and costs no model call.
+  the one that is already about this; `/thread <title>` asks nothing. Unless `filing` is on, a session you don't put on
+  a card is never written down, and costs no model call.
+- With `filing` on, Opus says where a new session goes, after your first exchange: on a card that is there, on a new one,
+  or on none when there is nothing to come back to. When it says none, or isn't sure, it is asked once more after the
+  second exchange. It is told the folder, what was said, your projects, and the titles and questions of your ten latest
+  cards and of those of the same folder, but not of the threads that are done or set aside. It takes about two seconds,
+  and each time a little of your Claude plan. What a program asks with `claude -p` isn't filed, nor is a session that
+  has gone on for longer: that is for `/thread`.
 - After a `/clear`, Claude Code goes on as another session, and that one stays on the card: your first message puts it
   there, and no model is asked. It is on none if the thread was done or set aside by then. To put it on another card,
   type `/thread <title>` before that message.
@@ -247,7 +255,7 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
   then any that is created or renamed between two replies. A worktree that has moved on to other work
   changes nothing on the card.
 - Haiku writes the update, on the session's own Claude plan, from the card, your last messages and the
-  reply. Keys and passwords it recognises are masked first.
+  reply. Keys and passwords that Claude Code recognises are masked first, as they are for Opus.
 - When you approve a plan that Claude proposes, give one or ask for one more step, it notes the steps on the card. What
   Claude proposes and you haven't answered is never noted, and a plan that is done at once isn't either. It misses some,
   rather than note one you didn't decide on: you can always write them yourself.
@@ -277,7 +285,8 @@ folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole p
 from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts` reads JSON written
 elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error. `hooks/` is
 the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`; `src/worktree.ts`
-tells which branch a session works on. `src/tui/` comes from `rex-pr-radar`.
+tells which branch a session works on. `src/filing.ts` puts a session on a card, and `src/proposals.ts` keeps what Opus wasn't
+sure of. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the

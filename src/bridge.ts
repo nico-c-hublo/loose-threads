@@ -2,19 +2,18 @@
 // mod has no Node; going through here, it follows the same separation and card format as the panel.
 import { readFileSync } from "node:fs";
 import { isClosed } from "./card.ts";
-import type { AbsolutePath, Card, WrittenPath } from "./card.ts";
+import type { AbsolutePath, Card, NewSession, WrittenPath } from "./card.ts";
 import { today } from "./dates.ts";
 import { isMissing } from "./errors.ts";
+import { createFiler } from "./filing.ts";
 import { openNotebook } from "./notebook.ts";
 import { expand, shorten } from "./paths.ts";
 import { readRequest } from "./protocol.ts";
-import type { Answer, CardForMod, Found, Past } from "./protocol.ts";
+import type { Answer, CardForMod, Found, Past, Unfiled, Verdict } from "./protocol.ts";
 import { openStore } from "./store.ts";
-import type { Store } from "./store.ts";
+import type { Store, Written } from "./store.ts";
 import { readTranscript } from "./transcripts.ts";
 import type { Transcript } from "./transcripts.ts";
-import { workOf } from "./worktree.ts";
-import type { Work } from "./worktree.ts";
 
 const request = readRequest(JSON.parse(readFileSync(0, "utf8")));
 const folder = expand(request.folder),
@@ -37,7 +36,7 @@ function readPast(): Pick<Transcript, "cwd" | "title" | "prompts" | "replies"> {
 // Claude Code finds a session by the folder it started in, which its transcript knows best.
 const startedIn = (cwd: AbsolutePath | null): AbsolutePath =>
   cwd && notebook.owns(cwd) ? cwd : folder;
-const thisSession = (title: string, cwd: AbsolutePath) => ({
+const thisSession = (title: string, cwd: AbsolutePath): NewSession => ({
   id: request.session,
   date: today(),
   machine: notebook.machine,
@@ -45,12 +44,14 @@ const thisSession = (title: string, cwd: AbsolutePath) => ({
   cwd,
 });
 
-// The branch that the session works on, for the card it is on or is about to be.
-const workFor = (card: Card | null, hints: { said: string; since?: number }): Work | null =>
-  workOf(expand(request.cwd), { dir: card?.dir ?? null, owns: notebook.owns, ...hints });
+// A model is asked where a session goes after the first reply, and after the second one when it saw nothing to keep or
+// wasn't sure: more has been said by then. An older session is for the person to put on a card.
+const REPLIES = 2;
+const at = expand(request.cwd);
 
 function handle(store: Store): Found | (Found & Past) {
-  const cards = store.load(),
+  const filer = createFiler(notebook, store),
+    cards = store.load(),
     linked = cards.find((card) => card.sessions.some((session) => session.id === request.session));
   // After a /clear, the session goes on with the same thread, unless nothing is left to do about it.
   const carried = linked
@@ -60,10 +61,50 @@ function handle(store: Store): Found | (Found & Past) {
   const shown = (card: Card): CardForMod => forMod(card, shorten(store.pathOf(card.id)));
   const found = (card: Card | undefined): Found => ({ card: card ? shown(card) : null });
   const changed = (id: string): Found => found(store.load().find((card) => card.id === id));
+  const kept = (written: Written[]): Found => changed(written[0]?.id ?? "");
   function putOnCarried(): void {
     if (!carried) return;
     const { title, cwd } = readPast();
-    store.addSession(carried.id, thisSession(title || carried.title, startedIn(cwd)));
+    store.join(carried.id, thisSession(title || carried.title, startedIn(cwd)));
+  }
+  // null when no model is to say where the session goes. Its last reply may not be in the transcript yet.
+  function unfiled(answer: string): Unfiled | undefined {
+    if (!notebook.files || current || store.isLeftOut(request.session)) return undefined;
+    const { prompts, replies, cwd } = readPast(),
+      isThere = replies.at(-1) === answer.trim(),
+      before = replies.slice(0, isThere ? -1 : undefined).slice(0, prompts.length - 1);
+    if (!prompts.length || before.length >= REPLIES) return undefined;
+    const folder = startedIn(cwd);
+    return {
+      folder: shorten(folder),
+      exchanges: [...before, answer].map((reply, n) => ({
+        said: (n < before.length ? prompts[n] : prompts.slice(n).join("\n")) ?? "",
+        answer: reply,
+      })),
+      ...filer.toldOf(folder),
+    };
+  }
+  function file(verdict: Verdict | null): Found {
+    if (current || !notebook.files || store.isLeftOut(request.session)) return found(current);
+    if (!verdict) {
+      store.withdraw(request.session);
+      return found(undefined);
+    }
+    const { isSure, filing } = verdict,
+      past = readPast(),
+      session = thisSession(past.title || filing.title, startedIn(past.cwd)),
+      said = [...past.prompts, past.replies.at(-1) ?? ""].join("\n");
+    if (!isSure) {
+      store.propose({ ...filing, session });
+      return found(undefined);
+    }
+    if (filing.card === null) return kept([filer.start(filing, session, { at, said })]);
+    return kept(filer.join(cardNamed(filing.card), session, { at, said }));
+  }
+  function cardNamed(id: string): Card {
+    const card = cards.find((one) => one.id === id);
+    if (!card) throw new Error(`no such card: ${id}`);
+    return card;
   }
 
   switch (request.do) {
@@ -74,9 +115,10 @@ function handle(store: Store): Found | (Found & Past) {
       return found(current);
     case "replied": {
       putOnCarried(); // it isn't there yet when the notebook failed as Claude started
-      const work = current && workFor(current, { said: request.said, since: request.since });
+      const { said, since } = request,
+        work = current && filer.workFor(at, current, { said, since });
       if (work) store.setWork(current.id, work);
-      return found(current);
+      return { ...found(current), unfiled: unfiled(said) };
     }
     case "update":
       store.update(request.card, request.what);
@@ -96,29 +138,17 @@ function handle(store: Store): Found | (Found & Past) {
       if (linked) return found(linked);
       const past = readPast(),
         said = [...past.prompts.slice(-3), past.replies.at(-1) ?? ""].join("\n");
-      const cwd = startedIn(past.cwd),
-        session = thisSession(past.title || "Session", cwd);
+      const cwd = startedIn(past.cwd);
       if ("card" in request) {
-        const card = cards.find(({ id }) => id === request.card);
-        if (!card) throw new Error(`no such card: ${request.card}`);
-        const work = card.branch ? null : workFor(card, { said });
-        store.addSession(card.id, session);
-        if (work) store.setWork(card.id, work);
-        if (card.status === "idea") store.setStatus(card.id, "active");
-        return changed(card.id);
+        const session = thisSession(past.title || "Session", cwd);
+        return kept(filer.join(cardNamed(request.card), session, { at, said }));
       }
       const { title, what } = request,
-        holdsAll = cwd === expand("~") || cwd === notebook.root; // such a folder says nothing of a thread
-      const work = workFor(null, { said }) ?? { dir: holdsAll ? null : cwd, branch: null };
-      return changed(
-        store.addCard({
-          ...what,
-          ...work,
-          title,
-          session: { ...session, title: past.title || title || "Session" },
-        }),
-      );
+        session = thisSession(past.title || title || "Session", cwd);
+      return kept([filer.start({ ...what, title }, session, { at, said })]);
     }
+    case "file":
+      return file(request.verdict);
   }
 }
 

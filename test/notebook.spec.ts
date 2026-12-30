@@ -135,4 +135,6 @@ test("a broken configuration is reported, not ignored", () => {
   assert.throws(() => openNotebook(bad, {}), /config\.json/);
   write(config, '{ "claudeConfigDir": ["~/bad/.claude"] }');
   assert.throws(() => openNotebook(bad, {}), /config\.json: "claudeConfigDir" must be a text/);
+  write(config, '{ "filing": "yes" }');
+  assert.throws(() => openNotebook(bad, {}), /config\.json: "filing" must be "auto" or "off"/);
 });

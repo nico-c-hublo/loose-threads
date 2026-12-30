@@ -22,6 +22,7 @@ export type Notebook = {
   home: AbsolutePath; // where its settings are
   dir: AbsolutePath; // where its cards are
   projectsDir: AbsolutePath;
+  proposalsDir: AbsolutePath;
   cwd: AbsolutePath;
   claudeDir: AbsolutePath;
   claudeIsUsual: boolean;
@@ -29,6 +30,7 @@ export type Notebook = {
   keeps: (transcript: AbsolutePath) => boolean;
   lang: Lang;
   machine: string;
+  files: boolean; // whether a model puts the new sessions on cards
 };
 
 // The real path of the part that exists: a link must not lead from one notebook to another.
@@ -51,7 +53,12 @@ export function ownerOf(path: AbsolutePath): AbsolutePath | null {
 
 // A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
 // wrong `claudeConfigDir`, the notebook would show another's sessions.
-type Config = { claudeConfigDir: string | null; lang: Lang; machine: string | null };
+type Config = {
+  claudeConfigDir: string | null;
+  lang: Lang;
+  machine: string | null;
+  filing: "auto" | "off";
+};
 function configIn(json: unknown): Config {
   const fields = fieldsOf(json);
   const text = (name: string): string | null => {
@@ -59,7 +66,10 @@ function configIn(json: unknown): Config {
     if (value !== null && !isText(value)) throw new Error(`"${name}" must be a text`);
     return value;
   };
+  const filing = text("filing") ?? "off";
+  if (filing !== "auto" && filing !== "off") throw new Error('"filing" must be "auto" or "off"');
   return {
+    filing,
     claudeConfigDir: text("claudeConfigDir"),
     lang: langOf(fields["lang"]),
     machine: text("machine"),
@@ -83,7 +93,7 @@ export function openNotebook(
   const home = root
     ? inside(root, MARKER)
     : inside(expand(XDG_CONFIG_HOME || "~/.config", process.cwd()), "loose-threads");
-  const { claudeConfigDir, lang, machine } = readConfig(inside(home, "config.json"));
+  const { claudeConfigDir, lang, machine, filing } = readConfig(inside(home, "config.json"));
   const owns = (path: AbsolutePath): boolean => ownerOf(path) === root;
   // CLAUDE_CONFIG_DIR may be left over from the other side of the fence: it counts only if it's ours.
   const usual = expand("~/.claude"),
@@ -101,6 +111,7 @@ export function openNotebook(
     home,
     dir: inside(home, "threads"),
     projectsDir: inside(home, "projects"),
+    proposalsDir: inside(home, "proposals"),
     cwd: real(cwd),
     claudeDir,
     claudeIsUsual: claudeDir === usual,
@@ -108,5 +119,6 @@ export function openNotebook(
     keeps,
     lang,
     machine: machine ?? hostname().replace(/\..*$/, ""),
+    files: filing === "auto",
   };
 }

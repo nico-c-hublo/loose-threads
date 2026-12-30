@@ -3,7 +3,7 @@
 import { atom, read, update } from "claude-code";
 import type { Register } from "claude-code";
 import { messageOf } from "../src/errors.ts";
-import type { CardForMod, Past, RunningSession } from "../src/protocol.ts";
+import type { CardForMod, Past, RunningSession, Unfiled } from "../src/protocol.ts";
 import { stringsFor } from "../src/strings/index.ts";
 import type { Lang } from "../src/strings/index.ts";
 import {
@@ -11,12 +11,14 @@ import {
   cardAtStart,
   changeCard,
   createCard,
+  fileSession,
   findCard,
   joinCard,
   readConversation,
   thisSession,
 } from "./notebook.ts";
 import type { $ } from "./notebook.ts";
+import { whereToFile } from "./filing.ts";
 import { afterExchange, fromConversation } from "./summary.ts";
 import type { Exchange, Opening } from "./summary.ts";
 
@@ -35,6 +37,8 @@ function takeBack({ before, messages, answer }: Exchange): void {
 // is put on the card.
 let shown: string | null = null;
 let carried: string | null = null;
+// Whether someone is at the prompt. What a program asks with `claude -p` isn't a thread.
+let isAttended = false;
 // When the last reply came: a branch made since then is this session's work.
 let replied = 0;
 // One update at a time, in the order of the turns: each starts from the card the last one wrote.
@@ -66,10 +70,25 @@ async function startOnCard($: $, session: RunningSession) {
   await show($, lang, card);
 }
 
+// Puts a new session on the card that Opus is sure of, and gives that card. What it isn't sure of waits on the page.
+async function fileNew($: $, session: RunningSession, lang: Lang, unfiled: Unfiled) {
+  try {
+    const { card } = await fileSession($, session, await whereToFile($, unfiled));
+    if (card) await show($, lang, card);
+    return card;
+  } catch (error) {
+    $.ui.status(stringsFor(lang).mod.notFiled(messageOf(error)));
+    return null;
+  }
+}
+
 async function updateCard($: $, session: RunningSession, exchange: Exchange, since: number) {
-  const { lang, today, card } = await cardAfterReply($, session, exchange.answer, since);
+  const found = await cardAfterReply($, session, exchange.answer, since);
+  const { lang, today } = found;
   carried = null;
-  await show($, lang, card);
+  await show($, lang, found.card);
+  const unfiled = found.mismatched || !isAttended ? undefined : found.unfiled;
+  const card = found.card ?? (unfiled ? await fileNew($, session, lang, unfiled) : null);
   if (!card) return;
   try {
     await changeCard($, session, card.id, await afterExchange($, today, card, exchange));
@@ -155,6 +174,7 @@ export const register: Register = (on) => {
       description: "Put this session on a card of your Loose threads notebook",
       argumentHint: "[title]",
     });
+    isAttended = event.isInteractive;
     const session = await thisSession($, carried);
     replied = await $.clock.now();
     showSoon($, session);

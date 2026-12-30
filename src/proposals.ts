@@ -1,0 +1,76 @@
+// Where a model would put a session that it wasn't sure of, until the person says: one Markdown file for each, named
+// after the session, in the folder beside the cards'. Its text is the question of the card that it could have.
+import { mkdirSync } from "node:fs";
+import { isWritten } from "./card.ts";
+import type { AbsolutePath, Proposal } from "./card.ts";
+import { isDay, today } from "./dates.ts";
+import { isMissing } from "./errors.ts";
+import { openFolder, replaceFile } from "./files.ts";
+import { readFront, setFront } from "./front.ts";
+import { expand, shorten } from "./paths.ts";
+
+// One that the person left out is kept, so that it isn't proposed again.
+export type Kept = Proposal & { isLeftOut: boolean };
+
+const LEFT_OUT = "left-out";
+const ID = /^[0-9a-f-]{36}$/; // it names a file
+
+function parse(text: string, id: string): Kept[] {
+  const { fields, body } = readFront(text),
+    { title = "", card, parent, project, date = "", machine = "", session, dir } = fields;
+  if (!isWritten(dir)) return []; // without its folder, a session can't go on a card
+  return [
+    {
+      card: card || null,
+      title,
+      question: body.trim(),
+      to: parent ? { parent } : { project: project || null },
+      session: {
+        id,
+        date: isDay(date) ? date : today(),
+        machine,
+        title: session || title,
+        cwd: expand(dir),
+      },
+      isLeftOut: LEFT_OUT in fields,
+    },
+  ];
+}
+
+export function openProposals(dir: AbsolutePath) {
+  const { readAll, change, remove } = openFolder(dir);
+  function load(): Kept[] {
+    try {
+      return readAll().flatMap(({ id, text }) => parse(text, id));
+    } catch (error) {
+      if (isMissing(error)) return [];
+      throw error;
+    } // nothing was ever proposed
+  }
+  function write({ card, title, question, to, session }: Proposal): void {
+    if (!ID.test(session.id)) throw new Error(`not the id of a session: ${session.id}`);
+    const fields = {
+      title: JSON.stringify(title),
+      card,
+      parent: "parent" in to ? to.parent : null,
+      project: "project" in to ? to.project : null,
+      session: JSON.stringify(session.title),
+      date: session.date,
+      machine: session.machine,
+      dir: shorten(session.cwd),
+    };
+    const front = Object.entries(fields).reduce(
+      (text, [key, value]) => (value === null ? text : setFront(text, key, value)),
+      "---\n---\n",
+    );
+    mkdirSync(dir, { recursive: true });
+    replaceFile(dir, `${session.id}.md`, `${front}\n${question}\n`);
+  }
+  const leaveOut = (id: string, isOut: boolean): void =>
+    change(id, (text) => setFront(text, LEFT_OUT, isOut ? "yes" : null));
+  // Nothing to do when it isn't there.
+  function withdraw(id: string): void {
+    if (load().some(({ session }) => session.id === id)) remove(id);
+  }
+  return { load, write, leaveOut, remove: withdraw };
+}

@@ -4,9 +4,9 @@ import type { On } from "claude-code";
 import { isWritten } from "../src/card.ts";
 import type { WrittenPath } from "../src/card.ts";
 import { readRequest } from "../src/protocol.ts";
-import type { Answer, CardForMod, Past, Request } from "../src/protocol.ts";
+import type { Answer, CardForMod, Past, Request, Unfiled } from "../src/protocol.ts";
 
-// The mod against a notebook and a Haiku of the test's own: what it asks of each, and what it shows.
+// The mod against a notebook, a Haiku and an Opus of the test's own: what it asks of each, and what it shows.
 // How a card is really written is tested with the notebook, in test/.
 
 const written = (path: string): WrittenPath => {
@@ -50,6 +50,23 @@ const OPENING = {
   same: 0,
 };
 
+const UNFILED: Unfiled = {
+  folder: written("~/app"),
+  exchanges: [{ said: "Why is CI slow? The key is sk-secret", answer: "The cache is cold." }],
+  projects: [
+    { id: "shop", title: "The shop", description: "Sells things." },
+    { id: "app", title: "App", description: "Builds things." },
+  ],
+  cards: [
+    { id: "costs", title: "CI costs", question: "What does CI cost?", project: "App" },
+    { id: "cad", title: "CAD", question: "Can Claude do CAD?", project: null },
+  ],
+};
+const FILED = {
+  ...{ keep: true, project: 2, card: 0, parent: 0, sure: true },
+  ...{ title: "Slow CI", question: "Why is it slow?" },
+};
+
 // What the notebook, Haiku and the person answer, and what each was asked or shown.
 type World = {
   session: string; // the id of the conversation that Claude Code is on
@@ -60,6 +77,8 @@ type World = {
   node: string;
   last: string | undefined; // what Claude had said before the session was resumed
   haiku: object | null; // null when it is out of reach
+  opus: object | null;
+  unfiled: Unfiled | undefined; // what the notebook tells of a session that is to be filed
   choice: string; // what the person picks when asked
   requests: Request[];
   prompts: string[];
@@ -78,6 +97,8 @@ function setUp(on: On, given: Partial<World> = {}): World {
     node: "v26.10.0",
     last: undefined,
     haiku: SAID,
+    opus: FILED,
+    unfiled: undefined,
     choice: "",
     requests: [],
     prompts: [],
@@ -99,6 +120,8 @@ function setUp(on: On, given: Partial<World> = {}): World {
     const context = { lang: "en", today: "Monday 2026-12-28" } as const;
     if (world.mismatched) return { ...context, mismatched: true, card: null };
     if (request.do === "find") return { ...context, card: world.card, last: world.last };
+    if (request.do === "replied" && !world.card)
+      return { ...context, card: null, unfiled: world.unfiled };
     return { ...context, card: world.card, ...(request.do === "read" ? world.past : {}) };
   }
   on("process.run", (_, event) => {
@@ -110,10 +133,15 @@ function setUp(on: On, given: Partial<World> = {}): World {
         "card" in request
           ? { ...CARD, id: request.card }
           : { ...CARD, id: "new", title: request.title };
+    if (request.do === "file" && request.verdict?.isSure) {
+      const { card, title } = request.verdict.filing;
+      world.card = card === null ? { ...CARD, id: "new", title } : { ...CARD, id: card };
+    }
     return world.failure === null ? ran(JSON.stringify(answerTo(request))) : ran("", world.failure);
   });
   on("model.complete", (_, event) => {
     world.prompts.push(event.prompt);
+    const said = event.model === "opus" ? world.opus : world.haiku;
     const usage = {
       input_tokens: 1,
       output_tokens: 1,
@@ -121,8 +149,8 @@ function setUp(on: On, given: Partial<World> = {}): World {
       cache_read_input_tokens: 0,
     };
     return {
-      value: world.haiku
-        ? { isAnswered: true, text: JSON.stringify(world.haiku), usage }
+      value: said
+        ? { isAnswered: true, text: JSON.stringify(said), usage }
         : { isAnswered: false, reason: "aborted", usage },
     };
   });
@@ -236,6 +264,100 @@ test("a session on no card costs no model call", async ($, on) => {
   expect(world.prompts).toEqual([]);
   await (await $.ui.mount(HINT)).unmount();
   expect(world.tail).toBeUndefined();
+});
+
+// A session where someone is at the prompt, or one that a program started, and a first reply.
+async function firstReply($: Engine, isInteractive = true) {
+  await $.session.start({
+    cwd: "/work",
+    surface: isInteractive ? "terminal" : null,
+    isInteractive,
+  });
+  await $.prompt.submit(typed("Why is CI slow?"));
+  await $.turn.complete(ended("The cache is cold."));
+}
+
+test("a new session goes on the card that Opus is sure of, which is then kept up to date", async ($, on) => {
+  const world = setUp(on, { card: null, unfiled: UNFILED, opus: { ...FILED, card: 1 } }),
+    clock = mock.clock(on);
+  await firstReply($);
+  await clock.settle();
+  expect(last(world, "file")).toMatchObject({
+    session: "s1",
+    verdict: {
+      isSure: true,
+      filing: {
+        card: "costs",
+        title: "Slow CI",
+        question: "Why is it slow?",
+        to: { project: "app" },
+      },
+    },
+  });
+  expect(last(world, "update")).toMatchObject({ card: "costs" });
+  const [asked] = world.prompts;
+  expect(asked).toContain("Folder: ~/app");
+  expect(asked).toContain("1. The shop — Sells things.\n2. App — Builds things.");
+  expect(asked).toContain("1. [App] CI costs — What does CI cost?\n2. [no project] CAD — ");
+  expect(asked).toContain("first message:\nWhy is CI slow? The key is [REDACTED]");
+  expect(asked).not.toContain("second message");
+  await (await $.ui.mount(HINT)).unmount();
+  expect(world.tail).toBe("Thread: CAD");
+});
+
+test("a new card goes under the one that Opus names, and what it isn't sure of is on none", async ($, on) => {
+  const world = setUp(on, {
+      card: null,
+      unfiled: UNFILED,
+      opus: { ...FILED, parent: 1, sure: false },
+    }),
+    clock = mock.clock(on);
+  await firstReply($);
+  await clock.settle();
+  expect(last(world, "file")).toMatchObject({
+    verdict: { isSure: false, filing: { card: null, to: { parent: "costs" } } },
+  });
+  expect(last(world, "update")).toBeUndefined();
+  await (await $.ui.mount(HINT)).unmount();
+  expect(world.tail).toBeUndefined();
+});
+
+test("Opus says that there is nothing to keep, or doubts it: that is for the person to say", async ($, on) => {
+  const world = setUp(on, {
+      card: null,
+      unfiled: UNFILED,
+      opus: { ...FILED, keep: false },
+    }),
+    clock = mock.clock(on);
+  await firstReply($);
+  await clock.settle();
+  expect(last(world, "file")).toMatchObject({ verdict: null });
+  world.opus = { ...FILED, keep: false, sure: false };
+  world.unfiled = {
+    ...UNFILED,
+    exchanges: [...UNFILED.exchanges, { said: "And now?", answer: "Warm." }],
+  };
+  await $.turn.complete(ended("Warm."));
+  await clock.settle();
+  expect(last(world, "file")).toMatchObject({ verdict: { isSure: false } });
+  expect(world.prompts.at(-1)).toContain("second message:\nAnd now?");
+});
+
+test("what a program asks isn't filed", async ($, on) => {
+  const world = setUp(on, { card: null, unfiled: UNFILED }),
+    clock = mock.clock(on);
+  await firstReply($, false);
+  await clock.settle();
+  expect(world.prompts).toEqual([]);
+});
+
+test("a session that could not be filed says so", async ($, on) => {
+  const world = setUp(on, { card: null, unfiled: UNFILED, opus: null }),
+    clock = mock.clock(on);
+  await firstReply($);
+  await clock.settle();
+  expect(world.status.at(-1)).toContain("could not be put on a card: Opus: aborted");
+  expect(last(world, "file")).toBeUndefined();
 });
 
 const PROPOSED = "Here is how:\n1. Draw it\n2. Print it\n3. Paint it\nShall I start?";
