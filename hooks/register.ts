@@ -30,6 +30,10 @@ function takeBack({ before, messages, answer }: Exchange): void {
   said = [...messages, ...said];
   if (last === answer) last = before;
 }
+// The card on show, by its id. After a /clear, the session that follows goes on with it: `carried`, until a reply puts
+// that session on the card.
+let shown: string | null = null;
+let carried: string | null = null;
 // When the last reply came: a branch made since then is this session's work.
 let replied = 0;
 // One update at a time, in the order of the turns: each starts from the card the last one wrote.
@@ -38,6 +42,7 @@ let updates: Promise<unknown> = Promise.resolve();
 // The usual state is a few dim words; the status line, which Claude Code draws as a warning, is kept
 // for a card that could not be updated.
 async function show($: $, lang: Lang, card: CardForMod | null) {
+  shown = card?.id ?? null;
   $.ui.status(undefined);
   await update($, onCard, () => (card ? stringsFor(lang).mod.onCard(card.title) : null));
 }
@@ -49,9 +54,14 @@ async function showCard($: $, session: RunningSession) {
   if (!found.mismatched) last ??= found.last ?? null;
   await show($, found.lang, found.card);
 }
+// Once Claude Code goes on: it doesn't wait for the notebook.
+function showSoon($: $, session: RunningSession): void {
+  $.clock.after(0, () => void showCard($, session).catch((error) => $.ui.status(failed(error))));
+}
 
 async function updateCard($: $, session: RunningSession, exchange: Exchange, since: number) {
   const { lang, today, card } = await cardAfterReply($, session, exchange.answer, since);
+  carried = null; // the session is on that card now, or the card is closed
   await show($, lang, card);
   if (!card) return;
   try {
@@ -97,12 +107,13 @@ async function choose(
 }
 
 async function keepSession($: $, title: string): Promise<string> {
-  const session = await thisSession($);
+  const session = await thisSession($, carried);
   const conversation = await readConversation($, session);
   const strings = stringsFor(conversation.lang).mod;
   if (conversation.mismatched) return strings.mismatched;
   const { lang, today, card, ...past } = conversation;
-  if (card) return strings.kept(card.title, card.path);
+  // After a /clear, a title can still put the session elsewhere.
+  if (card && !(title && session.carried)) return strings.kept(card.title, card.path);
   if (!past.prompts.length && !title) return strings.nothing;
 
   const opening = past.prompts.length
@@ -115,6 +126,7 @@ async function keepSession($: $, title: string): Promise<string> {
     ? await joinCard($, session, choice.join.id)
     : await createCard($, session, choice.create, opening?.what ?? {});
   if (!kept.card) return strings.notKept;
+  carried = null;
   await show($, lang, kept.card);
   if (joins && past.reply)
     await updateCard(
@@ -136,10 +148,17 @@ export const register: Register = (on) => {
       description: "Put this session on a card of your Loose threads notebook",
       argumentHint: "[title]",
     });
-    const session = await thisSession($);
+    const session = await thisSession($, carried);
     replied = await $.clock.now();
-    $.clock.after(0, () => void showCard($, session).catch((error) => $.ui.status(failed(error))));
+    showSoon($, session);
     return next(event);
+  }).catch(goOn);
+
+  // A /clear or a /resume, once the process goes on as the other session: no session.start says so.
+  on("session.load", async ($, event, next) => {
+    const result = await next(event);
+    showSoon($, await thisSession($, carried));
+    return result;
   }).catch(goOn);
 
   on("command.run", { command: "thread" }, async ($, event) => {
@@ -174,7 +193,7 @@ export const register: Register = (on) => {
     const exchange = { before: last ?? "", messages: said, answer: event.answer };
     said = [];
     last = event.answer;
-    const session = await thisSession($);
+    const session = await thisSession($, carried);
     const since = replied;
     replied = await $.clock.now();
     $.clock.after(0, () => {
@@ -191,11 +210,11 @@ export const register: Register = (on) => {
   // Someone who leaves right after a reply gives the last update what little time an exit allows.
   on("session.end", async ($, event, next) => {
     await Promise.race([updates, $.clock.sleep(1000)]);
-    if (event.reason === "clear") {
-      said = [];
-      last = null;
-      await show($, "en", null);
-    }
+    // Another conversation may follow. It is about the same thread after a /clear only.
+    said = [];
+    last = null;
+    if (event.reason !== "clear") shown = null;
+    carried = shown;
     return next(event);
   }).catch(goOn);
 };

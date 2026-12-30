@@ -240,6 +240,9 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 - A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
   the one that is already about this; `/thread <title>` asks nothing. A session you don't put on a card is
   never written down, and costs no model call.
+- After a `/clear`, Claude Code goes on as another session, and that one stays on the card: its first reply puts it
+  there, and no model is asked. It is on none if the thread was done or set aside by then. To put it on another card,
+  type `/thread <title>` before that reply.
 - It notes `branch` and `dir` when the work has a branch: the one the session is on when you type `/thread`,
   then any that is created or renamed between two replies. A worktree that has moved on to other work
   changes nothing on the card.

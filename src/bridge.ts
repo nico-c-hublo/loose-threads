@@ -1,7 +1,8 @@
 // Answers what the Claude Code mod (hooks/) asks of the notebook, one request a run: JSON in, JSON out. The
 // mod has no Node; going through here, it follows the same separation and card format as the panel.
 import { readFileSync } from "node:fs";
-import type { Card, WrittenPath } from "./card.ts";
+import { isClosed } from "./card.ts";
+import type { AbsolutePath, Card, WrittenPath } from "./card.ts";
 import { today } from "./dates.ts";
 import { isMissing } from "./errors.ts";
 import { openNotebook } from "./notebook.ts";
@@ -33,6 +34,17 @@ function readPast(): Pick<Transcript, "cwd" | "title" | "prompts" | "replies"> {
   } // nothing said yet
 }
 
+// Claude Code finds a session by the folder it started in, which its transcript knows best.
+const startedIn = (cwd: AbsolutePath | null): AbsolutePath =>
+  cwd && notebook.owns(cwd) ? cwd : folder;
+const thisSession = (title: string, cwd: AbsolutePath) => ({
+  id: request.session,
+  date: today(),
+  machine: notebook.machine,
+  title,
+  cwd,
+});
+
 // The branch that the session works on, for the card it is on or is about to be.
 const workFor = (card: Card | null, hints: { said: string; since?: number }): Work | null =>
   workOf(expand(request.cwd), { dir: card?.dir ?? null, owns: notebook.owns, ...hints });
@@ -40,17 +52,26 @@ const workFor = (card: Card | null, hints: { said: string; since?: number }): Wo
 function handle(store: Store): Found | (Found & Past) {
   const cards = store.load(),
     linked = cards.find((card) => card.sessions.some((session) => session.id === request.session));
+  // After a /clear, the session goes on with the same thread, unless nothing is left to do about it.
+  const carried = linked
+      ? undefined
+      : cards.find((card) => card.id === request.carried && !isClosed(card)),
+    current = linked ?? carried;
   const shown = (card: Card): CardForMod => forMod(card, shorten(store.pathOf(card.id)));
   const found = (card: Card | undefined): Found => ({ card: card ? shown(card) : null });
   const changed = (id: string): Found => found(store.load().find((card) => card.id === id));
 
   switch (request.do) {
     case "find":
-      return { ...found(linked), last: linked && readPast().replies.at(-1) };
+      return { ...found(current), last: linked && readPast().replies.at(-1) };
     case "replied": {
-      const work = linked && workFor(linked, { said: request.said, since: request.since });
-      if (work) store.setWork(linked.id, work);
-      return found(linked);
+      if (carried) {
+        const { title, cwd } = readPast();
+        store.addSession(carried.id, thisSession(title || carried.title, startedIn(cwd)));
+      }
+      const work = current && workFor(current, { said: request.said, since: request.since });
+      if (work) store.setWork(current.id, work);
+      return found(current);
     }
     case "update":
       store.update(request.card, request.what);
@@ -59,7 +80,7 @@ function handle(store: Store): Found | (Found & Past) {
       const { title, prompts, replies } = readPast(),
         recent = cards.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
       return {
-        ...found(linked),
+        ...found(current),
         title,
         prompts,
         reply: replies.at(-1) ?? "",
@@ -70,15 +91,8 @@ function handle(store: Store): Found | (Found & Past) {
       if (linked) return found(linked);
       const past = readPast(),
         said = [...past.prompts.slice(-3), past.replies.at(-1) ?? ""].join("\n");
-      // Claude Code finds a session by the folder it started in, which its transcript knows best.
-      const cwd = past.cwd && notebook.owns(past.cwd) ? past.cwd : folder;
-      const session = {
-        id: request.session,
-        date: today(),
-        machine: notebook.machine,
-        title: past.title || "Session",
-        cwd,
-      };
+      const cwd = startedIn(past.cwd),
+        session = thisSession(past.title || "Session", cwd);
       if ("card" in request) {
         const card = cards.find(({ id }) => id === request.card);
         if (!card) throw new Error(`no such card: ${request.card}`);

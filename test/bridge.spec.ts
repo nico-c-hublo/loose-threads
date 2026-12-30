@@ -41,6 +41,7 @@ const session = (
   folder: cwd,
   cwd,
   transcript: writeTranscript(claudeDir, cwd, uuid(n), lines),
+  carried: null,
 });
 
 test("a session kept from the terminal gets a card, then finds it again", () => {
@@ -104,6 +105,46 @@ test("a session joins a card that exists; an idea is then under way", () => {
   );
 });
 
+test("a session emptied by /clear goes on its card at the first reply, and not before", () => {
+  const path = write(
+    inside(PERSO, "clear.md"),
+    `---\ntitle: Clear\nstatus: active\ndate: 2026-12-01\n---\n\n## Sessions\n\n- a · b · c · \`${uuid(30)}\`\n`,
+  );
+  const before = readFileSync(path, "utf8"),
+    emptied = { ...session(31, cad, PERSO_CLAUDE), carried: "clear" };
+  assert.equal(bridge({ do: "find", ...emptied }).card?.id, "clear");
+  assert.equal(readPast(runBridge({ do: "read", ...emptied })).card?.id, "clear");
+  assert.equal(readFileSync(path, "utf8"), before);
+
+  const replied = { do: "replied", said: "Done.", since: Date.now() } as const;
+  assert.equal(bridge({ ...replied, ...emptied }).card?.id, "clear");
+  assert.match(
+    readFileSync(path, "utf8"),
+    /## Sessions\n\n- \S+ · Mac · Clear · `3b5452ce\S+31` · ~\/perso\/cad\n- a · b · c · /,
+  );
+  const once = readFileSync(path, "utf8");
+  bridge({ ...replied, ...emptied });
+  assert.equal(readFileSync(path, "utf8"), once);
+  assert.equal(bridge({ do: "find", ...emptied, carried: null }).card?.id, "clear");
+});
+
+test("a session emptied by /clear can go on another card, and leaves one that is closed or gone", () => {
+  write(inside(PERSO, "elsewhere.md"), "---\ntitle: Elsewhere\nstatus: active\n---\n");
+  const moved = { ...session(32, cad, PERSO_CLAUDE), carried: "clear" };
+  assert.equal(bridge({ do: "keep", ...moved, card: "elsewhere" }).card?.id, "elsewhere");
+  assert.equal(
+    bridge({ do: "replied", ...moved, said: "Done.", since: Date.now() }).card?.id,
+    "elsewhere",
+  );
+  for (const status of ["done", "aside"])
+    write(inside(PERSO, `${status}.md`), `---\ntitle: ${status}\nstatus: ${status}\n---\n`);
+  for (const carried of ["done", "aside", "nowhere"]) {
+    const left = { ...session(33, cad, PERSO_CLAUDE), carried };
+    assert.equal(bridge({ do: "find", ...left }).card, null);
+    assert.equal(bridge({ do: "replied", ...left, said: "Done.", since: Date.now() }).card, null);
+  }
+});
+
 test("a session without a transcript yet can be kept; one that can't be read is an error", () => {
   const running = session(7, cad, PERSO_CLAUDE),
     { transcript } = running;
@@ -147,7 +188,7 @@ test("a session run with the other side's Claude is on neither notebook", () => 
   const crossed = [
     session(4, work, PERSO_CLAUDE),
     session(5, cad, WORK_CLAUDE),
-    { session: uuid(6), folder: cad, cwd: cad, transcript: "" },
+    { session: uuid(6), folder: cad, cwd: cad, transcript: "", carried: null },
   ];
   for (const running of crossed)
     for (const env of [{}, leftover]) {

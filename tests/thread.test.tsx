@@ -1,4 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
+import type { Engine } from "claude-code/testing";
 import type { On } from "claude-code";
 import { isWritten } from "../src/card.ts";
 import type { WrittenPath } from "../src/card.ts";
@@ -51,6 +52,7 @@ const OPENING = {
 
 // What the notebook, Haiku and the person answer, and what each was asked or shown.
 type World = {
+  session: string; // the id of the conversation that Claude Code is on
   card: CardForMod | null;
   past: Past;
   mismatched: boolean;
@@ -68,6 +70,7 @@ type World = {
 
 function setUp(on: On, given: Partial<World> = {}): World {
   const world: World = {
+    session: "s1",
     card: CARD,
     past: PAST,
     mismatched: false,
@@ -124,7 +127,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     };
   });
   on("session.redact", (_, event) => ({ value: event.text.replaceAll("sk-secret", "[REDACTED]") }));
-  on("session.id", () => ({ value: "s1" }));
+  on("session.id", () => ({ value: world.session }));
   on("session.root", () => ({ value: "/work" }));
   on("session.cwd", () => ({ value: "/work/tree" }));
   on("session.info", () => ({
@@ -147,6 +150,10 @@ function setUp(on: On, given: Partial<World> = {}): World {
   on("command.register", (_, event) => ({ value: { command: event.name } }));
   on("session.start", (_, event) => ({ cwd: event.cwd }));
   on("session.end", (_, event) => ({ sessionId: event.sessionId }));
+  on("session.load", (_, event) => {
+    world.session = event.id ?? `${world.session}+`;
+    return { skip: "simulated" }; // only Claude Code itself can answer with the new id
+  });
   on("prompt.submit", (_, event) => ({ text: event.text }));
   on("turn.complete", (_, event) => ({ text: event.answer }));
   return world;
@@ -169,6 +176,16 @@ const HINT = {
   surface: "terminal",
   props: { isDraft: false, isWorking: false, hint: "? for shortcuts" },
 } as const;
+// What Claude Code does at a /clear, and at a /resume that names another session: one conversation ends, and the
+// process goes on as another.
+async function swap($: Engine, world: World, resumed?: string) {
+  await $.session.end({
+    reason: resumed ? "resume" : "clear",
+    sessionId: world.session,
+    resume: { id: world.session },
+  });
+  await $.session.load(resumed ? { id: resumed } : { messages: [] });
+}
 const last = (world: World, wanted: Request["do"]) =>
   world.requests.findLast((request) => request.do === wanted);
 
@@ -184,6 +201,7 @@ test("a reply updates the card the session is on", async ($, on) => {
     folder: "/work",
     cwd: "/work/tree",
     transcript: "/home/u/.claude/projects/-work/s1.jsonl",
+    carried: null,
     card: "cad",
     what: {
       where: "A part is drawn.",
@@ -345,6 +363,87 @@ test("each reply is told apart from the one before, for the branches made in bet
     { said: "On `fix/part`.", since: 1_000, cwd: "/work/tree" },
     { said: "Done.", since: 6_000 },
   ]);
+});
+
+const START = { cwd: "/work", surface: "terminal", isInteractive: true } as const;
+const asked = (world: World) =>
+  world.requests.map((request) => [request.do, request.session, request.carried]);
+
+test("a session emptied by /clear goes on with the card, without a model call", async ($, on) => {
+  const world = setUp(on),
+    clock = mock.clock(on);
+  await $.session.start(START);
+  await clock.settle();
+  await swap($, world);
+  await swap($, world); // twice, with nothing said in between
+  await clock.settle();
+  await (await $.ui.mount(HINT)).unmount();
+  expect(world.tail).toBe("Thread: CAD");
+  expect(world.prompts).toEqual([]);
+  await $.prompt.submit(typed("Now paint it"));
+  await $.turn.complete(ended("Painted."));
+  await clock.settle();
+  await $.turn.complete(ended("Dry."));
+  await clock.settle();
+  expect(asked(world)).toEqual([
+    ["find", "s1", null],
+    ["find", "s1+", "cad"],
+    ["find", "s1++", "cad"],
+    ["replied", "s1++", "cad"],
+    ["update", "s1++", "cad"],
+    ["replied", "s1++", null], // it is on the card by then
+    ["update", "s1++", null],
+  ]);
+});
+
+test("a session emptied by /clear is put on the card at a later reply when the notebook fails", async ($, on) => {
+  const world = setUp(on),
+    clock = mock.clock(on);
+  await $.session.start(START);
+  await clock.settle();
+  await swap($, world);
+  await clock.settle();
+  world.failure = "Error: ETIMEDOUT";
+  await $.turn.complete(ended("Painted."));
+  await clock.settle();
+  world.failure = null;
+  await $.turn.complete(ended("Dry."));
+  await clock.settle();
+  expect(last(world, "replied")).toMatchObject({ session: "s1+", carried: "cad" });
+});
+
+test("a session resumed in place of another has its own card, or none", async ($, on) => {
+  const world = setUp(on),
+    clock = mock.clock(on);
+  await $.session.start(START);
+  await clock.settle();
+  world.card = null;
+  await swap($, world, "s9");
+  await clock.settle();
+  await (await $.ui.mount(HINT)).unmount();
+  expect(world.tail).toBeUndefined();
+  await swap($, world);
+  await clock.settle();
+  expect(asked(world).slice(1)).toEqual([
+    ["find", "s9", null],
+    ["find", "s9+", null],
+  ]);
+});
+
+test("/thread with a title puts a session emptied by /clear on another card", async ($, on) => {
+  const world = setUp(on, { past: { ...PAST, prompts: [], reply: "" } }),
+    clock = mock.clock(on);
+  await $.session.start(START);
+  await clock.settle();
+  await swap($, world);
+  await clock.settle();
+  expect((await $.command.run(thread())).text).toContain("“CAD”");
+  expect(last(world, "keep")).toBeUndefined();
+  await $.command.run(thread("Painting"));
+  expect(last(world, "keep")).toMatchObject({ session: "s1+", title: "Painting" });
+  await $.turn.complete(ended("Painted."));
+  await clock.settle();
+  expect(last(world, "replied")).toMatchObject({ carried: null });
 });
 
 test("/thread proposes a card from the conversation, and writes it once chosen", async ($, on) => {

@@ -6,8 +6,15 @@ import { fieldsOf, isText, listOf } from "./json.ts";
 import { langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
 
-// The session that asks: `cwd` is where it stands now, `folder` where it started.
-export type RunningSession = { session: string; folder: string; cwd: string; transcript: string };
+// The session that asks: `cwd` is where it stands now, `folder` where it started. `carried` is the card of the one
+// that it took the place of, emptied by /clear, until a reply puts this one there.
+export type RunningSession = {
+  session: string;
+  folder: string;
+  cwd: string;
+  transcript: string;
+  carried: string | null;
+};
 
 export type Wanted =
   | { do: "find" }
@@ -63,12 +70,13 @@ function changeIn(json: unknown): Change {
 }
 
 export function readRequest(json: unknown): Request {
-  const { do: wanted, card, since, what } = fieldsOf(json);
+  const { do: wanted, card, carried, since, what } = fieldsOf(json);
   const session = {
     session: textIn(json, "session"),
     folder: textIn(json, "folder"),
     cwd: textIn(json, "cwd"),
     transcript: textIn(json, "transcript"),
+    carried: isText(carried) ? carried : null,
   };
   switch (wanted) {
     case "find":

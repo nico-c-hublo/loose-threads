@@ -66,7 +66,7 @@ test("a card follows the branch its session makes, and keeps it when the worktre
   const desk = newRepository(at("desk")),
     transcript = writeTranscript(at(".claude"), desk, uuid(1));
   const ask = (wanted: Wanted, cwd: AbsolutePath = desk, session = uuid(1)) =>
-    bridge({ session, folder: desk, cwd, transcript, ...wanted }).card!;
+    bridge({ session, folder: desk, cwd, transcript, carried: null, ...wanted }).card!;
   const { id } = ask({ do: "keep", title: "Slow desk", what: {} });
   const front = () =>
     /^---\n([\s\S]*?)\n---/

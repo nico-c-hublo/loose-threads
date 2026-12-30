@@ -8,12 +8,13 @@ import type { RunningSession, Wanted } from "../src/protocol.ts";
 export type $ = EngineInterface;
 
 // Read inside the hook: after a /clear, the same process goes on as another session.
-export async function thisSession($: $): Promise<RunningSession> {
+export async function thisSession($: $, carried: string | null): Promise<RunningSession> {
   return {
     session: await $.session.id(),
     folder: await $.session.root(),
     cwd: await $.session.cwd(),
     transcript: (await $.session.info()).transcriptPath,
+    carried,
   };
 }
 

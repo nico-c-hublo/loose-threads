@@ -27,6 +27,11 @@ Said of a session that Claude Code is running now, in a pane of Rex or in anothe
 Claude works on a reply.
 _Avoid_: live, running, active
 
+**Carried**:
+Said of the card of a session that `/clear` has emptied. The session that takes its place goes on with that card, and is
+on it from its first reply.
+_Avoid_: inherited, kept
+
 **Transcript**:
 The file in which Claude Code keeps a session, and deletes it after a while. The card outlives it.
 _Avoid_: history, log
