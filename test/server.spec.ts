@@ -839,11 +839,23 @@ test(
       before = readFileSync(config, "utf8");
     const first = await told(ours, () => true);
     const { machine } = notebook;
-    assert.deepEqual(first.settings, { lang: "en", machine, filing: "off", filingModel: "opus" });
+    assert.deepEqual(first.settings, {
+      lang: "en",
+      machine,
+      claudeCommand: null,
+      filing: "off",
+      filingModel: "opus",
+    });
     assert.equal(first.isSetUp, true);
     assert.equal(first.claudeDir, shorten(notebook.claudeDir));
 
-    const chosen = { lang: "fr", machine: "Mini", filing: "ask", filingModel: "sonnet" };
+    const chosen = {
+      lang: "fr",
+      machine: "Mini",
+      claudeCommand: "lclaude",
+      filing: "ask",
+      filingModel: "sonnet",
+    };
     const { text } = await post("/api/settings", chosen);
     assert.deepEqual(JSON.parse(text), { ok: true, said: "" });
     assert.deepEqual((await told(ours, () => true)).settings, chosen);
@@ -853,7 +865,10 @@ test(
     });
     write(card, "---\ntitle: Slow CI\n---\n");
     await post("/api/start", { card: "ci", session: null });
-    assert.match(asked()[0] ?? "", / --prefill=Lis la fiche /);
+    assert.match(
+      asked()[0] ?? "",
+      / -ic set \+m; lclaude "\$@"; .* lclaude --session-id .* --prefill=Lis la fiche /,
+    );
     assert.match(readFileSync(card, "utf8"), / · Mini · Slow CI · /);
 
     // The person may write them too.

@@ -2,7 +2,15 @@
 // writes, and how much the page shows at once, which this browser keeps. The first time, only those of the notebook.
 import { useId, useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { LONGEST_MACHINE, MODELS, MODEL_NAMES, WHO_FILES, machineIn } from "../../src/settings.ts";
+import {
+  LONGEST_COMMAND,
+  LONGEST_MACHINE,
+  MODELS,
+  MODEL_NAMES,
+  WHO_FILES,
+  commandIn,
+  machineIn,
+} from "../../src/settings.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { LANGS, isLang } from "../../src/strings/index.ts";
@@ -94,17 +102,18 @@ function FilingChoice({ settings, change }: Chosen) {
   );
 }
 type Typed = { value: string; type: (value: string) => void; children?: ReactNode };
-function MachineField({ value, type, children }: Typed) {
-  const { web } = useWords(),
-    id = useId();
+type Field = Typed & { label: string; about: string; longest: number; placeholder?: string };
+function TextField({ label, about, longest, placeholder, value, type, children }: Field) {
+  const id = useId();
   return (
     <div className="named">
-      <label htmlFor={id}>{web.machine}</label>
+      <label htmlFor={id}>{label}</label>
       <div className="noting">
         <input
           id={id}
           aria-describedby={`${id}-about`}
-          maxLength={LONGEST_MACHINE}
+          maxLength={longest}
+          placeholder={placeholder}
           autoComplete="off"
           spellCheck={false}
           value={value}
@@ -112,8 +121,26 @@ function MachineField({ value, type, children }: Typed) {
         />
         {children}
       </div>
-      <p id={`${id}-about`}>{web.aboutMachine}</p>
+      <p id={`${id}-about`}>{about}</p>
     </div>
+  );
+}
+function MachineField(typed: Typed) {
+  const { web } = useWords();
+  return (
+    <TextField {...typed} label={web.machine} about={web.aboutMachine} longest={LONGEST_MACHINE} />
+  );
+}
+function CommandField(typed: Typed) {
+  const { web } = useWords();
+  return (
+    <TextField
+      {...typed}
+      label={web.claudeCommand}
+      about={web.aboutClaudeCommand}
+      longest={LONGEST_COMMAND}
+      placeholder="claude"
+    />
   );
 }
 
@@ -128,15 +155,18 @@ function Whose({ now }: Pick<Shown, "now">) {
   return <p>{web.whose(now.home, now.claudeDir)}</p>;
 }
 
-// Each choice is saved at once, but the name of the machine, which takes several letters.
+// Each choice is saved at once, but what is typed, which takes several letters.
 type Kept = Shown & { density: Density; keep: (density: Density) => void };
 export function SettingsWindow({ now, save, close, density, keep }: Kept) {
   const { web } = useWords(),
     { settings } = now,
     [machine, type] = useState(settings.machine),
+    [command, typeCommand] = useState(settings.claudeCommand ?? ""),
     [trouble, tell] = useState("");
   const named = machineIn(machine),
-    isSame = !named || named === settings.machine;
+    isSame = !named || named === settings.machine,
+    started = commandIn(command),
+    isKept = started === undefined || started === settings.claudeCommand;
   async function change(changes: Partial<Settings>): Promise<void> {
     const { ok, said } = await save(changes);
     tell(ok ? "" : said);
@@ -161,6 +191,20 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
           </button>
         </MachineField>
       </form>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (started === undefined || isKept) return;
+          typeCommand(started ?? ""); // as it is written
+          void change({ claudeCommand: started });
+        }}
+      >
+        <CommandField value={command} type={typeCommand}>
+          <button className="main" aria-disabled={isKept}>
+            {web.save}
+          </button>
+        </CommandField>
+      </form>
       <FilingChoice settings={settings} change={(one) => void change(one)} />
       {trouble && <p role="alert">{trouble}</p>}
       <h3>{web.thisBrowser}</h3>
@@ -184,15 +228,18 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
     [draft, edit] = useState(now.settings),
     [trouble, tell] = useState(""),
     [isSaving, wait] = useState(false),
+    [command, typeCommand] = useState(now.settings.claudeCommand ?? ""),
+    started = commandIn(command),
+    isStuck = isSaving || !machineIn(draft.machine) || started === undefined,
     settings = { ...draft, lang };
   function change({ lang: other, ...changes }: Partial<Settings>): void {
     if (other) propose(other);
     edit({ ...draft, ...changes });
   }
   async function start(): Promise<void> {
-    if (isSaving || !machineIn(draft.machine)) return;
+    if (isStuck || started === undefined) return;
     wait(true);
-    const { ok, said } = await save(settings);
+    const { ok, said } = await save({ ...settings, claudeCommand: started });
     if (ok) return close();
     tell(said);
     wait(false);
@@ -210,9 +257,10 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
       >
         <LangChoice {...{ settings, change }} />
         <MachineField value={draft.machine} type={(machine) => change({ machine })} />
+        <CommandField value={command} type={typeCommand} />
         <FilingChoice {...{ settings, change }} />
         {trouble && <p role="alert">{trouble}</p>}
-        <button className="main" aria-disabled={isSaving || !machineIn(draft.machine)}>
+        <button className="main" aria-disabled={isStuck}>
           {web.start}
         </button>
       </form>

@@ -1,5 +1,6 @@
-// What the person chooses for a notebook, in its config.json: its language, the name of the machine, who puts a new
-// session on a card, and with which model. This module has no Node: the page offers the same choices.
+// What the person chooses for a notebook, in its config.json: its language, the name of the machine, what starts
+// Claude Code, who puts a new session on a card, and with which model. This module has no Node: the page offers the
+// same choices.
 import { fieldsOf, isText } from "./json.ts";
 import { isLang, langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
@@ -19,13 +20,17 @@ export const MODEL_NAMES: Record<Model, string> = {
 };
 export const modelIn = (json: unknown): Model | undefined => MODELS.find((one) => one === json);
 
-export type Settings = { lang: Lang; machine: string; filing: WhoFiles; filingModel: Model };
-export const settingsOf = ({ lang, machine, filing, filingModel }: Settings): Settings => ({
-  lang,
-  machine,
-  filing,
-  filingModel,
-});
+export type Settings = {
+  lang: Lang;
+  machine: string;
+  claudeCommand: string | null; // what starts Claude Code in a tab, when it isn't `claude`
+  filing: WhoFiles;
+  filingModel: Model;
+};
+export const settingsOf = (settings: Settings): Settings => {
+  const { lang, machine, claudeCommand, filing, filingModel } = settings;
+  return { lang, machine, claudeCommand, filing, filingModel };
+};
 
 // A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
 // wrong `claudeConfigDir`, the notebook would show another's sessions.
@@ -48,6 +53,7 @@ export function configIn(json: unknown): Config {
     filing,
     filingModel,
     claudeConfigDir: text("claudeConfigDir"),
+    claudeCommand: text("claudeCommand"),
     lang: langOf(fields["lang"]),
     machine: text("machine"),
   };
@@ -70,9 +76,18 @@ export const LONGEST_MACHINE = 40; // letters
 export const machineIn = (text: string): string =>
   oneLineOf(text.replaceAll("·", "-"), LONGEST_MACHINE);
 
+export const LONGEST_COMMAND = 40; // letters
+// The page takes the name of a program, a function or an alias. A whole line for the shell to read is for the file: the
+// server would run what any program on this computer asks. null is for `claude`, undefined for what can't be taken.
+export function commandIn(text: string): string | null | undefined {
+  const name = text.trim();
+  if (!name) return null;
+  return name.length <= LONGEST_COMMAND && /^\w[\w.-]*$/.test(name) ? name : undefined;
+}
+
 // What the page asks to change, null when one of them can't be, or when there is none.
 export function changesIn(json: unknown): Partial<Settings> | null {
-  const { lang, machine, filing, filingModel } = fieldsOf(json),
+  const { lang, machine, claudeCommand, filing, filingModel } = fieldsOf(json),
     changes: Partial<Settings> = {};
   if (lang !== undefined) {
     if (!isLang(lang)) return null;
@@ -82,6 +97,11 @@ export function changesIn(json: unknown): Partial<Settings> | null {
     const name = isText(machine) ? machineIn(machine) : "";
     if (!name) return null;
     changes.machine = name;
+  }
+  if (claudeCommand !== undefined) {
+    const name = claudeCommand === null ? null : isText(claudeCommand) && commandIn(claudeCommand);
+    if (name === false || name === undefined) return null;
+    changes.claudeCommand = name;
   }
   if (filing !== undefined) {
     const who = whoFiles(filing);
@@ -97,7 +117,11 @@ export function changesIn(json: unknown): Partial<Settings> | null {
 }
 
 // The text of config.json with other settings, null when there is no file yet. What else it says stays, in its order.
+// A setting that has none any more is left out.
 export function withSettings(text: string | null, changes: Partial<Settings>): string {
   const indent = /^[ \t]+(?=")/m.exec(text ?? "")?.[0] ?? "  ";
-  return `${JSON.stringify({ ...fieldsOf(JSON.parse(text ?? "{}")), ...changes }, null, indent)}\n`;
+  const written = Object.fromEntries(
+    Object.entries(changes).map(([name, value]) => [name, value ?? undefined]), // JSON leaves out undefined
+  );
+  return `${JSON.stringify({ ...fieldsOf(JSON.parse(text ?? "{}")), ...written }, null, indent)}\n`;
 }

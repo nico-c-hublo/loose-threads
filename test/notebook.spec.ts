@@ -170,6 +170,17 @@ test("changing a setting touches that line only", () => {
   assert.equal(readFileSync(config, "utf8"), text.replace('"off"', '"auto"'));
 });
 
+test("an emptied command leaves the file, and Claude is started as usual again", () => {
+  const root = folder(HOME, "unwrapped"),
+    config = write(
+      inside(root, ".loose-threads", "config.json"),
+      '{ "claudeCommand": "mine", "other": null }',
+    );
+  saveSettings(openNotebook(root, {}), changesIn({ claudeCommand: " " }) ?? {});
+  assert.equal(readFileSync(config, "utf8"), '{\n  "other": null\n}\n');
+  assert.equal(openNotebook(root, {}).claudeCommand, null);
+});
+
 test("a config.json that can't be read isn't written over", () => {
   const root = folder(HOME, "mended"),
     config = write(inside(root, ".loose-threads", "config.json"), "{}"),
@@ -185,13 +196,19 @@ test("a notebook has its settings as the file says now, and is the same one when
     config = write(inside(root, ".loose-threads", "config.json"), '{ "machine": "Mac" }'),
     notebook = openNotebook(root, {});
   assert.equal(upToDate(notebook), notebook);
-  write(config, '{ "machine": "Mac", "lang": "fr", "claudeConfigDir": "~/elsewhere" }');
+  write(
+    config,
+    '{ "machine": "Mac", "lang": "fr", "claudeCommand": "mine --here", "claudeConfigDir": "~/elsewhere" }',
+  );
   const now = upToDate(notebook);
-  assert.deepEqual([now.lang, now.machine, now.claudeDir], ["fr", "Mac", notebook.claudeDir]);
+  assert.deepEqual(
+    [now.lang, now.machine, now.claudeCommand, now.claudeDir],
+    ["fr", "Mac", "mine --here", notebook.claudeDir],
+  );
 });
 
 test("the settings that the page asks for are among the known ones, and a machine has a plain name", () => {
-  const known = { lang: "fr", filing: "ask", filingModel: "haiku" };
+  const known = { lang: "fr", claudeCommand: "my-claude_2", filing: "ask", filingModel: "haiku" };
   assert.deepEqual(changesIn(known), known);
   assert.deepEqual(changesIn({ machine: " My\n Mac \u001b[31m · 2 " }), {
     machine: "My Mac [31m - 2",
@@ -203,6 +220,11 @@ test("the settings that the page asks for are among the known ones, and a machin
       { filing: "yes" },
       { filing: null },
       { filingModel: "gpt" },
+      { claudeCommand: "claude --verbose" },
+      { claudeCommand: "x;reboot" },
+      { claudeCommand: "/bin/sh" },
+      { claudeCommand: "-c" },
+      { claudeCommand: 1 },
       { machine: " " },
       { machine: 1 },
     ],

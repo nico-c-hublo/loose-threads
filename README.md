@@ -91,9 +91,9 @@ What changes in the notebook shows at once.
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
-  language, the name of the machine, who puts a new session on a card, and with which model. A change counts at once,
-  here as in the file. Those of this browser are how much it shows: “Compact” for more threads at once, “Large” to
-  read from a distance.
+  language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model.
+  A change counts at once, here as in the file. Those of this browser are how much it shows: “Compact” for more
+  threads at once, “Large” to read from a distance.
 - A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
 
@@ -104,11 +104,13 @@ The server can open sessions, so it is careful about who asks. It listens on 127
 one port for each notebook; it refuses any other host name, and any request to open or change something that
 another site makes.
 
-It takes the ids of cards, of a session and of a project, the settings, and two texts: the name of the machine and the
-title of an idea. The name is 40 letters long at most, and only written in `config.json` and on the sessions started
-here. The server puts the title on one line, without control characters and 200 letters long at most, and only writes
-it on a card. It reaches Claude as any title does: in a prompt that you send yourself, and among the titles of your
-cards that Haiku reads when you type `/thread`. It never takes a command nor a path.
+It takes the ids of cards, of a session and of a project, the settings, and three texts: the name of the machine, the
+title of an idea and the command that starts Claude Code. The name is 40 letters long at most, and only written in
+`config.json` and on the sessions started here. The server puts the title on one line, without control characters and
+200 letters long at most, and only writes it on a card. It reaches Claude as any title does: in a prompt that you send
+yourself, and among the titles of your cards that Haiku reads when you type `/thread`. The command is the name of a
+program, a function or an alias, 40 letters long at most: letters, digits, `.`, `_` and `-`. It never takes a path, an
+argument, nor anything else that a shell would read.
 
 What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread,
 in which other it was done, whether it is an epic, the three places, where a thread is in the tree, the ideas that you
@@ -159,6 +161,7 @@ that belongs to another notebook is never shown as resumable, opened or used.
 
     {
       "claudeConfigDir": "~/personal/.claude",
+      "claudeCommand": "myclaude",
       "lang": "en",
       "machine": "Mac",
       "filing": "auto",
@@ -167,6 +170,9 @@ that belongs to another notebook is never shown as resumable, opened or used.
 
 - `claudeConfigDir`: the Claude Code configuration this notebook reads and opens sessions with. By
   default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`.
+- `claudeCommand`: what a tab runs to start or resume a session, `claude` by default. It can be a function or an
+  alias of your shell, zsh or bash, and must hand over the arguments that it is given to `claude`. The page only takes
+  a name: write a command that has arguments of its own in the file.
 - `lang`: `en` or `fr`, for the interface.
 - `machine`: the name written on the sessions started here. By default the host name.
 - `filing`: who puts a new session on a card, as below. `auto`: a model does, and what it isn't sure of waits for you.

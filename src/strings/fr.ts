@@ -192,6 +192,9 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     aboutMachine:
       "Il est écrit sur les sessions lancées ici. Celles qui sont déjà sur une fiche gardent le leur.",
     save: "Enregistrer",
+    claudeCommand: "Commande qui lance Claude Code",
+    aboutClaudeCommand:
+      "Le nom d'un programme, ou d'une fonction ou d'un alias de ton shell, sans arguments. Vide : claude.",
     filing: "Classement des nouvelles sessions",
     whoFiles: { off: "Éteint", ask: "Claude propose", auto: "Automatique" },
     aboutFiling: {

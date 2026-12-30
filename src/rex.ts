@@ -21,6 +21,22 @@ export async function bringForward(): Promise<string | null> {
 
 const label = (title: string): string => fit(title.replace(/^[-\s]+/, "") || "Loose threads", 28);
 
+// What starts Claude Code with these arguments. A command that the person chose may be a function or an alias of
+// theirs, which only their interactive shell knows: Rex runs programs alone. Without `set +m`, Ctrl-Z would stop Claude
+// and leave the shell with nothing more to do: it would end, and Claude with it. A command that isn't found (127) waits
+// for Enter, or its tab would close before anyone reads why.
+export const claudeArgs = (
+  { claudeCommand }: Pick<Notebook, "claudeCommand">,
+  args: string[],
+  shell = process.env["SHELL"] || "/bin/sh",
+): string[] =>
+  claudeCommand === null
+    ? ["claude", ...args]
+    : [
+        ...[shell, "-ic", `set +m; ${claudeCommand} "$@"; [ $? -ne 127 ] || read -r REPLY`],
+        ...[claudeCommand, ...args],
+      ];
+
 // The arguments of the tab that runs `command`. --interactive: it reads the shell's startup files,
 // so tools that set the environment per folder (mise, direnv) do their work there too. The Claude
 // configuration is named only when it isn't the usual one: naming ~/.claude isn't the same as
@@ -71,16 +87,22 @@ export async function isPaneClosed(pid: number): Promise<boolean> {
   return pane !== undefined && !(await isThere(pane));
 }
 
+// The process that leads the group of `pid`: itself, or the shell or the script that started it.
+async function leaderOf(pid: number): Promise<number> {
+  const { ok, out } = await run("ps", ["-o", "pgid=", "-p", String(pid)]);
+  return ok ? Number(out) : pid; // it has just ended
+}
+
 // The pane that the process `pid` runs in, whichever session of Rex has it. null when it is in none: it was
-// started in another terminal.
+// started in another terminal. Of a group of processes, Rex names the leader as the one in front.
 export async function paneOf(pid: number): Promise<string | null> {
   const sessions = idsOf(await listed(["ls"], "sessions"), "session_id");
   const lists = await Promise.all(
     sessions.map((session) => listed(["block", "ls", "-s", session], "blocks")),
   );
   const panes = idsOf(lists.flat(), "block_id"),
-    running = await Promise.all(panes.map(processIn));
-  return panes[running.indexOf(pid)] ?? null;
+    [leader, ...running] = await Promise.all([leaderOf(pid), ...panes.map(processIn)]);
+  return panes[running.findIndex((one) => one === pid || one === leader)] ?? null;
 }
 
 // Opens a tab, and gives its pane. The app goes on showing what it showed.

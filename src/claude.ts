@@ -11,7 +11,17 @@ import { isFolder } from "./files.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import { expand, shorten } from "./paths.ts";
-import { inPane, isPaneClosed, isThere, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
+import {
+  claudeArgs,
+  inPane,
+  isPaneClosed,
+  isThere,
+  newTab,
+  paneOf,
+  rex,
+  showInApp,
+  tabArgs,
+} from "./rex.ts";
 import { originOf, stepAt, wayOf } from "./steps.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
@@ -71,7 +81,7 @@ export function createTabs({
       text = prompt?.replace(/[\s\p{Cc}]+/gu, " ").trim(), // a card can hold anything
       how = isNew ? ["--session-id", id, `--prefill=${text}`] : ["--resume", id];
     const before = processesOf(id),
-      tab = await newTab(tabArgs(notebook, title, cwd, ["claude", ...how]));
+      tab = await newTab(tabArgs(notebook, title, cwd, claudeArgs(notebook, how)));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
     starting.set(id, { pane: tab.pane, isNew });
     untilListed(id, tab.pane, before).catch(() => starting.delete(id)); // who reads the notebook is told why

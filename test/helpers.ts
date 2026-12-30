@@ -159,6 +159,7 @@ export function goingOn(context: TestContext, pane?: string): number {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
     env: pane === undefined ? env : { ...env, REX_BLOCK: pane },
     stdio: "ignore",
+    detached: true, // each terminal has a group of processes of its own
   });
   context.after(() => child.kill());
   if (child.pid === undefined) throw new Error("node didn't start");

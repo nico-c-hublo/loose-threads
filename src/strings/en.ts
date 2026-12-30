@@ -203,6 +203,9 @@ Notebook: ${home}. It depends on the folder you are in.`,
     aboutMachine:
       "It is written on the sessions started here. Those that are on a card already keep the one they have.",
     save: "Save",
+    claudeCommand: "Command that starts Claude Code",
+    aboutClaudeCommand:
+      "The name of a program, or of a function or an alias of your shell, without arguments. Empty: claude.",
     filing: "Filing of new sessions",
     whoFiles: { off: "Off", ask: "Claude proposes", auto: "Automatic" },
     aboutFiling: {
