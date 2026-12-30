@@ -60,15 +60,20 @@ function handle(store: Store): Found | (Found & Past) {
   const shown = (card: Card): CardForMod => forMod(card, shorten(store.pathOf(card.id)));
   const found = (card: Card | undefined): Found => ({ card: card ? shown(card) : null });
   const changed = (id: string): Found => found(store.load().find((card) => card.id === id));
+  function putOnCarried(): void {
+    if (!carried) return;
+    const { title, cwd } = readPast();
+    store.addSession(carried.id, thisSession(title || carried.title, startedIn(cwd)));
+  }
 
   switch (request.do) {
     case "find":
       return { ...found(current), last: linked && readPast().replies.at(-1) };
+    case "started":
+      putOnCarried();
+      return found(current);
     case "replied": {
-      if (carried) {
-        const { title, cwd } = readPast();
-        store.addSession(carried.id, thisSession(title || carried.title, startedIn(cwd)));
-      }
+      putOnCarried(); // it isn't there yet when the notebook failed as Claude started
       const work = current && workFor(current, { said: request.said, since: request.since });
       if (work) store.setWork(current.id, work);
       return found(current);

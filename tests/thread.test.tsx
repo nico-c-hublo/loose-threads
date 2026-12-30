@@ -155,6 +155,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     return { skip: "simulated" }; // only Claude Code itself can answer with the new id
   });
   on("prompt.submit", (_, event) => ({ text: event.text }));
+  on("turn.start", (_, event) => ({ turnId: event.turnId }));
   on("turn.complete", (_, event) => ({ text: event.answer }));
   return world;
 }
@@ -380,23 +381,28 @@ test("a session emptied by /clear goes on with the card, without a model call", 
   await (await $.ui.mount(HINT)).unmount();
   expect(world.tail).toBe("Thread: CAD");
   expect(world.prompts).toEqual([]);
+  await $.turn.start({ text: "Look around", turnId: "a", agentId: "a1" });
+  await clock.settle();
+  expect(world.requests).toHaveLength(3); // an agent's turn isn't the person's message
   await $.prompt.submit(typed("Now paint it"));
+  await $.turn.start({ text: "Now paint it", turnId: "t" });
+  await clock.settle();
+  expect(world.prompts).toEqual([]);
   await $.turn.complete(ended("Painted."));
   await clock.settle();
-  await $.turn.complete(ended("Dry."));
+  await $.turn.start({ text: "Is it dry?", turnId: "t2" });
   await clock.settle();
   expect(asked(world)).toEqual([
     ["find", "s1", null],
     ["find", "s1+", "cad"],
     ["find", "s1++", "cad"],
-    ["replied", "s1++", "cad"],
-    ["update", "s1++", "cad"],
-    ["replied", "s1++", null], // it is on the card by then
+    ["started", "s1++", "cad"], // before the reply, which can take long
+    ["replied", "s1++", null],
     ["update", "s1++", null],
   ]);
 });
 
-test("a session emptied by /clear is put on the card at a later reply when the notebook fails", async ($, on) => {
+test("a session emptied by /clear is put on the card by the reply when the notebook failed before", async ($, on) => {
   const world = setUp(on),
     clock = mock.clock(on);
   await $.session.start(START);
@@ -404,10 +410,11 @@ test("a session emptied by /clear is put on the card at a later reply when the n
   await swap($, world);
   await clock.settle();
   world.failure = "Error: ETIMEDOUT";
-  await $.turn.complete(ended("Painted."));
+  await $.turn.start({ text: "Paint it", turnId: "t" });
   await clock.settle();
+  expect(world.status.at(-1)).toBe("Loose threads: Error: ETIMEDOUT");
   world.failure = null;
-  await $.turn.complete(ended("Dry."));
+  await $.turn.complete(ended("Painted."));
   await clock.settle();
   expect(last(world, "replied")).toMatchObject({ session: "s1+", carried: "cad" });
 });
@@ -441,8 +448,10 @@ test("/thread with a title puts a session emptied by /clear on another card", as
   expect(last(world, "keep")).toBeUndefined();
   await $.command.run(thread("Painting"));
   expect(last(world, "keep")).toMatchObject({ session: "s1+", title: "Painting" });
+  await $.turn.start({ text: "Paint it", turnId: "t" });
   await $.turn.complete(ended("Painted."));
   await clock.settle();
+  expect(last(world, "started")).toBeUndefined();
   expect(last(world, "replied")).toMatchObject({ carried: null });
 });
 

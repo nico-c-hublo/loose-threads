@@ -29,7 +29,7 @@ _Avoid_: live, running, active
 
 **Carried**:
 Said of the card of a session that `/clear` has emptied. The session that takes its place goes on with that card, and is
-on it from its first reply.
+on it from its first message.
 _Avoid_: inherited, kept
 
 **Transcript**:

@@ -47,6 +47,10 @@ async function request($: $, session: RunningSession, wanted: Wanted): Promise<u
 export async function findCard($: $, session: RunningSession) {
   return readAnswer(await request($, session, { do: "find" }));
 }
+// The card, once a session that goes on with it after a /clear is there.
+export async function cardAtStart($: $, session: RunningSession) {
+  return readAnswer(await request($, session, { do: "started" }));
+}
 // The card, once the branch that the work got since the time `since` is noted on it.
 export async function cardAfterReply($: $, session: RunningSession, said: string, since: number) {
   return readAnswer(await request($, session, { do: "replied", said, since }));

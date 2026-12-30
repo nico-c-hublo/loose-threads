@@ -8,6 +8,7 @@ import { stringsFor } from "../src/strings/index.ts";
 import type { Lang } from "../src/strings/index.ts";
 import {
   cardAfterReply,
+  cardAtStart,
   changeCard,
   createCard,
   findCard,
@@ -30,8 +31,8 @@ function takeBack({ before, messages, answer }: Exchange): void {
   said = [...messages, ...said];
   if (last === answer) last = before;
 }
-// The card on show, by its id. After a /clear, the session that follows goes on with it: `carried`, until a reply puts
-// that session on the card.
+// The card on show, by its id. After a /clear, the session that follows goes on with it: `carried`, until that session
+// is put on the card.
 let shown: string | null = null;
 let carried: string | null = null;
 // When the last reply came: a branch made since then is this session's work.
@@ -59,9 +60,15 @@ function showSoon($: $, session: RunningSession): void {
   $.clock.after(0, () => void showCard($, session).catch((error) => $.ui.status(failed(error))));
 }
 
+async function startOnCard($: $, session: RunningSession) {
+  const { lang, card } = await cardAtStart($, session);
+  carried = null; // the session is on that card now, or the card is closed
+  await show($, lang, card);
+}
+
 async function updateCard($: $, session: RunningSession, exchange: Exchange, since: number) {
   const { lang, today, card } = await cardAfterReply($, session, exchange.answer, since);
-  carried = null; // the session is on that card now, or the card is closed
+  carried = null;
   await show($, lang, card);
   if (!card) return;
   try {
@@ -183,6 +190,20 @@ export const register: Register = (on) => {
 
   on("prompt.submit", (_, event, next) => {
     if (!event.isMeta) said.push(event.text);
+    return next(event);
+  }).catch(goOn);
+
+  // The first message after a /clear. The reply can take long, and until the session is on the card, the notebook
+  // takes it for closed. When this fails, the reply tries again.
+  on("turn.start", async ($, event, next) => {
+    if (!event.agentId && carried) {
+      const session = await thisSession($, carried);
+      $.clock.after(0, () => {
+        updates = updates
+          .then(() => startOnCard($, session))
+          .catch((error) => $.ui.status(failed(error)));
+      });
+    }
     return next(event);
   }).catch(goOn);
 

@@ -7,7 +7,7 @@ import { langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
 
 // The session that asks: `cwd` is where it stands now, `folder` where it started. `carried` is the card of the one
-// that it took the place of, emptied by /clear, until a reply puts this one there.
+// that it took the place of, emptied by /clear, until this one is put there.
 export type RunningSession = {
   session: string;
   folder: string;
@@ -19,6 +19,7 @@ export type RunningSession = {
 export type Wanted =
   | { do: "find" }
   | { do: "read" }
+  | { do: "started" } // Claude starts on a message
   | { do: "replied"; said: string; since: number } // `since`, in ms: when the reply before this one came
   | { do: "update"; card: string; what: Change }
   | { do: "keep"; card: string } // on a card that exists
@@ -81,6 +82,7 @@ export function readRequest(json: unknown): Request {
   switch (wanted) {
     case "find":
     case "read":
+    case "started":
       return { ...session, do: wanted };
     case "replied":
       if (typeof since !== "number") throw missing("since");

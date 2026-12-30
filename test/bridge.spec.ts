@@ -105,7 +105,7 @@ test("a session joins a card that exists; an idea is then under way", () => {
   );
 });
 
-test("a session emptied by /clear goes on its card at the first reply, and not before", () => {
+test("a session emptied by /clear goes on its card at the first message, and not before", () => {
   const path = write(
     inside(PERSO, "clear.md"),
     `---\ntitle: Clear\nstatus: active\ndate: 2026-12-01\n---\n\n## Sessions\n\n- a · b · c · \`${uuid(30)}\`\n`,
@@ -116,16 +116,19 @@ test("a session emptied by /clear goes on its card at the first reply, and not b
   assert.equal(readPast(runBridge({ do: "read", ...emptied })).card?.id, "clear");
   assert.equal(readFileSync(path, "utf8"), before);
 
-  const replied = { do: "replied", said: "Done.", since: Date.now() } as const;
-  assert.equal(bridge({ ...replied, ...emptied }).card?.id, "clear");
+  assert.equal(bridge({ do: "started", ...emptied }).card?.id, "clear");
   assert.match(
     readFileSync(path, "utf8"),
     /## Sessions\n\n- \S+ · Mac · Clear · `3b5452ce\S+31` · ~\/perso\/cad\n- a · b · c · /,
   );
-  const once = readFileSync(path, "utf8");
+  const once = readFileSync(path, "utf8"),
+    replied = { do: "replied", said: "Done.", since: Date.now() } as const;
   bridge({ ...replied, ...emptied });
   assert.equal(readFileSync(path, "utf8"), once);
   assert.equal(bridge({ do: "find", ...emptied, carried: null }).card?.id, "clear");
+  // When the first message couldn't.
+  bridge({ ...replied, ...session(34, cad, PERSO_CLAUDE), carried: "clear" });
+  assert.match(readFileSync(path, "utf8"), /## Sessions\n\n- [^\n]*34` · [^\n]*\n- [^\n]*31` · /);
 });
 
 test("a session emptied by /clear can go on another card, and leaves one that is closed or gone", () => {
@@ -141,6 +144,7 @@ test("a session emptied by /clear can go on another card, and leaves one that is
   for (const carried of ["done", "aside", "nowhere"]) {
     const left = { ...session(33, cad, PERSO_CLAUDE), carried };
     assert.equal(bridge({ do: "find", ...left }).card, null);
+    assert.equal(bridge({ do: "started", ...left }).card, null);
     assert.equal(bridge({ do: "replied", ...left, said: "Done.", since: Date.now() }).card, null);
   }
 });
