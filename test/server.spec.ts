@@ -19,6 +19,7 @@ import {
   SHOWN,
   fakeRex,
   folder,
+  goingOn,
   tempHome,
   uuid,
   write,
@@ -81,7 +82,7 @@ async function served(context: TestContext, refuses = false) {
     ask("/api/order", { method: "POST", body: JSON.stringify(what), origin });
   const post = (path: string, what: unknown, origin = `http://${ours}`) =>
     ask(path, { method: "POST", body: JSON.stringify(what), origin });
-  return { notebook, claudeDir, page, card, ours, asked, closeTab, ask, show, place, post };
+  return { notebook, claudeDir, cwd, page, card, ours, asked, closeTab, ask, show, place, post };
 }
 type Asked = { method?: string; body?: string; host?: string; origin?: string };
 
@@ -538,6 +539,58 @@ test("asked twice for a session that is closed, one tab opens", within, async (c
     "open -a Rex",
   ]);
 });
+
+// Rex lets what ran in a tab go on for a minute once it is closed, and Claude Code still lists it.
+test("a session whose tab was just closed is resumed in another, once", within, async (context) => {
+  const { claudeDir, show, asked } = await served(context),
+    what = { card: "ci", session: uuid(2) };
+  writeOpen(claudeDir, uuid(2), goingOn(context, "block:closed"));
+  const { text } = await show(what);
+  assert.deepEqual(JSON.parse(text), { ok: true, said: "Opened in a tab: Slow CI" });
+  assert.match(asked()[0] ?? "", new RegExp(`^rex window new .* claude --resume ${uuid(2)}$`));
+  await show(what); // the only one that is listed is still the one of the closed tab
+  assert.equal(asked().filter((line) => line.startsWith("rex window new")).length, 1);
+});
+
+test(
+  "a session whose tab was closed before anything was said starts again from the card",
+  within,
+  async (context) => {
+    const { card, claudeDir, cwd, show, asked } = await served(context);
+    write(
+      card,
+      `---\ntitle: Slow CI\n---\n\n## Sessions\n\n- 2026-12-13 · Mac · S3 · \`${uuid(3)}\` · ${cwd}\n`,
+    );
+    writeOpen(claudeDir, uuid(3), goingOn(context, "block:closed"));
+    const { text } = await show({ card: "ci", session: uuid(3) });
+    assert.deepEqual(JSON.parse(text), {
+      ok: true,
+      said: "Typed into Claude's tab. Sending it is up to you.",
+    });
+    assert.match(asked()[0] ?? "", / --prefill=Read the card /);
+  },
+);
+
+test(
+  "the next step goes to the session that is there, and starts one when its tab was closed",
+  within,
+  async (context) => {
+    const { claudeDir, post, asked } = await served(context),
+      start = async (n: number): Promise<unknown> =>
+        JSON.parse((await post("/api/start", { card: "ci", session: uuid(n) })).text);
+    assert.deepEqual(await start(1), { ok: true, said: "Already open: Slow CI" });
+    const note = writeOpen(claudeDir, uuid(2), goingOn(context));
+    assert.deepEqual(await start(2), { ok: false, said: "This session is open, but not in Rex." });
+    assert.ok(!asked().some((line) => line.startsWith("rex window new")));
+    rmSync(note);
+    writeOpen(claudeDir, uuid(2), goingOn(context, "block:closed"));
+    assert.deepEqual(await start(2), {
+      ok: true,
+      said: "Typed into Claude's tab. Sending it is up to you.",
+    });
+    assert.match(asked().find((line) => line.startsWith("rex window new")) ?? "", / --prefill=/);
+  },
+);
 
 test(
   "a session starts from its card, with its prompt filled, and in one tab",

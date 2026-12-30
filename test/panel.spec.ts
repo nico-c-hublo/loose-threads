@@ -12,6 +12,7 @@ import {
   SHOWN,
   fakeRex,
   folder,
+  goingOn,
   program,
   tempFolder,
   uuid,
@@ -133,7 +134,7 @@ test("a session open outside of Rex is left alone, and a closed one is resumed o
   const place = home("elsewhere", { sessions: [uuid(1)] }),
     cwd = folder(place.dir, "cad");
   writeTranscript(place.claudeDir, cwd, uuid(1));
-  const note = writeOpen(place.claudeDir, uuid(1));
+  const note = writeOpen(place.claudeDir, uuid(1), goingOn(context));
   const panel = open(context, place);
   await panel.sees("CAD");
   panel.press("\r");

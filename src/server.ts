@@ -131,10 +131,17 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
   }
 
   // Opens a tab for a card: a session that starts from it, or the person's editor. What the session has in its prompt,
-  // and where the card is, are for us to say: the page only names the card.
-  async function open(cardId: unknown, how: "start" | "edit"): Promise<Reply> {
+  // and where the card is, are for us to say: the page only names the card, and the session that it saw open there.
+  async function start(cardId: string, sessionId: unknown): Promise<Reply> {
+    const card = store.load().find(({ id }) => id === cardId),
+      there = card?.sessions.find(({ id }) => id === sessionId) ?? null;
+    return card
+      ? replyOf(await tabs.start(card, { there }))
+      : { ok: false, said: strings.web.noCard };
+  }
+  async function edit(cardId: string): Promise<Reply> {
     const card = store.load().find(({ id }) => id === cardId);
-    return card ? replyOf(await tabs[how](card)) : { ok: false, said: strings.web.noCard };
+    return card ? replyOf(await tabs.edit(card)) : { ok: false, said: strings.web.noCard };
   }
 
   // A project goes before another, or last.
@@ -279,9 +286,10 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       }
       case "POST /api/start":
       case "POST /api/edit": {
-        const { card } = fieldsOf(await bodyOf(request));
+        const { card, session } = fieldsOf(await bodyOf(request));
         if (!isText(card)) return answer(response, 400);
-        return answer(response, 200, await open(card, pathname === "/api/edit" ? "edit" : "start"));
+        const isEdit = pathname === "/api/edit";
+        return answer(response, 200, await (isEdit ? edit(card) : start(card, session)));
       }
       case "POST /api/order": {
         const { project, before } = fieldsOf(await bodyOf(request));

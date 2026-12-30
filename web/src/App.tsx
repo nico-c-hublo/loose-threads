@@ -10,6 +10,7 @@ import { spotOf, treeOf } from "../../src/tree.ts";
 import type { Decision, Destination, Priority } from "../../src/card.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
+import { askedBy } from "./SessionButton.tsx";
 import { goTo, usePlace } from "./address.ts";
 import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
@@ -190,8 +191,9 @@ function Notebook({ now }: { now: Snapshot }) {
         );
   function act(move: Move): void {
     if (move.is === "end") return decide(move.card, "done");
-    if ("session" in move && move.session !== null) return show(move.card, move.session);
-    void open(move.card, () => startSession(move.card));
+    if (move.is === "go" || move.is === "resume") return show(move.card, move.session);
+    const there = move.is === "next" ? move.session : null;
+    void open(askedBy(move), () => startSession(move.card, there));
   }
   function moveInFound(by: number): void {
     const at = found?.findIndex((one) => one.card.id === card) ?? -1,

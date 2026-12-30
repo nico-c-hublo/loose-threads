@@ -62,6 +62,15 @@ async function processIn(pane: string): Promise<unknown> {
 export const isThere = async (pane: string): Promise<boolean> =>
   (await rex(["block", "call", ...inPane(pane), "process"])).ok;
 
+// Whether the pane that a process was started in is closed. Rex lets what ran in a closed tab go on for a minute, in
+// case the person wants the tab back, and lists its pane nowhere. Only the process still tells which one it was.
+export async function isPaneClosed(pid: number): Promise<boolean> {
+  const { ok, out } = await run("ps", ["eww", "-o", "command=", "-p", String(pid)]);
+  if (!ok) return true; // it has just ended
+  const pane = out.match(/(?<= REX_BLOCK=)\S+/g)?.at(-1); // what the command itself says comes before
+  return pane !== undefined && !(await isThere(pane));
+}
+
 // The pane that the process `pid` runs in, whichever session of Rex has it. null when it is in none: it was
 // started in another terminal.
 export async function paneOf(pid: number): Promise<string | null> {

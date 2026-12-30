@@ -11,7 +11,7 @@ import { isFolder } from "./files.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import { expand, shorten } from "./paths.ts";
-import { inPane, isThere, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
+import { inPane, isPaneClosed, isThere, newTab, paneOf, rex, showInApp, tabArgs } from "./rex.ts";
 import { originOf, stepAt, wayOf } from "./steps.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
@@ -34,6 +34,9 @@ export type Shown =
 // The tab just opened for a session, until Claude Code lists it as open. `isNew` when nothing was ever said in it.
 type Starting = { pane: string; isNew: boolean };
 const LOOK_AGAIN = 1000; // ms
+// The prompt has `text`, or else what picks the thread up. `there` is a session that was open: as long as it is, it is
+// gone to instead.
+type Start = { text?: string; there?: Session | null };
 
 export type Tabs = ReturnType<typeof createTabs>;
 export function createTabs({
@@ -45,10 +48,14 @@ export function createTabs({
   const starting = new Map<string, Starting>(), // by the id of the session
     asked = new Map<string, Promise<Shown>>(); // the new sessions on their way, by the id of the card
 
+  // More than one when the session was resumed just after its tab was closed: Rex lets the first one go on for a while.
+  const processesOf = (id: string): number[] =>
+    openSessions(notebook.claudeDir).flatMap((one) => (one.id === id ? [one.pid] : []));
+
   // Claude Code first asks whether the person trusts the folder, and they may take a while to answer. Until they
-  // have, only the tab says that the session is there.
-  async function untilListed(id: string, pane: string): Promise<void> {
-    const isListed = () => openSessions(notebook.claudeDir).some((one) => one.id === id);
+  // have, only the tab says that the session is there. `before` are the processes that it had already.
+  async function untilListed(id: string, pane: string, before: number[]): Promise<void> {
+    const isListed = () => processesOf(id).some((pid) => !before.includes(pid));
     while (!isListed() && (await isThere(pane))) await wait(LOOK_AGAIN, undefined, { ref: false });
     starting.delete(id);
   }
@@ -58,10 +65,11 @@ export function createTabs({
     const isNew = prompt !== undefined,
       text = prompt?.replace(/[\s\p{Cc}]+/gu, " ").trim(), // a card can hold anything
       how = isNew ? ["--session-id", id, `--prefill=${text}`] : ["--resume", id];
-    const tab = await newTab(tabArgs(notebook, title, cwd, ["claude", ...how]));
+    const before = processesOf(id),
+      tab = await newTab(tabArgs(notebook, title, cwd, ["claude", ...how]));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
     starting.set(id, { pane: tab.pane, isNew });
-    untilListed(id, tab.pane).catch(() => starting.delete(id)); // who reads the notebook is told why
+    untilListed(id, tab.pane, before).catch(() => starting.delete(id)); // who reads the notebook is told why
     return tab;
   }
 
@@ -91,24 +99,33 @@ export function createTabs({
     );
   }
 
-  // Goes to the pane where the session is open, or resumes it in a new tab.
-  async function show(card: Card, session: Session): Promise<Shown> {
+  const refusal = (session: Session, why: keyof PanelStrings["why"]): Shown => ({
+    ok: false,
+    why: strings.notResumed(strings.why[why](session.machine)),
+  });
+  // Goes to the pane where the session is open. null when it is in none, as when its tab has just been closed.
+  async function goTo(card: Card, session: Session): Promise<Shown | null> {
     const found = store.resumable(session);
-    const refusal = (why: keyof PanelStrings["why"]): Shown => ({
-      ok: false,
-      why: strings.notResumed(strings.why[why](session.machine)),
-    });
-    if (!found.ok && found.why === "outside") return refusal(found.why);
-    // Open, it can have no transcript yet: nothing was said in it.
-    const open = openSessions(notebook.claudeDir).find(({ id }) => id === session.id),
-      pane = open ? await paneOf(open.pid) : starting.get(session.id)?.pane;
-    if (open && !pane) return { ok: false, why: strings.notInRex };
-    if (pane) {
-      const { ok, err } = await rex(["focus", "-s", pane, pane]);
-      if (ok) return inFront(pane, strings.already(card.title));
-      if (open) return { ok, why: err };
-    }
-    if (!found.ok) return refusal(found.why);
+    if (!found.ok && found.why === "outside") return refusal(session, found.why);
+    const pids = processesOf(session.id),
+      open = (await Promise.all(pids.map(paneOf))).find((one) => one !== null);
+    if (!open && (await Promise.all(pids.map(isPaneClosed))).includes(false))
+      return { ok: false, why: strings.notInRex };
+    const pane = open ?? starting.get(session.id)?.pane;
+    if (!pane) return null;
+    const { ok, err } = await rex(["focus", "-s", pane, pane]);
+    if (ok) return inFront(pane, strings.already(card.title));
+    return open ? { ok, why: err } : null;
+  }
+  // Goes to the session where it is open, or resumes it in a new tab.
+  async function show(card: Card, session: Session): Promise<Shown> {
+    const there = await goTo(card, session);
+    if (there) return there;
+    // It has no transcript as long as nothing was said in it. When its tab was closed before that, there is nothing to
+    // resume, and the card starts another one like it.
+    const found = store.resumable(session);
+    if (!found.ok && processesOf(session.id).length) return start(card);
+    if (!found.ok) return refusal(session, found.why);
     const cwd = folderFor(card, session),
       tab = await openTab(card.title, cwd, session.id);
     if (!tab.ok) return tab;
@@ -157,12 +174,14 @@ export function createTabs({
       return strings.notLinked(card.title, messageOf(error));
     }
   }
-  async function startNow(shownCard: Card, text: string): Promise<Shown> {
+  async function startNow(shownCard: Card, { text = "", there = null }: Start): Promise<Shown> {
     // The one on show may not have the session that was just started from it.
     const card = store.load().find(({ id }) => id === shownCard.id) ?? shownCard;
     const unsaid = card.sessions.find(({ id }) => starting.get(id)?.isNew),
-      still = unsaid && (await show(card, unsaid));
+      still = unsaid && (await goTo(card, unsaid));
     if (still?.ok) return still; // or else its tab has just been closed
+    const already = there && (await goTo(card, there));
+    if (already) return already;
     const cwd = folderFor(card, null),
       id = randomUUID();
     const tab = await openTab(card.title, cwd, id, text || promptFor(card));
@@ -172,10 +191,9 @@ export function createTabs({
       shown = await inFront(tab.pane, strings.opened(card.title));
     return { ...shown, said: strings.typed, trouble: unlinked ?? shown.trouble };
   }
-  // Starts a session from a card, and links it to it. Its prompt has `text`, or else what picks the thread up. Asked
-  // again before Claude is there, it is still the same tab.
-  function start(card: Card, text = ""): Promise<Shown> {
-    const started = asked.get(card.id) ?? startNow(card, text).finally(() => asked.delete(card.id));
+  // Starts a session from a card, and links it to it. Asked again before Claude is there, it is still the same tab.
+  function start(card: Card, how: Start = {}): Promise<Shown> {
+    const started = asked.get(card.id) ?? startNow(card, how).finally(() => asked.delete(card.id));
     asked.set(card.id, started);
     return started;
   }
@@ -206,7 +224,7 @@ export function createLauncher({ notebook, store, strings, say }: Surroundings) 
     if (!REX_BLOCK) return say(strings.noRex, "failed");
     say(strings.opening);
     const there = session ?? tabs.mainSession(card),
-      shown = await (there ? tabs.show(card, there) : tabs.start(card, text));
+      shown = await (there ? tabs.show(card, there) : tabs.start(card, { text }));
     if (!shown.ok) return say(shown.why, "failed");
     // One that has just started has the text already.
     const isTyped = there !== null && text !== "",

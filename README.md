@@ -24,7 +24,8 @@ To show the right tab, Rex must let itself be driven: turn on Remote Control in 
 default. When it refuses, the panel and the page say so.
 
 A session that is open in another terminal than Rex is left there: it isn't opened a second time. One whose
-folder is gone, such as a worktree that was removed, is resumed in the folder of its card or its project.
+folder is gone, such as a worktree that was removed, is resumed in the folder of its card or its project. One whose
+tab you have just closed is resumed too, although Rex lets it go on for a minute in case you want the tab back.
 
 Text you paste goes into the field you're typing in, on one line. With no field open, it does nothing.
 

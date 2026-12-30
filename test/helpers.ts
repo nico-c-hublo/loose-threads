@@ -1,7 +1,8 @@
 // What the panel's tests share: folders of their own, git repositories, transcripts, and requests to the
 // bridge.
 import { after } from "node:test";
-import { execFileSync, spawnSync } from "node:child_process";
+import type { TestContext } from "node:test";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -151,6 +152,18 @@ export const writeOpen = (
     inside(openSessionsOf(claudeDir), `${pid}.json`),
     JSON.stringify({ pid, sessionId: id, status }),
   );
+
+// A process that goes on until the end of the test, started in a pane of Rex or, without one, in another terminal.
+export function goingOn(context: TestContext, pane?: string): number {
+  const { REX_BLOCK: _, ...env } = process.env; // the tests may run in Rex
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+    env: pane === undefined ? env : { ...env, REX_BLOCK: pane },
+    stdio: "ignore",
+  });
+  context.after(() => child.kill());
+  if (child.pid === undefined) throw new Error("node didn't start");
+  return child.pid;
+}
 
 // What the bridge prints for a request, whether or not the request can be right. An error when it fails.
 export function runBridge(request: unknown, env: Record<string, string> = {}): unknown {
