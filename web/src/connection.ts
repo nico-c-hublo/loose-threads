@@ -81,9 +81,12 @@ export const putTask = (card: string, what: TaskAt, to: TaskDestination): Promis
   const where = "card" in to ? { other: to.card } : { step: to.of, before: to.before };
   return ask("/api/task", { card, ...what, ...where });
 };
-// Makes a step a thread of its own, with its tasks.
-export const makeThread = (card: string, step: string): Promise<Reply | null> =>
-  ask("/api/thread", { card, step });
+// Makes a step a thread, with its tasks. With `apart`, its plan no longer waits for it.
+export const makeThread = (card: string, step: string, apart: boolean): Promise<Reply | null> =>
+  ask("/api/thread", { card, step, apart });
+// Says that a step or a task no longer matters.
+export const setAside = (card: string, what: Tickable): Promise<Reply | null> =>
+  ask("/api/aside", { card, ...what });
 // Says that a thread is done, paused or in progress.
 export const setStatus = (card: string, status: Decision): Promise<Reply | null> =>
   ask("/api/status", { card, status });

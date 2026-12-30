@@ -1,6 +1,7 @@
 // What can be done with a thread: a yellow button, and what else there is beside it.
 import type { Card, Decision, Priority, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
+import type { Left } from "../../src/steps.ts";
 import type { Move } from "./moves.ts";
 import { Others } from "./Others.tsx";
 import type { Asking } from "./Others.tsx";
@@ -13,7 +14,9 @@ export type Going = {
   act: (move: Move) => void;
   edit: () => void; // opens the card in the person's editor
   decisions: Decision[]; // that the menu offers
-  decide: (status: Decision) => void;
+  decide: (status: Decision, back?: () => void) => void;
+  left: Left[]; // what is left over in the thread
+  settle: () => void; // opens the window for it
   prioritize: (place: Priority | null) => void;
   epic: boolean | null; // whether the menu offers to make it an epic, or no longer one; null for neither
   setEpic: (epic: boolean) => void;
@@ -46,7 +49,14 @@ export function useNote(now: Snapshot): (session: Session) => string {
   };
 }
 
-export function SessionButton({ card, now, moves, act, opening, ...rarer }: Omit<Going, "show">) {
+export function SessionButton({
+  card,
+  now,
+  moves,
+  act,
+  opening,
+  ...rarer
+}: Omit<Going, "show" | "left" | "settle">) {
   const { web, panel } = useWords(),
     note = useNote(now),
     [first, ...others] = moves,

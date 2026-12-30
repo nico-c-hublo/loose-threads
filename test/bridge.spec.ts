@@ -166,16 +166,17 @@ test("the mod is given the steps of the card with their tasks, and ticks both", 
     { name: "One", detail: "Done when it runs.", tasks, done: false, thread: null },
     { name: "Two", detail: "", tasks, done: false, thread: "idea" },
   ]);
-  bridge({
-    do: "update",
-    ...running,
-    card: "plan",
-    what: { steps: ["One"], done: [{ task: "Try it", of: "idea" }] },
-  });
+  const update = (of: string): string => {
+    const what = { steps: ["One"], done: [{ task: "Try it", of }] };
+    bridge({ do: "update", ...running, card: "plan", what });
+    return readFileSync(path, "utf8");
+  };
+  // A step that has a task left isn't done, whatever the model says. Once the task is, it can be, at the same time.
   assert.match(
-    readFileSync(path, "utf8"),
-    /- \[x\] One\n {2}Done when it runs\.\n {2}- \[ \] Try it\n- \[ \] Two \[\[idea\]\]\n {2}- \[x\] Try it\n/,
+    update("idea"),
+    /- \[ \] One\n {2}Done when it runs\.\n {2}- \[ \] Try it\n- \[ \] Two \[\[idea\]\]\n {2}- \[x\] Try it\n/,
   );
+  assert.match(update("One"), /- \[x\] One\n {2}Done when it runs\.\n {2}- \[x\] Try it\n/);
 });
 
 test("a session joins a card that exists; an idea is then under way", () => {

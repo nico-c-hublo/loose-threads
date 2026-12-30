@@ -7,6 +7,8 @@ import { Ring } from "./Knot.tsx";
 import { useGlide } from "./motion.ts";
 import { writePlace } from "./place.ts";
 import type { Group, Placed, Resume } from "./resume.ts";
+import { countLeft, leftIn } from "../../src/steps.ts";
+import type { Ways } from "../../src/steps.ts";
 import type { Proposal } from "../../src/card.ts";
 import { startOf } from "./start.ts";
 import { useUnfold } from "./unfold.ts";
@@ -126,20 +128,53 @@ function Reviews({ proposals, reviewed, review, today }: Reviewing & Pick<Choice
 }
 
 const keyOf = ({ project }: Group): string => project?.id ?? "";
+// Those that call for nothing today, behind a link that counts them.
+type Folded = Choice & {
+  groups: Group[];
+  name: (count: number) => string;
+  saidOf?: (thread: Placed) => string;
+};
+function Folded({ groups, name, saidOf, ...choice }: Folded) {
+  const all = groups.flatMap(({ threads }) => threads),
+    [isOpen, open] = useUnfold(
+      choice.selected,
+      all.some(({ card }) => card.id === choice.selected),
+    );
+  if (!all.length) return null;
+  return (
+    <div className="asleep">
+      <button className="link" aria-expanded={isOpen} onClick={() => open(!isOpen)}>
+        {name(all.length)}
+      </button>
+      {isOpen &&
+        groups.map((group) => (
+          <Titled key={keyOf(group)} project={group.project}>
+            <ul>
+              {group.threads.map((thread) => (
+                <Stop
+                  key={thread.card.id}
+                  thread={thread}
+                  {...(saidOf && { said: saidOf(thread) })}
+                  {...choice}
+                />
+              ))}
+            </ul>
+          </Titled>
+        ))}
+    </div>
+  );
+}
+
 export function ResumeView({
-  resume: { first, groups, dormant },
+  resume: { first, groups, dormant, left },
+  ways,
   proposals,
   reviewed,
   review,
   ...choice
-}: Choice & Reviewing & { resume: Resume }) {
+}: Choice & Reviewing & { resume: Resume; ways: Ways }) {
   const { web, panel, cli } = useWords(),
-    list = useRef<HTMLDivElement>(null),
-    asleep = dormant.flatMap(({ threads }) => threads),
-    [awake, wake] = useUnfold(
-      choice.selected,
-      asleep.some(({ card }) => card.id === choice.selected),
-    );
+    list = useRef<HTMLDivElement>(null);
   useGlide(list, "h2, li, .asleep > .link", { opens: 400, closes: 400 });
   return (
     <div ref={list} className="resume">
@@ -167,23 +202,13 @@ export function ResumeView({
         </Titled>
       ))}
       {!first.length && !groups.length && !proposals.length && <p>{panel.waiting(0)}</p>}
-      {asleep.length > 0 && (
-        <div className="asleep">
-          <button className="link" aria-expanded={awake} onClick={() => wake(!awake)}>
-            {web.dormant(asleep.length)}
-          </button>
-          {awake &&
-            dormant.map((group) => (
-              <Titled key={keyOf(group)} project={group.project}>
-                <ul>
-                  {group.threads.map((thread) => (
-                    <Stop key={thread.card.id} thread={thread} {...choice} />
-                  ))}
-                </ul>
-              </Titled>
-            ))}
-        </div>
-      )}
+      <Folded groups={dormant} name={web.dormant} {...choice} />
+      <Folded
+        groups={left}
+        name={web.doneWithLeft}
+        saidOf={({ card }) => panel.left(...countLeft(leftIn(card, ways.get(card.id) ?? null)))}
+        {...choice}
+      />
     </div>
   );
 }

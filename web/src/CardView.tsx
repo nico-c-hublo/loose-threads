@@ -4,7 +4,9 @@ import { useLayoutEffect, useRef } from "react";
 import { TriangleAlert, X } from "lucide-react";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
+import { isClosed } from "../../src/card.ts";
 import type { Project } from "../../src/card.ts";
+import { countLeft } from "../../src/steps.ts";
 import type { Way } from "../../src/steps.ts";
 import type { Kind } from "./kind.ts";
 import { AskSign } from "./Knot.tsx";
@@ -31,6 +33,30 @@ export function Drift({ card, now }: Pick<Going, "card"> & { now: Snapshot }) {
       </p>
     )
   );
+}
+
+// A thread that is done with something left over: written by hand, by Claude since, or before that was refused.
+type Remaining = Pick<Going, "card" | "left" | "settle">;
+export function DoneButLeft({ card, left, settle }: Remaining) {
+  const { web, panel } = useWords();
+  return (
+    card.status === "done" &&
+    left.length > 0 && (
+      <p className="but-left">
+        {web.doneButLeft(panel.left(...countLeft(left)))}{" "}
+        <button className="link" aria-haspopup="dialog" onClick={settle}>
+          {web.settleLeft}
+        </button>
+      </p>
+    )
+  );
+}
+// The same, for the end of the steps of a thread that isn't done.
+export function useRest({ card, left, settle }: Remaining) {
+  const { panel } = useWords();
+  return left.length > 0 && !isClosed(card)
+    ? { said: panel.left(...countLeft(left)), settle }
+    : null;
 }
 
 // A task that is dragged out of its step has no list to go to when there is no other one.
@@ -66,6 +92,7 @@ type Shown = Going & {
 export function CardView({ kind, project, way, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     { card, select, tick, sort, moves } = going,
+    rest = useRest(going),
     box = useRef<HTMLElement>(null);
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -117,6 +144,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
             </>
           )}
           <SessionButton {...going} />
+          <DoneButLeft {...going} />
           <Drift card={card} now={going.now} />
           {card.where && (
             <section ref={lights.where} className="where">
@@ -138,7 +166,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
                   key={card.id}
                   brief={{ shown: near.shown, see: () => see("steps") }}
                   isOver={moves[0]?.is === "end"}
-                  {...{ way, select, tick, sort }}
+                  {...{ way, rest, select, tick, sort }}
                 />
                 {near.later > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("steps")}>

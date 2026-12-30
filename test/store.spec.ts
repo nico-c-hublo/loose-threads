@@ -320,7 +320,10 @@ test("ticking touches the line of that step or task only, and can be undone", ()
     store.tick("ticks", what, done);
     return get("ticks");
   };
-  assert.equal(after({ step: "Two" }, true), text.replace("- [ ] Two", "- [x] Two"));
+  assert.throws(() => after({ step: "Two" }, true), /"Two" has something left over: Three/);
+  assert.equal(get("ticks"), text);
+  const settled = text.replace("  - [ ] Three", "  - [-] Three");
+  assert.equal(after({ step: "Two" }, true, settled), settled.replace("- [ ] Two", "- [x] Two"));
   assert.equal(after({ step: "One" }, false), text.replace("- [x] One", "- [ ] One"));
   assert.equal(after({ step: "Four" }, true), text.replace("* Four", "* [x] Four"));
   assert.equal(after({ step: "One" }, true), text); // it was already
@@ -332,6 +335,41 @@ test("ticking touches the line of that step or task only, and can be undone", ()
   assert.throws(() => after({ step: "Three" }, true), /no longer on the card: Three/);
   assert.throws(() => after(own("Four"), true), /no longer on the card: Four/);
   assert.equal(get("ticks"), text);
+});
+
+test("a thread isn't done with something left over, and can still be paused or set aside", () => {
+  const text =
+    "---\nstatus: active\n---\n\n## Steps\n\n- [x] One\n  - [ ] Two\n- [x] Three [[then]]\n";
+  put("left", text);
+  put("then", "---\nstatus: active\n---\n");
+  for (const finish of [
+    () => store.setStatus("left", "done"),
+    () => store.finishIn("left", "then"),
+  ])
+    assert.throws(finish, /"left" has something left over: Two, Three/);
+  assert.equal(get("left"), text);
+  store.setStatus("left", "aside");
+  store.setStatus("left", "paused");
+  store.setAside("left", { task: "Two", of: "One" });
+  store.setStatus("then", "done"); // the step that it was is then done too
+  store.setStatus("left", "done");
+  assert.match(get("left"), /^status: done$/m);
+});
+
+test("only what is to do is set aside, and a step takes its tasks with it", () => {
+  put("aside", MOVES);
+  const written = store.setAside("aside", { step: "2. Draw" });
+  assert.equal(get("aside"), MOVES.replace("- [ ] 2. Draw", "- [-] 2. Draw"));
+  assert.ok(
+    !store
+      .load()
+      .some(({ id, steps }) => id === "aside" && steps.some(({ name }) => name === "2. Draw")),
+  );
+  store.undo(written);
+  assert.equal(get("aside"), MOVES);
+  assert.throws(() => store.setAside("aside", { step: "1. Read" }), /no longer a step to do/);
+  assert.throws(() => store.setAside("aside", { task: "Gone", of: null }), /no longer to do/);
+  assert.equal(get("aside"), MOVES);
 });
 
 const IN_STEPS = `## Steps

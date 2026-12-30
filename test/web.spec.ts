@@ -5,7 +5,7 @@ import { isDormant } from "../src/card.ts";
 import type { Card, Project } from "../src/card.ts";
 import { inOrder, putBefore } from "../src/order.ts";
 import type { Snapshot } from "../src/snapshot.ts";
-import { wayOf, waysOf } from "../src/steps.ts";
+import { countLeft, leftIn, wayOf, waysOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
@@ -230,6 +230,8 @@ test("a thread whose steps are all done is the person's to move, until they say 
       plan("old", "- [x] Two", ["date: 2026-11-01"]),
       plan("over", "- [x] Two", ["status: done"]),
       plan("epic", "- [x] Two"),
+      plan("left", "- [x] Two", [], ["## To do", "- [ ] Paint it", "- [-] Sell it"]),
+      plan("forgot", "- [x] Two\n  - [ ] Paint it"),
       card("under", ["parent: epic", "status: done"]),
     ],
     trees = treeOf(cards, []),
@@ -242,9 +244,11 @@ test("a thread whose steps are all done is the person's to move, until they say 
     old: "dormant",
     over: "done",
     epic: "complete",
+    left: "active",
+    forgot: "active",
     under: "done",
   });
-  const { groups } = resumeOf(trees, kinds);
+  const { groups } = resumeOf(trees, kinds, waysOf(cards));
   assert.deepEqual(groups.flatMap(({ threads }) => threads.map((one) => one.card.id)).toSorted(), [
     "all",
     "asks",
@@ -253,6 +257,50 @@ test("a thread whose steps are all done is the person's to move, until they say 
   assert.deepEqual(newlyYours(new Map([["all", "active"]]), new Map([["all", "complete"]])), [
     "all",
   ]);
+});
+
+test("a thread that is done with something left over is shown among what to go back to, apart", () => {
+  const over = (id: string, date: string, ...more: string[]): Card =>
+    parse(["---", "status: done", `date: ${date}`, "---", ...more].join("\n"), id);
+  const cards = [
+      over("task", "2026-11-01", "## To do", "- [ ] Paint it"),
+      over("step", "2026-12-01", "## Steps", "- [ ] One", "- [-] Two"),
+      over("clear", "2026-12-01", "## To do", "- [x] Paint it", "- [-] Sell it"),
+      over("thread", "2026-10-01", "## Steps", "- [x] One [[goes-on]]"),
+      card("goes-on", ["parent: thread"]),
+      { ...over("gone", "2026-12-01", "## To do", "- [ ] Paint it"), status: "aside" as const },
+    ],
+    trees = treeOf(cards, []),
+    ways = waysOf(cards),
+    { groups, left } = resumeOf(trees, kindsOf(trees, { today: TODAY, sessions: {} }, ways), ways);
+  assert.deepEqual(titled(left), [[undefined, ["step", "task", "thread"]]]);
+  assert.deepEqual(groups, []);
+});
+
+test("what is left over is told by step, then in none, and a step that became a thread is one", () => {
+  const cards = [
+      parse(
+        "## Steps\n- [x] One\n  - [ ] Forgotten\n- [x] Two\n- [ ] Three\n- [x] Four [[four]]\n- [ ] Five [[five]]\n- [ ] Six [[six]]\n- [-] Seven\n  - [ ] Test\n## To do\n- [ ] Paint\n- [-] Sell\n",
+        "plan",
+      ),
+      card("four"),
+      card("five", ["status: done"]),
+      card("six", ["status: aside"]),
+      card("below", ["parent: plan"]),
+    ],
+    [plan] = cards;
+  assert.ok(plan);
+  const left = leftIn(plan, wayOf(plan, cards));
+  assert.deepEqual(
+    left.map(({ step, tasks }) => [step?.name, step?.done, tasks]),
+    [
+      ["One", true, ["Forgotten"]],
+      ["Three", false, []],
+      ["Four", false, []],
+      [undefined, undefined, ["Paint"]],
+    ],
+  );
+  assert.deepEqual(countLeft(left), [2, 2]);
 });
 
 test("a thread is gone back to in its session, or starts one when none can be resumed", () => {
@@ -574,7 +622,11 @@ test("what to go back to starts with the three places, then what waits this week
     card("top", ["date: 2026-11-01", "project: app"]),
   ];
   const trees = treeOf(cards, [project("empty"), project("app")]),
-    resume = resumeOf(trees, kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards))),
+    resume = resumeOf(
+      trees,
+      kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards)),
+      waysOf(cards),
+    ),
     ids = (placed: Placed[]) => placed.map((one) => one.card.id);
   assert.deepEqual(ids(resume.first), ["second"]); // and not again below
   assert.deepEqual(titled(resume.groups), [
@@ -605,7 +657,11 @@ test("a thread that Claude is working on keeps its place, and is no longer the p
       [uuid(2)]: { is: "open", busy: false },
       [uuid(3)]: { is: "closed", until: null },
     },
-    resume = resumeOf(trees, kindsOf(trees, { today: TODAY, sessions }, waysOf(cards)));
+    resume = resumeOf(
+      trees,
+      kindsOf(trees, { today: TODAY, sessions }, waysOf(cards)),
+      waysOf(cards),
+    );
   assert.deepEqual(titled(resume.groups), [[undefined, ["open", "closed", "works"]]]);
   assert.deepEqual(resume.dormant, []);
   assert.deepEqual(
@@ -694,6 +750,13 @@ test("a task can go to the steps that aren't done, to none, and to the threads t
     from(null).steps.map(({ name }) => name),
     ["Two", "Three", "Four", "Five"],
   );
+  // Its own steps are no way out when the thread is to be done.
+  const what = { task: "Test", of: "Two" },
+    leaving = taskDestinationsFor(
+      { trees, way, card: "plan", what, query: "", isLeaving: true },
+      "In no step",
+    );
+  assert.deepEqual([leaving.steps, leaving.threads.length], [[], 1]);
   const titles = (query: string): string[] => from("Two", query).threads.map((one) => one.card.id);
   assert.deepEqual(titles(""), ["four"]);
   assert.deepEqual(titles("away"), ["away"]);

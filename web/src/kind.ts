@@ -4,7 +4,7 @@ import { isClosed, isDormant, standingOf } from "../../src/card.ts";
 import type { Card, Standing } from "../../src/card.ts";
 import { isBusy } from "../../src/snapshot.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
-import { isAtEnd } from "../../src/steps.ts";
+import { isAtEnd, leftIn } from "../../src/steps.ts";
 import type { Way, Ways } from "../../src/steps.ts";
 import { isEpic } from "../../src/tree.ts";
 import type { Tree, TreeNode } from "../../src/tree.ts";
@@ -30,9 +30,9 @@ export type Kinds = ReadonlyMap<string, Kind>; // by the id of the card
 export const isYours = (kind: Kind | undefined): boolean =>
   kind === "waiting" || kind === "complete";
 
-// All the steps are done, nothing is asked, and the person hasn't said that the thread is done.
+// All the steps are done, nothing is left over nor asked, and the person hasn't said that the thread is done.
 export const isOver = (card: Card, way: Way | null): boolean =>
-  standingOf(card) === "active" && isAtEnd(way);
+  standingOf(card) === "active" && isAtEnd(way) && !leftIn(card, way).length;
 
 // The thread is closed, and Claude is no longer working on it.
 export const isClosedKind = (kind: Kind): boolean => kind === "done" || kind === "aside";

@@ -1,5 +1,6 @@
 // How far a thread is in its plan: the steps of its card, in their order, and the one it is at. This module has no
 // Node: the web interface uses it too.
+import { keyOf } from "./card.ts";
 import type { Card, Step } from "./card.ts";
 
 // `card` is the thread that the step became, null when it is only a line or when that thread is gone.
@@ -40,7 +41,24 @@ export function originOf({ id }: Card, cards: Card[]): { step: Stage; card: Card
   }
   return null;
 }
-// All the steps are done: it is for the person to say that the thread is too.
+// What is left over in a thread: its steps that aren't done, with the tasks to do in each, then the tasks that are in
+// none. A step that is done can have some too, when they were written there since. The threads under it aren't left
+// over, unless a step became one of them.
+export type Left = { step: Stage | null; tasks: string[] };
+export const leftIn = ({ todo }: Pick<Card, "todo">, way: Way | null): Left[] =>
+  [
+    ...(way?.steps ?? []).map((step): Left => ({ step, tasks: step.tasks.todo })),
+    { step: null, tasks: todo },
+  ].filter(({ step, tasks }) => tasks.length > 0 || step?.done === false);
+// How many steps and tasks that makes.
+export const countLeft = (left: Left[]): [steps: number, tasks: number] => [
+  left.filter(({ step }) => step?.done === false).length,
+  left.flatMap(({ tasks }) => tasks).length,
+];
+// The step that goes by this on its card.
+export const stepOf = (way: Way | null, key: string | null): Stage | null =>
+  way?.steps.find((step) => keyOf(step) === key) ?? null;
+// All the steps are done, which isn't all that a thread can have left over.
 export const isAtEnd = (way: Way | null): boolean => way !== null && way.at === way.steps.length;
 // The one it is at, null when there are no steps or when they are all done.
 export const stepAt = (way: Way | null): Stage | null => way?.steps[way.at] ?? null;

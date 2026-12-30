@@ -263,6 +263,10 @@ that would take it is raised. A step that is done takes none, and shows it by ha
   says where it is and how many follow it, or what choosing one will do. A field, then what can be chosen, in
   rows as those of a menu, under a name for each group. The first one that matches is ready for `⏎`. Its height doesn't
   change while something is typed.
+- **Leftovers**: the window that lists what is left over in a thread or a step that is to be done, by step, then in none.
+  A box ticks each, as on the card, and underlined text at the end of its line sets it aside or puts it elsewhere. The
+  yellow button is at 60% until nothing is left. For a thread that is done already there is none: the window closes by
+  itself.
 - **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. It says where the idea
   goes, and stays open, with what was typed, when it can't be noted. A search that finds nothing offers the same, as a row
   with the sign of an idea.

@@ -62,11 +62,13 @@ type Shown = {
   // Those to show, and what shows the others: all of them, with all that is under them, unless it is given.
   brief?: { shown: Stage[]; see: () => void };
   isOver: boolean; // it is for the person to say that the thread is done
+  // What is left over once all the steps are done, and what opens the window for it. null when there is nothing.
+  rest: { said: string; settle: () => void } | null;
   select: (card: string) => void;
   tick: Tick;
   sort: Sort;
 };
-export function Steps({ way, brief, isOver, select, tick, sort }: Shown) {
+export function Steps({ way, brief, isOver, rest, select, tick, sort }: Shown) {
   const { web, panel } = useWords(),
     list = useRef<HTMLOListElement>(null);
   useGlide(list, ":scope > li", { opens: 400, closes: 400 });
@@ -135,6 +137,13 @@ export function Steps({ way, brief, isOver, select, tick, sort }: Shown) {
             <Flag strokeWidth={3} aria-hidden="true" />
           </i>
           {web.allDone}
+          {rest && (
+            <p>
+              <button className="link" aria-haspopup="dialog" onClick={rest.settle}>
+                {web.stillLeft(rest.said)}
+              </button>
+            </p>
+          )}
         </li>
       )}
     </ol>

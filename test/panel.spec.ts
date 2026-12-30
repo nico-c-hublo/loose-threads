@@ -212,6 +212,23 @@ test("a session whose folder is gone is resumed in its project's folder", async 
   assert.equal(await panel.ended, 0);
 });
 
+test("the key of the status leaves out done as long as something is left over, and says so", async (context) => {
+  const place = home("left-over"),
+    text = "---\ntitle: CAD\nstatus: paused\ndate: 2026-12-18\n---\n\n## To do\n\n- [ ] Print\n";
+  write(place.card, text);
+  const panel = open(context, place);
+  await panel.sees("CAD");
+  panel.press("s");
+  await panel.sees("Not done, as there is something left: 1 task. CAD : in progress");
+  assert.equal(readFileSync(place.card, "utf8"), text.replace("paused", "active"));
+  write(place.card, text.replace("[ ]", "[x]").replace("CAD", "Printed"));
+  await panel.sees("Printed");
+  panel.press("s");
+  await panel.sees("Printed : done");
+  panel.press("q");
+  assert.equal(await panel.ended, 0);
+});
+
 test("a change that fails is said, and the panel goes on", async (context) => {
   const place = home("removed"),
     panel = open(context, place);

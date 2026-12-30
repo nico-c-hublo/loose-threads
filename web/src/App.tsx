@@ -4,9 +4,10 @@ import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
 import { inOrder, putBefore } from "../../src/order.ts";
 import { search } from "../../src/search.ts";
-import { waysOf } from "../../src/steps.ts";
+import { leftIn, stepOf, waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
+import { keyOf } from "../../src/card.ts";
 import type { Decision, Destination, Priority, Proposal, TaskAt } from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
@@ -28,6 +29,7 @@ import {
   placeProject,
   putTask,
   saveSettings,
+  setAside,
   setEpic,
   setPriority,
   setStatus,
@@ -39,6 +41,7 @@ import {
 } from "./connection.ts";
 import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
+import { LeftWindow } from "./LeftWindow.tsx";
 import { noteOwnChange } from "./motion.ts";
 import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
@@ -65,6 +68,10 @@ import { Toast } from "./Toast.tsx";
 import type { Outcome } from "./Toast.tsx";
 import { Words, langOfReader, useWords } from "./words.ts";
 
+// A thread that the person wants to be done, or the step of it that `step` names. `doneIn` is the other thread in which it
+// was, if it was.
+type Ending = { card: string; step: string | null; doneIn: string | null; back?: () => void };
+
 type Shown = { now: Snapshot; lang: Lang; propose: (lang: Lang) => void };
 function Notebook({ now, lang, propose }: Shown) {
   const { web } = useWords(),
@@ -80,7 +87,9 @@ function Notebook({ now, lang, propose }: Shown) {
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
     [dragged, drag] = useState<TaskAt | null>(null), // the task of the card on show that is on its way elsewhere
-    [sorting, askTask] = useState<{ card: string; what: TaskAt } | null>(null), // the one to put elsewhere
+    // The one to put elsewhere, in another thread when its own is to be done.
+    [sorting, askTask] = useState<{ card: string; what: TaskAt; isLeaving: boolean } | null>(null),
+    [ending, askLeft] = useState<Ending | null>(null), // what is to be done, and has something left over
     [joining, askThread] = useState<string | null>(null), // the session to put on a thread that is to be chosen
     [noting, askIdea] = useState<{ to: Destination; back?: () => void } | null>(null), // where the next idea goes
     // What was noted from the search, until the server tells what the notebook holds from then on.
@@ -95,7 +104,7 @@ function Notebook({ now, lang, propose }: Shown) {
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
     ways = useMemo(() => waysOf(now.cards), [now.cards]),
     kinds = useMemo(() => kindsOf(trees, now, ways), [trees, now, ways]),
-    resume = useMemo(() => resumeOf(trees, kinds), [trees, kinds]),
+    resume = useMemo(() => resumeOf(trees, kinds, ways), [trees, kinds, ways]),
     calls = useCallsOf(kinds),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
@@ -119,7 +128,8 @@ function Notebook({ now, lang, propose }: Shown) {
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card),
     moved = now.cards.find(({ id }) => id === moving?.card),
-    finished = now.cards.find(({ id }) => id === finishing?.card);
+    finished = now.cards.find(({ id }) => id === finishing?.card),
+    ended = now.cards.find(({ id }) => id === ending?.card);
 
   // A thread that is chosen, here, from elsewhere or by the address, shows in its tree: those above it unfold, and
   // stay so once another is chosen.
@@ -163,25 +173,44 @@ function Notebook({ now, lang, propose }: Shown) {
     const answer = (await asked) ?? noAnswer;
     if (!answer.ok || answer.said) tell(answer, answer.ok ? back : undefined);
   }
+  const wayOn = (id: string) => ways.get(id) ?? null;
+  // A step that has tasks left is asked about first, as a thread is.
   const tickOn =
     (id: string): Tick =>
-    (what, done) =>
+    (what, done) => {
+      const step =
+        done &&
+        "step" in what &&
+        wayOn(id)?.steps.find((one) => !one.done && one.name === what.step);
+      if (step && step.tasks.todo.length)
+        return askLeft({ card: id, step: keyOf(step), doneIn: null });
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
+    };
+  function split(id: string, step: string, isApart: boolean): void {
+    uncover({ parent: id });
+    void change(makeThread(id, step, isApart));
+  }
   const sortOn = (id: string): Sort => ({
     ...{ dragged, drag },
     put: (what, to) => void change(putTask(id, what, to)),
-    ask: (what) => askTask({ card: id, what }),
-    makeThread: (step) => {
-      uncover({ parent: id });
-      void change(makeThread(id, step));
-    },
+    ask: (what) => askTask({ card: id, what, isLeaving: false }),
+    makeThread: (step) => split(id, step, false),
   });
   // The thread that shows by itself, because it comes first, stays when one is changed: another may come first then.
   function stay(): void {
     if (chosen !== null || card === null || place.view === "projects") return;
     goTo(place.view === "project" ? { ...place, card } : { view: "resume", card });
   }
-  function decide(id: string, status: Decision): void {
+  // Nothing is done with something left over: each is settled first, in a window.
+  function sayDone(id: string, doneIn: string | null = null, back?: () => void): void {
+    const card = now.cards.find((one) => one.id === id);
+    if (card && leftIn(card, wayOn(id)).length)
+      return askLeft({ card: id, step: null, doneIn, ...(back && { back }) });
+    stay();
+    void change(doneIn === null ? setStatus(id, "done") : finishIn(id, doneIn));
+  }
+  function decide(id: string, status: Decision, back?: () => void): void {
+    if (status === "done") return sayDone(id, null, back);
     stay();
     void change(setStatus(id, status));
   }
@@ -258,7 +287,9 @@ function Notebook({ now, lang, propose }: Shown) {
         act,
         edit: () => void open("editor", () => editCard(shown.id)),
         decisions: decisionsFor(shown, spot.under, moves),
-        decide: (status: Decision) => decide(shown.id, status),
+        decide: (status: Decision, back?: () => void) => decide(shown.id, status, back),
+        left: leftIn(shown, way),
+        settle: () => askLeft({ card: shown.id, step: null, doneIn: null }),
         prioritize: (to: Priority | null) => {
           stay();
           void change(setPriority(shown.id, to));
@@ -281,6 +312,14 @@ function Notebook({ now, lang, propose }: Shown) {
     save: async (changes: Partial<Settings>) => (await saveSettings(changes)) ?? noAnswer,
     close: () => set(null),
   };
+  // A step may be gone from the card since: there is nothing to ask about it any more.
+  const endedStep = ending && ended ? stepOf(wayOn(ended.id), ending.step) : null,
+    isEnding = ending !== null && (ending.step === null || endedStep !== null),
+    leftThere = !ended
+      ? []
+      : endedStep
+        ? [{ step: endedStep, tasks: endedStep.tasks.todo }].filter((one) => one.tasks.length)
+        : leftIn(ended, wayOn(ended.id));
   // In the window while there is one: what is under it can't be reached.
   const toast = <Toast reply={reply} close={() => setReply(null)} />;
   const inProject = tree && (
@@ -305,7 +344,7 @@ function Notebook({ now, lang, propose }: Shown) {
       proposals={now.proposals}
       reviewed={reviewed?.session.id ?? null}
       review={(session) => goTo({ view: "review", session })}
-      resume={resume}
+      {...{ resume, ways }}
     />
   ) : (
     inProject || (
@@ -405,10 +444,35 @@ function Notebook({ now, lang, propose }: Shown) {
               choose(id);
             }}
           />
-          {toast}
+          {!(ended && isEnding) && toast}
         </LargeCard>
       ) : (
-        toast
+        !(ended && isEnding) && toast
+      )}
+      {ending && ended && isEnding && (
+        <LeftWindow
+          card={ended}
+          step={endedStep}
+          left={leftThere}
+          isDone={ending.step === null && ending.doneIn === null && ended.status === "done"}
+          tick={tickOn(ended.id)}
+          setAside={(what) => void change(setAside(ended.id, what))}
+          ask={(what) => askTask({ card: ended.id, what, isLeaving: ending.step === null })}
+          makeThread={(step) => split(ended.id, step, true)}
+          select={(id) => {
+            askLeft(null);
+            select(id);
+          }}
+          finish={() => {
+            askLeft(null);
+            if (endedStep) tickOn(ended.id)({ step: endedStep.name }, true);
+            else sayDone(ended.id, ending.doneIn);
+          }}
+          close={() => askLeft(null)}
+          {...(ending.back && { back: ending.back })}
+        >
+          {toast}
+        </LeftWindow>
       )}
       {noting && (
         <IdeaWindow
@@ -451,10 +515,7 @@ function Notebook({ now, lang, propose }: Shown) {
           card={finished}
           cards={now.cards}
           {...{ trees, kinds }}
-          finish={(other) => {
-            stay();
-            void change(finishIn(finished.id, other));
-          }}
+          finish={(other) => sayDone(finished.id, other, finishing.back)}
           close={() => askDoneIn(null)}
           back={finishing.back}
         />

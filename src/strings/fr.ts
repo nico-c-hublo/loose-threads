@@ -2,6 +2,7 @@
 import { uncapped } from "../plain.ts";
 import type { Strings } from "./en.ts";
 
+const several = (count: number, one: string): string => `${count} ${one}${count > 1 ? "s" : ""}`;
 const goingOn = (left: number): string =>
   left ? `, ${left > 1 ? `${left} fils continuent` : "1 fil continue"} dessous` : "";
 
@@ -77,6 +78,11 @@ export const fr: Strings = {
     ideaField: "Idée",
     replyField: "Réponse",
     noted: "Idée notée.",
+    left: (steps, tasks) =>
+      [steps && several(steps, "étape"), tasks && several(tasks, "tâche")]
+        .filter(Boolean)
+        .join(" et "),
+    notDone: (left, now) => `Pas terminé, il reste ${left}. ${now}`,
     noRex: "Hors de Rex, je ne peux pas ouvrir d'onglet.",
     notResumed: (why) => `${why} : session non rouverte.`,
     already: (title) => `Déjà ouvert : ${title}`,
@@ -327,11 +333,24 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     stepOrThread: "Une étape ou un fil",
     noStepNorThread: "Aucune étape ni fil de ce nom.",
     intoStep: (step) => `Dans l'étape « ${step} »`,
-    stepIsThread: (step, count) =>
-      count === 0
-        ? `« ${step} » est maintenant un fil.`
-        : `« ${step} » est maintenant un fil, avec ${count === 1 ? "sa tâche" : `ses ${count} tâches`}.`,
+    stepIsThread: (step, count, isApart) =>
+      `« ${step} » est maintenant un fil${isApart ? " à part" : ""}${count === 0 ? "" : `, avec ${count === 1 ? "sa tâche" : `ses ${count} tâches`}`}.`,
     ticked: (task) => `Coché : ${task}`,
+    finish: (title) => `Terminer « ${title} »`,
+    remains: (title) => `Ce qui reste de « ${title} »`,
+    leftOver: (left) =>
+      `Il reste ${left}. Coche ce qui est fait, écarte le reste ou range-le ailleurs.`,
+    nothingLeft: "Il ne reste rien.",
+    endStep: "Terminer cette étape",
+    putAside: "Écarter",
+    outOfPlan: "Sortir du plan",
+    isAside: (name) => `« ${name} » est écartée.`,
+    isApart: (step) => `« ${step} » n'est plus dans le plan. Son fil continue.`,
+    doneButLeft: (left) => `Terminé, mais il reste ${left}.`,
+    settleLeft: "Régler",
+    stillLeft: (left) => `Il reste ${left}`,
+    doneWithLeft: (count) =>
+      count > 1 ? `${count} fils terminés ont des restes` : "1 fil terminé a des restes",
     fewer: "Moins",
     projects: "Projets",
     results: (count) => (count > 1 ? `${count} fils` : `${count} fil`),

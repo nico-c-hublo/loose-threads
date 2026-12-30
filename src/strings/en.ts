@@ -4,6 +4,8 @@ import type { Standing, Type } from "../card.ts";
 import { uncapped } from "../plain.ts";
 
 // After what became of a thread, for those under it.
+const several = (count: number, one: string): string =>
+  count === 1 ? `1 ${one}` : `${count} ${one}s`;
 const goingOn = (left: number): string =>
   left ? `, ${left === 1 ? "1 thread goes" : `${left} threads go`} on under it` : "";
 
@@ -82,6 +84,12 @@ export const en = {
     ideaField: "Idea",
     replyField: "Reply",
     noted: "Idea noted.",
+    // What is left over in a thread, and that it isn't done for that.
+    left: (steps: number, tasks: number): string =>
+      [steps && several(steps, "step"), tasks && several(tasks, "task")]
+        .filter(Boolean)
+        .join(" and "),
+    notDone: (left: string, now: string) => `Not done, as there is something left: ${left}. ${now}`,
     noRex: "Not in Rex: I can't open a tab.",
     notResumed: (why: string) => `${why}: session not resumed.`,
     already: (title: string) => `Already open: ${title}`,
@@ -334,6 +342,24 @@ Notebook: ${home}. It depends on the folder you are in.`,
     notUndone: (why: string) => `This can't be undone: ${why}`,
     tooLate: "It is too late to undo this.",
     ticked: (task: string) => `Ticked: ${task}`,
+    // What is left over in a thread or in a step that is to be done. `left` is a count of steps and of tasks.
+    finish: (title: string) => `Finish “${title}”`,
+    remains: (title: string) => `What is left of “${title}”`,
+    leftOver: (left: string) =>
+      `Left over: ${left}. Tick what is done, set aside or put elsewhere the rest.`,
+    nothingLeft: "Nothing is left over.",
+    endStep: "Mark the step as done",
+    putAside: "Set aside",
+    outOfPlan: "Take out of the plan",
+    isAside: (name: string) => `“${name}” is set aside.`,
+    isApart: (step: string) => `“${step}” is no longer in the plan. Its thread goes on.`,
+    doneButLeft: (left: string) => `Done, but there is something left: ${left}.`,
+    settleLeft: "Settle",
+    stillLeft: (left: string) => `Left over: ${left}`,
+    doneWithLeft: (count: number) =>
+      count === 1
+        ? "1 thread is done with something left"
+        : `${count} threads are done with something left`,
     // Where a task goes: in a step, null for none, or on the card of another thread.
     taskMoved: (task: string, step: string | null) =>
       step === null ? `“${task}” is in no step now.` : `“${task}” is now in the step “${step}”.`,
@@ -347,10 +373,9 @@ Notebook: ${home}. It depends on the folder you are in.`,
     noStepNorThread: "No step nor thread has this name.",
     intoStep: (step: string) => `In the step “${step}”`,
     // `count` is how many tasks it has to do.
-    stepIsThread: (step: string, count: number) =>
-      count === 0
-        ? `“${step}” is a thread now.`
-        : `“${step}” is a thread now, with its ${count === 1 ? "task" : `${count} tasks`}.`,
+    // `isApart` when the plan no longer waits for it.
+    stepIsThread: (step: string, count: number, isApart: boolean) =>
+      `“${step}” is a thread ${isApart ? "of its own " : ""}now${count === 0 ? "" : `, with its ${count === 1 ? "task" : `${count} tasks`}`}.`,
     fewer: "Fewer",
     projects: "Projects",
     results: (count: number) => (count === 1 ? "1 thread" : `${count} threads`),

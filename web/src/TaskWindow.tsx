@@ -2,9 +2,9 @@
 // thread, found by its title.
 import { useState } from "react";
 import { Header, ListBoxItem, ListBoxSection } from "react-aria-components";
-import { keyOf } from "../../src/card.ts";
 import type { TaskAt, TaskDestination } from "../../src/card.ts";
 import { markedIn } from "../../src/search.ts";
+import { stepOf } from "../../src/steps.ts";
 import type { Way } from "../../src/steps.ts";
 import type { Tree } from "../../src/tree.ts";
 import { taskDestinationsFor } from "./destinations.ts";
@@ -16,17 +16,19 @@ import { useWords } from "./words.ts";
 type Shown = {
   card: string;
   what: TaskAt;
+  isLeaving: boolean; // its thread is to be done: it can only go to another
   way: Way | null;
   trees: Tree[];
   kinds: Kinds;
   put: (to: TaskDestination) => void;
   close: () => void;
 };
-export function TaskWindow({ card, what, way, trees, kinds, put, close }: Shown) {
+export function TaskWindow({ kinds, put, close, ...asked }: Shown) {
   const { web } = useWords(),
     [query, type] = useState(""),
-    { words, steps, threads } = taskDestinationsFor({ trees, way, card, what, query }, web.noStep),
-    step = way?.steps.find((one) => keyOf(one) === what.of)?.name ?? what.of;
+    { words, steps, threads } = taskDestinationsFor({ ...asked, query }, web.noStep),
+    { what, way, isLeaving } = asked,
+    step = stepOf(way, what.of)?.name ?? what.of;
   const choose = (to: TaskDestination): void => {
     close();
     put(to);
@@ -35,9 +37,9 @@ export function TaskWindow({ card, what, way, trees, kinds, put, close }: Shown)
     <Finder
       title={web.moveOne(what.task)}
       about={web.taskIsIn(step)}
-      field={web.stepOrThread}
+      field={isLeaving ? web.thread : web.stepOrThread}
       offered={web.destinations}
-      none={web.noStepNorThread}
+      none={isLeaving ? web.noThread : web.noStepNorThread}
       {...{ query, type, close }}
     >
       {steps.length > 0 && (

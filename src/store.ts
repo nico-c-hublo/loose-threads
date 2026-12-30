@@ -33,6 +33,7 @@ import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { openProjects } from "./projects.ts";
 import { openProposals } from "./proposals.ts";
+import { leftIn, wayOf } from "./steps.ts";
 import { treeOf, wouldLoop } from "./tree.ts";
 import type { Work } from "./worktree.ts";
 
@@ -341,6 +342,13 @@ function withPlan(text: string, plan: Planned[]): string {
   return lines.join(eolOf(text));
 }
 
+// Nothing is done with something left over: each is done, set aside or put elsewhere first.
+function mustBeClear(name: string, left: string[]): void {
+  if (left.length) throw new Error(`"${name}" has something left over: ${left.join(", ")}`);
+}
+const isOpen = ({ text }: Item): boolean => !isDone(text) && !isAside(text);
+const nameOf = ({ text }: Item): string => unboxed(text);
+
 // Ticks a step or a task, or no longer. Of two that have the same name, the first that isn't so already.
 function withTick(text: string, what: Tickable, done: boolean): string {
   const isStep = "step" in what,
@@ -353,13 +361,13 @@ function withTick(text: string, what: Tickable, done: boolean): string {
   if (!named.length) throw new Error(`no longer on the card: ${name}`);
   const item = named.find((one) => isDone(one.text) !== done);
   if (!item) return text;
+  if (done && "tasks" in item) mustBeClear(name, item.tasks.filter(isOpen).map(nameOf));
   const lines = text.split(/\r?\n/);
   lines[item.first] = boxed(lines[item.first] ?? "", done ? "x" : " ");
   return lines.join(eolOf(text));
 }
 
 // A task is told by its name and by its step: the first one that is to do.
-const isOpen = ({ text }: Item): boolean => !isDone(text) && !isAside(text);
 const openIn = (text: string, of: string | null): WrittenTask[] =>
   tasksIn(text).filter((task) => task.of === of && isOpen(task));
 function openTask(text: string, { task: name, of }: TaskAt): WrittenTask {
@@ -441,6 +449,22 @@ function withTaskMoved(
   );
 }
 
+// A step or a task no longer matters. What is in a step goes with it: it is no longer in the plan. One that became a
+// thread leaves the plan too, and its thread goes on by itself.
+function withAside(text: string, what: Tickable): string {
+  const item =
+    "task" in what
+      ? openTask(text, what)
+      : planIn(text).find((one) => {
+          const step = stepIn(one);
+          return keyOf(step) === what.step && (step.thread !== null || !step.done);
+        });
+  if (!item) throw new Error(`no longer a step to do on the card: ${"step" in what && what.step}`);
+  const lines = text.split(/\r?\n/);
+  lines[item.first] = boxed(lines[item.first] ?? "", "-");
+  return lines.join(eolOf(text));
+}
+
 // The step that becomes a thread, by its name. One that is done has nothing left for a thread to do.
 function stepToGo(text: string, name: string): WrittenStep {
   const step = planIn(text).find((one) => {
@@ -450,11 +474,13 @@ function stepToGo(text: string, name: string): WrittenStep {
   if (!name || !step) throw new Error(`no longer a step to do on the card: ${name}`);
   return step;
 }
-// What is under the step stays there, but its tasks, which are on the card of the thread from then on.
-function withThread(text: string, name: string, thread: string): string {
+// What is under the step stays there, but its tasks, which are on the card of the thread from then on. With `isApart`,
+// the plan no longer waits for that thread.
+function withThread(text: string, name: string, thread: string, isApart: boolean): string {
   const step = stepToGo(text, name),
-    lines = text.split(/\r?\n/);
-  lines[step.first] = `${lines[step.first]?.trimEnd()} [[${thread}]]`;
+    lines = text.split(/\r?\n/),
+    line = `${lines[step.first]?.trimEnd()} [[${thread}]]`;
+  lines[step.first] = isApart ? boxed(line, "-") : line;
   return without(lines.join(eolOf(text)), step.tasks);
 }
 
@@ -474,19 +500,21 @@ function withChange(
     changed = setSection(changed, "asks", said.asks ? [said.asks] : []);
   if (blocked !== undefined && said.blocked !== now.blocked)
     changed = setSection(changed, "blocked", said.blocked ? [said.blocked] : []);
-  // The person may have changed one since it was read.
-  for (const step of steps)
-    if (now.steps.some(({ name, done: isTicked }) => name === step && !isTicked))
-      changed = withTick(changed, { step }, true);
-  changed = withPlan(
-    changed,
-    plan.map((step) => ({ ...step, name: oneLine(step.name, 120) })).filter(({ name }) => name),
-  );
-  return setTasks(changed, {
+  changed = setTasks(changed, {
     done,
     aside,
     add: add.map((name) => oneLine(name, 200)).filter(Boolean),
   });
+  // The person may have changed one since it was read. One that has a task left isn't done, whatever the model says.
+  const { steps: written } = parse(changed, "");
+  for (const step of steps) {
+    const first = written.find(({ name, done: isTicked }) => name === step && !isTicked);
+    if (first && !first.tasks.todo.length) changed = withTick(changed, { step }, true);
+  }
+  return withPlan(
+    changed,
+    plan.map((step) => ({ ...step, name: oneLine(step.name, 120) })).filter(({ name }) => name),
+  );
 }
 
 function withWork(text: string, dir: AbsolutePath | null, branch: string | null): string {
@@ -730,7 +758,7 @@ export function openStore(notebook: Notebook) {
   }
   // A step becomes a thread, under the one that has the plan, and takes its tasks. It is an idea until a session starts
   // from it. The number that a step has in its plan isn't a part of the title.
-  function makeThread(id: string, name: string): Written[] {
+  function makeThread(id: string, name: string, isApart = false): Written[] {
     const plan = load().find((card) => card.id === id),
       text = read(id) ?? "",
       { tasks } = stepToGo(text, name),
@@ -744,7 +772,7 @@ export function openStore(notebook: Notebook) {
         tasks.flatMap((task) => linesOf(text, task, "", false)),
       );
     });
-    return [made(thread), rewrite(id, (now) => withThread(now, name, thread))];
+    return [made(thread), rewrite(id, (now) => withThread(now, name, thread, isApart))];
   }
   // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
   function setNeeds(id: string, needs: string[]): void {
@@ -758,13 +786,32 @@ export function openStore(notebook: Notebook) {
     const line = needs.length ? listed([...new Set(needs)]) : null;
     change(id, (text) => setFront(text, "needs", line));
   }
+  function setStatus(id: string, status: Status, doneIn: string | null = null): Written[] {
+    const cards = load();
+    return [
+      rewrite(id, (text) => {
+        if (status === "done") {
+          const card = parse(text, id),
+            left = leftIn(card, wayOf(card, cards));
+          mustBeClear(
+            id,
+            left.flatMap(({ step, tasks }) => [
+              ...(step?.done === false ? [step.name] : []),
+              ...tasks,
+            ]),
+          );
+        }
+        return withStatus(text, status, doneIn);
+      }),
+    ];
+  }
   // A thread is done, and the work was done in another.
   function finishIn(id: string, other: string): Written[] {
     const cards = load();
     mustHave(cards, other);
     if (wouldLoop(cards, "doneIn", id, other))
       throw new Error(`"${id}" can't be done in "${other}": each would be done in the other`);
-    return [rewrite(id, (text) => withStatus(text, "done", other))];
+    return setStatus(id, "done", other);
   }
   // There is one card in each place: whichever was there loses it.
   function setPriority(id: string, priority: Priority | null): Written[] {
@@ -806,9 +853,7 @@ export function openStore(notebook: Notebook) {
       rewrite(id, (text) => setFront(text, "type", type)),
     ],
     undo,
-    setStatus: (id: string, status: Status): Written[] => [
-      rewrite(id, (text) => withStatus(text, status)),
-    ],
+    setStatus,
     finishIn,
     // The person goes on with a thread. That is something new: left at its last date, it could be dormant at once.
     goOn: (id: string): Written[] => [
@@ -816,6 +861,9 @@ export function openStore(notebook: Notebook) {
     ],
     tick: (id: string, what: Tickable, done: boolean): void =>
       change(id, (text) => withTick(text, what, done)),
+    setAside: (id: string, what: Tickable): Written[] => [
+      rewrite(id, (text) => withAside(text, what)),
+    ],
     moveTask,
     makeThread,
     // The branch the work is on, and the worktree that holds it.

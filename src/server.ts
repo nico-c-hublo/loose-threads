@@ -38,6 +38,7 @@ import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
+import { stepOf, wayOf } from "./steps.ts";
 import { allUnder, prioritiesOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
@@ -92,6 +93,12 @@ function taskDestinationIn({
   const isIn = step === null || isText(step),
     isBefore = before === null || isText(before);
   return other === undefined && isIn && isBefore ? { of: step, before } : null;
+}
+
+// A step or a task of a card, by its name.
+function namedIn({ step, task, of }: Record<string, unknown>): Tickable | null {
+  if (isText(step)) return { step };
+  return isText(task) ? { task, of: isText(of) ? of : null } : null;
 }
 
 const replyOf = (shown: Shown): Reply =>
@@ -235,11 +242,20 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       const step = steps.find((one) => keyOf(one) === to.of)?.name || to.of;
       return { written, said: to.of === what.of ? "" : strings.web.taskMoved(what.task, step) };
     });
-  const makeThread = (id: string, name: string): Reply =>
+  const makeThread = (id: string, name: string, isApart: boolean): Reply =>
     change(id, ({ steps }) => {
-      const written = store.makeThread(id, name),
+      const written = store.makeThread(id, name, isApart),
         tasks = steps.find((step) => step.name === name && !step.done)?.tasks.todo ?? [];
-      return { written, said: strings.web.stepIsThread(name, tasks.length) };
+      return { written, said: strings.web.stepIsThread(name, tasks.length, isApart) };
+    });
+  // A step goes by the thread that it became, which goes on.
+  const setAside = (id: string, what: Tickable): Reply =>
+    change(id, (card, cards) => {
+      const written = store.setAside(id, what);
+      if ("task" in what) return { written, said: strings.web.isAside(what.task) };
+      const step = stepOf(wayOf(card, cards), what.step),
+        said = step?.card ? strings.web.isApart : strings.web.isAside;
+      return { written, said: said(step?.name ?? what.step) };
     });
   // How many threads go on under one that no longer does.
   const leftUnder = (cards: Card[], id: string): number =>
@@ -390,14 +406,16 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
         return answer(response, 200, place(project, before));
       }
       case "POST /api/tick": {
-        const { card, step, task, of, done } = fieldsOf(await bodyOf(request)),
-          what = isText(step)
-            ? { step }
-            : isText(task)
-              ? { task, of: isText(of) ? of : null }
-              : null;
+        const { card, done, ...named } = fieldsOf(await bodyOf(request)),
+          what = namedIn(named);
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
         return answer(response, 200, tick(card, what, done));
+      }
+      case "POST /api/aside": {
+        const { card, ...named } = fieldsOf(await bodyOf(request)),
+          what = namedIn(named);
+        if (!isText(card) || !what) return answer(response, 400);
+        return answer(response, 200, setAside(card, what));
       }
       case "POST /api/task": {
         const { card, task, of, ...where } = fieldsOf(await bodyOf(request)),
@@ -406,9 +424,10 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
         return answer(response, 200, moveTask(card, { task, of: isText(of) ? of : null }, to));
       }
       case "POST /api/thread": {
-        const { card, step } = fieldsOf(await bodyOf(request));
-        if (!isText(card) || !isText(step)) return answer(response, 400);
-        return answer(response, 200, makeThread(card, step));
+        const { card, step, apart = false } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isText(step) || typeof apart !== "boolean")
+          return answer(response, 400);
+        return answer(response, 200, makeThread(card, step, apart));
       }
       case "POST /api/status": {
         const { card, status, doneIn } = fieldsOf(await bodyOf(request));

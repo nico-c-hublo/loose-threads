@@ -9,6 +9,7 @@ import type { InputEvent, MouseInput } from "./tui/input.ts";
 import { STATUSES, standingOf } from "./card.ts";
 import type { Card } from "./card.ts";
 import { clamp } from "./clamp.ts";
+import { countLeft, leftIn, wayOf } from "./steps.ts";
 import { render } from "./view.ts";
 import type { Act, View } from "./view.ts";
 import { edit, paste, atEnd } from "./field.ts";
@@ -150,14 +151,17 @@ export async function runApp({
     },
     status: (card) => {
       if (!card) return;
-      const status = STATUSES[card.status].next;
+      // A thread with something left over can't be done: the key goes on to the next status, or it would stay here.
+      const { next } = STATUSES[card.status],
+        left = next === "done" ? leftIn(card, wayOf(card, cards)) : [],
+        status = left.length ? STATUSES[next].next : next;
       store.setStatus(card.id, status);
       cards = store.load();
       ui.follow = true;
-      ui.message = {
-        text: `${card.title} : ${strings.standing[standingOf({ status, asks: card.asks })].toLowerCase()}`,
-        tone: "ok",
-      };
+      const now = `${card.title} : ${strings.standing[standingOf({ status, asks: card.asks })].toLowerCase()}`;
+      ui.message = left.length
+        ? { text: strings.notDone(strings.left(...countLeft(left)), now), tone: "pending" }
+        : { text: now, tone: "ok" };
     },
     edit: (card) => {
       if (card) openEditor(card).catch(fail);

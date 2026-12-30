@@ -14,7 +14,7 @@ build the web interface.
 | `e`     | Reply to what Claude asked                                                                                                        |
 | `/`     | Search. If nothing fits, `⏎` notes what you typed as an idea                                                                      |
 | `n`     | Note an idea                                                                                                                      |
-| `s`     | Next status: in progress, paused, done                                                                                            |
+| `s`     | Next status: in progress, paused, done unless something is left over                                                              |
 | `o`     | Open the card in `$EDITOR`                                                                                                        |
 | `→` `←` | Open and close the card on a narrow screen                                                                                        |
 
@@ -83,6 +83,12 @@ What changes in the notebook shows at once.
   one.
 - The branch after the name of a step makes it a thread, under the one of its plan. Its tasks go with it, on the new card,
   and what says when it is done stays in the plan. It is an idea until you start a session from it.
+- Nothing is done with something left over. When you mark as done a thread that has steps or tasks to do, or tick a step
+  that has tasks, a window lists them: tick each one, set it aside, or put it elsewhere, then finish. There, a step can
+  also become a thread that the plan no longer waits for, and one that is a thread already can leave the plan. The threads
+  under it aren't left over. You can pause a thread or set it aside at any time.
+- A thread that is done with something left over, because it was done before that, or because you or Claude wrote on its
+  card since, says so. They are behind a link at the end of “Pick up”.
 - “Undo” takes back a change of status, of priority or of place, an idea, a step that became a thread, or what you said
   of a session to review, for a few seconds, unless the lines at the top of the card have changed since, or, for a
   session, a task or a step, anything on the card.
@@ -123,7 +129,7 @@ program, a function or an alias, 40 letters long at most: letters, digits, `.`, 
 argument, nor anything else that a shell would read. The page also names steps and tasks: such a name only says which
 one of the card is meant, and does nothing when the card has none.
 
-What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, in
+What the page changes in the notebook is the order of the projects, what you tick or set aside, the status of a thread, in
 which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
 steps that become threads, the ideas that you note, the card of a session to review, and the settings. The only card it
 can delete is one that it has just made, when you undo it and nothing was written on it since.
@@ -271,7 +277,7 @@ interface and `loose-threads tree` follow it.
 
 This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
 up to date: where you were, what Claude asks and what blocks. It ticks the steps and the tasks that are done, sets
-aside the tasks that no longer matter, and notes one more at most. The rest is yours and stays as you wrote it. The
+aside the tasks that no longer matter, and notes one more at most. It leaves open a step that has a task to do. The rest is yours and stays as you wrote it. The
 name of the card shows in the line under the prompt.
 
     claude plugin marketplace add /path/to/loose-threads

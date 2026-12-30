@@ -69,7 +69,7 @@ type Shown = Places & {
   start: (() => void) | null; // null when it is beside the menu already
   edit: () => void;
   decisions: Decision[];
-  decide: (status: Decision) => void;
+  decide: (status: Decision, back: () => void) => void; // it may ask about what is left first
   epic: boolean | null;
   setEpic: (epic: boolean) => void;
   sayDoneIn: Asking;
@@ -98,7 +98,7 @@ export function Others({
     aside: web.setAside,
   };
   const item = (one: Decision) => (
-    <MenuItem key={one} onAction={() => decide(one)}>
+    <MenuItem key={one} onAction={() => decide(one, back)}>
       {names[one]}
     </MenuItem>
   );

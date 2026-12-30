@@ -1586,6 +1586,43 @@ button:is(.box, .tick):hover {
   box-shadow: inset 0 0 0 3px var(--ink);
 }
 
+/* What is left over in a thread, in the window that asks about it: what can be done with each is at the end of its line. */
+.window.leftovers {
+  width: 46rem;
+}
+.those {
+  --behind: var(--raised);
+  max-height: calc(100vh - 20rem);
+  margin: 0 -0.75rem 1.5rem;
+  padding: 0.25rem 0.75rem;
+  overflow: auto;
+  outline: 0;
+}
+.those :is(.tasks > li, .steps > li > div) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  align-items: baseline;
+}
+.those :is(.tasks > li, .steps > li > div) > span {
+  flex: 1 1 18rem;
+}
+.those :is(.tasks > li, .steps > li > div) > .link {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--soft);
+}
+.those .steps > li::before {
+  display: none; /* those that are done aren't there: it would lead nowhere */
+}
+.those .steps > .alone {
+  padding-left: 0;
+}
+.but-left {
+  margin-top: 0.75rem;
+  color: var(--soft);
+}
+
 /* the steps of a thread, as the stops of a line that goes down. The one it is at is the largest */
 h3:has(> span) {
   display: flex;

@@ -126,7 +126,7 @@ What I was waiting for.
 ```
 
 - `status`: `active` when something is left to do, `paused` when I stopped for now, `aside` when I gave up
-  on it, `done` when it's settled.
+  on it, `done` when it's settled and has nothing left to do: a step or a task that no longer matters is `- [-]`.
 - `type`: `build` or `epic`. Leave it out for an exploration.
 - `parent`: the file, without `.md`, of the card that it is under. At the root of a project, `project` instead, with the
   file of the project: never both.

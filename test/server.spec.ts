@@ -234,7 +234,7 @@ test("only the ids of projects are taken, and from the page alone", within, asyn
 test("what the page ticks is written on the card, and told", within, async (context) => {
   const { card, ours, post } = await served(context),
     text =
-      "---\ntitle: CI\nstatus: active\n---\n\n## Steps\n\n- [ ] One\n  - [ ] Two\n\n## To do\n\n- [ ] Two\n";
+      "---\ntitle: CI\nstatus: active\n---\n\n## Steps\n\n- [ ] One\n  - [ ] Two\n- [ ] Three\n\n## To do\n\n- [ ] Two\n";
   write(card, text);
   const said = async (path: string, what: unknown) => {
     const { status, text: answer } = await post(path, what);
@@ -242,8 +242,8 @@ test("what the page ticks is written on the card, and told", within, async (cont
   };
   await told(
     ours,
-    ({ cards }) => cards[0]?.steps[0]?.done === true,
-    () => void post("/api/tick", { card: "ci", step: "One", done: true }),
+    ({ cards }) => cards[0]?.steps[1]?.done === true,
+    () => void post("/api/tick", { card: "ci", step: "Three", done: true }),
   );
   assert.deepEqual(await said("/api/tick", { card: "ci", task: "Two", done: true }), [
     200,
@@ -251,9 +251,14 @@ test("what the page ticks is written on the card, and told", within, async (cont
   ]);
   assert.equal(
     readFileSync(card, "utf8"),
-    text.replace("[ ] One", "[x] One").replace("\n- [ ] Two", "\n- [x] Two"),
+    text.replace("[ ] Three", "[x] Three").replace("\n- [ ] Two", "\n- [x] Two"),
   );
+  assert.deepEqual(await said("/api/tick", { card: "ci", step: "One", done: true }), [
+    200,
+    { ok: false, said: 'The card stays as it was: "One" has something left over: Two' },
+  ]);
   await post("/api/tick", { card: "ci", task: "Two", of: "One", done: true });
+  await post("/api/tick", { card: "ci", step: "One", done: true });
   assert.equal(readFileSync(card, "utf8"), text.replaceAll("[ ]", "[x]"));
   assert.deepEqual(await said("/api/tick", { card: "ci", step: "Gone", done: true }), [
     200,
@@ -266,7 +271,7 @@ test(
   within,
   async (context) => {
     const { card, notebook, post } = await served(context),
-      text = "---\ntitle: CI\nstatus: paused\ndate: 2026-01-02\n---\n\n## To do\n\n- [ ] Look\n",
+      text = "---\ntitle: CI\nstatus: paused\ndate: 2026-01-02\n---\n\n## To do\n\n- [x] Look\n",
       read = (): string => readFileSync(card, "utf8"),
       ask = async (path: string, what: unknown) =>
         fieldsOf(JSON.parse((await post(path, what)).text)),
@@ -384,6 +389,53 @@ test(
     assert.equal(await isRefused("/api/task", { task: "Two", other: "other" }, evil), 403);
     assert.equal(await isRefused("/api/thread", { step: "One" }, evil), 403);
     assert.equal(read(), text);
+  },
+);
+
+test(
+  "a thread is done once nothing is left over in it, and each thing left can be set aside",
+  within,
+  async (context) => {
+    const { card, notebook, post } = await served(context),
+      text =
+        "---\ntitle: CI\nstatus: active\n---\n\n## Steps\n\n- [ ] One\n  - [ ] Two\n- [ ] Three [[other]]\n- [ ] Four\n  - [ ] Five\n\n## To do\n\n- [ ] Two\n",
+      ask = async (path: string, what: object) =>
+        fieldsOf(JSON.parse((await post(path, { card: "ci", ...what })).text)),
+      read = (): string => readFileSync(card, "utf8");
+    write(card, text);
+    write(inside(notebook.dir, "other.md"), "---\ntitle: Other\n---\n");
+    const refused = {
+      ok: false,
+      said: 'The card stays as it was: "ci" has something left over: One, Two, Three, Four, Five, Two',
+    };
+    assert.deepEqual(await ask("/api/status", { status: "done" }), refused);
+    assert.deepEqual(await ask("/api/status", { status: "done", doneIn: "other" }), refused);
+    assert.equal(read(), text);
+
+    const task = await ask("/api/aside", { task: "Two", of: "One" });
+    assert.equal(task["said"], "“Two” is set aside.");
+    assert.equal(read(), text.replace("  - [ ] Two", "  - [-] Two"));
+    await ask("/api/undo", { change: task["undo"] });
+    assert.equal(read(), text);
+    await ask("/api/aside", { task: "Two" });
+    // What is in a step goes with it.
+    assert.equal((await ask("/api/aside", { step: "One" }))["said"], "“One” is set aside.");
+    const said = "“Three” is no longer in the plan. Its thread goes on.";
+    assert.equal((await ask("/api/aside", { step: "other" }))["said"], said);
+    const made = await ask("/api/thread", { step: "Four", apart: true });
+    assert.equal(made["said"], "“Four” is a thread of its own now, with its task.");
+    assert.match(
+      read(),
+      /- \[-\] One\n {2}- \[ \] Two\n- \[-\] Three \[\[other\]\]\n- \[-\] Four \[\[four\]\]\n/,
+    );
+    assert.equal((await ask("/api/status", { status: "done" }))["ok"], true);
+    assert.match(read(), /^status: done$/m);
+
+    const status = async (path: string, what: object, origin?: string) =>
+      (await post(path, { card: "ci", ...what }, origin)).status;
+    assert.equal(await status("/api/aside", {}), 400);
+    assert.equal(await status("/api/thread", { step: "Four", apart: "yes" }), 400);
+    assert.equal(await status("/api/aside", { step: "Four" }, "http://evil.example"), 403);
   },
 );
 

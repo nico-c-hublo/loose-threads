@@ -5,7 +5,7 @@ import type { Card } from "../../src/card.ts";
 import { isDay } from "../../src/dates.ts";
 import type { Way } from "../../src/steps.ts";
 import type { Spot } from "../../src/tree.ts";
-import { Drift, NoStep } from "./CardView.tsx";
+import { DoneButLeft, Drift, NoStep, useRest } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
 import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
@@ -120,7 +120,8 @@ export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, 
     sessions = useRef<HTMLDivElement>(null),
     steps = useRef<HTMLDivElement>(null),
     todo = useRef<HTMLDivElement>(null),
-    kind = kinds.get(card.id) ?? card.status;
+    kind = kinds.get(card.id) ?? card.status,
+    rest = useRest(going);
   // Another card is read from its start.
   useLayoutEffect(() => {
     box.current?.scrollTo(0, 0); // returns a promise in Chrome, which React would call to clean up
@@ -155,6 +156,7 @@ export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, 
         {nameOf(kind, card)}, {day(card.date)}
       </p>
       <SessionButton {...going} />
+      <DoneButLeft {...going} />
       <div className="parts">
         <div className="said">
           <Kept card={card} title={panel.asks} said={card.asks}>
@@ -174,7 +176,7 @@ export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, 
                 <Steps
                   key={card.id}
                   isOver={going.moves[0]?.is === "end"}
-                  {...{ way, select, tick, sort }}
+                  {...{ way, rest, select, tick, sort }}
                 />
               </Kept>
             )}

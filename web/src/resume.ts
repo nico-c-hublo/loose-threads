@@ -1,6 +1,8 @@
 // What to go back to: the three places, then the threads of each project that wait for the person or that Claude
-// is working on, and those they may have forgotten.
+// is working on, and those they may have forgotten: the dormant ones, and those that are done with something left over.
 import type { Card, Project } from "../../src/card.ts";
+import { leftIn } from "../../src/steps.ts";
+import type { Ways } from "../../src/steps.ts";
 import { prioritiesOf } from "../../src/tree.ts";
 import type { Tree, TreeNode } from "../../src/tree.ts";
 import { isYours } from "./kind.ts";
@@ -10,13 +12,13 @@ import type { Kind, Kinds } from "./kind.ts";
 export type Placed = { card: Card; project: Project | null; kind: Kind };
 export type Group = { project: Project | null; threads: Placed[] };
 // The projects are in the order of the trees, and those with nothing to show are left out.
-export type Resume = { first: Placed[]; groups: Group[]; dormant: Group[] };
+export type Resume = { first: Placed[]; groups: Group[]; dormant: Group[]; left: Group[] };
 
 const cardsIn = (nodes: TreeNode[]): Card[] =>
   nodes.flatMap(({ card, under }) => [card, ...cardsIn(under)]);
 const byDate = (a: Placed, b: Placed): number => a.card.date.localeCompare(b.card.date);
 
-export function resumeOf(trees: Tree[], kinds: Kinds): Resume {
+export function resumeOf(trees: Tree[], kinds: Kinds, ways: Ways): Resume {
   const all = trees.map(({ project, roots }): Group => ({
       project,
       threads: cardsIn(roots).map((card) => ({
@@ -31,20 +33,24 @@ export function resumeOf(trees: Tree[], kinds: Kinds): Resume {
     every.filter((one) => one.card === card),
   );
   const groupsOf = (
-    which: (kind: Kind) => boolean,
+    which: (thread: Placed) => boolean,
     order: (a: Placed, b: Placed) => number,
   ): Group[] =>
     all.flatMap(({ project, threads }) => {
-      const those = threads.filter((one) => !first.includes(one) && which(one.kind));
+      const those = threads.filter((one) => !first.includes(one) && which(one));
       return those.length ? [{ project, threads: those.toSorted(order) }] : [];
     });
   return {
     first,
     groups: groupsOf(
-      (kind) => kind === "busy" || isYours(kind),
+      ({ kind }) => kind === "busy" || isYours(kind),
       (a, b) => byDate(b, a),
     ),
-    dormant: groupsOf((kind) => kind === "dormant", byDate),
+    dormant: groupsOf(({ kind }) => kind === "dormant", byDate),
+    left: groupsOf(
+      ({ kind, card }) => kind === "done" && leftIn(card, ways.get(card.id) ?? null).length > 0,
+      (a, b) => byDate(b, a),
+    ),
   };
 }
 

@@ -76,9 +76,17 @@ export function joinableIn(
 
 // Where a task can go: in the other steps that aren't done, in none, and in the threads that aren't closed. A step that
 // became a thread is on its own card. Until something is typed, the threads are those of the project.
-type Asked = { trees: Tree[]; way: Way | null; card: string; what: TaskAt; query: string };
+// With `isLeaving`, only the threads: the one that it is on is to be done.
+type Asked = {
+  trees: Tree[];
+  way: Way | null;
+  card: string;
+  what: TaskAt;
+  query: string;
+  isLeaving?: boolean;
+};
 export function taskDestinationsFor(
-  { trees, way, card, what, query }: Asked,
+  { trees, way, card, what, query, isLeaving = false }: Asked,
   noStep: string, // how the page calls it
 ): { words: string[]; steps: { name: string; to: TaskDestination }[]; threads: Offered[] } {
   const project = spotOf(trees, card)?.project?.id ?? null,
@@ -93,7 +101,7 @@ export function taskDestinationsFor(
     steps: [
       ...steps,
       ...(what.of === null ? [] : [{ name: noStep, to: { of: null, before: null } }]),
-    ].filter(({ name }) => holds(name, words)),
+    ].filter(({ name }) => !isLeaving && holds(name, words)),
     threads: threads.filter((one) => one.card.id !== card),
   };
 }
