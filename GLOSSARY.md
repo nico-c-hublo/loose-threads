@@ -7,8 +7,9 @@ The things someone explores with Claude Code, each written down so that it can b
 ### What is kept
 
 **Thread**:
-A topic someone explores, over one or several sessions. It exists before and beyond any of them.
-_Avoid_: subject, topic; exploration for a thread of any type
+Something that someone finds out or makes with Claude Code, over one or several sessions. It exists before and beyond
+any of them. It can have a plan, made of steps, and tasks.
+_Avoid_: subject, topic; exploration or build for a thread of any type; task
 
 **Card**:
 A thread as it is written down: one Markdown file. In the code, what is read, shown and changed is a card.
@@ -89,15 +90,25 @@ _Avoid_: merged, absorbed, duplicate
 What the person decided about a thread: idea, active, paused, done or set aside.
 _Avoid_: state
 
+**Idea**:
+A thread that was noted and isn't started yet. It is a status, whatever the type of the thread.
+_Avoid_: draft, suggestion; idea for a type of thread
+
 **Closed**:
 Said of a thread that is done or set aside: nothing is left to do about it.
 _Avoid_: over, finished, archived
 
 **Type**:
-What a thread is for: an exploration has something to find out, a task something to do, whose outcome is known
-from the start, and an epic is there for the threads under it. A thread is an exploration unless its card says
-otherwise.
-_Avoid_: kind, category; task for a step or a reminder
+What a thread is for: an exploration, a build or an epic. A thread is an exploration unless its card says otherwise.
+_Avoid_: kind, category
+
+**Exploration**:
+A thread that has something to find out: nobody knows the answer when it starts.
+_Avoid_: research, investigation
+
+**Build**:
+A thread that has something to make: what it must come to is known from the start.
+_Avoid_: task, which is a line on a card; job, project
 
 **Question**:
 What started the thread.
@@ -125,25 +136,37 @@ One of the three places for the threads that the person puts first.
 _Avoid_: focus, pinned
 
 **Step**:
-A part of the plan of a thread that was decided, in its place among the others. It can become a thread, which
-then says whether it is done. Most threads have none.
-_Avoid_: task, stage, milestone
+A part of the plan of a thread that was decided, in its place among the others. It can have tasks. It can become a
+thread, which takes its tasks and then says whether it is done. Most threads have none.
+_Avoid_: stage, milestone; task, which waits for no other
 
 **Way**:
 The steps of a thread, and the one that it is at: the first that isn't done.
 _Avoid_: progress
 
 **Complete**:
-Said of an active thread whose steps are all done, with no ask. It isn't a status: only the person says that a thread
+Said of an active thread that has steps, no leftover and no ask. It isn't a status: only the person says that a thread
 is done.
 _Avoid_: done, finished
 
-**Reminder**:
-Something small not to forget, on a card, under To do. In no order, and it may no longer matter one day.
-_Avoid_: task, step
+**Task**:
+One thing to do, in a step or directly in the thread. Tasks are in the order that the person gives them, those that
+matter most first, but one can be done before those above it. It may no longer matter one day.
+_Avoid_: reminder, to-do; step, which is a part of the plan; task for a thread, which is a build
+
+**Leftover**:
+A step or a task that is neither done nor set aside. A thread or a step can't be done with one: each is done, set aside
+or moved elsewhere first. A thread can be set aside with its leftovers. The threads under it aren't leftovers, unless a
+step became one of them.
+_Avoid_: remainder; open, which is for a session
+
+**Done**:
+Said of a thread, a step or a task when the person has said so, and nothing is left over. A step that became a thread is
+done when that thread is. A model can only point to what looks done, and the program can only refuse.
+_Avoid_: complete, finished, closed
 
 **Set aside**:
-Said of a thread that the person gave up on, or of a reminder or a step that no longer matters: it is kept, and is no
+Said of a thread that the person gave up on, or of a task or a step that no longer matters: it is kept, and is no
 longer shown among the others. It isn't done.
 _Avoid_: deleted, cancelled, dropped, archived
 
