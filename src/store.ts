@@ -1,7 +1,7 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { PRIORITIES, isClosed, isStatus, isWritten, typeNamed } from "./card.ts";
+import { PRIORITIES, isClosed, isStatus, isWritten, keyOf, typeNamed } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -14,6 +14,9 @@ import type {
   Session,
   Start,
   Status,
+  Step,
+  TaskAt,
+  Tasks,
   Tickable,
   Type,
 } from "./card.ts";
@@ -81,12 +84,13 @@ const paragraph = (lines: string[]): string =>
     .map((line) => line.trim())
     .filter(Boolean)
     .join(" ");
-// A list's items, each with the lines it starts and ends on.
+// A list's items, each with the lines it starts and ends on. `from` is where the first of these lines is.
 type Item = { text: string; first: number; last: number };
-function itemsAt(lines: string[]): Item[] {
+function itemsAt(lines: string[], from = 0): Item[] {
   const found: Item[] = [];
-  for (const [at, line] of lines.entries()) {
-    const bullet = /^\s*[-*] +(.*)$/.exec(line),
+  for (const [n, line] of lines.entries()) {
+    const at = from + n,
+      bullet = /^\s*[-*] +(.*)$/.exec(line),
       text = (bullet?.[1] ?? line).trim(),
       item = found.at(-1);
     if (bullet || (text && !item)) found.push({ text, first: at, last: at });
@@ -100,29 +104,56 @@ function itemsAt(lines: string[]): Item[] {
 const items = (lines: string[]): string[] => itemsAt(lines).map((item) => item.text);
 const isDone = (item: string): boolean => /^\[x\]/i.test(item);
 const isAside = (item: string): boolean => item.startsWith("[-]");
+const isBoxed = (item: string): boolean => /^\[[ x-]\](\s|$)/i.test(item);
 const unboxed = (item: string): string => item.replace(/^\[[ x-]\]\s*/i, "");
-// The steps of a plan, one for each dash. What is further in, dashes included, says more about the step above it.
+const sorted = (written: string[]): Tasks => ({
+  todo: written.filter((item) => !isDone(item) && !isAside(item)).map(unboxed),
+  done: written.filter(isDone).map(unboxed),
+  aside: written.filter(isAside).map(unboxed),
+});
+// The steps of a plan, one for each dash. Further in, a box is a task of the step above it, and the rest, dashes
+// included, says more about that step, or about the task when it is further in than the task.
 const LINK = /\s*\[\[([^[\]]+)\]\]\s*$/; // "Sort the sessions [[the-card-that-does-it]]"
-type WrittenStep = Item & { detail: string[] };
-function stepsAt(lines: string[]): WrittenStep[] {
+type WrittenStep = Item & { detail: string[]; tasks: Item[] };
+function stepsAt(lines: string[], from = 0): WrittenStep[] {
   const found: WrittenStep[] = [];
-  let margin = 0;
-  for (const [at, line] of lines.entries()) {
+  let margin = 0,
+    task: (Item & { margin: number }) | null = null; // the one being read
+  for (const [n, line] of lines.entries()) {
     if (!line.trim()) continue;
-    const [, before = "", item] = /^(\s*)[-*] +(.*)$/.exec(line) ?? [],
+    const at = from + n,
+      [, before = "", item] = /^(\s*)[-*] +(.*)$/.exec(line) ?? [],
       text = (item ?? line).trim(),
       last = found.at(-1);
-    if (last && (item === undefined || before.length > margin)) {
-      last.detail.push(text);
-      last.last = at;
+    if (!last || (item !== undefined && before.length <= margin)) {
+      if (!last) margin = before.length;
+      task = null;
+      found.push({ text, detail: [], tasks: [], first: at, last: at });
       continue;
     }
-    if (!last) margin = before.length;
-    found.push({ text, detail: [], first: at, last: at });
+    const indent = line.search(/\S/);
+    last.last = at;
+    if (item !== undefined && isBoxed(item)) {
+      task = { text, first: at, last: at, margin: indent };
+      last.tasks.push(task);
+    } else if (task && indent > task.margin) {
+      task.text += ` ${text}`;
+      task.last = at;
+    } else {
+      task = null;
+      last.detail.push(text);
+    }
   }
   return found;
 }
 const stepNamed = (text: string): string => unboxed(text).replace(LINK, "");
+const stepIn = ({ text, detail, tasks }: WrittenStep): Step => ({
+  name: stepNamed(text),
+  detail: detail.join(" "),
+  tasks: sorted(tasks.map((task) => task.text)),
+  done: isDone(text),
+  thread: LINK.exec(text)?.[1]?.trim() ?? null,
+});
 // Puts a line in one of its three states: to do, done or set aside.
 const boxed = (line: string, sign: " " | "x" | "-"): string =>
   line.replace(
@@ -184,14 +215,7 @@ export function parse(text: string, id: string): Card {
         break;
       case "steps": {
         const written = stepsAt(lines);
-        card.steps = written
-          .filter(({ text: said }) => !isAside(said))
-          .map(({ text: said, detail }) => ({
-            name: stepNamed(said),
-            detail: detail.join(" "),
-            done: isDone(said),
-            thread: LINK.exec(said)?.[1]?.trim() ?? null,
-          }));
+        card.steps = written.filter((step) => !isAside(step.text)).map(stepIn);
         card.aside.push(
           ...written
             .map((step) => step.text)
@@ -200,10 +224,13 @@ export function parse(text: string, id: string): Card {
         );
         break;
       }
-      case "todo":
-        for (const item of items(lines))
-          (isDone(item) ? card.done : isAside(item) ? card.aside : card.todo).push(unboxed(item));
+      case "todo": {
+        const { todo, done, aside } = sorted(items(lines));
+        card.todo.push(...todo);
+        card.done.push(...done);
+        card.aside.push(...aside);
         break;
+      }
       case "known":
         card.known = items(lines);
         break;
@@ -252,32 +279,46 @@ function setSection(text: string, section: Section, body: string[]): string {
   return lines.join(eolOf(text));
 }
 
+// The steps of a card that aren't set aside, then its tasks, each with its lines in the whole text.
+const planIn = (text: string): WrittenStep[] =>
+  splitSections(text)
+    .flatMap(({ title, at, lines }) => (sectionOf(title) === "steps" ? stepsAt(lines, at + 1) : []))
+    .filter((step) => !isAside(step.text));
+type WrittenTask = Item & { of: string | null };
+const tasksIn = (text: string): WrittenTask[] => [
+  ...planIn(text).flatMap((step) =>
+    step.tasks.map((task) => ({ ...task, of: keyOf(stepIn(step)) })),
+  ),
+  ...splitSections(text).flatMap(({ title, at, lines }) =>
+    sectionOf(title) === "todo"
+      ? itemsAt(lines, at + 1).map((task) => ({ ...task, of: null }))
+      : [],
+  ),
+];
+
 type TaskChanges = Required<Pick<Change, "done" | "aside" | "add">>;
-// Ticks the tasks named in `done`, sets aside those of `aside` and adds those of `add` that aren't listed yet.
+// Ticks the tasks named in `done`, sets aside those of `aside`, and adds those of `add` that aren't on the card yet, in
+// no step.
 function setTasks(text: string, { done, aside, add }: TaskChanges): string {
-  const part = splitSections(text).find(({ title }) => sectionOf(title) === "todo"),
-    listed = itemsAt(part?.lines ?? []),
-    last = listed.at(-1);
-  const known = new Set(listed.map((item) => plain(unboxed(item.text)))),
+  const written = tasksIn(text),
+    lines = text.split(/\r?\n/);
+  const isAmong = (tasks: TaskAt[], one: WrittenTask): boolean =>
+    tasks.some(({ task, of }) => of === one.of && plain(task) === plain(unboxed(one.text)));
+  for (const task of written.filter((one) => !isDone(one.text) && !isAside(one.text))) {
+    const sign = isAmong(done, task) ? "x" : isAmong(aside, task) ? "-" : null;
+    if (sign) lines[task.first] = boxed(lines[task.first] ?? "", sign);
+  }
+  const known = new Set(written.map((task) => plain(unboxed(task.text)))),
     added: string[] = [];
   for (const name of add)
     if (!known.has(plain(name))) {
       known.add(plain(name));
       added.push(`- [ ] ${name}`);
     }
-  if (!part || !last) return added.length ? setSection(text, "todo", added) : text;
-  const lines = text.split(/\r?\n/),
-    from = part.at + 1,
-    dropped = new Set(aside.map(plain)),
-    finished = new Set(done.map(plain));
-  for (const item of listed.filter((one) => !isDone(one.text) && !isAside(one.text))) {
-    const name = plain(unboxed(item.text)),
-      sign = finished.has(name) ? "x" : dropped.has(name) ? "-" : null,
-      at = from + item.first;
-    if (sign) lines[at] = boxed(lines[at] ?? "", sign);
-  }
-  lines.splice(from + last.last + 1, 0, ...added);
-  return lines.join(eolOf(text));
+  const last = written.findLast(({ of }) => of === null);
+  if (last) lines.splice(last.last + 1, 0, ...added);
+  const changed = lines.join(eolOf(text));
+  return last || !added.length ? changed : setSection(changed, "todo", added);
 }
 
 // Puts new steps after the others.
@@ -302,19 +343,17 @@ function withPlan(text: string, plan: Planned[]): string {
 // Ticks a step or a task, or no longer. Of two that have the same name, the first that isn't so already.
 function withTick(text: string, what: Tickable, done: boolean): string {
   const isStep = "step" in what,
-    name = isStep ? what.step : what.task,
-    part = splitSections(text).find(
-      ({ title }) => sectionOf(title) === (isStep ? "steps" : "todo"),
-    ),
-    named = (isStep ? stepsAt : itemsAt)(part?.lines ?? []).filter(
-      (item) => !isAside(item.text) && (isStep ? stepNamed : unboxed)(item.text) === name,
-    );
-  if (!part || !named.length) throw new Error(`no longer on the card: ${name}`);
+    name = isStep ? what.step : what.task;
+  const named = isStep
+    ? planIn(text).filter((step) => stepNamed(step.text) === name)
+    : tasksIn(text).filter(
+        (task) => task.of === what.of && !isAside(task.text) && unboxed(task.text) === name,
+      );
+  if (!named.length) throw new Error(`no longer on the card: ${name}`);
   const item = named.find((one) => isDone(one.text) !== done);
   if (!item) return text;
-  const lines = text.split(/\r?\n/),
-    at = part.at + 1 + item.first;
-  lines[at] = boxed(lines[at] ?? "", done ? "x" : " ");
+  const lines = text.split(/\r?\n/);
+  lines[item.first] = boxed(lines[item.first] ?? "", done ? "x" : " ");
   return lines.join(eolOf(text));
 }
 

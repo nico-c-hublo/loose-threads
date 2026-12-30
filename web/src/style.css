@@ -1538,16 +1538,16 @@ h3 > span {
   padding: 0;
   list-style: none;
 }
-.steps li {
+.steps > li {
   --tick: 18px;
   position: relative;
   padding: 0 0 1rem 2.125rem;
   line-height: 1.35;
 }
-.steps li:last-child {
+.steps > li:last-child {
   padding-bottom: 0;
 }
-.steps li:not(:last-child)::before {
+.steps > li:not(:last-child)::before {
   position: absolute;
   top: 0.675em;
   bottom: -0.675em;
@@ -1556,7 +1556,7 @@ h3 > span {
   background: var(--track);
   content: "";
 }
-.steps li.past::before {
+.steps > li.past::before {
   background: var(--soft);
 }
 .tick {
@@ -1605,6 +1605,12 @@ h3 > span {
 .yours .tick {
   border-color: var(--yours);
   background: var(--yours);
+}
+/* The name of the step that the thread is at is bold, not what is in it. */
+.steps :is(.tasks, .rest) {
+  margin-top: 0.375rem;
+  font-size: 1rem;
+  font-weight: 400;
 }
 .steps p {
   margin-top: 0.25rem;

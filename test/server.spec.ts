@@ -234,7 +234,7 @@ test("only the ids of projects are taken, and from the page alone", within, asyn
 test("what the page ticks is written on the card, and told", within, async (context) => {
   const { card, ours, post } = await served(context),
     text =
-      "---\ntitle: CI\nstatus: active\n---\n\n## Steps\n\n- [ ] One\n\n## To do\n\n- [ ] Two\n";
+      "---\ntitle: CI\nstatus: active\n---\n\n## Steps\n\n- [ ] One\n  - [ ] Two\n\n## To do\n\n- [ ] Two\n";
   write(card, text);
   const said = async (path: string, what: unknown) => {
     const { status, text: answer } = await post(path, what);
@@ -249,6 +249,11 @@ test("what the page ticks is written on the card, and told", within, async (cont
     200,
     { ok: true, said: "Ticked: Two" },
   ]);
+  assert.equal(
+    readFileSync(card, "utf8"),
+    text.replace("[ ] One", "[x] One").replace("\n- [ ] Two", "\n- [x] Two"),
+  );
+  await post("/api/tick", { card: "ci", task: "Two", of: "One", done: true });
   assert.equal(readFileSync(card, "utf8"), text.replaceAll("[ ]", "[x]"));
   assert.deepEqual(await said("/api/tick", { card: "ci", step: "Gone", done: true }), [
     200,
@@ -714,12 +719,12 @@ test("the step that a thread is at is in the prompt, on one line", within, async
     prompts = () => asked().flatMap((line) => /--prefill=(.*)$/.exec(line)?.[1] ?? []);
   write(
     card,
-    "## Steps\n\n- [x] One\n- [ ] Sort “it”\x1b[A\r\n  Done when\tit is\n\n  sorted.\n- [ ] Three\n",
+    "## Steps\n\n- [x] One\n- [ ] Sort “it”\x1b[A\r\n  Done when\tit is\n\n  sorted.\n  - [ ] By day\n  - [x] By name\n  - [ ] By size\n- [ ] Three\n",
   );
   const other = write(inside(notebook.dir, "other.md"), "## Steps\n\n- [ ] Sort it [[ci]]\n");
   for (const id of ["ci", "other"]) await post("/api/start", { card: id });
   assert.deepEqual(prompts(), [
-    `Read the card ${card} and let's move on to the step “Sort “it” [A”. Done when it is sorted.`,
+    `Read the card ${card} and let's move on to the step “Sort “it” [A”. Done when it is sorted. Its open tasks: By day; By size.`,
     `Read the card ${other} and let's pick this up.`,
   ]);
 });
@@ -734,7 +739,10 @@ test(
           inside(notebook.dir, `${name}.md`),
           `---\ntitle: ${name}\nstatus: idea\n---\n${more}`,
         );
-    write(card, "## Steps\n\n- [ ] Sort all of it [[step]]\n  Done when it is sorted.\n");
+    write(
+      card,
+      "## Steps\n\n- [ ] Sort all of it [[step]]\n  Done when it is sorted.\n  - [ ] By day\n",
+    );
     idea("bare", "");
     const full = idea("full", "\n## To do\n\n- [ ] Look\n"),
       step = idea("step", "");
@@ -744,7 +752,7 @@ test(
       [
         "bare",
         `Read the card ${full} and let's pick this up.`,
-        `Read the card ${step} and let's pick this up. It is the step “Sort all of it” of the card ${card}. Done when it is sorted.`,
+        `Read the card ${step} and let's pick this up. It is the step “Sort all of it” of the card ${card}. Done when it is sorted. Its open tasks: By day.`,
       ],
     );
   },

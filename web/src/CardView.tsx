@@ -121,7 +121,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
                 </h3>
                 <Steps
                   key={card.id}
-                  shown={near.shown}
+                  brief={{ shown: near.shown, see: () => see("steps") }}
                   isOver={moves[0]?.is === "end"}
                   {...{ way, select, tick }}
                 />
@@ -135,7 +135,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
             {next.length > 0 && (
               <section ref={lights.todo} className="next">
                 <h3>{panel.todo}</h3>
-                <Tasks todo={next} tick={tick} />
+                <Tasks todo={next} of={null} tick={tick} />
                 {left > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("todo")}>
                     {web.more(left)}

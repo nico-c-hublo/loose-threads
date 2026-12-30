@@ -154,19 +154,28 @@ test("a title given in the terminal finds its card, without its accents and howe
   ]);
 });
 
-test("the mod is given the steps of the card, and ticks them", () => {
+test("the mod is given the steps of the card with their tasks, and ticks both", () => {
+  const tasks = { todo: ["Try it"], done: [], aside: [] };
   const path = write(
     inside(PERSO, "plan.md"),
-    `## Steps\n\n- [ ] One\n  Done when it runs.\n- [ ] Two [[idea]]\n\n## Sessions\n\n- a · b · c · \`${uuid(20)}\`\n`,
+    `## Steps\n\n- [ ] One\n  Done when it runs.\n  - [ ] Try it\n- [ ] Two [[idea]]\n  - [ ] Try it\n\n## Sessions\n\n- a · b · c · \`${uuid(20)}\`\n`,
   );
   const running = session(20, cad, PERSO_CLAUDE),
     { card } = bridge({ do: "find", ...running });
   assert.deepEqual(card?.steps, [
-    { name: "One", detail: "Done when it runs.", done: false, thread: null },
-    { name: "Two", detail: "", done: false, thread: "idea" },
+    { name: "One", detail: "Done when it runs.", tasks, done: false, thread: null },
+    { name: "Two", detail: "", tasks, done: false, thread: "idea" },
   ]);
-  bridge({ do: "update", ...running, card: "plan", what: { steps: ["One"] } });
-  assert.match(readFileSync(path, "utf8"), /- \[x\] One\n {2}Done when it runs\.\n- \[ \] Two/);
+  bridge({
+    do: "update",
+    ...running,
+    card: "plan",
+    what: { steps: ["One"], done: [{ task: "Try it", of: "idea" }] },
+  });
+  assert.match(
+    readFileSync(path, "utf8"),
+    /- \[x\] One\n {2}Done when it runs\.\n {2}- \[ \] Try it\n- \[ \] Two \[\[idea\]\]\n {2}- \[x\] Try it\n/,
+  );
 });
 
 test("a session joins a card that exists; an idea is then under way", () => {

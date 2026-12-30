@@ -12,7 +12,7 @@ import { markedIn, search } from "./search.ts";
 import { visible } from "./field.ts";
 import type { Field } from "./field.ts";
 import { STANDINGS, isClosed, latestFirst, standingOf, standingsInOrder } from "./card.ts";
-import type { AbsolutePath, Card, Checked, Session, Standing } from "./card.ts";
+import type { AbsolutePath, Card, Checked, Session, Standing, Tasks } from "./card.ts";
 import { clamp } from "./clamp.ts";
 import { DAY, isDay, noon } from "./dates.ts";
 import type { Resumable } from "./store.ts";
@@ -259,19 +259,26 @@ export function render({
     }
     const open: Layout = { mark: "□ ", markStyle: accent },
       ticked: Layout = { mark: "✓ ", markStyle: { fg: theme.ok } },
+      dropped: Layout = { mark: "– ", markStyle: muted },
       way = wayOf(card, cards);
+    // Those that are in a step stand under it.
+    const addTasks = ({ todo, done, aside }: Tasks, left = 2): void => {
+      for (const task of todo) add(task, text, { ...open, left });
+      for (const task of done) add(task, muted, { ...ticked, left });
+      for (const task of aside) add(task, muted, { ...dropped, left });
+    };
     if (way) {
       head(strings.steps);
-      for (const [n, { name, detail, done }] of way.steps.entries()) {
+      for (const [n, { name, detail, tasks, done }] of way.steps.entries()) {
         add(name, done ? muted : { ...text, bold: n === way.at }, done ? ticked : open);
         if (detail && !done) add(detail, muted, { left: 4 });
+        // Of a step that is done, only what was left in it is worth a line.
+        addTasks(done ? { ...tasks, done: [], aside: [] } : tasks, 4);
       }
     }
     if (card.todo.length || card.done.length || card.aside.length) {
       head(strings.todo);
-      for (const task of card.todo) add(task, text, open);
-      for (const task of card.done) add(task, muted, ticked);
-      for (const task of card.aside) add(task, muted, { mark: "– ", markStyle: muted });
+      addTasks(card);
     }
     if (card.blocked) {
       head(strings.blocked);

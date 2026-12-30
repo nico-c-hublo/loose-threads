@@ -183,7 +183,7 @@ export function WholeCard({ spot, way, kinds, select, tick, choose, part, ...goi
               title={panel.todo}
               said={[...card.todo, "", ...card.done, "", ...card.aside].join("\n").trim()}
             >
-              <Tasks {...card} tick={tick} />
+              <Tasks {...card} of={null} tick={tick} />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

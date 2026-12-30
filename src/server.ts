@@ -358,8 +358,12 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
         return answer(response, 200, place(project, before));
       }
       case "POST /api/tick": {
-        const { card, step, task, done } = fieldsOf(await bodyOf(request)),
-          what = isText(step) ? { step } : isText(task) ? { task } : null;
+        const { card, step, task, of, done } = fieldsOf(await bodyOf(request)),
+          what = isText(step)
+            ? { step }
+            : isText(task)
+              ? { task, of: isText(of) ? of : null }
+              : null;
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
         return answer(response, 200, tick(card, what, done));
       }

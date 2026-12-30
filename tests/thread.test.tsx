@@ -13,6 +13,7 @@ const written = (path: string): WrittenPath => {
   if (!isWritten(path)) throw new Error("an empty path");
   return path;
 };
+const NONE = { todo: [], done: [], aside: [] };
 const CARD: CardForMod = {
   id: "cad",
   title: "CAD",
@@ -23,10 +24,22 @@ const CARD: CardForMod = {
   asks: "Which printer?",
   blocked: "",
   steps: [
-    { name: "Choose a printer", detail: "", done: true, thread: null },
-    { name: "Draw a part", detail: "Done when it opens in the slicer.", done: false, thread: null },
-    { name: "Sort the parts", detail: "", done: false, thread: "parts" },
-    { name: "Print one", detail: "", done: false, thread: null },
+    { name: "Choose a printer", detail: "", tasks: NONE, done: true, thread: null },
+    {
+      name: "Draw a part",
+      detail: "Done when it opens in the slicer.",
+      tasks: { ...NONE, todo: ["Try a part"], done: ["Measure"] },
+      done: false,
+      thread: null,
+    },
+    {
+      name: "Sort the parts",
+      detail: "",
+      tasks: { ...NONE, todo: ["Buy a box"] },
+      done: false,
+      thread: "parts",
+    },
+    { name: "Print one", detail: "", tasks: NONE, done: false, thread: null },
   ],
   todo: ["Try a part", "Buy filament", "Ask Paul"],
 };
@@ -42,7 +55,7 @@ const SAID = {
   asks: "",
   blocked: "=",
   steps: [1, 7],
-  done: [1, 9],
+  done: [1, 5, 9],
   aside: [3],
   add: ["Clean the plate", "Too many"],
 };
@@ -247,14 +260,19 @@ test("a reply updates the card the session is on", async ($, on) => {
       asks: "",
       plan: [],
       steps: ["Draw a part"],
-      done: ["Try a part"],
-      aside: ["Ask Paul"],
+      done: [
+        { task: "Try a part", of: null },
+        { task: "Buy a box", of: "parts" },
+      ],
+      aside: [{ task: "Ask Paul", of: null }],
       add: ["Clean the plate"],
     },
   });
   expect(world.prompts[0]).toContain("Today: Monday 2026-12-28");
   expect(world.prompts[0]).toContain("The key is [REDACTED]");
-  expect(world.prompts[0]).toContain("1. Try a part\n2. Buy filament\n3. Ask Paul");
+  expect(world.prompts[0]).toContain(
+    '1. Try a part\n2. Buy filament\n3. Ask Paul\n4. Try a part (in the step "Draw a part")\n5. Buy a box (in the step "Sort the parts")\n',
+  );
   // Neither the one that is done, nor the one whose thread says when it is.
   expect(world.prompts[0]).toContain(
     "1. Draw a part (Done when it opens in the slicer.)\n2. Print one\nOpen tasks:",

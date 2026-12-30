@@ -1,15 +1,16 @@
-// The tasks of a card: those to do, then those that are done and those that were set aside, each in the order in which
-// they are written.
+// The tasks of a card or of a step: those to do, then those that are done and those that were set aside, each in the
+// order in which they are written.
 import { useLayoutEffect, useRef } from "react";
 import { Check } from "lucide-react";
-import type { Card } from "../../src/card.ts";
+import type { Tasks as All } from "../../src/card.ts";
 import { Said } from "./Said.tsx";
 import { TickBox } from "./TickBox.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { useWords } from "./words.ts";
 
-type Shown = Pick<Card, "todo"> & Partial<Pick<Card, "done" | "aside">> & { tick: Tick };
-export function Tasks({ todo, done = [], aside = [], tick }: Shown) {
+// `of` is what their step goes by, null when they are in none.
+type Shown = Pick<All, "todo"> & Partial<All> & { of: string | null; tick: Tick };
+export function Tasks({ todo, done = [], aside = [], of, tick }: Shown) {
   const { web } = useWords(),
     list = useRef<HTMLUListElement>(null),
     ticked = useRef<number | null>(null), // its place in the list
@@ -25,7 +26,7 @@ export function Tasks({ todo, done = [], aside = [], tick }: Shown) {
   const box = (said: string, isDone: boolean, n: number) => (
     <TickBox
       className="box"
-      what={{ task: said }}
+      what={{ task: said, of }}
       done={isDone}
       tick={(what, to) => {
         ticked.current = n;

@@ -11,9 +11,14 @@ export function nearby({ steps, at }: Way): { shown: Stage[]; later: number } {
     shown = startOf(from, SOME);
   return { shown, later: from.length - shown.length };
 }
-// Changes when a step does.
+// Changes when a step does, or a task in one.
 export const saidOf = (way: Way | null): string =>
-  way?.steps.map(({ name, done }) => `${done ? "x" : " "} ${name}`).join("\n") ?? "";
+  way?.steps
+    .flatMap(({ name, done, tasks }) => [
+      `${done ? "x" : " "} ${name}`,
+      ...[...tasks.todo, "", ...tasks.done, "", ...tasks.aside],
+    ])
+    .join("\n") ?? "";
 
 // The step that a thread is at, or that they are all done, in one line of plain text.
 export function useWayName(): (way: Way) => string {

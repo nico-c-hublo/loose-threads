@@ -102,6 +102,7 @@ The question Claude's last message left open, if I never answered it.
 
 - [x] A part of the plan that I agreed to, in its order
 - [ ] The one that comes next
+  - [ ] A task of this step
 
 ## To do
 
@@ -131,7 +132,8 @@ What I was waiting for.
   file of the project: never both.
 - `needs`: the files of the cards that must be done before this one can go on, if a session says so.
 - `title`: 2 to 6 words, as I would look for it. When the thread is about one ticket, its key comes first.
-- `Steps`: only a plan that I agreed to. Most threads have none.
+- `Steps`: only a plan that I agreed to. Most threads have none. What there is to do in a step goes under it, further in,
+  and the rest under `To do`.
 - `date`: the date of the latest session. `dir`: the project's folder, if there is one. When the work has
   its own branch, `branch` names it and `dir` is the worktree that holds it today, not the folder above the
   worktrees (check with `git worktree list`). No worktree holds it: the latest session's folder.

@@ -72,9 +72,20 @@ export type Session = {
 // A session that goes on a card, unlike one read from it, always has its folder.
 export type NewSession = Session & { cwd: AbsolutePath };
 
-// A part of the plan of a thread. `detail` is what is written under it, and `thread` the id of the card that it
-// became, which may be gone.
-export type Step = { name: string; detail: string; done: boolean; thread: string | null };
+// What there is to do, in the person's order. `aside` has the tasks that no longer matter.
+export type Tasks = { todo: string[]; done: string[]; aside: string[] };
+
+// A part of the plan of a thread. `detail` is what is written under it beside its tasks, and `thread` the id of the card
+// that it became, which may be gone.
+export type Step = {
+  name: string;
+  detail: string;
+  tasks: Tasks;
+  done: boolean;
+  thread: string | null;
+};
+// What a step goes by on its card: its name can be left out when it became a thread.
+export const keyOf = ({ name, thread }: Pick<Step, "name" | "thread">): string => thread ?? name;
 
 export type Note = { title: string; lines: string[] };
 
@@ -97,13 +108,10 @@ export type Card = {
   asks: string;
   blocked: string;
   steps: Step[];
-  todo: string[]; // the tasks, in the person's order
-  done: string[];
-  aside: string[]; // those that no longer matter
   known: string[];
   sessions: Session[]; // latest first
   notes: Note[]; // the sections that aren't any of the above
-};
+} & Tasks; // those that are in none of its steps
 
 // There is nothing to read on a card but its title.
 export const isBare = (card: Card): boolean =>
@@ -131,8 +139,10 @@ export type Project = {
   description: string;
 };
 
-// What can be ticked on a card, by its name as it is written there.
-export type Tickable = { step: string } | { task: string };
+// A task by its name, as it is written on the card. `of` is what its step goes by, null when it is in none.
+export type TaskAt = { task: string; of: string | null };
+// What can be ticked on a card.
+export type Tickable = { step: string } | TaskAt;
 
 export type Planned = Pick<Step, "name" | "done">;
 // What a session changes on its card. What isn't given stays as it is, and what is given empty goes.
@@ -142,8 +152,8 @@ export type Change = {
   blocked?: string | undefined;
   steps?: string[]; // the steps to tick, by their names
   plan?: Planned[]; // new ones, in their order
-  done?: string[]; // the tasks to tick, as they are on the card
-  aside?: string[]; // those to set aside
+  done?: TaskAt[]; // the tasks to tick
+  aside?: TaskAt[]; // those to set aside
   add?: string[]; // new ones
 };
 // What a new card starts with: `question` is what started the thread.

@@ -1,5 +1,6 @@
 // What Haiku makes of an exchange, on the session's own Claude plan.
-import type { Change, Start } from "../src/card.ts";
+import { keyOf } from "../src/card.ts";
+import type { Change, Start, TaskAt } from "../src/card.ts";
 import { isText, listOf } from "../src/json.ts";
 import type { CardForMod, Past } from "../src/protocol.ts";
 import { ask, excerpt, list, numbered, shape, text } from "./model.ts";
@@ -137,6 +138,15 @@ export async function afterExchange(
     ...card.steps.filter(({ done, thread }) => !done && !thread),
     ...planned.map((name) => ({ name, detail: "" })),
   ];
+  // Those that are in no step first.
+  const tasks = [
+    ...card.todo.map((task): TaskAt => ({ task, of: null })),
+    ...card.steps.flatMap((step) =>
+      step.tasks.todo.map((task): TaskAt => ({ task, of: keyOf(step) })),
+    ),
+  ];
+  const nameOf = (key: string): string =>
+    card.steps.find((step) => keyOf(step) === key)?.name || key;
   const said = await ask(
     $,
     { model: "haiku", system: UPDATE, schema: UPDATED },
@@ -148,7 +158,7 @@ export async function afterExchange(
       `asks: ${card.asks}`,
       `blocked: ${card.blocked}`,
       `Open steps, in their order:\n${numbered(steps.map(({ name, detail }) => (detail ? `${name} (${detail})` : name)))}`,
-      `Open tasks:\n${numbered(card.todo)}`,
+      `Open tasks:\n${numbered(tasks.map(({ task, of }) => (of === null ? task : `${task} (in the step "${nameOf(of)}")`)))}`,
       `\nThe developer's latest messages:\n${
         messages
           .slice(-4)
@@ -166,8 +176,8 @@ export async function afterExchange(
     ...changeIn(said),
     plan: card.steps.length || isOne ? plan : [],
     steps: ticked.filter((name) => !planned.includes(name)),
-    done: listOf(said["done"]).flatMap((n) => card.todo[Number(n) - 1] ?? []),
-    aside: listOf(said["aside"]).flatMap((n) => card.todo[Number(n) - 1] ?? []),
+    done: listOf(said["done"]).flatMap((n) => tasks[Number(n) - 1] ?? []),
+    aside: listOf(said["aside"]).flatMap((n) => tasks[Number(n) - 1] ?? []),
   };
 }
 

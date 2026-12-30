@@ -26,7 +26,7 @@ import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { startOf } from "../web/src/start.ts";
-import { nearby } from "../web/src/way.ts";
+import { nearby, saidOf } from "../web/src/way.ts";
 import { langOfReader } from "../web/src/words.ts";
 import { uuid } from "./helpers.ts";
 
@@ -645,6 +645,22 @@ test("the steps around the one that a thread is at are shown, and the others are
   assert.deepEqual(near(4, 9), ["3456", 2]);
   assert.deepEqual(near(5, 9), ["45678", 0]); // the last one takes no more room than its count
   assert.deepEqual(near(9, 9), ["8", 0]);
+});
+
+test("what a plan says changes with a step, and with a task in one", () => {
+  const said = (...lines: string[]): string => {
+    const plan = parse(["## Steps", ...lines].join("\n"), "plan");
+    return saidOf(wayOf(plan, [plan]));
+  };
+  const all = [
+    said("- [ ] One", "  - [ ] Two"),
+    said("- [x] One", "  - [ ] Two"),
+    said("- [ ] One", "  - [x] Two"),
+    said("- [ ] One", "  - [-] Two"),
+    said("- [ ] One"),
+  ];
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(saidOf(null), "");
 });
 
 test("the page is first in the language of who reads it, when it speaks it", () => {

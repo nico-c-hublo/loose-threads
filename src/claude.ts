@@ -23,6 +23,7 @@ import {
   tabArgs,
 } from "./rex.ts";
 import { originOf, stepAt, wayOf } from "./steps.ts";
+import type { Stage } from "./steps.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
@@ -158,17 +159,20 @@ export function createTabs({
     return { ok: true as const, pane, said, trouble: why && `${said}. ${why}` };
   }
 
-  // What picks a thread up: the step that it is at, with what is written under it, such as when it is done. One that
-  // became a thread has a card of its own to start from, but what is under it stays on the card of the plan.
+  // What is written under a step, such as when it is done, with what there is to do in it.
+  const under = ({ detail, tasks: { todo } }: Stage): string =>
+    todo.length ? `${detail} ${strings.tasksOf(todo)}` : detail;
+  // What picks a thread up: the step that it is at, with what is under it. One that became a thread has a card of its own
+  // to start from, but what is under it stays on the card of the plan.
   function promptFor(card: Card): string {
     const cards = store.load(),
       step = stepAt(wayOf(card, cards)),
       path = store.pathOf(card.id);
-    if (step && !step.card) return `${strings.goOn(path, step.name)} ${step.detail}`;
+    if (step && !step.card) return `${strings.goOn(path, step.name)} ${under(step)}`;
     const origin = originOf(card, cards);
     if (origin) {
-      const { name, detail } = origin.step;
-      return `${strings.pickUp(path)} ${strings.stepOf(store.pathOf(origin.card.id), name)} ${detail}`;
+      const { step: from, card: plan } = origin;
+      return `${strings.pickUp(path)} ${strings.stepOf(store.pathOf(plan.id), from.name)} ${under(from)}`;
     }
     return card.status === "idea" && isBare(card) ? card.title : strings.pickUp(path);
   }

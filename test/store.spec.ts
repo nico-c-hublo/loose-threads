@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
-import type { Tickable } from "../src/card.ts";
+import type { TaskAt, Tickable } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
@@ -203,12 +203,15 @@ test("search ignores accents and case, and wants every word", () => {
   assert.equal(search(cards, "nothing").length, 0);
 });
 
+// A task that is in no step.
+const own = (task: string): TaskAt => ({ task, of: null });
+
 test("an update changes what it names and nothing else", () => {
   put("u", CARD);
   store.update("u", {
     where: "Further.",
     asks: "Which one?",
-    done: ["One goes on"],
+    done: [own("One goes on")],
     add: ["Three", "two", "Three"],
   });
   assert.equal(
@@ -243,7 +246,7 @@ test("an update keeps Windows line ends, and fills an empty card", () => {
 test("a task that is set aside stays so, and isn't noted again", () => {
   put("aside", CARD.replace("- [x] Two", "- [-] Two"));
   assert.deepEqual(parse(get("aside"), "aside").aside, ["Two"]);
-  store.update("aside", { done: ["Two"], add: ["two"] });
+  store.update("aside", { done: [own("Two")], add: ["two"] });
   assert.match(get("aside"), /goes on\n- \[-\] Two\n\n## My own notes/);
 });
 
@@ -264,7 +267,7 @@ test("an update ticks the steps that are done, and sets aside what no longer mat
     "",
   ].join("\n");
   put("way", text);
-  store.update("way", { steps: ["Two", "One", "Gone"], aside: ["Four", "Five", "Gone"] });
+  store.update("way", { steps: ["Two", "One", "Gone"], aside: ["Four", "Five", "Gone"].map(own) });
   const after = text.replace("- [ ] Two", "- [x] Two").replace("- [ ] Four", "- [-] Four");
   assert.equal(get("way"), `---\ndate: ${today()}\n---\n\n${after}`);
   assert.deepEqual(parse(get("way"), "way").todo, ["Six"]);
@@ -321,21 +324,85 @@ test("ticking touches the line of that step or task only, and can be undone", ()
   assert.equal(after({ step: "One" }, false), text.replace("- [x] One", "- [ ] One"));
   assert.equal(after({ step: "Four" }, true), text.replace("* Four", "* [x] Four"));
   assert.equal(after({ step: "One" }, true), text); // it was already
-  const ticked = after({ task: "Three" }, true);
+  const ticked = after(own("Three"), true);
   assert.equal(ticked, text.replace("\r\n- [ ] Three", "\r\n- [x] Three"));
-  assert.equal(after({ task: "Three" }, false, ticked), text);
-  assert.equal(after({ task: "`Five`" }, false), text.replace("[X]", "[ ]"));
+  assert.equal(after(own("Three"), false, ticked), text);
+  assert.equal(after(own("`Five`"), false), text.replace("[X]", "[ ]"));
   // What is under a step isn't one, and what is set aside isn't ticked.
   assert.throws(() => after({ step: "Three" }, true), /no longer on the card: Three/);
-  assert.throws(() => after({ task: "Four" }, true), /no longer on the card: Four/);
+  assert.throws(() => after(own("Four"), true), /no longer on the card: Four/);
   assert.equal(get("ticks"), text);
+});
+
+const IN_STEPS = `## Steps
+
+- [x] One
+  - [ ] Left over
+- [ ] Two
+  Done when it runs.
+  - [ ] Test it
+  - [x] Write it
+- [ ] Three [[other]]
+  - [ ] Test it
+    on the phone
+- [-] Four
+  - [ ] Test it
+
+## To do
+
+- [ ] Test it
+`;
+test("a task is ticked in its step only, and one that is in a step is told apart from the others", () => {
+  const after = (what: Tickable, done = true): string => {
+    put("in", IN_STEPS);
+    store.tick("in", what, done);
+    return get("in");
+  };
+  const lines = IN_STEPS.split("\n"),
+    ticked = (n: number): string =>
+      lines.map((line, at) => (at === n ? line.replace("[ ]", "[x]") : line)).join("\n");
+  assert.equal(after({ task: "Test it", of: "Two" }), ticked(6));
+  assert.equal(after({ task: "Test it on the phone", of: "other" }), ticked(9));
+  assert.equal(after(own("Test it")), ticked(16));
+  assert.equal(
+    after({ task: "Write it", of: "Two" }, false),
+    IN_STEPS.replace("[x] Write", "[ ] Write"),
+  );
+  for (const gone of [own("Write it"), { task: "Test it", of: "Four" }, { task: "Two", of: "Two" }])
+    assert.throws(() => after(gone), /no longer on the card/);
+});
+
+test("an update ticks and sets aside the tasks of a step, and notes none that is in one already", () => {
+  put("in", IN_STEPS);
+  store.update("in", {
+    done: [{ task: "test it", of: "Two" }],
+    aside: [
+      { task: "Left over", of: "One" },
+      { task: "Test it", of: "Gone" },
+    ],
+    add: ["test it on the phone", "Paint it"],
+  });
+  assert.equal(
+    get("in"),
+    `---\ndate: ${today()}\n---\n\n${IN_STEPS.replace("[ ] Left", "[-] Left").replace("[ ] Test it", "[x] Test it")}- [ ] Paint it\n`,
+  );
+  store.update("in", { plan: [{ name: "Five", done: false }] });
+  assert.match(get("in"), /- \[-\] Four\n {2}- \[ \] Test it\n- \[ \] Five\n\n## To do/);
+});
+
+test("a thread is found by a task of one of its steps", () => {
+  const found = search([parse(IN_STEPS, "in")], "phone");
+  assert.deepEqual(
+    found.map(({ card, excerpt }) => [card.id, excerpt]),
+    [["in", "Test it on the phone"]],
+  );
 });
 
 test("of two tasks that have the same name, one is ticked at a time", () => {
   put("twice", "## To do\n\n- [ ] Same\n- [ ] Same\n");
-  store.tick("twice", { task: "Same" }, true);
+  store.tick("twice", own("Same"), true);
   assert.equal(get("twice"), "## To do\n\n- [x] Same\n- [ ] Same\n");
-  store.tick("twice", { task: "Same" }, true);
+  store.tick("twice", own("Same"), true);
   assert.equal(get("twice"), "## To do\n\n- [x] Same\n- [x] Same\n");
 });
 

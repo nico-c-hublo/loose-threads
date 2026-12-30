@@ -52,11 +52,13 @@ What changes in the notebook shows at once.
   starts one on the card, in its folder, with a prompt that is ready and that you send. “See everything” opens the
   whole card in a window: its edges set its size, which this browser remembers.
 - When the thread has steps, its card shows the last one that is done, the one it is at, with what says when it is
-  done, and those that come next. The name of a step that became a thread leads to it. In the tree, a small line under
-  its title says how far it is, and the name of its step.
+  done and the first five tasks left in it, and those that come next. The whole card has the tasks of every step. The
+  name of a step that became a thread leads to it. In the tree, a small line under its title says how far it is, and the
+  name of its step.
 - “Start the next step” starts a new session for the step that the thread is at. Its prompt names the card and the step,
-  with what says when it is done: read it, and send it. A step that became a thread is started from the card of that
-  thread, and its prompt names both cards; if Claude is there already, it is gone to. When a session of the thread is open, going to it comes first.
+  with what says when it is done and its open tasks: read it, and send it. A step that became a thread is started from the
+  card of that thread, and its prompt names both cards; if Claude is there already, it is gone to. When a session of the
+  thread is open, going to it comes first.
 - The three dots hold what is rarer: “New session”, even when there is one to resume, and “Open the card in the editor”,
   the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, set
   it aside if you give up on it, or put it back in progress, which dates it from today. The threads under it stay as they
@@ -219,8 +221,15 @@ With `branch`, `dir` is the worktree the work is in. Worktrees get reused: when 
 branch, or is gone, the card says so, and names the worktree that holds the branch. Nothing is changed for
 you, and `⏎` still resumes a session in the folder it ran in.
 
-A thread is at its first step that isn't ticked. Under a step, further in, a line or two can say when it is done.
-One that has become a thread names its card, `- [ ] Sort the sessions [[sort-sessions]]`: it is then done when that
+A thread is at its first step that isn't ticked. Under a step, further in, a line or two can say when it is done,
+and a box is a task of that step: the tasks under “To do” are in none.
+
+    - [ ] Sort the sessions
+      Done when each one is on a card.
+      - [ ] Read their titles
+      - [x] Leave out the empty ones
+
+A step that has become a thread names its card, `- [ ] Sort the sessions [[sort-sessions]]`: it is then done when that
 thread is, and no longer in the plan if that thread is set aside.
 
 `parent`, `needs` and `done-in` name cards by their file, without `.md`: a title can change, a file's name shouldn't.

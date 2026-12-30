@@ -9,6 +9,8 @@ import type {
   Project,
   Start,
   Step,
+  TaskAt,
+  Tasks,
   WrittenPath,
 } from "./card.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
@@ -93,6 +95,10 @@ function textIn(json: unknown, name: string): string {
 }
 const given = (json: unknown): string | undefined => (isText(json) ? json : undefined);
 
+const taskAtIn = (json: unknown): TaskAt[] => {
+  const { task, of } = fieldsOf(json);
+  return isText(task) ? [{ task, of: isText(of) ? of : null }] : [];
+};
 function changeIn(json: unknown): Change {
   const { where, asks, blocked, steps, plan, done, aside, add } = fieldsOf(json);
   return {
@@ -104,8 +110,8 @@ function changeIn(json: unknown): Change {
       name: textIn(step, "name"),
       done: fieldsOf(step)["done"] === true,
     })),
-    done: listOf(done).filter(isText),
-    aside: listOf(aside).filter(isText),
+    done: listOf(done).flatMap(taskAtIn),
+    aside: listOf(aside).flatMap(taskAtIn),
     add: listOf(add).filter(isText),
   };
 }
@@ -167,11 +173,20 @@ export function readRequest(json: unknown): Request {
   }
 }
 
+function tasksIn(json: unknown): Tasks {
+  const { todo, done, aside } = fieldsOf(json);
+  return {
+    todo: listOf(todo).filter(isText),
+    done: listOf(done).filter(isText),
+    aside: listOf(aside).filter(isText),
+  };
+}
 function stepIn(json: unknown): Step {
-  const { done, thread } = fieldsOf(json);
+  const { tasks, done, thread } = fieldsOf(json);
   return {
     name: textIn(json, "name"),
     detail: textIn(json, "detail"),
+    tasks: tasksIn(tasks),
     done: done === true,
     thread: isText(thread) ? thread : null,
   };

@@ -239,10 +239,11 @@ no sign. The sign is yellow when the answer is awaited, and soft on a thread tha
 ### The steps
 
 The way of a thread, on its card: a line that goes down, 4px wide, soft behind the thread and track ahead of it. The
-step it is at is the largest stop, a white ring, in bold, with what is written under it. Neither yellow nor blue: a
-step is nobody's move. Once they are all done, the line ends with a yellow flag, the sign of the thread is one too, and
-the main button marks it as done: that is the person's move. The short card shows the last one that is done, that one and those that come next, then two
-tasks; under one another, the steps come before where the person was, since they say where to go on from.
+step it is at is the largest stop, a white ring, in bold, with what is written under it, then its tasks: their boxes
+have corners, so that they aren't stops. Neither yellow nor blue: a step is nobody's move. Once they are all done, the
+line ends with a yellow flag, the sign of the thread is one too, and the main button marks it as done: that is the
+person's move. The short card shows the last one that is done, that one and those that come next, then two tasks that
+are in no step; under one another, the steps come before where the person was, since they say where to go on from.
 
 ### Buttons
 

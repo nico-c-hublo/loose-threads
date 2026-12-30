@@ -101,6 +101,7 @@ export const en = {
     goOn: (path: string, step: string) =>
       `Read the card ${path} and let's move on to the step “${step}”.`,
     stepOf: (path: string, step: string) => `It is the step “${step}” of the card ${path}.`,
+    tasksOf: (tasks: string[]) => `Its open tasks: ${tasks.join("; ")}.`,
     failed: (why: string) => `That didn't work: ${why}`,
     notLinked: (title: string, why: string) =>
       `Tab opened, but the card “${title}” wasn't updated: ${why}`,
