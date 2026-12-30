@@ -37,7 +37,8 @@ export const isOver = (card: Card, way: Way | null): boolean =>
 // The thread is closed, and Claude is no longer working on it.
 export const isClosedKind = (kind: Kind): boolean => kind === "done" || kind === "aside";
 
-// What a dormant thread asks isn't shown as waiting: too many would be.
+// What a dormant thread asks isn't shown as waiting: too many would be. An epic goes on as long as those under it do,
+// so it is never dormant itself.
 export function kindOf(
   node: TreeNode,
   now: Pick<Snapshot, "today" | "sessions">,
@@ -46,9 +47,10 @@ export function kindOf(
   const { card } = node;
   if (isBusy(card, now.sessions)) return "busy";
   if (isClosed(card)) return card.status;
-  if (isEpic(node)) return isOver(card, way) ? "complete" : "epic";
-  if (isDormant(card, now.today)) return "dormant";
-  return isOver(card, way) ? "complete" : standingOf(card);
+  const isAsleep = isDormant(card, now.today),
+    kind = isOver(card, way) ? "complete" : standingOf(card);
+  if (isEpic(node)) return kind === "complete" || (kind === "waiting" && !isAsleep) ? kind : "epic";
+  return isAsleep ? "dormant" : kind;
 }
 
 // Of every thread.
@@ -70,7 +72,8 @@ export function kindsOf(
 export const isTask = (kind: Kind, { type }: Pick<Card, "type">): boolean =>
   type === "task" && kind !== "epic";
 
-// A task says that it is one. The others are explorations, as most threads are.
+// A task says that it is one, and so does an epic whose sign says something else. The others are explorations, as most
+// threads are.
 export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string {
   const { web, panel } = useWords();
   return (kind, card) => {
@@ -78,6 +81,7 @@ export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string
       kind === "busy" || kind === "epic" || kind === "dormant" || kind === "complete"
         ? web.kinds[kind]
         : panel.standing[kind];
-    return card && isTask(kind, card) ? `${web.types.task} · ${name}` : name;
+    if (card && isTask(kind, card)) return `${web.types.task} · ${name}`;
+    return card?.type === "epic" && kind !== "epic" ? `${web.kinds.epic} · ${name}` : name;
   };
 }

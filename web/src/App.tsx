@@ -20,6 +20,7 @@ import {
   moveThread,
   noteIdea,
   placeProject,
+  setEpic,
   setPriority,
   setStatus,
   showSession,
@@ -31,7 +32,7 @@ import {
 import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
 import { noteOwnChange } from "./motion.ts";
-import { decisionsFor, movesOf } from "./moves.ts";
+import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { WholeCard } from "./WholeCard.tsx";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
@@ -217,6 +218,11 @@ function Notebook({ now }: { now: Snapshot }) {
           stay();
           void change(setPriority(shown.id, to));
         },
+        epic: canBeEpic(shown, spot.under),
+        setEpic: (epic: boolean) => {
+          stay();
+          void change(setEpic(shown.id, epic));
+        },
         sayDoneIn: (back: () => void) => askDoneIn({ card: shown.id, back }),
         moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),
         noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
@@ -231,6 +237,7 @@ function Notebook({ now }: { now: Snapshot }) {
       key={project}
       selected={card}
       {...{ tree, kinds, ways, select, folds, fold, move }}
+      today={now.today}
       note={() => askIdea({ to: here })}
     />
   );

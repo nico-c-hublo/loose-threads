@@ -447,6 +447,31 @@ test("the title of an idea is only a title, whatever is typed", within, async (c
   assert.equal(names().length, count);
 });
 
+test("a thread is made an epic from the page, and no longer is one", within, async (context) => {
+  const { card, post } = await served(context),
+    text = "---\ntitle: CI\ntype: task\n---\n\n## To do\n\n- [ ] Look\n",
+    read = (): string => readFileSync(card, "utf8"),
+    ask = async (path: string, what: unknown) =>
+      fieldsOf(JSON.parse((await post(path, what)).text));
+  write(card, text);
+  const made = await ask("/api/epic", { card: "ci", epic: true });
+  assert.equal(made["said"], "“CI” is an epic.");
+  assert.equal(read(), text.replace("task", "epic"));
+  await ask("/api/undo", { change: made["undo"] });
+  assert.equal(read(), text);
+  await ask("/api/epic", { card: "ci", epic: true });
+  assert.equal(
+    (await ask("/api/epic", { card: "ci", epic: false }))["said"],
+    "“CI” is an exploration.",
+  );
+  assert.equal(read(), text.replace("type: task\n", ""));
+  assert.equal((await ask("/api/epic", { card: "../ci", epic: true }))["ok"], false);
+  for (const wrong of [{ card: "ci" }, { card: "ci", epic: "epic" }, { card: 1, epic: true }])
+    assert.equal((await post("/api/epic", wrong)).status, 400);
+  const elsewhere = await post("/api/epic", { card: "ci", epic: true }, "http://evil.example");
+  assert.equal(elsewhere.status, 403);
+});
+
 test("a change is taken back once, and not over a later one", within, async (context) => {
   const { card, post } = await served(context),
     ask = async (path: string, what: unknown) =>

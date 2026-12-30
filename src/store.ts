@@ -527,8 +527,9 @@ export function openStore(notebook: Notebook) {
     move,
     setNeeds,
     setPriority,
-    setType: (id: string, type: Type | null): void =>
-      change(id, (text) => setFront(text, "type", type)),
+    setType: (id: string, type: Type | null): Written[] => [
+      changeFront(id, (text) => setFront(text, "type", type)),
+    ],
     undo,
     setStatus: (id: string, status: Status): Written[] => [
       changeFront(id, (text) => withStatus(text, status)),

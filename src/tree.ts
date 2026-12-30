@@ -5,9 +5,11 @@ import { PRIORITIES, isClosed, latestFirst } from "./card.ts";
 import type { Card, Priority, Project } from "./card.ts";
 
 export type TreeNode = { card: Card; under: TreeNode[] };
-// A thread with no session of its own, there for those under it.
-export const isEpic = ({ card, under }: { card: Card; under: unknown[] }): boolean =>
+type Holding = { card: Card; under: unknown[] };
+// It has no session of its own, and is only there for those under it: it is an epic without saying so.
+export const isOnlyAbove = ({ card, under }: Holding): boolean =>
   card.sessions.length === 0 && under.length > 0;
+export const isEpic = (node: Holding): boolean => node.card.type === "epic" || isOnlyAbove(node);
 // `project` is null for the threads that are in none.
 export type Tree = { project: Project | null; roots: TreeNode[] };
 

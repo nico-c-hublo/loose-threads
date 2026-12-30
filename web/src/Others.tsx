@@ -70,6 +70,8 @@ type Shown = Places & {
   edit: () => void;
   decisions: Decision[];
   decide: (status: Decision) => void;
+  epic: boolean | null;
+  setEpic: (epic: boolean) => void;
   sayDoneIn: Asking;
   moveElsewhere: Asking;
   noteUnder: Asking;
@@ -79,6 +81,8 @@ export function Others({
   edit,
   decisions,
   decide,
+  epic,
+  setEpic,
   sayDoneIn,
   moveElsewhere,
   noteUnder,
@@ -122,6 +126,9 @@ export function Others({
           <Separator />
           <MenuItem onAction={() => moveElsewhere(back)}>{web.move}</MenuItem>
           <MenuItem onAction={() => noteUnder(back)}>{web.noteUnder}</MenuItem>
+          {epic !== null && (
+            <MenuItem onAction={() => setEpic(epic)}>{epic ? web.makeEpic : web.noEpic}</MenuItem>
+          )}
         </Menu>
       </Popover>
     </MenuTrigger>

@@ -180,6 +180,7 @@ type Shown = {
   roots: TreeNode[];
   kinds: Kinds;
   ways: Ways;
+  today: string;
   selected: string | null;
   select: (card: string) => void;
   folds: Folds;
@@ -190,7 +191,8 @@ type Shown = {
   children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
-  const { label, roots, kinds, ways, selected, select, folds, fold, dragged, drag, move } = shown,
+  const { label, roots, kinds, ways, today, selected, select } = shown,
+    { folds, fold, dragged, drag, move } = shown,
     { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
@@ -206,8 +208,8 @@ export function ThreadTree({ children, ...shown }: Shown) {
   const rows = useMemo(() => rowsOf(nodes), [nodes]),
     parents = useMemo(() => parentsIn(nodes), [nodes]);
   const [atFirst] = useState(() => ({
-    left: new Set(foldedAtFirst(left, kinds)),
-    whole: new Set(foldedAtFirst(roots, kinds)),
+    left: new Set(foldedAtFirst(left, kinds, today)),
+    whole: new Set(foldedAtFirst(roots, kinds, today)),
   }));
   const isFolded = (id: string): boolean =>
     folds.get(id) ?? (whole ? atFirst.whole : atFirst.left).has(id);

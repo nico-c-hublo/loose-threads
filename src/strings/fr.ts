@@ -111,7 +111,7 @@ loose-threads move FICHE --under FICHE         ranger une fiche sous une autre
 loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; none pour aucun
 loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
 loose-threads priority FICHE 1|2|3|none        la mettre en avant, ou l'en retirer
-loose-threads type FICHE task|none             quelque chose à faire, ou à trouver
+loose-threads type FICHE task|epic|none        quelque chose à faire, un epic, ou quelque chose à trouver
 
 FICHE et PROJET : le nom du fichier, ou un morceau de ce nom ou du titre, s'il n'y en a qu'un.
 Carnet : ${home}. Il dépend du dossier où tu es.`,
@@ -139,7 +139,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
         ? `« ${title} » n'est plus une priorité.`
         : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
     typed: (title, type) =>
-      type === "task" ? `« ${title} » est une tâche.` : `« ${title} » est une exploration.`,
+      `« ${title} » est ${{ task: "une tâche", epic: "un epic", none: "une exploration" }[type ?? "none"]}.`,
   },
   web: {
     started: (address) => `Le carnet est à l'adresse ${address}. Ctrl-C l'arrête.`,
@@ -222,6 +222,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     atRoot: "À la racine d'un projet",
     sameProject: "son projet",
     noteUnder: "Noter une idée dessous…",
+    makeEpic: "En faire un epic",
+    noEpic: "Ce n'est plus un epic",
     note: "Noter une idée",
     noteThis: (title) => `Noter l'idée « ${title} »`,
     noteIt: "Noter",

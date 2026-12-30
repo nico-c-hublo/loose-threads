@@ -19,7 +19,7 @@ import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { kindOf, kindsOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
-import { decisionsFor, movesOf } from "../web/src/moves.ts";
+import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
@@ -116,7 +116,28 @@ test("a branch is folded at first when all that is in it is dormant or paused", 
     ["f", "done"], // only there when the done ones are asked for
   ]);
   const [tree] = treeOf(cards, []);
-  assert.deepEqual(foldedAtFirst(tree?.roots ?? [], kinds), ["asleep", "a", "c"]);
+  assert.deepEqual(foldedAtFirst(tree?.roots ?? [], kinds, TODAY), ["asleep", "a", "c"]);
+});
+
+test("a branch stays open for an epic that has sessions of its own, as long as they are recent", () => {
+  const cards = [
+      card("top"),
+      card("recent", [...under("top"), "type: epic"], [TODAY]),
+      card("a", under("recent")),
+      card("other"),
+      card("old", [...under("other"), "type: epic", "date: 2026-11-01"], ["2026-11-01"]),
+      card("b", under("old")),
+    ],
+    kinds = new Map<string, Kind>([
+      ["top", "active"],
+      ["recent", "epic"],
+      ["a", "dormant"],
+      ["other", "active"],
+      ["old", "epic"],
+      ["b", "dormant"],
+    ]),
+    [tree] = treeOf(cards, []);
+  assert.deepEqual(foldedAtFirst(tree?.roots ?? [], kinds, TODAY), ["recent", "other", "old"]);
 });
 
 test("a thread is of one kind, and Claude working on it comes before the rest", () => {
@@ -154,6 +175,38 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
     over: "done",
     last: "done",
     aside: "aside",
+  });
+});
+
+test("an epic with sessions of its own keeps its sign, unless it is the person's to move", () => {
+  const epic = (id: string, front: string[] = [], more: string[] = []): Card =>
+    parse(
+      [
+        ...["---", `date: ${TODAY}`, "type: epic", ...front, "---", ...more],
+        ...["## Sessions", `- ${TODAY} · Mac · S · ${uuid(1)} · ~/x`],
+      ].join("\n"),
+      id,
+    );
+  const asks = ["## Claude asks", "Which?"],
+    old = "date: 2026-11-01";
+  const cards = [
+      epic("goes"),
+      epic("asks", [], asks),
+      epic("asked", [old], asks), // too long ago to be pressing
+      epic("old", [old]),
+      epic("paused", ["status: paused"], asks),
+      epic("all", [], ["## Steps", "- [x] One"]),
+      epic("over", ["status: done"], asks),
+    ],
+    kinds = kindsOf(treeOf(cards, []), { today: TODAY, sessions: {} }, waysOf(cards));
+  assert.deepEqual(Object.fromEntries(kinds), {
+    goes: "epic",
+    asks: "waiting",
+    asked: "epic",
+    old: "epic",
+    paused: "epic",
+    all: "complete",
+    over: "done",
   });
 });
 
@@ -279,6 +332,19 @@ test("the menu offers the statuses that make sense, and not what the yellow butt
   assert.deepEqual(decisionsFor(thread("active", []), below, [end]), ["aside"]);
 });
 
+test("a thread is made an epic whatever its sessions, and no longer is one when that changes something", () => {
+  const below = [card("b", under("a"))],
+    thread = (front: string[], days: string[] = [TODAY]): Card => card("a", front, days);
+  assert.equal(canBeEpic(thread([]), []), true);
+  assert.equal(canBeEpic(thread(["type: task"]), below), true);
+  assert.equal(canBeEpic(thread(["type: epic"]), below), false);
+  assert.equal(canBeEpic(thread(["type: epic"], []), []), false);
+  // With threads under it and no session of its own, it is an epic anyway.
+  assert.equal(canBeEpic(thread([], []), below), null);
+  assert.equal(canBeEpic(thread(["type: epic"], []), below), null);
+  assert.equal(canBeEpic(thread(["status: done"]), below), null);
+});
+
 test("the next step starts in a session of its own, on the card of the thread that it became", () => {
   const plan = (id: string, ...steps: string[]): Card =>
     parse(["## Steps", ...steps].join("\n"), id);
@@ -340,12 +406,14 @@ test("a thread calls for the person when it starts to wait, not as long as it do
   assert.deepEqual(newlyYours(now, now), []);
 });
 
-test("an epic has threads under it and no session of its own", () => {
+test("an epic says that it is one, or has threads under it and no session of its own", () => {
   const cards = [
       card("a"),
       card("b", ["parent: a"]),
       card("c", [], [TODAY]),
       card("d", ["parent: c"]),
+      card("e", ["type: epic"], [TODAY]),
+      card("f"),
     ],
     [tree] = treeOf(cards, []);
   assert.deepEqual(
@@ -353,6 +421,8 @@ test("an epic has threads under it and no session of its own", () => {
     [
       ["a", true],
       ["c", false],
+      ["e", true],
+      ["f", false],
     ],
   );
 });

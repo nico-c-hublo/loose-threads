@@ -46,8 +46,9 @@ export const isDormant = (
   today: string,
 ): boolean => status === "active" && daysBetween(date, today) > AWAKE;
 
-// What a thread is for: something to do, whose outcome is known. Without a type, it is something to find out.
-export const TYPES = ["task"] as const;
+// What a thread is for: something to do, whose outcome is known, or a broad question that those under it answer.
+// Without a type, it is something to find out.
+export const TYPES = ["task", "epic"] as const;
 export type Type = (typeof TYPES)[number];
 
 // The three places for the threads that the person puts first.

@@ -76,6 +76,9 @@ export const finishIn = (card: string, doneIn: string): Promise<Reply | null> =>
 // Puts a thread, with those under it, under another or at the root of a project.
 export const moveThread = (card: string, to: Destination): Promise<Reply | null> =>
   ask("/api/move", { card, ...to });
+// Makes a thread an epic, or no longer one.
+export const setEpic = (card: string, epic: boolean): Promise<Reply | null> =>
+  ask("/api/epic", { card, epic });
 export const noteIdea = (title: string, to: Destination): Promise<Reply | null> =>
   ask("/api/idea", { title: title.slice(0, LONGEST), ...to });
 // Puts a thread in one of the three places, or in none.

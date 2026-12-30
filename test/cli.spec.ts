@@ -157,6 +157,8 @@ test("a command changes the card and says how it is now", () => {
     fieldsOf(fieldsOf(JSON.parse(run(book, "show", "ci", "--json").out))["card"])["type"],
     "task",
   );
+  assert.equal(run(book, "type", "ci", "epic").out, "“Slow CI” is an epic.");
+  assert.match(book.get("ci"), /^type: epic$/m);
   assert.equal(run(book, "type", "ci", "none").out, "“Slow CI” is an exploration.");
   assert.doesNotMatch(book.get("ci"), /^type/m);
   assert.match(
@@ -180,7 +182,7 @@ test("what can't be done is refused with the reason, and changes nothing", () =>
     // These say how the commands are written.
     [["needs", "ci"], /^loose-threads needs/m],
     [["priority", "ci", "4"], /^loose-threads priority/m],
-    [["type", "ci", "epic"], /^loose-threads type/m],
+    [["type", "ci", "umbrella"], /^loose-threads type/m],
     [["type", "ci"], /^loose-threads type/m],
     [["move", "ci"], /^loose-threads move/m],
     [["move", "ci", "--under", "cache", "--project", "app"], /^loose-threads move/m],

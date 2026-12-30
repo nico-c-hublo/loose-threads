@@ -15,6 +15,7 @@ type Shown = {
   tree: Tree;
   kinds: Kinds;
   ways: Ways;
+  today: string;
   selected: string | null;
   select: (card: string) => void;
   folds: Folds;

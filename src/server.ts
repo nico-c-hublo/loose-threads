@@ -239,6 +239,12 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
       };
     });
 
+  const setEpic = (id: string, epic: boolean): Reply =>
+    change(id, ({ title }) => {
+      const type = epic ? "epic" : null;
+      return { written: store.setType(id, type), said: strings.cli.typed(title, type) };
+    });
+
   function sendFile(response: ServerResponse, ...path: string[]): void {
     const file = inside(page, ...path);
     let content: Buffer;
@@ -312,6 +318,11 @@ export async function openServer({ notebook, page, port }: Served): Promise<Serv
         const { card, place: to } = fieldsOf(await bodyOf(request));
         if (!isText(card) || !(to === null || isPriority(to))) return answer(response, 400);
         return answer(response, 200, setPriority(card, to));
+      }
+      case "POST /api/epic": {
+        const { card, epic } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || typeof epic !== "boolean") return answer(response, 400);
+        return answer(response, 200, setEpic(card, epic));
       }
       case "POST /api/undo": {
         const { change: id } = fieldsOf(await bodyOf(request));

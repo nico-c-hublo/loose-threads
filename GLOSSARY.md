@@ -46,7 +46,8 @@ The threads of a project, each under its parent.
 _Avoid_: hierarchy, graph
 
 **Epic**:
-A thread with no session of its own, there for those under it: a broad question that several threads answer.
+A broad question that the threads under it answer. A thread is one when the person says so, whatever its sessions, or
+when it has others under it and no session of its own.
 _Avoid_: umbrella, group, folder
 
 **Destination**:
@@ -74,7 +75,8 @@ _Avoid_: over, finished, archived
 
 **Type**:
 What a thread is for: an exploration has something to find out, a task something to do, whose outcome is known
-from the start. A thread is an exploration unless its card says otherwise.
+from the start, and an epic is there for the threads under it. A thread is an exploration unless its card says
+otherwise.
 _Avoid_: kind, category; task for a step or a reminder
 
 **Question**:

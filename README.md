@@ -60,6 +60,9 @@ What changes in the notebook shows at once.
 - “Done in another thread…”, there too, is for a thread whose work went on in another one, as an idea that became a part
   of something larger. Choose that one: this thread is done, and each of the two cards links to the other. A thread that
   is done already can say it later. Put back in progress, it no longer does.
+- “Make it an epic”, there too, is for a thread that has grown into a broad question, for others under it to answer. It
+  keeps its sessions, and Claude still keeps its card up to date. “No longer an epic” takes it back. A thread that has
+  others under it and no session of its own is one already.
 - “Move elsewhere…”, there too, asks where to put the thread: at the root of a project or, once you type a part of a
   title, under another thread. Those that are under it follow.
 - In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
@@ -72,11 +75,12 @@ What changes in the notebook shows at once.
 - A click on the box of a step or of a reminder ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
-- In a project, the sign of a thread says what it is: an epic, which is only there for the threads under it, an idea,
-  one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress, dormant,
-  paused, done or set aside. A task is a square, an exploration a circle. The signs that are used are named above the
-  threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. Those that are done or set aside are
-  behind a link, except the one that is chosen.
+- In a project, the sign of a thread says what it is: an epic, a broad question that the threads under it answer, an
+  idea, one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress,
+  dormant, paused, done or set aside. An epic that waits for your answer, or whose steps are all done, has that sign
+  instead, as any other thread. A task is a square, an exploration a circle. The signs that are used are named above
+  the threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. Those that are done or set aside
+  are behind a link, except the one that is chosen.
 - A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
   unfold. One that is folded says how many threads are in it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
@@ -97,9 +101,10 @@ one line, without control characters and 200 letters long at most, and only writ
 title does: in a prompt that you send yourself, and among the titles of your cards that Haiku reads when you type
 `/thread`. It never takes a command nor a path.
 
-What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread,
-in which other it was done, the three places, where a thread is in the tree, and the ideas that you note. The only card
-it can delete is an idea that it has just noted, when you undo it and nothing was written on it since.
+What the page changes in the notebook is the order of the projects, the boxes that you tick, the status of a thread, in
+which other it was done, whether it is an epic, the three places, where a thread is in the tree, and the ideas that you
+note. The only card it can delete is an idea that it has just noted, when you undo it and nothing was written on it
+since.
 
 ## From a terminal
 
@@ -118,7 +123,7 @@ it from editing cards by hand, and refuses what makes no sense.
 | `loose-threads move CARD --under CARD` or `--project PROJECT` | Put a card under another, or at the root of a project |
 | `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
 | `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
-| `loose-threads type CARD task`                                | Say that a thread is a task, not an exploration       |
+| `loose-threads type CARD task` or `epic`                      | Say that a thread is a task or an epic                |
 
 - A card or a project goes by the name of its file, or by any part of that name or of the title that only
   one has.
@@ -162,7 +167,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     ---
     title: "Slow CI on main"
     status: active           (idea, active, paused, done, or aside if you gave up on it)
-    type: task               (if it is something to do; without it, something to find out)
+    type: task               (if it is something to do, or epic; without it, something to find out)
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
     branch: fix/slow-ci      (if its work is on one)

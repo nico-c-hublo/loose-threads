@@ -4,7 +4,7 @@ import type { Card, Decision } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { stepAt } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
-import { isEpic } from "../../src/tree.ts";
+import { isEpic, isOnlyAbove } from "../../src/tree.ts";
 import { isClosedKind, isOver } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
@@ -27,6 +27,11 @@ export function decisionsFor(card: Card, under: Card[], [first]: Move[]): Decisi
   if (isEpic({ card, under })) return end;
   return [status === "idea" ? "active" : "paused", ...end];
 }
+
+// Whether the menu offers to make a thread an epic, true, or no longer one, false. null for a closed one, and for one
+// that is an epic whatever its card says.
+export const canBeEpic = (card: Card, under: Card[]): boolean | null =>
+  isClosed(card) || isOnlyAbove({ card, under }) ? null : card.type !== "epic";
 
 type Known = Pick<Snapshot, "main" | "sessions">;
 function openIn(card: Card, { main, sessions }: Known): string | null {

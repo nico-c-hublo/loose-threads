@@ -1,6 +1,6 @@
 // The threads of a project as the rows of the tree. React Aria's tree is flat on the page: the lines that join
 // a thread to the others are drawn on each row, from what is known here.
-import { isClosed } from "../../src/card.ts";
+import { isClosed, isDormant } from "../../src/card.ts";
 import type { Card } from "../../src/card.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import type { Kinds } from "./kind.ts";
@@ -29,19 +29,23 @@ export const unfinished = (nodes: TreeNode[], chosen: string | null = null): Tre
     return isHidden && !left.length ? [] : [{ card, under: left }];
   });
 
-function isAtRest({ card, under }: TreeNode, kinds: Kinds): boolean {
+// An epic rests when those under it do. One that says it is an epic can have sessions of its own: it also has to be
+// dormant itself.
+function isAtRest({ card, under }: TreeNode, kinds: Kinds, today: string): boolean {
   const kind = kinds.get(card.id);
   return (
-    (kind === "dormant" || kind === "paused" || kind === "epic") &&
-    under.every((node) => isAtRest(node, kinds))
+    (kind === "dormant" ||
+      kind === "paused" ||
+      (kind === "epic" && (card.type !== "epic" || isDormant(card, today)))) &&
+    under.every((node) => isAtRest(node, kinds, today))
   );
 }
 // The threads that are folded until the person says otherwise: all that is under them is dormant or paused. A
 // closed one keeps its branch open, since those only show when they are asked for.
-export const foldedAtFirst = (nodes: TreeNode[], kinds: Kinds): string[] =>
+export const foldedAtFirst = (nodes: TreeNode[], kinds: Kinds, today: string): string[] =>
   nodes.flatMap(({ card, under }) => [
-    ...(under.length && under.every((node) => isAtRest(node, kinds)) ? [card.id] : []),
-    ...foldedAtFirst(under, kinds),
+    ...(under.length && under.every((node) => isAtRest(node, kinds, today)) ? [card.id] : []),
+    ...foldedAtFirst(under, kinds, today),
   ]);
 
 export const cardsIn = (nodes: TreeNode[]): Card[] =>

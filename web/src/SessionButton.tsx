@@ -15,6 +15,8 @@ export type Going = {
   decisions: Decision[]; // that the menu offers
   decide: (status: Decision) => void;
   prioritize: (place: Priority | null) => void;
+  epic: boolean | null; // whether the menu offers to make it an epic, or no longer one; null for neither
+  setEpic: (epic: boolean) => void;
   sayDoneIn: Asking;
   moveElsewhere: Asking;
   noteUnder: Asking;
