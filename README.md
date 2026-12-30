@@ -283,7 +283,9 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 
 `bin/loose-threads-sessions.js` lists the Claude Code sessions of the current folder's notebook, and shows
 what was said in the ones you name. To have Claude write the cards from them, start it in a folder of that
-notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the threads first, and waits for you.
+notebook and ask it to follow `prompts/fill-notebook.md`: it proposes the projects and the threads first, each in its
+place, and waits for you. Tell it how you divide your work, if you know. The cards that are there already get a place
+too. Their text only changes where a later session went on.
 
 ## Code
 
