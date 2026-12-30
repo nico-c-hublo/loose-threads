@@ -17,6 +17,8 @@ import { askedBy } from "./SessionButton.tsx";
 import { goTo, usePlace } from "./address.ts";
 import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
+import { isAlone } from "./claims.ts";
+import type { Claims } from "./claims.ts";
 import type { Part } from "./CardView.tsx";
 import {
   editCard,
@@ -28,6 +30,7 @@ import {
   noteIdea,
   placeProject,
   putTask,
+  refuse,
   saveSettings,
   setAside,
   setEpic,
@@ -186,6 +189,12 @@ function Notebook({ now, lang, propose }: Shown) {
         return askLeft({ card: id, step: keyOf(step), doneIn: null });
       void change(tick(id, what, done), () => tickOn(id)(what, !done));
     };
+  const claimsOn = (id: string): Claims => ({
+    all: now.claims[id] ?? [],
+    accept: ({ what, is }) =>
+      is === "done" ? tickOn(id)(what, true) : void change(setAside(id, what)),
+    refuse: ({ what }) => void change(refuse(id, what)),
+  });
   function split(id: string, step: string, isApart: boolean): void {
     uncover({ parent: id });
     void change(makeThread(id, step, isApart));
@@ -201,13 +210,17 @@ function Notebook({ now, lang, propose }: Shown) {
     if (chosen !== null || card === null || place.view === "projects") return;
     goTo(place.view === "project" ? { ...place, card } : { view: "resume", card });
   }
-  // Nothing is done with something left over: each is settled first, in a window.
-  function sayDone(id: string, doneIn: string | null = null, back?: () => void): void {
-    const card = now.cards.find((one) => one.id === id);
-    if (card && leftIn(card, wayOn(id)).length)
-      return askLeft({ card: id, step: null, doneIn, ...(back && { back }) });
+  function end(id: string, doneIn: string | null): void {
     stay();
     void change(doneIn === null ? setStatus(id, "done") : finishIn(id, doneIn));
+  }
+  // Nothing is done with something left over: each is settled first, in a window. What was ticked without the person is
+  // shown to them there too.
+  function sayDone(id: string, doneIn: string | null = null, back?: () => void): void {
+    const card = now.cards.find((one) => one.id === id);
+    if (card && (leftIn(card, wayOn(id)).length || claimsOn(id).all.some(isAlone)))
+      return askLeft({ card: id, step: null, doneIn, ...(back && { back }) });
+    end(id, doneIn);
   }
   function decide(id: string, status: Decision, back?: () => void): void {
     if (status === "done") return sayDone(id, null, back);
@@ -304,6 +317,7 @@ function Notebook({ now, lang, propose }: Shown) {
         noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
+        claims: claimsOn(shown.id),
         sort: sortOn(shown.id),
       },
     };
@@ -456,6 +470,7 @@ function Notebook({ now, lang, propose }: Shown) {
           left={leftThere}
           isDone={ending.step === null && ending.doneIn === null && ended.status === "done"}
           tick={tickOn(ended.id)}
+          claims={claimsOn(ended.id)}
           setAside={(what) => void change(setAside(ended.id, what))}
           ask={(what) => askTask({ card: ended.id, what, isLeaving: ending.step === null })}
           makeThread={(step) => split(ended.id, step, true)}
@@ -466,7 +481,7 @@ function Notebook({ now, lang, propose }: Shown) {
           finish={() => {
             askLeft(null);
             if (endedStep) tickOn(ended.id)({ step: endedStep.name }, true);
-            else sayDone(ended.id, ending.doneIn);
+            else end(ended.id, ending.doneIn);
           }}
           close={() => askLeft(null)}
           {...(ending.back && { back: ending.back })}

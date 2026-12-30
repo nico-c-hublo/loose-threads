@@ -15,6 +15,7 @@ export const KINDS = [
   "epic",
   "waiting",
   "complete",
+  "claimed",
   "busy",
   "active",
   "idea",
@@ -22,13 +23,15 @@ export const KINDS = [
   "paused",
   "done",
   "aside",
-] as const satisfies (Standing | "busy" | "epic" | "dormant" | "complete")[];
+] as const satisfies (Standing | "busy" | "epic" | "dormant" | "complete" | "claimed")[];
 export type Kind = (typeof KINDS)[number];
 export type Kinds = ReadonlyMap<string, Kind>; // by the id of the card
 
-// What is the person's to move: an answer, or saying that a thread is done. It is yellow.
-export const isYours = (kind: Kind | undefined): boolean =>
+// What is the person's to move: an answer, saying that a thread is done, or that something in it is. It is yellow. The
+// last can wait: it doesn't call for their eyes.
+export const isCalling = (kind: Kind | undefined): boolean =>
   kind === "waiting" || kind === "complete";
+export const isYours = (kind: Kind | undefined): boolean => isCalling(kind) || kind === "claimed";
 
 // All the steps are done, nothing is left over nor asked, and the person hasn't said that the thread is done.
 export const isOver = (card: Card, way: Way | null): boolean =>
@@ -37,28 +40,27 @@ export const isOver = (card: Card, way: Way | null): boolean =>
 // The thread is closed, and Claude is no longer working on it.
 export const isClosedKind = (kind: Kind): boolean => kind === "done" || kind === "aside";
 
+// Something in the thread looks done, and it is for the person to say. That a task may no longer matter can wait until they
+// open the card.
+const isClaimed = (card: Card, { claims }: Pick<Snapshot, "claims">): boolean =>
+  (claims[card.id] ?? []).some(({ is, ruling }) => is === "done" && ruling === null);
+
+type Now = Pick<Snapshot, "today" | "sessions" | "claims">;
 // What a dormant thread asks isn't shown as waiting: too many would be. An epic goes on as long as those under it do,
 // so it is never dormant itself.
-export function kindOf(
-  node: TreeNode,
-  now: Pick<Snapshot, "today" | "sessions">,
-  way: Way | null = null,
-): Kind {
+export function kindOf(node: TreeNode, now: Now, way: Way | null = null): Kind {
   const { card } = node;
   if (isBusy(card, now.sessions)) return "busy";
   if (isClosed(card)) return card.status;
   const isAsleep = isDormant(card, now.today),
-    kind = isOver(card, way) ? "complete" : standingOf(card);
-  if (isEpic(node)) return kind === "complete" || (kind === "waiting" && !isAsleep) ? kind : "epic";
+    standing = isOver(card, way) ? "complete" : standingOf(card),
+    kind = standing === "active" && isClaimed(card, now) ? "claimed" : standing;
+  if (isEpic(node)) return kind === "complete" || (isYours(kind) && !isAsleep) ? kind : "epic";
   return isAsleep ? "dormant" : kind;
 }
 
 // Of every thread.
-export function kindsOf(
-  trees: Tree[],
-  now: Pick<Snapshot, "today" | "sessions">,
-  ways: Ways,
-): Kinds {
+export function kindsOf(trees: Tree[], now: Now, ways: Ways): Kinds {
   const kinds = new Map<string, Kind>();
   const read = (node: TreeNode): void => {
     kinds.set(node.card.id, kindOf(node, now, ways.get(node.card.id)));
@@ -78,7 +80,11 @@ export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string
   const { web, panel } = useWords();
   return (kind, card) => {
     const name =
-      kind === "busy" || kind === "epic" || kind === "dormant" || kind === "complete"
+      kind === "busy" ||
+      kind === "epic" ||
+      kind === "dormant" ||
+      kind === "complete" ||
+      kind === "claimed"
         ? web.kinds[kind]
         : panel.standing[kind];
     if (card && isBuild(kind, card)) return `${web.types.build} · ${name}`;

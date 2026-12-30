@@ -7,6 +7,8 @@ import type { Way } from "../../src/steps.ts";
 import type { Spot } from "../../src/tree.ts";
 import { DoneButLeft, Drift, NoStep, useRest } from "./CardView.tsx";
 import type { Part } from "./CardView.tsx";
+import { saidBy } from "./claims.ts";
+import type { Claims } from "./claims.ts";
 import { useKindName } from "./kind.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
@@ -107,12 +109,14 @@ type Shown = Going &
     spot: Spot;
     way: Way | null;
     tick: Tick;
+    claims: Claims;
     sort: Sort;
     choose: (project: string | null) => void;
     part: Part;
   };
-export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, ...going }: Shown) {
-  const { web, panel, cli } = useWords(),
+export function WholeCard(shown: Shown) {
+  const { spot, way, kinds, select, tick, claims, sort, choose, part, ...going } = shown,
+    { web, panel, cli } = useWords(),
     day = useDay(),
     nameOf = useKindName(),
     { card, now } = going,
@@ -171,12 +175,12 @@ export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, 
                 card={card}
                 title={panel.steps}
                 count={<StepCount way={way} />}
-                said={saidOf(way)}
+                said={`${saidOf(way)}\n${saidBy(claims, true)}`}
               >
                 <Steps
                   key={card.id}
                   isOver={going.moves[0]?.is === "end"}
-                  {...{ way, rest, select, tick, sort }}
+                  {...{ way, rest, select, tick, claims, sort }}
                 />
               </Kept>
             )}
@@ -186,9 +190,11 @@ export function WholeCard({ spot, way, kinds, select, tick, sort, choose, part, 
             <Kept
               card={card}
               title={panel.todo}
-              said={[...card.todo, "", ...card.done, "", ...card.aside].join("\n").trim()}
+              said={[...card.todo, "", ...card.done, "", ...card.aside, saidBy(claims, false)]
+                .join("\n")
+                .trim()}
             >
-              <Tasks {...card} label={panel.todo} of={null} {...{ tick, sort }} />
+              <Tasks {...card} label={panel.todo} of={null} {...{ tick, claims, sort }} />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

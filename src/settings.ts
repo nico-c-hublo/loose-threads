@@ -1,5 +1,5 @@
 // What the person chooses for a notebook, in its config.json: its language, the name of the machine, what starts
-// Claude Code, who puts a new session on a card, and with which model. This module has no Node: the page offers the
+// Claude Code, who puts a new session on a card, and with which model, and who ticks a task that looks done. This module has no Node: the page offers the
 // same choices.
 import { fieldsOf, isText } from "./json.ts";
 import { isLang, langOf } from "./strings/index.ts";
@@ -20,16 +20,24 @@ export const MODEL_NAMES: Record<Model, string> = {
 };
 export const modelIn = (json: unknown): Model | undefined => MODELS.find((one) => one === json);
 
+// Who ticks a task that looks done: the person alone, or a model too when it is sure. A step is always theirs.
+export const WHO_TICKS = ["ask", "auto"] as const;
+export type WhoTicks = (typeof WHO_TICKS)[number];
+const whoTicks = (json: unknown): WhoTicks | undefined => WHO_TICKS.find((one) => one === json);
+// The model that says what looks done. It isn't for the person to choose: what they say of its claims measures this one.
+export const CLAIMING: Model = "opus";
+
 export type Settings = {
   lang: Lang;
   machine: string;
   claudeCommand: string | null; // what starts Claude Code in a tab, when it isn't `claude`
   filing: WhoFiles;
   filingModel: Model;
+  ticking: WhoTicks;
 };
 export const settingsOf = (settings: Settings): Settings => {
-  const { lang, machine, claudeCommand, filing, filingModel } = settings;
-  return { lang, machine, claudeCommand, filing, filingModel };
+  const { lang, machine, claudeCommand, filing, filingModel, ticking } = settings;
+  return { lang, machine, claudeCommand, filing, filingModel, ticking };
 };
 
 // A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
@@ -49,9 +57,12 @@ export function configIn(json: unknown): Config {
   if (!filing) throw new Error('"filing" must be "auto", "ask" or "off"');
   const filingModel = modelIn(text("filingModel") ?? "opus");
   if (!filingModel) throw new Error('"filingModel" must be "opus", "sonnet" or "haiku"');
+  const ticking = whoTicks(text("ticking") ?? "ask");
+  if (!ticking) throw new Error('"ticking" must be "ask" or "auto"');
   return {
     filing,
     filingModel,
+    ticking,
     claudeConfigDir: text("claudeConfigDir"),
     claudeCommand: text("claudeCommand"),
     lang: langOf(fields["lang"]),
@@ -87,7 +98,7 @@ export function commandIn(text: string): string | null | undefined {
 
 // What the page asks to change, null when one of them can't be, or when there is none.
 export function changesIn(json: unknown): Partial<Settings> | null {
-  const { lang, machine, claudeCommand, filing, filingModel } = fieldsOf(json),
+  const { lang, machine, claudeCommand, filing, filingModel, ticking } = fieldsOf(json),
     changes: Partial<Settings> = {};
   if (lang !== undefined) {
     if (!isLang(lang)) return null;
@@ -112,6 +123,11 @@ export function changesIn(json: unknown): Partial<Settings> | null {
     const model = modelIn(filingModel);
     if (!model) return null;
     changes.filingModel = model;
+  }
+  if (ticking !== undefined) {
+    const who = whoTicks(ticking);
+    if (!who) return null;
+    changes.ticking = who;
   }
   return Object.keys(changes).length ? changes : null;
 }

@@ -1,14 +1,15 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { PRIORITIES, isClosed, isStatus, isWritten, keyOf, typeNamed } from "./card.ts";
+import { PRIORITIES, isClosed, isSame, isStatus, isWritten, keyOf, typeNamed } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
   Change,
+  Claim,
   Destination,
+  KeptClaim,
   NewSession,
-  Planned,
   Priority,
   Proposal,
   Session,
@@ -21,6 +22,7 @@ import type {
   Tickable,
   Type,
 } from "./card.ts";
+import { openClaims, standing, stateOf, tallyOf, withRuling } from "./claims.ts";
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, daysBetween, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
@@ -33,6 +35,7 @@ import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { openProjects } from "./projects.ts";
 import { openProposals } from "./proposals.ts";
+import type { Tally } from "./snapshot.ts";
 import { leftIn, wayOf } from "./steps.ts";
 import { treeOf, wouldLoop } from "./tree.ts";
 import type { Work } from "./worktree.ts";
@@ -298,42 +301,35 @@ const tasksIn = (text: string): WrittenTask[] => [
   ),
 ];
 
-type TaskChanges = Required<Pick<Change, "done" | "aside" | "add">>;
-// Ticks the tasks named in `done`, sets aside those of `aside`, and adds those of `add` that aren't on the card yet, in
-// no step.
-function setTasks(text: string, { done, aside, add }: TaskChanges): string {
+// Adds the tasks that aren't on the card yet, in no step.
+function withTasks(text: string, add: string[]): string {
   const written = tasksIn(text),
-    lines = text.split(/\r?\n/);
-  const isAmong = (tasks: TaskAt[], one: WrittenTask): boolean =>
-    tasks.some(({ task, of }) => of === one.of && plain(task) === plain(unboxed(one.text)));
-  for (const task of written.filter((one) => !isDone(one.text) && !isAside(one.text))) {
-    const sign = isAmong(done, task) ? "x" : isAmong(aside, task) ? "-" : null;
-    if (sign) lines[task.first] = boxed(lines[task.first] ?? "", sign);
-  }
-  const known = new Set(written.map((task) => plain(unboxed(task.text)))),
+    known = new Set(written.map((task) => plain(unboxed(task.text)))),
     added: string[] = [];
   for (const name of add)
     if (!known.has(plain(name))) {
       known.add(plain(name));
       added.push(`- [ ] ${name}`);
     }
+  if (!added.length) return text;
   const last = written.findLast(({ of }) => of === null);
-  if (last) lines.splice(last.last + 1, 0, ...added);
-  const changed = lines.join(eolOf(text));
-  return last || !added.length ? changed : setSection(changed, "todo", added);
+  if (!last) return setSection(text, "todo", added);
+  const lines = text.split(/\r?\n/);
+  lines.splice(last.last + 1, 0, ...added);
+  return lines.join(eolOf(text));
 }
 
 // Puts new steps after the others.
-function withPlan(text: string, plan: Planned[]): string {
+function withPlan(text: string, plan: string[]): string {
   const part = splitSections(text).find(({ title }) => sectionOf(title) === "steps"),
     written = stepsAt(part?.lines ?? []),
     last = written.at(-1),
     known = new Set(written.map((step) => plain(stepNamed(step.text)))),
     added: string[] = [];
-  for (const { name, done } of plan)
+  for (const name of plan)
     if (!known.has(plain(name))) {
       known.add(plain(name));
-      added.push(`- [${done ? "x" : " "}] ${name}`);
+      added.push(`- [ ] ${name}`);
     }
   if (!added.length) return text;
   if (!part || !last) return setSection(text, "steps", added);
@@ -486,7 +482,7 @@ function withThread(text: string, name: string, thread: string, isApart: boolean
 
 function withChange(
   text: string,
-  { where = "", asks, blocked, steps = [], plan = [], done = [], aside = [], add = [] }: Change,
+  { where = "", asks, blocked, plan = [], add = [] }: Change,
 ): string {
   const now = parse(text, ""),
     said = {
@@ -500,21 +496,9 @@ function withChange(
     changed = setSection(changed, "asks", said.asks ? [said.asks] : []);
   if (blocked !== undefined && said.blocked !== now.blocked)
     changed = setSection(changed, "blocked", said.blocked ? [said.blocked] : []);
-  changed = setTasks(changed, {
-    done,
-    aside,
-    add: add.map((name) => oneLine(name, 200)).filter(Boolean),
-  });
-  // The person may have changed one since it was read. One that has a task left isn't done, whatever the model says.
-  const { steps: written } = parse(changed, "");
-  for (const step of steps) {
-    const first = written.find(({ name, done: isTicked }) => name === step && !isTicked);
-    if (first && !first.tasks.todo.length) changed = withTick(changed, { step }, true);
-  }
-  return withPlan(
-    changed,
-    plan.map((step) => ({ ...step, name: oneLine(step.name, 120) })).filter(({ name }) => name),
-  );
+  const named = (names: string[], longest: number): string[] =>
+    names.map((name) => oneLine(name, longest)).filter(Boolean);
+  return withPlan(withTasks(changed, named(add, 200)), named(plan, 120));
 }
 
 function withWork(text: string, dir: AbsolutePath | null, branch: string | null): string {
@@ -740,6 +724,87 @@ export function openStore(notebook: Notebook) {
       question: oneLine(question, 400),
     });
   }
+
+  const claims = openClaims(notebook.claimsDir);
+  // Those that still say something, by the id of the card, and how right the model was.
+  function loadClaims(cards = load()): { claims: Record<string, KeptClaim[]>; tally: Tally } {
+    const kept = claims.load(),
+      shown = cards.map((card) => [card.id, standing(card, kept.get(card.id) ?? [])] as const);
+    return {
+      claims: Object.fromEntries(shown.filter(([, those]) => those.length)),
+      tally: tallyOf([...kept.values()].flat()),
+    };
+  }
+  const now = (): string => new Date().toISOString();
+  // What a model says after a reply, in the place of what it said before of the same steps and tasks. Where the notebook
+  // lets it, a task that it is sure of is ticked at once.
+  function claim(id: string, session: string, said: Claim[]): void {
+    const card = parse(read(id) ?? "", id),
+      isToDo = ({ what }: Pick<Claim, "what">): boolean => stateOf(card, what) === "to do",
+      those = said.filter(isToDo);
+    const isTicked = ({ what, is, isSure }: Claim): boolean =>
+      notebook.ticking === "auto" && "task" in what && is === "done" && isSure;
+    // What it was sure of stays until the person rules, whatever it says later: or it would leave the count unseen.
+    const isLess = (one: Claim, waiting: KeptClaim): boolean =>
+      isSame(one.what, waiting.what) && waiting.isSure && !one.isSure;
+    claims.change(id, (kept) => {
+      const waiting = kept.filter((one) => one.ruling === null && isToDo(one)),
+        fresh = those.filter((one) => !waiting.some((before) => isLess(one, before)));
+      return [
+        ...kept.filter(
+          (one) =>
+            one.ruling !== null ||
+            (waiting.includes(one) && !fresh.some(({ what }) => isSame(what, one.what))),
+        ),
+        ...fresh.map((one): KeptClaim => ({
+          ...one,
+          date: today(),
+          session,
+          ruling: isTicked(one) ? { is: "alone", at: now() } : null,
+        })),
+      ];
+    });
+    // Last: were this to stop halfway, the task would be left to do rather than ticked without a word.
+    for (const { what } of those.filter(isTicked)) change(id, (text) => withTick(text, what, true));
+  }
+  // Ticking what looks done says that it is, and no longer ticking it takes that back. For a task that was ticked without
+  // the person, it says that it isn't.
+  function tick(id: string, what: Tickable, done: boolean): void {
+    change(id, (text) => withTick(text, what, done));
+    claims.change(id, (kept) =>
+      withRuling(kept, what, (ruling) => {
+        if (done) return ruling ?? { is: "right", at: now() };
+        if (ruling?.is === "alone") return { is: "wrong", at: now() };
+        return ruling?.is === "right" ? null : ruling;
+      }),
+    );
+  }
+  // The person says that it isn't so. A task that was ticked without them is then to do again. Gives what takes it back.
+  function refuse(id: string, what: Tickable): () => void {
+    const card = parse(read(id) ?? "", id),
+      one = standing(card, claims.load().get(id) ?? []).findLast((said) => isSame(said.what, what));
+    if (!one) throw new Error("nothing is said of it any more");
+    const wrong = { is: "wrong", at: now() } as const,
+      before = one.ruling;
+    if (before) change(id, (text) => withTick(text, what, false));
+    claims.change(id, (kept) =>
+      kept.map((said) =>
+        isSame(said.what, what) && said.ruling?.at === before?.at
+          ? { ...said, ruling: wrong }
+          : said,
+      ),
+    );
+    return () => {
+      claims.change(id, (kept) =>
+        kept.map((said) =>
+          isSame(said.what, what) && said.ruling?.at === wrong.at
+            ? { ...said, ruling: before }
+            : said,
+        ),
+      );
+      if (before) change(id, (text) => withTick(text, what, true));
+    };
+  }
   function moveTask(id: string, what: TaskAt, to: TaskDestination): Written[] {
     if (!("card" in to)) return [rewrite(id, (text) => withTaskMoved(text, what, to))];
     const cards = load(),
@@ -859,8 +924,10 @@ export function openStore(notebook: Notebook) {
     goOn: (id: string): Written[] => [
       rewrite(id, (text) => setFront(withStatus(text, "active"), "date", today())),
     ],
-    tick: (id: string, what: Tickable, done: boolean): void =>
-      change(id, (text) => withTick(text, what, done)),
+    tick,
+    loadClaims,
+    claim,
+    refuse,
     setAside: (id: string, what: Tickable): Written[] => [
       rewrite(id, (text) => withAside(text, what)),
     ],

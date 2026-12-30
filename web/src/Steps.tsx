@@ -6,10 +6,13 @@ import { Check, Flag, GitBranch } from "lucide-react";
 import { keyOf } from "../../src/card.ts";
 import { isAtEnd } from "../../src/steps.ts";
 import type { Stage, Way } from "../../src/steps.ts";
+import { ClaimNote } from "./ClaimNote.tsx";
+import { claimOf, isClaimed } from "./claims.ts";
+import type { Claims } from "./claims.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import type { Sort } from "./sort.ts";
-import { startOf } from "./start.ts";
+import { briefOf } from "./start.ts";
 import { Tasks } from "./Tasks.tsx";
 import { TickBox } from "./TickBox.tsx";
 import type { Tick } from "./TickBox.tsx";
@@ -21,15 +24,18 @@ export function StepCount({ way: { steps } }: { way: Way }) {
 }
 
 const FEW = 5;
-// What there is to do in the step that the thread is at, until the rest is asked for.
-type Next = { step: Stage; tick: Tick; sort: Sort; see: () => void };
-function NextTasks({ step, see, ...acting }: Next) {
+// The first things to do in the step that the thread is at, until the rest is asked for. In another one, those that a model
+// says something of.
+type Next = { step: Stage; few: number; tick: Tick; claims: Claims; sort: Sort; see: () => void };
+function NextTasks({ step, few, see, ...acting }: Next) {
   const { web } = useWords(),
+    of = keyOf(step),
     { todo } = step.tasks,
-    left = todo.length - startOf(todo, FEW).length;
+    shown = briefOf(todo, few, (task) => isClaimed(acting.claims, { task, of })),
+    left = todo.length - shown.length;
   return (
     <>
-      <Tasks {...{ todo }} few={FEW} label={step.name} of={keyOf(step)} {...acting} />
+      <Tasks {...{ todo, few, of }} label={step.name} {...acting} />
       {left > 0 && (
         <button className="link rest" aria-haspopup="dialog" onClick={see}>
           {web.more(left)}
@@ -66,9 +72,10 @@ type Shown = {
   rest: { said: string; settle: () => void } | null;
   select: (card: string) => void;
   tick: Tick;
+  claims: Claims;
   sort: Sort;
 };
-export function Steps({ way, brief, isOver, rest, select, tick, sort }: Shown) {
+export function Steps({ way, brief, isOver, rest, select, tick, claims, sort }: Shown) {
   const { web, panel } = useWords(),
     list = useRef<HTMLOListElement>(null);
   useGlide(list, ":scope > li", { opens: 400, closes: 400 });
@@ -78,6 +85,8 @@ export function Steps({ way, brief, isOver, rest, select, tick, sort }: Shown) {
         if (brief && !brief.shown.includes(step)) return null;
         const { name, detail, tasks, done, card } = step,
           isHere = n === way.at,
+          of = keyOf(step),
+          isAsked = tasks.todo.some((task) => isClaimed(claims, { task, of })),
           mark = done && <Check strokeWidth={4} aria-hidden="true" />;
         return (
           <li
@@ -122,11 +131,17 @@ export function Steps({ way, brief, isOver, rest, select, tick, sort }: Shown) {
                 <Said text={detail} />
               </p>
             )}
+            <ClaimNote claim={claimOf(claims, { step: name })} {...claims} />
             {brief
-              ? isHere &&
-                tasks.todo.length > 0 && <NextTasks see={brief.see} {...{ step, tick, sort }} />
+              ? ((isHere && tasks.todo.length > 0) || isAsked) && (
+                  <NextTasks
+                    few={isHere ? FEW : 0}
+                    see={brief.see}
+                    {...{ step, tick, claims, sort }}
+                  />
+                )
               : [tasks.todo, tasks.done, tasks.aside].some((all) => all.length > 0) && (
-                  <Tasks {...tasks} label={name} of={keyOf(step)} {...{ tick, sort }} />
+                  <Tasks {...tasks} label={name} {...{ of, tick, claims, sort }} />
                 )}
           </li>
         );

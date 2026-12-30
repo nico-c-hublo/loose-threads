@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs, nothingOpening } from "./claude.ts";
 import type { Opening, Shown } from "./claude.ts";
-import { isClosed, isDecision, isPriority, keyOf } from "./card.ts";
+import { isClosed, isDecision, isPriority, keyOf, tickableIn } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -93,12 +93,6 @@ function taskDestinationIn({
   const isIn = step === null || isText(step),
     isBefore = before === null || isText(before);
   return other === undefined && isIn && isBefore ? { of: step, before } : null;
-}
-
-// A step or a task of a card, by its name.
-function namedIn({ step, task, of }: Record<string, unknown>): Tickable | null {
-  if (isText(step)) return { step };
-  return isText(task) ? { task, of: isText(of) ? of : null } : null;
 }
 
 const replyOf = (shown: Shown): Reply =>
@@ -231,6 +225,19 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       const isHidden = "task" in what && done; // it is no longer in sight
       return { said: isHidden ? strings.web.ticked(what.task) : "" };
     });
+  // The person says that a step or a task isn't as a model said: it is still to do, or still matters.
+  function refuse(id: string, what: Tickable): Reply {
+    try {
+      const takeBack = store.refuse(id, what);
+      return {
+        ok: true,
+        said: strings.web.isRefused("step" in what ? what.step : what.task),
+        undo: keep(takeBack),
+      };
+    } catch (error) {
+      return { ok: false, said: strings.web.notChanged(messageOf(error)) };
+    }
+  }
   // What was put before another in the same step says it by itself.
   const moveTask = (id: string, what: TaskAt, to: TaskDestination): Reply =>
     change(id, ({ steps }, cards) => {
@@ -407,13 +414,19 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       }
       case "POST /api/tick": {
         const { card, done, ...named } = fieldsOf(await bodyOf(request)),
-          what = namedIn(named);
+          what = tickableIn(named);
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
         return answer(response, 200, tick(card, what, done));
       }
+      case "POST /api/refuse": {
+        const { card, ...named } = fieldsOf(await bodyOf(request)),
+          what = tickableIn(named);
+        if (!isText(card) || !what) return answer(response, 400);
+        return answer(response, 200, refuse(card, what));
+      }
       case "POST /api/aside": {
         const { card, ...named } = fieldsOf(await bodyOf(request)),
-          what = namedIn(named);
+          what = tickableIn(named);
         if (!isText(card) || !what) return answer(response, 400);
         return answer(response, 200, setAside(card, what));
       }

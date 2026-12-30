@@ -10,7 +10,7 @@ import type { Group, Placed, Resume } from "./resume.ts";
 import { countLeft, leftIn } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
 import type { Proposal } from "../../src/card.ts";
-import { startOf } from "./start.ts";
+import { briefOf } from "./start.ts";
 import { useUnfold } from "./unfold.ts";
 import { useWords } from "./words.ts";
 
@@ -35,7 +35,9 @@ function Stop({ thread: { card, kind }, said, today, selected, select }: StopSho
         </i>
         <b>{card.title}</b>
         <small>
-          {isBusy ? web.working : (said ?? (kind === "complete" ? web.kinds.complete : age))}
+          {isBusy
+            ? web.working
+            : (said ?? (kind === "complete" || kind === "claimed" ? web.kinds[kind] : age))}
         </small>
       </button>
     </li>
@@ -65,8 +67,7 @@ type Line<T> = {
 };
 function Line<T>({ stops, isKept = () => false, idOf, selected, children }: Line<T>) {
   const { web } = useWords(),
-    start = startOf(stops, SOME),
-    brief = stops.filter((one) => isKept(one) || start.includes(one)),
+    brief = briefOf(stops, SOME, isKept),
     rest = stops.filter((one) => !brief.includes(one)),
     [whole, setWhole] = useUnfold(
       selected,

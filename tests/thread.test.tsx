@@ -54,9 +54,8 @@ const SAID = {
   where: "A part is drawn.",
   asks: "",
   blocked: "=",
-  steps: [1, 7],
-  done: [1, 5, 9],
-  aside: [3],
+  begun: [],
+  aside: [3, 9],
   add: ["Clean the plate", "Too many"],
 };
 const OPENING = {
@@ -97,11 +96,14 @@ type World = {
   node: string;
   last: string | undefined; // what Claude had said before the session was resumed
   haiku: object | null; // null when it is out of reach
-  opus: object | null;
+  opus: object | null; // where it files a session
+  claimed: object | null; // what it says looks done, null when it is out of reach
+  refuted: object; // what its second reading says of each
   unfiled: Unfiled | undefined; // what the notebook tells of a session that is to be filed
   choice: string; // what the person picks when asked
   requests: Request[];
   prompts: string[];
+  readings: string[]; // the prompts of what looks done, then of each second reading
   models: string[];
   status: (string | undefined)[];
   tail: string | undefined;
@@ -119,10 +121,13 @@ function setUp(on: On, given: Partial<World> = {}): World {
     last: undefined,
     haiku: SAID,
     opus: FILED,
+    claimed: { done: [] },
+    refuted: { missing: "", finished: true },
     unfiled: undefined,
     choice: "",
     requests: [],
     prompts: [],
+    readings: [],
     models: [],
     status: [],
     tail: undefined,
@@ -162,9 +167,20 @@ function setUp(on: On, given: Partial<World> = {}): World {
     return world.failure === null ? ran(JSON.stringify(answerTo(request))) : ran("", world.failure);
   });
   on("model.complete", (_, event) => {
-    world.prompts.push(event.prompt);
-    world.models.push(event.model);
-    const said = event.model === "haiku" ? world.haiku : world.opus;
+    const isClaim = event.system?.includes("say which open items") ?? false,
+      isRefuted = event.system?.includes("Look for what is missing") ?? false;
+    if (isClaim || isRefuted) world.readings.push(event.prompt);
+    else {
+      world.prompts.push(event.prompt);
+      world.models.push(event.model);
+    }
+    const said = isClaim
+      ? world.claimed
+      : isRefuted
+        ? world.refuted
+        : event.model === "haiku"
+          ? world.haiku
+          : world.opus;
     const usage = {
       input_tokens: 1,
       output_tokens: 1,
@@ -259,49 +275,109 @@ test("a reply updates the card the session is on", async ($, on) => {
       where: "A part is drawn.",
       asks: "",
       plan: [],
-      steps: ["Draw a part"],
-      done: [
-        { task: "Try a part", of: null },
-        { task: "Buy a box", of: "parts" },
-      ],
-      aside: [{ task: "Ask Paul", of: null }],
       add: ["Clean the plate"],
     },
+  });
+  // That a task may no longer matter is for the person to say.
+  expect(last(world, "claim")).toMatchObject({
+    card: "cad",
+    claims: [{ what: { task: "Ask Paul", of: null }, is: "aside", quote: "", isSure: false }],
   });
   expect(world.prompts[0]).toContain("Today: Monday 2026-12-28");
   expect(world.prompts[0]).toContain("The key is [REDACTED]");
   expect(world.prompts[0]).toContain(
     '[1] Try a part\n[2] Buy filament\n[3] Ask Paul\n[4] Try a part (in the step "Draw a part")\n[5] Buy a box (in the step "Sort the parts")\n',
   );
-  // Neither the one that is done, nor the one whose thread says when it is.
+  // Haiku is told what is left, not to note it again. It has nothing to pick there.
   expect(world.prompts[0]).toContain(
-    "[1] Draw a part (Done when it opens in the slicer.)\n[2] Print one\nOpen tasks:",
+    "- Draw a part (Done when it opens in the slicer.)\n- Sort the parts\n- Print one\nSteps just decided on:\n(none)\n",
   );
   expect(world.status.at(-1)).toBeUndefined();
   await (await $.ui.mount(HINT)).unmount();
   expect(world.tail).toBe("Thread: CAD");
 });
 
-test("a step that has a number in its name isn't taken for another one", async ($, on) => {
-  const step = (name: string, done = false): CardForMod["steps"][number] => ({
-    name,
-    detail: "",
-    tasks: NONE,
-    done,
-    thread: null,
-  });
+test("what a reply shows done is told with its words, once a second reading found nothing missing", async ($, on) => {
   const world = setUp(on, {
-      card: { ...CARD, steps: [step("1. Choose", true), step("2. Draw"), step("3. Print")] },
-      haiku: { ...SAID, steps: [1], done: [], aside: [] },
+      haiku: { ...SAID, aside: [3, 1] },
+      claimed: {
+        done: [
+          { n: 1, quote: "It opens in the slicer.", sure: true },
+          { n: 3, quote: "the part was *tried*", sure: true },
+          { n: 6, quote: "I have tested it all.", sure: true }, // not in the reply
+          { n: 7, quote: "It opens in the slicer.", sure: false },
+          { n: 12, quote: "Drawn", sure: true },
+        ],
+      },
     }),
     clock = mock.clock(on);
-  await $.prompt.submit(typed("Draw it"));
+  await $.prompt.submit(typed("Draw it. The key is sk-secret"));
+  await $.turn.complete(ended("Drawn: it opens in  the slicer. The part was tried."));
+  await clock.settle();
+  const [claimed, ...refuted] = world.readings;
+  // Neither what is done, nor a step whose thread says when it is.
+  expect(claimed).toContain(
+    '[1] Draw a part (Done when it opens in the slicer.) — still to do in it: Try a part\n[2] Print one\n[3] Try a part\n[4] Buy filament\n[5] Ask Paul\n[6] Try a part (in the step "Draw a part")\n[7] Buy a box (in the step "Sort the parts")\n',
+  );
+  expect(claimed).toContain("The key is [REDACTED]");
+  expect(refuted).toHaveLength(4);
+  expect(refuted[0]).toContain("The item: Draw a part (Done when it opens in the slicer.)");
+  const seen = { is: "done", missing: "" };
+  expect(last(world, "claim")).toMatchObject({
+    session: "s1",
+    card: "cad",
+    claims: [
+      { ...seen, what: { step: "Draw a part" }, quote: "It opens in the slicer.", isSure: true },
+      { ...seen, what: { task: "Try a part", of: null }, isSure: true },
+      { ...seen, what: { task: "Try a part", of: "Draw a part" }, quote: "", isSure: false },
+      { ...seen, what: { task: "Buy a box", of: "parts" }, isSure: false },
+      { what: { task: "Ask Paul", of: null }, is: "aside" }, // the other is said to be done
+    ],
+  });
+  expect(world.status.at(-1)).toBeUndefined();
+});
+
+test("what the second reading finds missing is told, and makes it less sure", async ($, on) => {
+  const world = setUp(on, {
+      haiku: { ...SAID, aside: [] },
+      claimed: { done: [{ n: 2, quote: "Printed.", sure: true }] },
+      refuted: { missing: "whether it holds", finished: false },
+    }),
+    clock = mock.clock(on);
+  await $.turn.complete(ended("Printed."));
+  await clock.settle();
+  expect(last(world, "claim")).toMatchObject({
+    claims: [{ what: { step: "Print one" }, isSure: false, missing: "whether it holds" }],
+  });
+});
+
+test("nothing is told when nothing looks done, nor asked when nothing is to do", async ($, on) => {
+  const world = setUp(on, { haiku: { ...SAID, aside: [] } }),
+    clock = mock.clock(on);
+  await $.turn.complete(ended("I looked around."));
+  await clock.settle();
+  expect(world.readings).toHaveLength(1);
+  expect(last(world, "claim")).toBeUndefined();
+  world.card = { ...CARD, steps: [], todo: [] };
+  await $.turn.complete(ended("Nothing more."));
+  await clock.settle();
+  expect(world.readings).toHaveLength(1);
+});
+
+test("when what looks done can't be found, the card stays up to date and the session says so", async ($, on) => {
+  const world = setUp(on, { claimed: null }),
+    clock = mock.clock(on);
+  await $.prompt.submit(typed("Draw a part"));
   await $.turn.complete(ended("Drawn."));
   await clock.settle();
-  expect(world.prompts[0]).toContain("[1] 2. Draw\n[2] 3. Print\n");
-  expect(last(world, "update")).toMatchObject({
-    what: { steps: ["2. Draw"], done: [], aside: [] },
-  });
+  expect(last(world, "update")).toBeDefined();
+  expect(world.status.at(-1)).toContain("what this reply finished on the card “CAD”");
+  world.claimed = { done: [] };
+  await $.prompt.submit(typed("Print it"));
+  await $.turn.complete(ended("Printed."));
+  await clock.settle();
+  expect(world.prompts.at(-1)).not.toContain("Draw a part\n---"); // the exchange before is on the card
+  expect(world.status.at(-1)).toBeUndefined();
 });
 
 test("a session on no card costs no model call", async ($, on) => {
@@ -436,7 +512,7 @@ const planned = (world: World) => {
 test("a plan that the person approves is noted, and what Claude proposes next isn't shown to it", async ($, on) => {
   const world = setUp(on, {
       card: { ...CARD, steps: [] },
-      haiku: { ...SAID, steps: [1], plan: ["Draw it", "Print it", "Paint it"] },
+      haiku: { ...SAID, begun: [1], plan: ["Draw it", "Print it", "Paint it"] },
     }),
     clock = mock.clock(on);
   await $.prompt.submit(typed("How would you do it?"));
@@ -452,17 +528,13 @@ test("a plan that the person approves is noted, and what Claude proposes next is
   expect(asked).toContain("ok for all");
   expect(asked).not.toContain("Sell it");
   expect(updated).toContain("[1] Draw it\n[2] Print it\n[3] Paint it\nOpen tasks:");
-  expect(planned(world)).toEqual([
-    { name: "Draw it", done: true },
-    { name: "Print it", done: false },
-    { name: "Paint it", done: false },
-  ]);
+  expect(planned(world)).toEqual(["Draw it", "Print it", "Paint it"]);
 });
 
 test("a plan of which one step is left isn't noted, unless the card has steps", async ($, on) => {
   const world = setUp(on, {
       card: { ...CARD, steps: [] },
-      haiku: { ...SAID, steps: [1], plan: ["Draw it", "Print it"] },
+      haiku: { ...SAID, begun: [1], plan: ["Draw it", "Print it"] },
     }),
     clock = mock.clock(on);
   await $.turn.complete(ended(PROPOSED));
@@ -471,11 +543,11 @@ test("a plan of which one step is left isn't noted, unless the card has steps", 
   await clock.settle();
   expect(planned(world)).toEqual([]);
   world.card = CARD;
-  world.haiku = { ...SAID, steps: [], plan: ["Paint it"] };
+  world.haiku = { ...SAID, plan: ["Paint it"] };
   await $.prompt.submit(typed("Add a step: paint it"));
   await $.turn.complete(ended("Noted."));
   await clock.settle();
-  expect(planned(world)).toEqual([{ name: "Paint it", done: false }]);
+  expect(planned(world)).toEqual(["Paint it"]);
 });
 
 test("a plan approved after the session is resumed, or before an update that failed, is known", async ($, on) => {
@@ -588,6 +660,7 @@ test("a session emptied by /clear goes on with the card, without a model call", 
     ["started", "s1++", "cad"], // before the reply, which can take long
     ["replied", "s1++", null],
     ["update", "s1++", null],
+    ["claim", "s1++", null],
   ]);
 });
 
@@ -671,6 +744,7 @@ test("/thread with the title of a card puts the session there, and tells what it
   mock.clock(on);
   const { text } = await $.command.run(thread("other"));
   expect(last(world, "keep")).toMatchObject({ card: "other", asked: undefined });
+  expect(world.readings).toEqual([]); // the command doesn't wait for it
   expect(last(world, "update")).toMatchObject({ card: "other" });
   expect(world.prompts).toHaveLength(1); // the card is there: only its update is asked for
   expect(text).not.toContain("new card");

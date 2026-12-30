@@ -1,6 +1,7 @@
 // What a card and a project hold, and where a thread stands. The mod uses this module too, and has no Node.
 
 import { daysBetween } from "./dates.ts";
+import { fieldsOf, isText } from "./json.ts";
 
 // A path as written on a card (`~/app`), and as the system takes it (`/Users/me/app`): two types, so that
 // neither passes for the other. src/paths.ts goes from one to the other.
@@ -146,17 +147,39 @@ export type TaskDestination = { of: string | null; before: string | null } | { c
 // What can be ticked on a card.
 export type Tickable = { step: string } | TaskAt;
 
-export type Planned = Pick<Step, "name" | "done">;
-// What a session changes on its card. What isn't given stays as it is, and what is given empty goes.
+// As the page, the mod or a file names it.
+export function tickableIn(json: unknown): Tickable | null {
+  const { step, task, of } = fieldsOf(json);
+  if (isText(step)) return { step };
+  return isText(task) ? { task, of: isText(of) ? of : null } : null;
+}
+export const isSame = (one: Tickable, other: Tickable): boolean =>
+  "step" in one
+    ? "step" in other && one.step === other.step
+    : "task" in other && one.task === other.task && one.of === other.of;
+
+// What a model says of a step or of a task that is to do: that it looks done, or that it may no longer matter. Only the
+// person knows.
+export type Claim = {
+  what: Tickable;
+  is: "done" | "aside";
+  quote: string; // the words of the reply that show it, "" without any
+  isSure: boolean; // it says so, it quotes the reply to the letter, and a second reading finds nothing missing
+  missing: string; // what that second reading doesn't find, "" for nothing
+};
+// `ruling` is what the person said of it, null until they do: that it is right, or wrong. "alone" is for a task that was
+// ticked without them.
+export type Ruling = { is: "right" | "wrong" | "alone"; at: string };
+export type KeptClaim = Claim & { date: string; session: string; ruling: Ruling | null };
+
+// What a session changes on its card. What isn't given stays as it is, and what is given empty goes. It ticks nothing:
+// that is for the person.
 export type Change = {
   where?: string | undefined;
   asks?: string | undefined;
   blocked?: string | undefined;
-  steps?: string[]; // the steps to tick, by their names
-  plan?: Planned[]; // new ones, in their order
-  done?: TaskAt[]; // the tasks to tick
-  aside?: TaskAt[]; // those to set aside
-  add?: string[]; // new ones
+  plan?: string[]; // new steps, in their order
+  add?: string[]; // new tasks
 };
 // What a new card starts with: `question` is what started the thread.
 export type Start = Change & { question?: string | undefined };

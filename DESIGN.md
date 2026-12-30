@@ -156,7 +156,7 @@ moves when the page opens, under the pointer or in a loop, and nothing has to en
 
 **The One Call Rule.** Only a thread that becomes the person's to move calls for their eyes, because Claude asks something or
 its last step is done: a ring leaves its sign, for 1.2s. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
-else may use a ring, or be as strong.
+else may use a ring, or be as strong. What looks done can wait: its thread is yellow, and doesn't call.
 
 - **Claude starts or ends**: the color of the sign fades, for 600ms. When Claude ends, the call waits four seconds,
   since the card may still have a question that is settled.
@@ -250,6 +250,13 @@ icons, seen at the same time only: an arrow puts a task elsewhere, a branch make
 the text never moves for them. While a task is dragged, a line of ink says where it will go in a list, and the names of
 the steps that can take it have an edge, as the name of a project has for a thread. In the list on the left, the thread
 that would take it is raised. A step that is done takes none, and shows it by having no edge.
+
+### What looks done
+
+Under the step or the task, in small letters: two or three words in yellow, since it is the person's to say, then the words of the
+reply in ink, between the quotation marks of the language, and what may be missing. Two links answer. They aren't yellow, as the
+main button is still the likeliest move. A step or a task that has one is shown even where the others are left out. One that was
+ticked alone has the same note without the yellow: nobody waits.
 
 ### Buttons
 

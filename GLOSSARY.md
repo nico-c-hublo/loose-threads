@@ -21,7 +21,7 @@ _Avoid_: instance, workspace; notebook for the panel
 
 **Settings**:
 What the person chooses for a notebook, in its `config.json`: its language, the name of the machine, what starts Claude
-Code, who files the new sessions, and with which model. How dense the page is belongs to the browser.
+Code, who files the new sessions, and with which model, and who ticks a task that a model is sure of. How dense the page is belongs to the browser.
 _Avoid_: preferences; configuration, which is Claude Code's
 
 **Session**:
@@ -163,8 +163,28 @@ _Avoid_: remainder; open, which is for a session
 
 **Done**:
 Said of a thread, a step or a task when the person has said so, and nothing is left over. A step that became a thread is
-done when that thread is. A model can only point to what looks done, and the program can only refuse.
+done when that thread is. A model can only claim it, and the program can only refuse, with one exception that the person
+chooses in the settings: a task of which the model is sure is ticked alone, and they see it again before the thread is done.
 _Avoid_: complete, finished, closed
+
+**Claim**:
+What a model says of a step or of a task that is to do, after a reply: that it looks done, with the words that show it, or
+that it may no longer matter. It waits for the person, and changes nothing on the card until then.
+_Avoid_: proposal, which is for filing; suggestion
+
+**Sure**:
+Said of a claim when the model says that it is, its words are in the reply to the letter, and a second reading finds nothing
+missing.
+_Avoid_: certain, confident
+
+**Ruling**:
+What the person says of a claim: that it is right, or wrong. Those on the tasks of which the model was sure make the tally,
+which tells whether it can tick alone.
+_Avoid_: answer, verdict, feedback
+
+**Alone**:
+Said of a task that a model ticked without the person. It stays in sight with the words that show it.
+_Avoid_: automatic, auto-ticked
 
 **Set aside**:
 Said of a thread that the person gave up on, or of a task or a step that no longer matters: it is kept, and is no
@@ -222,7 +242,8 @@ On the page, the proposals that wait for the person.
 _Avoid_: inbox, unsorted, waiting, which is for a thread
 
 **Kind**:
-What the page says a thread is, by one sign: an epic, busy, dormant, complete, or else its standing.
+What the page says a thread is, by one sign: an epic, busy, dormant, complete, claimed when something in it looks done, or else its
+standing.
 _Avoid_: type, which is what the thread is for; state
 
 **Call**:

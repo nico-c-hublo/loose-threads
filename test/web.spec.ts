@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
-import type { Card, Project } from "../src/card.ts";
+import type { Card, KeptClaim, Project } from "../src/card.ts";
 import { inOrder, putBefore } from "../src/order.ts";
 import type { Snapshot } from "../src/snapshot.ts";
 import { countLeft, leftIn, wayOf, waysOf } from "../src/steps.ts";
@@ -30,7 +30,7 @@ import type { Row } from "../web/src/rows.ts";
 import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
-import { startOf } from "../web/src/start.ts";
+import { briefOf, startOf } from "../web/src/start.ts";
 import { nearby, saidOf } from "../web/src/way.ts";
 import { langOfReader } from "../web/src/words.ts";
 import { uuid } from "./helpers.ts";
@@ -165,7 +165,11 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
     card("last", [...under("over"), "status: done"]),
     one("aside", 6, ["status: aside", "date: 2026-11-01"]),
   ];
-  const now = { today: TODAY, sessions: { [uuid(3)]: { is: "open", busy: true } } } as const,
+  const now = {
+      today: TODAY,
+      sessions: { [uuid(3)]: { is: "open", busy: true } },
+      claims: {},
+    } as const,
     [tree] = treeOf(cards, []),
     kinds = tree?.roots
       .flatMap((node) => [node, ...node.under])
@@ -204,7 +208,7 @@ test("an epic with sessions of its own keeps its sign, unless it is the person's
       epic("all", [], ["## Steps", "- [x] One"]),
       epic("over", ["status: done"], asks),
     ],
-    kinds = kindsOf(treeOf(cards, []), { today: TODAY, sessions: {} }, waysOf(cards));
+    kinds = kindsOf(treeOf(cards, []), { today: TODAY, sessions: {}, claims: {} }, waysOf(cards));
   assert.deepEqual(Object.fromEntries(kinds), {
     goes: "epic",
     asks: "waiting",
@@ -235,7 +239,7 @@ test("a thread whose steps are all done is the person's to move, until they say 
       card("under", ["parent: epic", "status: done"]),
     ],
     trees = treeOf(cards, []),
-    kinds = kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards));
+    kinds = kindsOf(trees, { today: TODAY, sessions: {}, claims: {} }, waysOf(cards));
   assert.deepEqual(Object.fromEntries(kinds), {
     all: "complete",
     some: "active",
@@ -259,6 +263,50 @@ test("a thread whose steps are all done is the person's to move, until they say 
   ]);
 });
 
+test("a thread in which something looks done is the person's to move, after what it asks, and doesn't call", () => {
+  const said = (is: "done" | "aside", ruling: KeptClaim["ruling"] = null): KeptClaim[] => [
+    {
+      ...{ what: { task: "Look", of: null }, is, quote: "", isSure: true, missing: "" },
+      ...{ date: TODAY, session: "s1", ruling },
+    },
+  ];
+  const asks = "Which?",
+    cards = [
+      card("claimed"),
+      { ...card("asks"), asks },
+      card("old", ["date: 2026-11-01"]),
+      card("paused", ["status: paused"]),
+      card("aside"), // it can wait until the card is opened
+      card("alone"),
+      card("epic", ["type: epic"]),
+      card("asleep", ["type: epic", "date: 2026-11-01"]),
+    ],
+    claims = {
+      ...Object.fromEntries(cards.map(({ id }) => [id, said("done")])),
+      aside: said("aside"),
+      alone: said("done", { is: "alone", at: "2026-12-29T10:00:00Z" }),
+    },
+    trees = treeOf(cards, []),
+    kinds = kindsOf(trees, { today: TODAY, sessions: {}, claims }, waysOf(cards));
+  assert.deepEqual(Object.fromEntries(kinds), {
+    claimed: "claimed",
+    asks: "waiting",
+    old: "dormant",
+    paused: "paused",
+    aside: "active",
+    alone: "active",
+    epic: "claimed",
+    asleep: "epic",
+  });
+  const { groups } = resumeOf(trees, kinds, waysOf(cards));
+  assert.deepEqual(groups.flatMap(({ threads }) => threads.map((one) => one.card.id)).toSorted(), [
+    "asks",
+    "claimed",
+    "epic",
+  ]);
+  assert.deepEqual(newlyYours(new Map([["claimed", "active"]]), kinds), ["asks"]);
+});
+
 test("a thread that is done with something left over is shown among what to go back to, apart", () => {
   const over = (id: string, date: string, ...more: string[]): Card =>
     parse(["---", "status: done", `date: ${date}`, "---", ...more].join("\n"), id);
@@ -272,7 +320,11 @@ test("a thread that is done with something left over is shown among what to go b
     ],
     trees = treeOf(cards, []),
     ways = waysOf(cards),
-    { groups, left } = resumeOf(trees, kindsOf(trees, { today: TODAY, sessions: {} }, ways), ways);
+    { groups, left } = resumeOf(
+      trees,
+      kindsOf(trees, { today: TODAY, sessions: {}, claims: {} }, ways),
+      ways,
+    );
   assert.deepEqual(titled(left), [[undefined, ["step", "task", "thread"]]]);
   assert.deepEqual(groups, []);
 });
@@ -624,7 +676,7 @@ test("what to go back to starts with the three places, then what waits this week
   const trees = treeOf(cards, [project("empty"), project("app")]),
     resume = resumeOf(
       trees,
-      kindsOf(trees, { today: TODAY, sessions: {} }, waysOf(cards)),
+      kindsOf(trees, { today: TODAY, sessions: {}, claims: {} }, waysOf(cards)),
       waysOf(cards),
     ),
     ids = (placed: Placed[]) => placed.map((one) => one.card.id);
@@ -659,7 +711,7 @@ test("a thread that Claude is working on keeps its place, and is no longer the p
     },
     resume = resumeOf(
       trees,
-      kindsOf(trees, { today: TODAY, sessions }, waysOf(cards)),
+      kindsOf(trees, { today: TODAY, sessions, claims: {} }, waysOf(cards)),
       waysOf(cards),
     );
   assert.deepEqual(titled(resume.groups), [[undefined, ["open", "closed", "works"]]]);
@@ -706,6 +758,19 @@ test("the steps around the one that a thread is at are shown, and the others are
   assert.deepEqual(near(4, 9), ["3456", 2]);
   assert.deepEqual(near(5, 9), ["45678", 0]); // the last one takes no more room than its count
   assert.deepEqual(near(9, 9), ["8", 0]);
+});
+
+test("a step or a task that a model says something of stays in sight, wherever it is", () => {
+  const steps = Array.from({ length: 9 }, (_, n) => `- [${n < 4 ? "x" : " "}] ${n}`),
+    plan = parse(["## Steps", ...steps].join("\n"), "plan"),
+    way = wayOf(plan, [plan]);
+  assert.ok(way);
+  const { shown, later } = nearby(way, ({ name }) => ["1", "8"].includes(name));
+  assert.deepEqual([shown.map(({ name }) => name).join(""), later], ["134568", 1]);
+  assert.deepEqual(
+    briefOf([1, 2, 3, 4, 5], 2, (one) => one === 4),
+    [1, 2, 4],
+  );
 });
 
 test("a task goes before the next one of the whole list, even when it has the name of another", () => {

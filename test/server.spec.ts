@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { request } from "node:http";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import type { Claim } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
@@ -265,6 +266,45 @@ test("what the page ticks is written on the card, and told", within, async (cont
     { ok: false, said: "The card stays as it was: no longer on the card: Gone" },
   ]);
 });
+
+test(
+  "what looks done is told to the page, which can say that it isn't",
+  within,
+  async (context) => {
+    const { notebook, card, ours, post } = await served(context),
+      text = "---\ntitle: CI\nstatus: active\n---\n\n## To do\n\n- [ ] Look\n",
+      claim: Claim = {
+        what: { task: "Look", of: null },
+        is: "done",
+        quote: "I looked.",
+        isSure: true,
+        missing: "",
+      },
+      ask = async (path: string, what: unknown) =>
+        fieldsOf(JSON.parse((await post(path, what)).text));
+    write(card, text);
+    const { claims } = await told(
+      ours,
+      (now) => now.claims["ci"] !== undefined,
+      () => openStore(notebook).claim("ci", uuid(1), [claim]),
+    );
+    assert.equal(claims["ci"]?.[0]?.quote, "I looked.");
+    const refused = await ask("/api/refuse", { card: "ci", task: "Look" });
+    assert.deepEqual([refused["ok"], refused["said"]], [true, "Still to do: Look"]);
+    const after = await told(ours, (now) => !now.claims["ci"]);
+    assert.deepEqual(after.tally, { right: 0, wrong: 1, inARow: 0 });
+    await ask("/api/undo", { change: refused["undo"] });
+    await told(ours, (now) => now.claims["ci"]?.length === 1);
+    assert.equal(readFileSync(card, "utf8"), text);
+    assert.deepEqual(await ask("/api/refuse", { card: "ci", task: "Gone" }), {
+      ok: false,
+      said: "The card stays as it was: nothing is said of it any more",
+    });
+    assert.equal((await post("/api/refuse", { card: "ci" })).status, 400);
+    const other = await post("/api/refuse", { card: "ci", task: "Look" }, "http://evil.example");
+    assert.equal(other.status, 403);
+  },
+);
 
 test(
   "a status is changed from the page, says what goes on, and can be taken back",
@@ -964,6 +1004,7 @@ test(
       claudeCommand: null,
       filing: "off",
       filingModel: "opus",
+      ticking: "ask",
     });
     assert.equal(first.isSetUp, true);
     assert.equal(first.claudeDir, shorten(notebook.claudeDir));
@@ -974,6 +1015,7 @@ test(
       claudeCommand: "lclaude",
       filing: "ask",
       filingModel: "sonnet",
+      ticking: "auto",
     };
     const { text } = await post("/api/settings", chosen);
     assert.deepEqual(JSON.parse(text), { ok: true, said: "" });
@@ -1019,7 +1061,13 @@ test(
     const { notebook, post, ours } = await served(context),
       config = inside(notebook.home, "config.json"),
       before = readFileSync(config, "utf8");
-    for (const wrong of [{}, { lang: "de" }, { filing: "yes" }, { claudeConfigDir: "/tmp" }])
+    for (const wrong of [
+      {},
+      { lang: "de" },
+      { filing: "yes" },
+      { ticking: "yes" },
+      { claudeConfigDir: "/tmp" },
+    ])
       assert.equal((await post("/api/settings", wrong)).status, 400);
     assert.equal((await post("/api/settings", { lang: "fr" }, "http://evil.example")).status, 403);
     assert.equal(readFileSync(config, "utf8"), before);

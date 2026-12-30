@@ -169,6 +169,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       epic: "Epic",
       dormant: "Endormi",
       complete: "Étapes finies",
+      claimed: "À confirmer",
     },
     types: { build: "Chantier", exploration: "Exploration" },
     toYou: (count) => `${count} à toi`,
@@ -219,6 +220,18 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       haiku:
         "Il ne coûte presque rien. À l'essai, il s'est trompé une fois sur neuf, parfois en étant sûr de lui.",
     },
+    ticking: "Tâches qui semblent faites",
+    whoTicks: { ask: "Tu confirmes", auto: "Cochées s'il est sûr" },
+    aboutTicking: {
+      ask: "Après chaque réponse, Opus dit ce qui semble fait, et ça t'attend sur la fiche.",
+      auto: "Après chaque réponse, Opus coche les tâches dont il est sûr. Chacune reste sur la fiche avec la phrase qui le montre, et tu les revois quand tu termines le fil. Les autres tâches et toutes les étapes t'attendent.",
+    },
+    tally: (right, wrong, inARow) =>
+      right + wrong === 0
+        ? "Tu n'as encore rien confirmé dont il était sûr. Attends une centaine de cas sans erreur avant de le laisser cocher."
+        : wrong === 0
+          ? `Quand il était sûr, il a eu raison ${right} fois sur ${right}. Attends une centaine de cas sans erreur avant de le laisser cocher.`
+          : `Quand il était sûr, il a eu raison ${right} fois sur ${right + wrong}, dont ${inARow} depuis sa dernière erreur. Attends une centaine de cas sans erreur avant de le laisser cocher.`,
     notSaved: (why) => `Les paramètres restent comme avant : ${why}`,
     density: "Densité",
     densities: { compact: "Compact", normal: "Normal", large: "Grand" },
@@ -336,6 +349,15 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     stepIsThread: (step, count, isApart) =>
       `« ${step} » est maintenant un fil${isApart ? " à part" : ""}${count === 0 ? "" : `, avec ${count === 1 ? "sa tâche" : `ses ${count} tâches`}`}.`,
     ticked: (task) => `Coché : ${task}`,
+    looksDone: (isSure) => (isSure ? "Semble fait" : "Peut-être fait"),
+    looksAside: "Semble ne plus compter",
+    tickedAlone: "Coché par Claude",
+    alsoTicked: "À vérifier avant de terminer",
+    toCheck: (missing) => `À vérifier : ${missing}`,
+    isRight: "Fait",
+    notYet: "Pas encore",
+    stillMatters: "Garder",
+    isRefused: (name) => `Toujours à faire : ${name}`,
     finish: (title) => `Terminer « ${title} »`,
     remains: (title) => `Ce qui reste de « ${title} »`,
     leftOver: (left) =>
@@ -379,6 +401,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     onCard: (title) => `Fiche : ${title}`,
     late: (title) =>
       `la fiche « ${title} » n'a pas pu être mise à jour ; nouvel essai à la prochaine réponse`,
+    notRead: (title) =>
+      `ce que cette réponse a terminé sur la fiche « ${title} » n'a pas pu être trouvé`,
     failed: (why) => `Loose threads : ${why}`,
     notFiled: (why) =>
       `cette session n'a pas pu être mise sur une fiche : ${why}. /thread la met sur une fiche`,

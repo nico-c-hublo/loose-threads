@@ -143,6 +143,10 @@ test("a broken configuration is reported, not ignored", () => {
   );
   write(config, '{ "filingModel": "gpt" }');
   assert.throws(() => openNotebook(bad, {}), /"filingModel" must be "opus", "sonnet" or "haiku"/);
+  write(config, '{ "ticking": true }');
+  assert.throws(() => openNotebook(bad, {}), /"ticking" must be a text/);
+  write(config, '{ "ticking": "off" }');
+  assert.throws(() => openNotebook(bad, {}), /"ticking" must be "ask" or "auto"/);
 });
 
 test("a notebook without a config.json has the usual settings, and says that none was chosen", () => {
@@ -208,7 +212,13 @@ test("a notebook has its settings as the file says now, and is the same one when
 });
 
 test("the settings that the page asks for are among the known ones, and a machine has a plain name", () => {
-  const known = { lang: "fr", claudeCommand: "my-claude_2", filing: "ask", filingModel: "haiku" };
+  const known = {
+    lang: "fr",
+    claudeCommand: "my-claude_2",
+    filing: "ask",
+    filingModel: "haiku",
+    ticking: "auto",
+  };
   assert.deepEqual(changesIn(known), known);
   assert.deepEqual(changesIn({ machine: " My\n Mac \u001b[31m · 2 " }), {
     machine: "My Mac [31m - 2",
@@ -220,6 +230,7 @@ test("the settings that the page asks for are among the known ones, and a machin
       { filing: "yes" },
       { filing: null },
       { filingModel: "gpt" },
+      { ticking: "off" },
       { claudeCommand: "claude --verbose" },
       { claudeCommand: "x;reboot" },
       { claudeCommand: "/bin/sh" },

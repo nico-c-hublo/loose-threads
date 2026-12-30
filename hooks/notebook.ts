@@ -1,7 +1,7 @@
 // The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
 import type { EngineInterface } from "claude-code";
-import type { Change, Start } from "../src/card.ts";
+import type { Change, Claim, Start } from "../src/card.ts";
 import { readAnswer, readPast } from "../src/protocol.ts";
 import type { RunningSession, Verdict, Wanted } from "../src/protocol.ts";
 
@@ -60,6 +60,10 @@ export async function readConversation($: $, session: RunningSession, title: str
 }
 export async function changeCard($: $, session: RunningSession, card: string, what: Change) {
   return readAnswer(await request($, session, { do: "update", card, what }));
+}
+// What a model says of the steps and tasks of the card, for the person to say.
+export async function claimOn($: $, session: RunningSession, card: string, claims: Claim[]) {
+  return readAnswer(await request($, session, { do: "claim", card, claims }));
 }
 // The card on which the session is then, if the model was sure of it.
 export async function fileSession($: $, session: RunningSession, verdict: Verdict | null) {

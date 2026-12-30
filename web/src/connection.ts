@@ -76,6 +76,9 @@ export const placeProject = (project: string, before: string | null): Promise<Re
 // Ticks a step or a task of a card, or no longer.
 export const tick = (card: string, what: Tickable, done: boolean): Promise<Reply | null> =>
   ask("/api/tick", { card, ...what, done });
+// Says that a step or a task isn't done, or still matters, whatever a model says.
+export const refuse = (card: string, what: Tickable): Promise<Reply | null> =>
+  ask("/api/refuse", { card, ...what });
 // Puts a task before another, in a step or in none, or on the card of another thread.
 export const putTask = (card: string, what: TaskAt, to: TaskDestination): Promise<Reply | null> => {
   const where = "card" in to ? { other: to.card } : { step: to.of, before: to.before };

@@ -666,7 +666,7 @@ main {
   width: 66%;
   height: 66%;
 }
-.knot:is(.waiting, .complete) {
+.knot:is(.waiting, .complete, .claimed) {
   border-color: var(--yours);
   background: var(--yours);
   color: var(--on);
@@ -1536,6 +1536,43 @@ button:is(.box, .tick):hover {
   text-decoration-color: var(--edge);
 }
 
+/* What a model says of a task or of a step, under it. Yellow is what the person can do about it. */
+.claim {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin-top: 0.125rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--soft);
+  text-decoration: none;
+}
+.claim > b {
+  font-weight: 700;
+}
+.claim:not(.alone) > b {
+  color: var(--yours);
+}
+.claim .link {
+  color: var(--ink);
+}
+:lang(fr) .claim > q {
+  quotes: "«\a0" "\a0»";
+}
+.claim > q {
+  flex: 1 1 100%;
+  text-wrap: pretty;
+  color: var(--ink);
+}
+.claim > span:not(:last-child) {
+  flex: 1 1 100%;
+}
+.claim > span:last-child {
+  display: flex;
+  gap: 1.25rem;
+}
+
 /* What puts a task or a step elsewhere comes after its last word. It takes no room: the text is as it would be without. */
 .beyond {
   display: inline-grid;
@@ -1611,6 +1648,12 @@ button:is(.box, .tick):hover {
   font-size: 1rem;
   font-weight: 400;
   color: var(--soft);
+}
+.those .claim {
+  flex: 1 1 100%;
+}
+.those h3 {
+  margin-top: 1.25rem;
 }
 .those .steps > li::before {
   display: none; /* those that are done aren't there: it would lead nowhere */

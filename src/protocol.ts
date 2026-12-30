@@ -1,15 +1,15 @@
 // What the mod asks of the notebook and what it gets back: JSON both ways, one request for each run of
 // src/bridge.ts. Both sides use this module, and the mod has no Node.
-import { isStatus, isWritten } from "./card.ts";
+import { isStatus, isWritten, tickableIn } from "./card.ts";
 import type {
   Card,
   Change,
+  Claim,
   Destination,
   Filing,
   Project,
   Start,
   Step,
-  TaskAt,
   Tasks,
   WrittenPath,
 } from "./card.ts";
@@ -35,6 +35,7 @@ export type Wanted =
   | { do: "started" } // Claude starts on a message
   | { do: "replied"; said: string; since: number } // `since`, in ms: when the reply before this one came
   | { do: "update"; card: string; what: Change }
+  | { do: "claim"; card: string; claims: Claim[] } // what a model says of what is to do on it
   | ({ do: "keep"; card: string } & Asked) // on a card that exists
   | ({ do: "keep"; title: string; what: Start } & Asked) // on a new one
   | { do: "file"; verdict: Verdict | null }; // where the model would put it, null for nowhere
@@ -95,24 +96,26 @@ function textIn(json: unknown, name: string): string {
 }
 const given = (json: unknown): string | undefined => (isText(json) ? json : undefined);
 
-const taskAtIn = (json: unknown): TaskAt[] => {
-  const { task, of } = fieldsOf(json);
-  return isText(task) ? [{ task, of: isText(of) ? of : null }] : [];
-};
 function changeIn(json: unknown): Change {
-  const { where, asks, blocked, steps, plan, done, aside, add } = fieldsOf(json);
+  const { where, asks, blocked, plan, add } = fieldsOf(json);
   return {
     where: given(where),
     asks: given(asks),
     blocked: given(blocked),
-    steps: listOf(steps).filter(isText),
-    plan: listOf(plan).map((step) => ({
-      name: textIn(step, "name"),
-      done: fieldsOf(step)["done"] === true,
-    })),
-    done: listOf(done).flatMap(taskAtIn),
-    aside: listOf(aside).flatMap(taskAtIn),
+    plan: listOf(plan).filter(isText),
     add: listOf(add).filter(isText),
+  };
+}
+function claimIn(json: unknown): Claim {
+  const { what: named, is, isSure } = fieldsOf(json),
+    what = tickableIn(named);
+  if (!what) throw missing("what");
+  return {
+    what,
+    is: is === "aside" ? is : "done",
+    quote: textIn(json, "quote"),
+    isSure: isSure === true,
+    missing: textIn(json, "missing"),
   };
 }
 
@@ -137,7 +140,7 @@ function verdictIn(json: unknown): Verdict | null {
 }
 
 export function readRequest(json: unknown): Request {
-  const { do: wanted, asked, card, carried, since, title, what, verdict } = fieldsOf(json);
+  const { do: wanted, asked, card, carried, claims, since, title, what, verdict } = fieldsOf(json);
   const session = {
     session: textIn(json, "session"),
     folder: textIn(json, "folder"),
@@ -156,6 +159,13 @@ export function readRequest(json: unknown): Request {
       return { ...session, do: wanted, said: textIn(json, "said"), since };
     case "update":
       return { ...session, do: wanted, card: textIn(json, "card"), what: changeIn(what) };
+    case "claim":
+      return {
+        ...session,
+        do: wanted,
+        card: textIn(json, "card"),
+        claims: listOf(claims).map(claimIn),
+      };
     case "keep":
       if (isText(card)) return { ...session, do: wanted, card, asked: given(asked) };
       return {

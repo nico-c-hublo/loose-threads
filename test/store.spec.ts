@@ -211,7 +211,6 @@ test("an update changes what it names and nothing else", () => {
   store.update("u", {
     where: "Further.",
     asks: "Which one?",
-    done: [own("One goes on")],
     add: ["Three", "two", "Three"],
   });
   assert.equal(
@@ -219,7 +218,6 @@ test("an update changes what it names and nothing else", () => {
     CARD.replace("date: 2026-12-18", `date: ${today()}`)
       .replace("On two\nlines.", "Further.")
       .replace("## To do", "## Claude asks\n\nWhich one?\n\n## To do")
-      .replace("- [ ] One", "- [x] One")
       .replace("- [x] Two", "- [x] Two\n- [ ] Three"),
   );
   store.update("u", { asks: "" });
@@ -246,52 +244,22 @@ test("an update keeps Windows line ends, and fills an empty card", () => {
 test("a task that is set aside stays so, and isn't noted again", () => {
   put("aside", CARD.replace("- [x] Two", "- [-] Two"));
   assert.deepEqual(parse(get("aside"), "aside").aside, ["Two"]);
-  store.update("aside", { done: [own("Two")], add: ["two"] });
+  store.update("aside", { add: ["two"] });
   assert.match(get("aside"), /goes on\n- \[-\] Two\n\n## My own notes/);
-});
-
-test("an update ticks the steps that are done, and sets aside what no longer matters", () => {
-  const text = [
-    "## Steps",
-    "",
-    "- [x] One",
-    "- [ ] Two",
-    "  Done when it runs.",
-    "- [ ] Three",
-    "",
-    "## To do",
-    "",
-    "- [ ] Four",
-    "- [x] Five",
-    "- [ ] Six",
-    "",
-  ].join("\n");
-  put("way", text);
-  store.update("way", { steps: ["Two", "One", "Gone"], aside: ["Four", "Five", "Gone"].map(own) });
-  const after = text.replace("- [ ] Two", "- [x] Two").replace("- [ ] Four", "- [-] Four");
-  assert.equal(get("way"), `---\ndate: ${today()}\n---\n\n${after}`);
-  assert.deepEqual(parse(get("way"), "way").todo, ["Six"]);
 });
 
 test("new steps go after the others, once each", () => {
   put("plan", "## To do\n\n- [ ] Two\n");
   store.update("plan", {
-    plan: [
-      { name: "One", done: true },
-      { name: "Two\n## Sessions", done: false },
-    ],
+    plan: ["One", "Two\n## Sessions"],
   });
   assert.equal(
     get("plan"),
-    `---\ndate: ${today()}\n---\n\n## Steps\n\n- [x] One\n- [ ] Two ## Sessions\n\n## To do\n\n- [ ] Two\n`,
+    `---\ndate: ${today()}\n---\n\n## Steps\n\n- [ ] One\n- [ ] Two ## Sessions\n\n## To do\n\n- [ ] Two\n`,
   );
   put("plan", "## Steps\n\n- [ ] One [[other]]\n  Done when it runs.\n\n## To do\n");
   store.update("plan", {
-    plan: [
-      { name: "one", done: true },
-      { name: "Three", done: false },
-      { name: "Three", done: false },
-    ],
+    plan: ["one", "Three", "Three"],
   });
   assert.match(
     get("plan"),
@@ -410,21 +378,11 @@ test("a task is ticked in its step only, and one that is in a step is told apart
     assert.throws(() => after(gone), /no longer on the card/);
 });
 
-test("an update ticks and sets aside the tasks of a step, and notes none that is in one already", () => {
+test("a task that is in a step already isn't noted, and a new step goes after one that is set aside", () => {
   put("in", IN_STEPS);
-  store.update("in", {
-    done: [{ task: "test it", of: "Two" }],
-    aside: [
-      { task: "Left over", of: "One" },
-      { task: "Test it", of: "Gone" },
-    ],
-    add: ["test it on the phone", "Paint it"],
-  });
-  assert.equal(
-    get("in"),
-    `---\ndate: ${today()}\n---\n\n${IN_STEPS.replace("[ ] Left", "[-] Left").replace("[ ] Test it", "[x] Test it")}- [ ] Paint it\n`,
-  );
-  store.update("in", { plan: [{ name: "Five", done: false }] });
+  store.update("in", { add: ["test it on the phone", "Paint it"] });
+  assert.equal(get("in"), `---\ndate: ${today()}\n---\n\n${IN_STEPS}- [ ] Paint it\n`);
+  store.update("in", { plan: ["Five"] });
   assert.match(get("in"), /- \[-\] Four\n {2}- \[ \] Test it\n- \[ \] Five\n\n## To do/);
 });
 

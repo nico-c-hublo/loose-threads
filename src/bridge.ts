@@ -136,6 +136,10 @@ function handle(store: Store): Found | (Found & Past) {
       if (linked?.id !== request.card) return found(linked);
       store.update(request.card, request.what);
       return changed(request.card);
+    case "claim":
+      if (linked?.id !== request.card) return found(linked);
+      store.claim(request.card, request.session, request.claims);
+      return changed(request.card);
     case "read": {
       const { title, prompts, replies } = readPast(),
         recent = cards.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 60),

@@ -23,6 +23,7 @@ export type Notebook = Settings & {
   dir: AbsolutePath; // where its cards are
   projectsDir: AbsolutePath;
   proposalsDir: AbsolutePath;
+  claimsDir: AbsolutePath;
   cwd: AbsolutePath;
   claudeDir: AbsolutePath;
   claudeIsUsual: boolean;
@@ -114,6 +115,7 @@ export function openNotebook(
     dir: inside(home, "threads"),
     projectsDir: inside(home, "projects"),
     proposalsDir: inside(home, "proposals"),
+    claimsDir: inside(home, "claims"),
     cwd: real(cwd),
     claudeDir,
     claudeIsUsual: claudeDir === usual,

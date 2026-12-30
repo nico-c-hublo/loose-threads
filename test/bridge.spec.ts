@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { AbsolutePath, Filing } from "../src/card.ts";
+import type { AbsolutePath, Claim, Filing } from "../src/card.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
 import { readPast } from "../src/protocol.ts";
@@ -154,7 +154,7 @@ test("a title given in the terminal finds its card, without its accents and howe
   ]);
 });
 
-test("the mod is given the steps of the card with their tasks, and ticks both", () => {
+test("the mod is given the steps of the card with their tasks, and only says what looks done", () => {
   const tasks = { todo: ["Try it"], done: [], aside: [] };
   const path = write(
     inside(PERSO, "plan.md"),
@@ -166,17 +166,23 @@ test("the mod is given the steps of the card with their tasks, and ticks both", 
     { name: "One", detail: "Done when it runs.", tasks, done: false, thread: null },
     { name: "Two", detail: "", tasks, done: false, thread: "idea" },
   ]);
-  const update = (of: string): string => {
-    const what = { steps: ["One"], done: [{ task: "Try it", of }] };
-    bridge({ do: "update", ...running, card: "plan", what });
-    return readFileSync(path, "utf8");
-  };
-  // A step that has a task left isn't done, whatever the model says. Once the task is, it can be, at the same time.
-  assert.match(
-    update("idea"),
-    /- \[ \] One\n {2}Done when it runs\.\n {2}- \[ \] Try it\n- \[ \] Two \[\[idea\]\]\n {2}- \[x\] Try it\n/,
-  );
-  assert.match(update("One"), /- \[x\] One\n {2}Done when it runs\.\n {2}- \[x\] Try it\n/);
+  const before = readFileSync(path, "utf8"),
+    claims: Claim[] = [
+      {
+        what: { task: "Try it", of: "One" },
+        is: "done",
+        quote: "I tried it.",
+        isSure: true,
+        missing: "",
+      },
+    ];
+  bridge({ do: "claim", ...running, card: "plan", claims });
+  assert.equal(readFileSync(path, "utf8"), before);
+  const kept = readFileSync(inside(perso, ".loose-threads", "claims", "plan.json"), "utf8");
+  assert.match(kept, /"quote": "I tried it\."/);
+  // Once the session is on another card, nothing is said on that one.
+  write(path, before.replace(uuid(20), uuid(21)));
+  assert.equal(bridge({ do: "claim", ...running, card: "plan", claims: [] }).card, null);
 });
 
 test("a session joins a card that exists; an idea is then under way", () => {

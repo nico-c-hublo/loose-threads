@@ -1,6 +1,6 @@
 // What Haiku makes of an exchange, on the session's own Claude plan.
 import { keyOf } from "../src/card.ts";
-import type { Change, Start, TaskAt } from "../src/card.ts";
+import type { Change, Claim, Start, TaskAt } from "../src/card.ts";
 import { isText, listOf } from "../src/json.ts";
 import type { CardForMod, Past } from "../src/protocol.ts";
 import { ask, excerpt, list, numbered, pickable, pickedIn, shape, text } from "./model.ts";
@@ -27,12 +27,10 @@ const FIELDS =
 const UPDATE =
   "You keep the card of a thread that a developer explores with a coding agent, so that weeks later they can pick it up " +
   "without reading the conversation again. From the card and the latest exchange, say what the card should become: " +
-  '{"where": "...", "asks": "...", "blocked": "...", "steps": [], "done": [], "aside": [], ' +
-  '"add": []}.\n' +
+  '{"where": "...", "asks": "...", "blocked": "...", "begun": [], "aside": [], "add": []}.\n' +
   FIELDS +
-  "- steps: the numbers in brackets of the open steps that the exchange shows finished: all that the step says is there, not merely " +
-  "started, planned or almost there. When it says what finishes it, that must have happened.\n" +
-  "- done: the numbers in brackets of the open tasks that the exchange shows finished, not merely started or planned.\n" +
+  "- begun: the numbers in brackets of the steps just decided on that the exchange shows finished already: all that the step " +
+  "says is there, not merely started, planned or almost there.\n" +
   "- aside: the numbers in brackets of the open tasks that the exchange shows no longer matter: given up, or replaced by something " +
   "else. Not those that merely wait. In doubt, leave them.\n" +
   'In where, asks and blocked, write "=" to leave the card as it is: do so for where when the exchange changes nothing ' +
@@ -72,8 +70,7 @@ const UPDATED = shape({
   where: text,
   asks: text,
   blocked: text,
-  steps: list("integer"),
-  done: list("integer"),
+  begun: list("integer"),
   aside: list("integer"),
   add: list("string"),
 });
@@ -126,18 +123,15 @@ async function planFrom(
 // `before` is the reply that the developer's messages answer, "" when it isn't known.
 export type Exchange = { before: string; messages: string[]; answer: string };
 
+// What the card becomes, and the tasks that may no longer matter: that is for the person to say.
 export async function afterExchange(
   $: $,
   today: string,
   card: CardForMod,
   { before, messages, answer }: Exchange,
-): Promise<Change> {
-  const planned = await planFrom($, card, { before, messages });
-  // A step that became a thread is done when that thread is. One just decided on may be done already.
-  const steps = [
-    ...card.steps.filter(({ done, thread }) => !done && !thread),
-    ...planned.map((name) => ({ name, detail: "" })),
-  ];
+): Promise<{ what: Change; aside: Claim[] }> {
+  const planned = await planFrom($, card, { before, messages }),
+    steps = card.steps.filter(({ done }) => !done);
   // Those that are in no step first.
   const tasks = [
     ...card.todo.map((task): TaskAt => ({ task, of: null })),
@@ -157,7 +151,8 @@ export async function afterExchange(
       `where: ${card.where}`,
       `asks: ${card.asks}`,
       `blocked: ${card.blocked}`,
-      `Open steps, in their order:\n${pickable(steps.map(({ name, detail }) => (detail ? `${name} (${detail})` : name)))}`,
+      `Open steps, in their order:\n${steps.map(({ name, detail }) => `- ${detail ? `${name} (${detail})` : name}`).join("\n") || "(none)"}`,
+      `Steps just decided on:\n${pickable(planned)}`,
       `Open tasks:\n${pickable(tasks.map(({ task, of }) => (of === null ? task : `${task} (in the step "${nameOf(of)}")`)))}`,
       `\nThe developer's latest messages:\n${
         messages
@@ -168,16 +163,18 @@ export async function afterExchange(
       `\nThe agent's final reply:\n${excerpt(answer, 7000)}`,
     ].join("\n"),
   );
-  const ticked = pickedIn(said["steps"], steps).map(({ name }) => name),
-    plan = planned.map((name) => ({ name, done: ticked.includes(name) }));
-  // A plan of which a single step is left isn't worth following.
-  const isOne = plan.filter(({ done }) => !done).length > 1;
+  // A plan of which a single step is left isn't worth following. Those that are done already are noted as the others: it
+  // is for the person to say.
+  const isPlan = planned.length - pickedIn(said["begun"], planned).length > 1;
   return {
-    ...changeIn(said),
-    plan: card.steps.length || isOne ? plan : [],
-    steps: ticked.filter((name) => !planned.includes(name)),
-    done: pickedIn(said["done"], tasks),
-    aside: pickedIn(said["aside"], tasks),
+    what: { ...changeIn(said), plan: card.steps.length || isPlan ? planned : [] },
+    aside: pickedIn(said["aside"], tasks).map((what) => ({
+      what,
+      is: "aside",
+      quote: "",
+      isSure: false,
+      missing: "",
+    })),
   };
 }
 

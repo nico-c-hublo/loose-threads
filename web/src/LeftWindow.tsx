@@ -1,5 +1,6 @@
 // What is left over in a thread that the person wants to be done, or in one of its steps. Nothing is done with something
-// left: each is ticked, set aside or put elsewhere here, and then the thread or the step can be.
+// left: each is ticked, set aside or put elsewhere here, and then the thread or the step can be. What was ticked without the
+// person is there too: ticked by mistake, it wouldn't be left over.
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
@@ -7,6 +8,9 @@ import { keyOf } from "../../src/card.ts";
 import type { Card, TaskAt, Tickable } from "../../src/card.ts";
 import { countLeft } from "../../src/steps.ts";
 import type { Left, Stage } from "../../src/steps.ts";
+import { ClaimNote } from "./ClaimNote.tsx";
+import { claimOf, isAlone } from "./claims.ts";
+import type { Claims } from "./claims.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import { TickBox } from "./TickBox.tsx";
@@ -17,13 +21,14 @@ import { useWords } from "./words.ts";
 // What can be done with what is left.
 type Settling = {
   tick: Tick;
+  claims: Claims;
   setAside: (what: Tickable) => void;
   ask: (task: TaskAt) => void; // where to put one
   makeThread: (step: string) => void;
   select: (card: string) => void;
 };
 
-function LeftTask({ what, tick, setAside, ask }: { what: TaskAt } & Settling) {
+function LeftTask({ what, tick, claims, setAside, ask }: { what: TaskAt } & Settling) {
   const { web } = useWords(),
     { task } = what;
   return (
@@ -47,14 +52,16 @@ function LeftTask({ what, tick, setAside, ask }: { what: TaskAt } & Settling) {
       >
         {web.move}
       </button>
+      <ClaimNote claim={claimOf(claims, what)} {...claims} />
     </li>
   );
 }
 
 // A step that has tasks left can't be ticked: they come first. One that became a thread is done there, or leaves the
 // plan.
-function LeftStep({ step, tick, setAside, makeThread, select }: { step: Stage } & Settling) {
-  const { web } = useWords(),
+function LeftStep({ step, ...settling }: { step: Stage } & Settling) {
+  const { tick, claims, setAside, makeThread, select } = settling,
+    { web } = useWords(),
     { name, card, done, tasks } = step,
     mark = done && <Check strokeWidth={4} aria-hidden="true" />,
     aside = card ? web.outOfPlan : web.putAside;
@@ -92,6 +99,7 @@ function LeftStep({ step, tick, setAside, makeThread, select }: { step: Stage } 
           {web.makeThread}
         </button>
       )}
+      {!tasks.todo.length && <ClaimNote claim={claimOf(claims, { step: name })} {...claims} />}
     </div>
   );
 }
@@ -115,13 +123,18 @@ export function LeftWindow(shown: Shown) {
     isClear = !left.length,
     [steps, tasks] = countLeft(left),
     count = panel.left(step ? 0 : steps, tasks), // the step that is to be done isn't left over in itself
-    title = isDone ? web.remains(card.title) : web.finish(step?.name ?? card.title);
+    title = isDone ? web.remains(card.title) : web.finish(step?.name ?? card.title),
+    { claims } = settling,
+    alone = step ? [] : claims.all.filter(isAlone);
   useGlide(list, ROWS, { opens: 400, closes: 400 });
   // Enter ticks nothing by surprise.
   useEffect(() => list.current?.focus(), []);
   // What the keyboard was on leaves once it is settled: it goes on from what takes its place.
   const at = useRef(0),
-    said = JSON.stringify(left.map((one) => [one.step?.name, one.step?.done, one.tasks])),
+    said = JSON.stringify([
+      left.map((one) => [one.step?.name, one.step?.done, one.tasks]),
+      alone.length,
+    ]),
     rows = (): Element[] => [...(list.current?.querySelectorAll(ROWS) ?? [])];
   const leave = useEffectEvent(close);
   useEffect(() => {
@@ -165,6 +178,24 @@ export function LeftWindow(shown: Shown) {
             );
           })}
         </ul>
+        {alone.length > 0 && (
+          <>
+            <h3>{web.alsoTicked}</h3>
+            <ul className="tasks">
+              {alone.map((claim, n) => (
+                <li key={n} className="done">
+                  <i className="box">
+                    <Check strokeWidth={4} aria-hidden="true" />
+                  </i>
+                  <span>
+                    <Said text={"task" in claim.what ? claim.what.task : claim.what.step} />
+                  </span>
+                  <ClaimNote claim={claim} {...claims} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       {!isDone && (
         <button

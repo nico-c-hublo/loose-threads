@@ -8,6 +8,7 @@ import {
   MODELS,
   MODEL_NAMES,
   WHO_FILES,
+  WHO_TICKS,
   commandIn,
   machineIn,
 } from "../../src/settings.ts";
@@ -99,6 +100,23 @@ function FilingChoice({ settings, change }: Chosen) {
         </Choice>
       )}
     </>
+  );
+}
+function TickingChoice({ settings, change, tally }: Chosen & Pick<Snapshot, "tally">) {
+  const { web } = useWords(),
+    { ticking } = settings,
+    { right, wrong, inARow } = tally;
+  return (
+    <Choice
+      name="ticking"
+      label={web.ticking}
+      all={WHO_TICKS}
+      names={web.whoTicks}
+      chosen={ticking}
+      choose={(ticking) => change({ ticking })}
+    >
+      {web.aboutTicking[ticking]} {web.tally(right, wrong, inARow)}
+    </Choice>
   );
 }
 type Typed = { value: string; type: (value: string) => void; children?: ReactNode };
@@ -206,6 +224,7 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
         </CommandField>
       </form>
       <FilingChoice settings={settings} change={(one) => void change(one)} />
+      <TickingChoice {...{ settings }} tally={now.tally} change={(one) => void change(one)} />
       {trouble && <p role="alert">{trouble}</p>}
       <h3>{web.thisBrowser}</h3>
       <Choice

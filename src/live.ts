@@ -51,6 +51,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     const cards = store.load().toSorted(latestFirst),
       sessions = cards.flatMap((card) => card.sessions),
       proposals = store.loadProposals(cards),
+      { claims, tally } = store.loadClaims(cards),
       open = openSessions(notebook.claudeDir);
     const drifts = cards.map((card) => [card.id, drifted(card)] as const);
     return {
@@ -62,6 +63,8 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       cards,
       projects: store.loadProjects(),
       proposals,
+      claims,
+      tally,
       order: store.loadOrder(),
       sessions: Object.fromEntries(
         sessions.map((one) => [one.id, stateOf(one, { store, tabs }, open)]),
@@ -113,12 +116,13 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       throw error;
     }
   }
-  for (const dir of [notebook.projectsDir, notebook.proposalsDir])
+  for (const dir of [notebook.projectsDir, notebook.proposalsDir, notebook.claimsDir])
     mkdirSync(dir, { recursive: true });
   const watchers = [
     ...watched(notebook.dir, ".md"),
     ...watched(notebook.projectsDir, ".md"),
     ...watched(notebook.proposalsDir, ".md"),
+    ...watched(notebook.claimsDir, ".json"),
     ...watched(notebook.home, ORDER),
     ...watched(notebook.home, CONFIG),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),

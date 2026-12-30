@@ -9,6 +9,7 @@ import {
   Minus,
   Moon,
   Pause,
+  SquareCheck,
   SquareTerminal,
 } from "lucide-react";
 import type { Card } from "../../src/card.ts";
@@ -19,6 +20,7 @@ import type { Kind } from "./kind.ts";
 const ICONS = {
   waiting: MessageCircleQuestionMark,
   complete: Flag,
+  claimed: SquareCheck,
   busy: SquareTerminal,
   active: Ellipsis,
   epic: Layers,
@@ -29,7 +31,7 @@ const ICONS = {
   aside: Minus,
 } satisfies Record<Kind, unknown>;
 
-// Drawn once around the sign of a thread that becomes the person's to move.
+// Drawn once around the sign of a thread that starts to wait for the person, or is complete.
 export function Ring({ card }: { card: string }) {
   return useCalls().has(card) && <i className="ring" />;
 }

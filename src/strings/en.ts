@@ -179,6 +179,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
       epic: "Epic",
       dormant: "Dormant",
       complete: "Steps all done",
+      claimed: "To confirm",
     },
     types: { build: "Build", exploration: "Exploration" },
     toYou: (count: number) => `${count} for you`,
@@ -232,6 +233,19 @@ Notebook: ${home}. It depends on the folder you are in.`,
       haiku:
         "It costs next to nothing. When it was tried, it was wrong one time out of nine, and sometimes sure of it.",
     },
+    ticking: "Tasks that look done",
+    whoTicks: { ask: "You confirm", auto: "Ticked when sure" },
+    aboutTicking: {
+      ask: "After each reply, Opus says what looks done, and it waits for you on the card.",
+      auto: "After each reply, Opus ticks the tasks that it is sure of. Each stays on the card with the words that show it, and you see them again when you finish the thread. The other tasks and all the steps wait for you.",
+    },
+    // How right it was about a task when it was sure, by what the person said.
+    tally: (right: number, wrong: number, inARow: number) =>
+      right + wrong === 0
+        ? "You haven't confirmed any that it was sure of yet. Wait for about 100 without a mistake before you let it tick."
+        : wrong === 0
+          ? `When it was sure, it was right ${right} times out of ${right}. Wait for about 100 without a mistake before you let it tick.`
+          : `When it was sure, it was right ${right} times out of ${right + wrong}, and ${inARow} times since its last mistake. Wait for about 100 without one before you let it tick.`,
     notSaved: (why: string) => `The settings stay as they were: ${why}`,
     density: "Density",
     densities: { compact: "Compact", normal: "Normal", large: "Large" },
@@ -342,6 +356,16 @@ Notebook: ${home}. It depends on the folder you are in.`,
     notUndone: (why: string) => `This can't be undone: ${why}`,
     tooLate: "It is too late to undo this.",
     ticked: (task: string) => `Ticked: ${task}`,
+    // What a model says of a step or of a task, and what the person makes of it.
+    looksDone: (isSure: boolean): string => (isSure ? "Looks done" : "May be done"),
+    looksAside: "May no longer matter",
+    tickedAlone: "Ticked by Claude",
+    alsoTicked: "To check before you finish",
+    toCheck: (missing: string) => `To check: ${missing}`,
+    isRight: "Done",
+    notYet: "Not yet",
+    stillMatters: "Keep it",
+    isRefused: (name: string) => `Still to do: ${name}`,
     // What is left over in a thread or in a step that is to be done. `left` is a count of steps and of tasks.
     finish: (title: string) => `Finish “${title}”`,
     remains: (title: string) => `What is left of “${title}”`,
@@ -405,6 +429,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     onCard: (title: string) => `Thread: ${title}`,
     late: (title: string) =>
       `the card “${title}” could not be updated; the next reply will try again`,
+    notRead: (title: string) =>
+      `what this reply finished on the card “${title}” could not be found`,
     failed: (why: string) => `Loose threads: ${why}`,
     notFiled: (why: string) =>
       `this session could not be put on a card: ${why}. /thread puts it on one`,

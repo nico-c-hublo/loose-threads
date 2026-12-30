@@ -6,22 +6,26 @@ import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-compo
 import type { DropTarget } from "react-aria-components";
 import { Check, CornerUpRight, GripVertical } from "lucide-react";
 import type { TaskAt, Tasks as All } from "../../src/card.ts";
+import { ClaimNote } from "./ClaimNote.tsx";
+import { claimOf, isClaimed } from "./claims.ts";
+import type { Claims } from "./claims.ts";
 import { beforeWhich, rowsFor } from "./drop.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import type { Sort } from "./sort.ts";
-import { startOf } from "./start.ts";
+import { briefOf } from "./start.ts";
 import { TickBox } from "./TickBox.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { useWords } from "./words.ts";
 
-type Acting = { of: string | null; tick: Tick; sort: Sort }; // `of` is what their step goes by, null when in none
+// `of` is what their step goes by, null when in none.
+type Acting = { of: string | null; tick: Tick; claims: Claims; sort: Sort };
 type ToDo = Acting & { todo: string[]; label: string; few: number };
-function OpenTasks({ todo, label, few, of, tick, sort }: ToDo) {
+function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
   const { web } = useWords(),
     list = useRef<HTMLDivElement>(null),
     all = rowsFor(todo),
-    rows = startOf(all, few),
+    rows = briefOf(all, few, ({ said }) => isClaimed(claims, { task: said, of })),
     taskOf = (id: string): TaskAt => ({ task: all.find((one) => one.id === id)?.said ?? "", of });
   useGlide(list, ".task", { opens: 400, closes: 400 });
   // One that is ticked or dropped elsewhere with the keyboard leaves its place: the keyboard goes on from the one that
@@ -36,10 +40,11 @@ function OpenTasks({ todo, label, few, of, tick, sort }: ToDo) {
     left[Math.min(at, left.length - 1)]?.focus({ preventScroll: true });
   }, [said]);
   const placeOf = (id: string): number => rows.findIndex((row) => row.id === id);
-  function finish(id: string): void {
+  function leave(id: string, act: () => void): void {
     leaving.current = placeOf(id);
-    tick(taskOf(id), true);
+    act();
   }
+  const finish = (id: string): void => leave(id, () => tick(taskOf(id), true));
   // The space bar ticks the one that the keyboard is on: its box is a few arrows further.
   function onKeyDown(event: KeyboardEvent): void {
     const { target, key } = event;
@@ -81,7 +86,7 @@ function OpenTasks({ todo, label, few, of, tick, sort }: ToDo) {
         aria-label={label}
         className="tasks"
         items={rows}
-        dependencies={[tick, sort]}
+        dependencies={[tick, claims, sort]}
         dragAndDropHooks={dragAndDropHooks}
       >
         {({ id, said }) => (
@@ -105,6 +110,11 @@ function OpenTasks({ todo, label, few, of, tick, sort }: ToDo) {
             >
               <CornerUpRight aria-hidden="true" />
             </button>
+            <ClaimNote
+              claim={claimOf(claims, { task: said, of })}
+              accept={(claim) => leave(id, () => claims.accept(claim))}
+              refuse={claims.refuse}
+            />
           </GridListItem>
         )}
       </GridList>
@@ -116,7 +126,7 @@ function OpenTasks({ todo, label, few, of, tick, sort }: ToDo) {
 type Shown = Pick<All, "todo"> & Partial<All> & Acting & { label: string; few?: number };
 export function Tasks({ todo, done = [], aside = [], label, few = todo.length, ...acting }: Shown) {
   const { web } = useWords(),
-    { of, tick } = acting;
+    { of, tick, claims } = acting;
   return (
     <>
       {todo.length > 0 && <OpenTasks {...{ todo, label, few }} {...acting} />}
@@ -128,6 +138,7 @@ export function Tasks({ todo, done = [], aside = [], label, few = todo.length, .
                 <Check strokeWidth={4} aria-hidden="true" />
               </TickBox>
               <Said text={said} />
+              <ClaimNote claim={claimOf(claims, { task: said, of }, true)} {...claims} />
             </li>
           ))}
           {rowsFor(aside).map(({ id, said }) => (

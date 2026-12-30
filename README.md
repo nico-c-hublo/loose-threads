@@ -41,7 +41,7 @@ What changes in the notebook shows at once.
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
   each under its parent.
 - “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
-  whose steps are all done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
+  whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
   are behind a link.
 - “To review” has the new sessions that wait for you to say where they go: those that the model wasn't sure of, or all of them
   if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
@@ -89,15 +89,18 @@ What changes in the notebook shows at once.
   under it aren't left over. You can pause a thread or set it aside at any time.
 - A thread that is done with something left over, because it was done before that, or because you or Claude wrote on its
   card since, says so. They are behind a link at the end of “Pick up”.
+- What looks done after a reply says so, under the step or the task, with the words of Claude that show it, and what may be
+  missing. “Done” ticks it. “Not yet” leaves it to do. A task that may no longer matter asks whether to set it aside. Until
+  you answer, nothing changes on the card, and the thread is “to confirm”.
 - “Undo” takes back a change of status, of priority or of place, an idea, a step that became a thread, or what you said
-  of a session to review, for a few seconds, unless the lines at the top of the card have changed since, or, for a
+  of a session to review or of what looks done, for a few seconds, unless the lines at the top of the card have changed since, or, for a
   session, a task or a step, anything on the card.
 - A click on the box of a step or of a task ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, a broad question that the threads under it answer, an
-  idea, one that waits for your answer, whose steps are all done, that Claude is working on, that is in progress,
-  dormant, paused, done or set aside. An epic that waits for your answer, or whose steps are all done, has that sign
+  idea, one that waits for your answer, whose steps are all done, in which something looks done, that Claude is working on, that is in progress,
+  dormant, paused, done or set aside. An epic that waits for your answer, whose steps are all done, or in which something looks done, has that sign
   instead, as any other thread. A build is a square, an exploration a circle. The signs that are used are named above
   the threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. Those that are done or set aside
   are behind a link, except the one that is chosen.
@@ -107,7 +110,8 @@ What changes in the notebook shows at once.
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
-  language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model.
+  language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model, and
+  who ticks a task that looks done.
   A change counts at once, here as in the file. Those of this browser are how much it shows: “Compact” for more
   threads at once, “Large” to read from a distance.
 - A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
@@ -129,7 +133,7 @@ program, a function or an alias, 40 letters long at most: letters, digits, `.`, 
 argument, nor anything else that a shell would read. The page also names steps and tasks: such a name only says which
 one of the card is meant, and does nothing when the card has none.
 
-What the page changes in the notebook is the order of the projects, what you tick or set aside, the status of a thread, in
+What the page changes in the notebook is the order of the projects, what you tick or set aside, what you say of what looks done, the status of a thread, in
 which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
 steps that become threads, the ideas that you note, the card of a session to review, and the settings. The only card it
 can delete is one that it has just made, when you undo it and nothing was written on it since.
@@ -182,7 +186,8 @@ that belongs to another notebook is never shown as resumable, opened or used.
       "lang": "en",
       "machine": "Mac",
       "filing": "auto",
-      "filingModel": "opus"
+      "filingModel": "opus",
+      "ticking": "ask"
     }
 
 - `claudeConfigDir`: the Claude Code configuration this notebook reads and opens sessions with. By
@@ -194,6 +199,8 @@ that belongs to another notebook is never shown as resumable, opened or used.
 - `machine`: the name written on the sessions started here. By default the host name.
 - `filing`: who puts a new session on a card, as below. `auto`: a model does, and what it isn't sure of waits for you.
   `ask`: it proposes, and each one waits for you. `off`, the default: you do, with `/thread`.
+- `ticking`: who ticks a task that looks done. `ask`, the default: you do, on the page. `auto`: Opus does when it is sure, as
+  below, and the rest waits for you. A step always does.
 - `filingModel`: that model, `opus` by default, `sonnet` or `haiku`. The same 51 sessions were filed four to seven
   times by each. Opus was wrong 9 times out of 306, and never when it said that it was sure. Sonnet was 11 times out
   of 357, once while sure, for half the price. Haiku was 22 times out of 204, 4 of them while sure, for next to
@@ -276,8 +283,8 @@ interface and `loose-threads tree` follow it.
 ## Kept up to date by Claude Code
 
 This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
-up to date: where you were, what Claude asks and what blocks. It ticks the steps and the tasks that are done, sets
-aside the tasks that no longer matter, and notes one more at most. It leaves open a step that has a task to do. The rest is yours and stays as you wrote it. The
+up to date: where you were, what Claude asks and what blocks. It notes one more task at
+most. It ticks nothing: it says on the page what looks done, and you answer there. The rest is yours and stays as you wrote it. The
 name of the card shows in the line under the prompt.
 
     claude plugin marketplace add /path/to/loose-threads
@@ -313,7 +320,16 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 - When you approve a plan that Claude proposes, give one or ask for one more step, it notes the steps on the card. What
   Claude proposes and you haven't answered is never noted, and a plan that is done at once isn't either. It misses some,
   rather than note one you didn't decide on: you can always write them yourself.
-- It takes two or three seconds, twice that for a plan. Leave Claude sooner than that after a reply, and that reply isn't on the card.
+- Opus then says which of the open steps and tasks the reply shows done, with the words that show it. A second reading, apart,
+  looks for what is missing in each. It is sure when it says so, the words are in the reply to the letter, and nothing is
+  missing. That is one call to Opus after each reply when something is to do on the card, and one more for each thing that
+  looks done. Nothing of it shows in the session, unless it fails.
+- Each answer that you give on the page tells how far it can be trusted, and the settings say how often it was right about
+  the tasks that it was sure of. On 45 past exchanges, replayed four times, it found all that was done and was never both sure
+  and wrong: wait for about 100 of your own answers without a mistake before you choose `auto`. What it then ticks stays on the
+  card with the words that show it, and you see it again when you finish the thread: ticked by mistake, a task would no longer
+  be left over. What it says is kept in `claims/`, beside `threads/`, one file for each card.
+- It takes two or three seconds, twice that for a plan, then about three more for what looks done. Leave Claude sooner than that after a reply, and that reply isn't on the card.
 - The notebooks stay separate: a session that runs in one's folder with the other's Claude is on neither.
 
 ## Filling it from past sessions
@@ -342,7 +358,7 @@ and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and 
 reads JSON written elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error.
 `hooks/` is the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`;
 `src/worktree.ts` tells which branch a session works on. `src/filing.ts` puts a session on a card, and
-`src/proposals.ts` keeps those that wait for you. `src/tui/` comes from `rex-pr-radar`.
+`src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the

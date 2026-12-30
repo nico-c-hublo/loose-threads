@@ -4,10 +4,12 @@ import { useLayoutEffect, useRef } from "react";
 import { TriangleAlert, X } from "lucide-react";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
-import { isClosed } from "../../src/card.ts";
+import { isClosed, keyOf } from "../../src/card.ts";
 import type { Project } from "../../src/card.ts";
 import { countLeft } from "../../src/steps.ts";
 import type { Way } from "../../src/steps.ts";
+import { hasClaim, isClaimed, saidBy } from "./claims.ts";
+import type { Claims } from "./claims.ts";
 import type { Kind } from "./kind.ts";
 import { AskSign } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
@@ -16,7 +18,7 @@ import { Said } from "./Said.tsx";
 import { SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
 import type { Sort } from "./sort.ts";
-import { startOf } from "./start.ts";
+import { briefOf } from "./start.ts";
 import { DropInto, StepCount, Steps } from "./Steps.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { nearby, saidOf } from "./way.ts";
@@ -84,6 +86,7 @@ type Shown = Going & {
   way: Way | null;
   select: (card: string) => void;
   tick: Tick;
+  claims: Claims;
   sort: Sort;
   choose: (project: string | null) => void;
   see: (part: Part) => void;
@@ -91,7 +94,7 @@ type Shown = Going & {
 };
 export function CardView({ kind, project, way, choose, see, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
-    { card, select, tick, sort, moves } = going,
+    { card, select, tick, claims, sort, moves } = going,
     rest = useRest(going),
     box = useRef<HTMLElement>(null);
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
@@ -102,16 +105,17 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
   const lead = card.asks || card.question,
     sessions = card.sessions.length,
     doneIn = going.now.cards.find(({ id }) => id === card.doneIn),
-    near = way && nearby(way),
+    near = way && nearby(way, (step) => hasClaim(claims, step, keyOf(step))),
     few = way ? FEW : SOME,
-    left = card.todo.length - startOf(card.todo, few).length,
+    tasks = briefOf(card.todo, few, (task) => isClaimed(claims, { task, of: null })),
+    left = card.todo.length - tasks.length,
     hasTasks = card.todo.length > 0;
   const lights = {
     title: useLight<HTMLHeadingElement>(card.id, card.title),
     lead: useLight<HTMLParagraphElement>(card.id, lead),
     where: useLight<HTMLElement>(card.id, card.where),
-    steps: useLight<HTMLElement>(card.id, saidOf(way)),
-    todo: useLight<HTMLElement>(card.id, card.todo.join("\n")),
+    steps: useLight<HTMLElement>(card.id, `${saidOf(way)}\n${saidBy(claims, true)}`),
+    todo: useLight<HTMLElement>(card.id, [...card.todo, saidBy(claims, false)].join("\n")),
   };
   return (
     <article ref={box} className="card">
@@ -166,7 +170,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
                   key={card.id}
                   brief={{ shown: near.shown, see: () => see("steps") }}
                   isOver={moves[0]?.is === "end"}
-                  {...{ way, rest, select, tick, sort }}
+                  {...{ way, rest, select, tick, claims, sort }}
                 />
                 {near.later > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("steps")}>
@@ -179,7 +183,12 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
             {hasTasks && (
               <section ref={lights.todo} className="next">
                 <h3>{panel.todo}</h3>
-                <Tasks todo={card.todo} label={panel.todo} of={null} {...{ few, tick, sort }} />
+                <Tasks
+                  todo={card.todo}
+                  label={panel.todo}
+                  of={null}
+                  {...{ few, tick, claims, sort }}
+                />
                 {left > 0 && (
                   <button className="link" aria-haspopup="dialog" onClick={() => see("todo")}>
                     {web.more(left)}

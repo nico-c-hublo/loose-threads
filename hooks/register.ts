@@ -2,6 +2,8 @@
 // the session is on.
 import { atom, read, update } from "claude-code";
 import type { Register } from "claude-code";
+import { isSame } from "../src/card.ts";
+import type { Claim } from "../src/card.ts";
 import { messageOf } from "../src/errors.ts";
 import type { CardForMod, Past, RunningSession, Unfiled } from "../src/protocol.ts";
 import { stringsFor } from "../src/strings/index.ts";
@@ -10,6 +12,7 @@ import {
   cardAfterReply,
   cardAtStart,
   changeCard,
+  claimOn,
   createCard,
   fileSession,
   findCard,
@@ -18,6 +21,7 @@ import {
   thisSession,
 } from "./notebook.ts";
 import type { $ } from "./notebook.ts";
+import { claimsIn } from "./claims.ts";
 import { whereToFile } from "./filing.ts";
 import { afterExchange, fromConversation } from "./summary.ts";
 import type { Exchange, Opening } from "./summary.ts";
@@ -85,23 +89,50 @@ async function fileNew($: $, session: RunningSession, lang: Lang, unfiled: Unfil
   }
 }
 
-async function updateCard($: $, session: RunningSession, exchange: Exchange, since: number) {
+// What is to do on a card that was brought up to date after an exchange, and the tasks of it that may no longer matter.
+type Updated = { lang: Lang; card: CardForMod; aside: Claim[]; exchange: Exchange };
+// Says on the page what the exchange shows done. The card is up to date without it: when it fails, the exchange isn't
+// taken back.
+async function claimDone(
+  $: $,
+  session: RunningSession,
+  { lang, card, aside, exchange }: Updated,
+): Promise<void> {
+  try {
+    const done = await claimsIn($, card, exchange),
+      others = aside.filter(({ what }) => !done.some((one) => isSame(one.what, what)));
+    if (done.length || others.length) await claimOn($, session, card.id, [...done, ...others]);
+  } catch (error) {
+    $.ui.status(stringsFor(lang).mod.notRead(card.title));
+    $.ui.log(`what is done on "${card.id}" not said: ${messageOf(error)}`, { to: "debug" });
+  }
+}
+
+// Gives the card as it is then, null when the session is on none, or when it could not be updated.
+async function updateCard(
+  $: $,
+  session: RunningSession,
+  exchange: Exchange,
+  since: number,
+): Promise<Updated | null> {
   const found = await cardAfterReply($, session, exchange.answer, since);
   const { lang, today } = found;
   carried = null;
   await show($, lang, found.card);
   const unfiled = found.mismatched || !isAttended ? undefined : found.unfiled;
   const card = found.card ?? (unfiled ? await fileNew($, session, lang, unfiled) : null);
-  if (!card) return;
+  if (!card) return null;
   try {
-    const what = await afterExchange($, today, card, exchange),
+    const { what, aside } = await afterExchange($, today, card, exchange),
       { card: now } = await changeCard($, session, card.id, what);
     if (now?.id === card.id && what.asks !== undefined) asked = now.asks;
     await show($, lang, now); // the person may have put the session on another card meanwhile
+    return now?.id === card.id ? { lang, card: now, aside, exchange } : null;
   } catch (error) {
     takeBack(exchange);
     $.ui.status(stringsFor(lang).mod.late(card.title));
     $.ui.log(`card "${card.id}" not updated: ${messageOf(error)}`, { to: "debug" });
+    return null;
   }
 }
 
@@ -158,13 +189,15 @@ async function keepSession($: $, title: string): Promise<string> {
   carried = null;
   asked = joins ? undefined : kept.card.asks;
   await show($, lang, kept.card);
-  if (joins && past.reply)
-    await updateCard(
-      $,
-      session,
-      { before: "", messages: past.prompts.slice(-3), answer: past.reply },
-      await $.clock.now(),
-    );
+  if (joins && past.reply) {
+    const exchange = { before: "", messages: past.prompts.slice(-3), answer: past.reply },
+      updated = await updateCard($, session, exchange, await $.clock.now());
+    // The command doesn't wait for it.
+    if (updated)
+      $.clock.after(0, () => {
+        updates = updates.then(() => claimDone($, session, updated));
+      });
+  }
   const { title: name, path } = kept.card,
     put = joins ? strings.kept(name, path) : strings.created(name, path);
   return card ? `${put} ${strings.left(card.title)}` : put;
@@ -249,7 +282,9 @@ export const register: Register = (on) => {
         .catch((error) => {
           takeBack(exchange);
           $.ui.status(failed(error));
-        });
+          return null;
+        })
+        .then((updated) => updated && claimDone($, session, updated));
     });
     return result;
   }).catch(goOn);

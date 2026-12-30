@@ -1,6 +1,6 @@
 // What the server tells the web interface: the whole notebook, again each time something changes in it. This
 // module has no Node: the interface uses it too.
-import type { Card, Checked, Project, Proposal, WrittenPath } from "./card.ts";
+import type { Card, Checked, KeptClaim, Project, Proposal, WrittenPath } from "./card.ts";
 import { fieldsOf } from "./json.ts";
 import type { Settings } from "./settings.ts";
 
@@ -9,6 +9,10 @@ export type SessionState =
   | { is: "open"; busy: boolean }
   | { is: "closed"; until: string | null }
   | { is: "lost"; why: "outside" | "elsewhere" | "deleted" };
+
+// How often the model that says what looks done was right and wrong about a task when it was sure, by what the person
+// said, and how many times it was right since it was last wrong.
+export type Tally = { right: number; wrong: number; inARow: number };
 
 export type Snapshot = {
   home: WrittenPath; // the folder of the notebook
@@ -19,6 +23,8 @@ export type Snapshot = {
   cards: Card[]; // latest first
   projects: Project[];
   proposals: Proposal[]; // the sessions that wait for the person to say where they go, latest first
+  claims: Record<string, KeptClaim[]>; // what looks done, by the id of the card, for those that have some
+  tally: Tally;
   order: string[]; // the projects that the person put in place, by their ids
   sessions: Record<string, SessionState>; // by the id of the session
   folders: Record<string, WrittenPath>; // where each session ran, those of the proposals too

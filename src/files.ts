@@ -1,5 +1,5 @@
-// Folders: whether one is there, and those of Markdown files, each known by its name without .md, such as the
-// cards.
+// Folders: whether one is there, and those of files that are each known by its name without .md, such as the cards, or
+// without another ending.
 import {
   mkdirSync,
   readdirSync,
@@ -31,8 +31,8 @@ export function replaceFile(dir: AbsolutePath, name: string, text: string): void
   renameSync(draft, inside(dir, name));
 }
 
-export function openFolder(dir: AbsolutePath) {
-  const pathOf = (id: string): AbsolutePath => inside(dir, `${id}.md`);
+export function openFolder(dir: AbsolutePath, ending = ".md") {
+  const pathOf = (id: string): AbsolutePath => inside(dir, `${id}${ending}`);
   function read(id: string): string | null {
     try {
       return readFileSync(pathOf(id), "utf8");
@@ -43,16 +43,16 @@ export function openFolder(dir: AbsolutePath) {
   }
   const readAll = (): { id: string; text: string }[] =>
     readdirSync(dir)
-      .filter((name) => name.endsWith(".md") && !name.startsWith("."))
+      .filter((name) => name.endsWith(ending) && !name.startsWith("."))
       .flatMap((name) => {
-        const id = name.slice(0, -3),
+        const id = name.slice(0, -ending.length),
           text = read(id);
         return text === null ? [] : [{ id, text }];
       });
   function change(id: string, edit: (text: string) => string): void {
     const before = readFileSync(pathOf(id), "utf8"),
       after = edit(before);
-    if (after !== before) replaceFile(dir, `${id}.md`, after);
+    if (after !== before) replaceFile(dir, `${id}${ending}`, after);
   }
   // The file is named after its title, or `fallback` when nothing of it can go in a name.
   function create(title: string, fallback: string, text: string): string {
