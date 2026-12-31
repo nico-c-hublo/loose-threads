@@ -1198,6 +1198,81 @@ test("the name in the address says which notebook answers", within, async (conte
   assert.equal((await work.ask("/api/news")).status, 200);
 });
 
+test("a page neither reads nor changes another notebook", within, async (context) => {
+  const { all } = await servedTogether(context, "mine", "theirs"),
+    [mine, theirs] = all;
+  assert.ok(mine && theirs);
+  write(inside(theirs.root, ".loose-threads", "threads", "secret.md"), "---\ntitle: Secret\n---\n");
+  const before = readFileSync(theirs.card, "utf8"),
+    said = async (path: string, what: object, more?: Asked) => {
+      const { status, text } = await mine.post(path, what, more);
+      return { status, ...(text && { ok: fieldsOf(JSON.parse(text))["ok"] }) };
+    };
+  // What only the other one has isn't there.
+  assert.doesNotMatch((await mine.ask("/api/news")).text, /theirs|Secret/);
+  for (const [path, what] of [
+    ["/api/status", { status: "done" }],
+    ["/api/edit", {}],
+    ["/api/start", { session: null }],
+    ["/api/epic", { epic: true }],
+  ] as const)
+    assert.deepEqual(
+      await said(path, { card: "secret", ...what }),
+      { status: 200, ok: false },
+      path,
+    );
+
+  // Nor does its page have a say at the address of the other one.
+  for (const path of ["/api/status", "/api/settings", "/api/idea", "/api/show", "/api/undo"])
+    assert.deepEqual(
+      await said(path, { card: "own", status: "done", lang: "fr" }, { host: theirs.ours }),
+      { status: 403 },
+      path,
+    );
+  assert.equal(readFileSync(theirs.card, "utf8"), before);
+  assert.equal(readFileSync(theirs.config, "utf8"), "{}");
+
+  // What one has changed can't be taken back from the other.
+  const { text } = await mine.post("/api/status", { card: "own", status: "done" }),
+    { undo } = fieldsOf(JSON.parse(text));
+  assert.match((await theirs.post("/api/undo", { change: undo })).text, /"ok":false/);
+  assert.match((await mine.post("/api/undo", { change: undo })).text, /"ok":true/);
+});
+
+test(
+  "a session only opens from its own notebook, and with its own Claude",
+  within,
+  async (context) => {
+    const { all } = await servedTogether(context, "home", "office"),
+      [home, office] = all;
+    assert.ok(home && office);
+    const { asked } = fakeRex(folder(HOME, "together", "bin"));
+    process.env["PATH"] = `${inside(HOME, "together", "bin")}:${usualPath}`;
+    context.after(() => void (process.env["PATH"] = usualPath));
+    for (const [n, { root, config, card }] of [home, office].entries()) {
+      const claudeDir = folder(root, ".claude");
+      write(config, JSON.stringify({ claudeConfigDir: claudeDir }));
+      writeTranscript(claudeDir, root, uuid(n));
+      write(
+        card,
+        `---\ntitle: T\n---\n\n## Sessions\n\n- 2026-12-11 · Mac · S · \`${uuid(n)}\` · ${root}\n`,
+      );
+    }
+    const show = async (from: typeof home, n: number): Promise<unknown> =>
+      fieldsOf(JSON.parse((await from.post("/api/show", { card: "own", session: uuid(n) })).text))[
+        "ok"
+      ];
+    assert.equal(await show(home, 1), false);
+    assert.deepEqual(asked(), []);
+    assert.equal(await show(home, 0), true);
+    assert.equal(await show(office, 1), true);
+    const opened = asked().filter((line) => line.startsWith("rex window new"));
+    assert.equal(opened.length, 2);
+    assert.match(opened[0] ?? "", /CLAUDE_CONFIG_DIR=\S*\/home\/\.claude /);
+    assert.match(opened[1] ?? "", /CLAUDE_CONFIG_DIR=\S*\/office\/\.claude /);
+  },
+);
+
 test("a notebook that changes its name tells its page where to go", within, async (context) => {
   const { all, port } = await servedTogether(context, "before", "other"),
     [before, other] = all;
