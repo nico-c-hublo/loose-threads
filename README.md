@@ -39,12 +39,12 @@ colors.
 
 - It opens on “Projects”: a line for each, with whether Claude is working there and how many threads are yours to move, then a
   mark for each day of the last six weeks at most, the taller the more sessions there were, and at the end the thread to go back
-  to, with what it is at. A click on that one opens it. Drag a project to put it where it matters to
+  to, with what it is at: one that is yours to move if there is any, those of the three places first. A click on that one opens it. Drag a project to put it where it matters to
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click on its name opens its threads,
   each under its parent.
 - “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first,
-  then the sessions to review. Each says
+  then the sessions to review. Behind “2 more” is never the question that has waited the longest. Each says
   what it is at, and since when it waits for your answer. In the three places, one that waits for nobody has neither color. The
   dormant ones are behind a link, which says in how many of them Claude asked something. The number beside “Pick up”, and in the
   title of the tab, is that of the threads that are yours to move and of the sessions to review.

@@ -57,11 +57,17 @@ export function resumeOf(trees: Tree[], kinds: Kinds, ways: Ways): Resume {
 // Those that are the person's to move. One of the three places can hold a thread that waits for nobody: it isn't one.
 export const yoursIn = (threads: Placed[]): Placed[] => threads.filter(({ kind }) => isYours(kind));
 
-// All that is to go back to, or what there is of it in one project: the person's to move before Claude's.
+// The one that Claude has waited on the longest, null when it asks nothing: soon dormant, it must be seen before.
+export const longestWaitIn = (threads: Placed[]): Placed | null =>
+  threads.filter(({ kind }) => kind === "waiting").toSorted(byDate)[0] ?? null;
+
+// All that is to go back to, or what there is of it in one project: the person's to move, then the places that wait for
+// nobody, as one that is paused, then Claude's.
 export function toGoBackTo({ first, groups }: Resume, project?: string | null): Placed[] {
   const all = [...first, ...groups.flatMap(({ threads }) => threads)].filter(
     (one) => project === undefined || (one.project?.id ?? null) === project,
   );
-  const isBusy = ({ kind }: Placed): boolean => kind === "busy";
-  return [...all.filter((one) => !isBusy(one)), ...all.filter(isBusy)];
+  const yours = yoursIn(all),
+    busy = all.filter(({ kind }) => kind === "busy");
+  return [...yours, ...all.filter((one) => !yours.includes(one) && !busy.includes(one)), ...busy];
 }

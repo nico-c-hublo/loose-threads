@@ -6,6 +6,7 @@ import { daysBetween } from "../../src/dates.ts";
 import { turnOf } from "./kind.ts";
 import { useGlide } from "./motion.ts";
 import { writePlace } from "./place.ts";
+import { longestWaitIn } from "./resume.ts";
 import type { Group, Placed, Resume } from "./resume.ts";
 import { countLeft, leftIn } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
@@ -86,16 +87,19 @@ function Line<T>({ stops, isKept = () => false, idOf, selected, children }: Line
   );
 }
 
-const Threads = ({ threads, ...choice }: Pick<Group, "threads"> & Choice) => (
-  <Line
-    stops={threads}
-    isKept={(one) => one.kind === "busy"}
-    idOf={({ card }) => card.id}
-    selected={choice.selected}
-  >
-    {(thread) => <Stop key={thread.card.id} thread={thread} {...choice} />}
-  </Line>
-);
+function Threads({ threads, ...choice }: Pick<Group, "threads"> & Choice) {
+  const longest = longestWaitIn(threads);
+  return (
+    <Line
+      stops={threads}
+      isKept={(one) => one.kind === "busy" || one === longest}
+      idOf={({ card }) => card.id}
+      selected={choice.selected}
+    >
+      {(thread) => <Stop key={thread.card.id} thread={thread} {...choice} />}
+    </Line>
+  );
+}
 
 // The sessions that wait for the person to say where they go.
 export type Reviewing = {

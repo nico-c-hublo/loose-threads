@@ -238,7 +238,7 @@ review. The title of the tab has it too, for a page that is behind another.
 
 A color never says it alone: at the end of a stop is what the thread is at and, for one that waits for an answer, since when. In the
 three places, that goes under the title, after the name of the project. Three are shown for each
-project, the latest first. The dormant ones are behind a link, which says in how many Claude asked something. What is at the end of a stop goes under its title when the list is too narrow
+project, the latest first, with the one whose question has waited the longest: it is about to be dormant, and must be seen before. The dormant ones are behind a link, which says in how many Claude asked something. What is at the end of a stop goes under its title when the list is too narrow
 for both.
 
 ### To review
@@ -291,7 +291,8 @@ Between 900px and 80rem, they go under one another, for the name to keep its roo
 ### The days
 
 A thin line for each project, on the row of its name, which leads to a stop: the thread to go back to there, the one that opening the
-project shows, with what it is at. The stop is filled in yellow or in blue as in Pick up, and there is none where nothing waits. The
+project shows, with what it is at. A thread that is the person's to move comes before one of the three places that waits
+for nobody, as when it is paused. The stop is filled in yellow or in blue as in Pick up, and there is none where nothing waits. The
 days came first and in white, on the whole width: seen from afar, the past was all that the first page said.
 
 One mark for each day, in soft ink, taller when there were more sessions, on a scale that is the same for every project. The

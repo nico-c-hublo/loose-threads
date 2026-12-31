@@ -34,7 +34,7 @@ import type { Kind } from "../web/src/kind.ts";
 import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
-import { resumeOf, toGoBackTo, yoursIn } from "../web/src/resume.ts";
+import { longestWaitIn, resumeOf, toGoBackTo, yoursIn } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { briefOf, startOf } from "../web/src/start.ts";
 import { saidOf } from "../web/src/way.ts";
@@ -739,10 +739,39 @@ test("what to go back to starts with the three places, then what waits this week
     [undefined, ["newer", "also"]],
   ]);
   assert.deepEqual(titled(resume.dormant), [[undefined, ["older", "old"]]]); // the longest asleep first
-  assert.deepEqual(ids(toGoBackTo(resume)), ["second", "new", "newer", "also"]);
+  assert.deepEqual(ids(toGoBackTo(resume)), ["new", "newer", "also", "second"]);
   assert.deepEqual(ids(toGoBackTo(resume, "app")), ["new"]);
-  assert.deepEqual(ids(toGoBackTo(resume, null)), ["second", "newer", "also"]);
+  assert.deepEqual(ids(toGoBackTo(resume, null)), ["newer", "also", "second"]);
   assert.deepEqual(ids(yoursIn(toGoBackTo(resume, null))), ["newer", "also"]); // a place is no move of theirs
+});
+
+test("a place comes first when it is the person's to move, and not when it is paused", () => {
+  const asks = ["## Claude asks", "", "Which?"].join("\n");
+  const cards = [
+    card("paused", ["status: paused", "priority: 1"]),
+    { ...card("asked", ["date: 2026-12-25", "priority: 2"]), asks },
+    { ...card("latest", ["date: 2026-12-29"]), asks },
+  ];
+  const trees = treeOf(cards, []),
+    ways = waysOf(cards),
+    kinds = kindsOf(trees, { today: TODAY, sessions: {}, claims: {} }, ways),
+    resume = resumeOf(trees, kinds, ways),
+    ids = (placed: Placed[]) => placed.map((one) => one.card.id);
+  assert.deepEqual(ids(resume.first), ["paused", "asked"]); // in the list, the places stay as they were given
+  assert.deepEqual(ids(toGoBackTo(resume, null)), ["asked", "latest", "paused"]);
+});
+
+test("the question that has waited the longest is the one that is never left out", () => {
+  const placed = (id: string, date: string, kind: Kind): Placed => ({
+    ...{ card: card(id, [`date: ${date}`]), project: null, kind },
+  });
+  const threads = [
+    placed("new", "2026-12-29", "waiting"),
+    placed("old", "2026-12-23", "waiting"),
+    placed("done", "2026-12-22", "complete"), // Claude asks nothing there
+  ];
+  assert.equal(longestWaitIn(threads)?.card.id, "old");
+  assert.equal(longestWaitIn(threads.slice(2)), null);
 });
 
 test("the dormant threads are counted with those in which Claude asked something", () => {
@@ -891,6 +920,11 @@ test("one that is never left out of a list stays in sight, wherever it is", () =
   assert.deepEqual(
     briefOf([1, 2, 3, 4, 5], 2, (one) => one === 4),
     [1, 2, 4],
+  );
+  // Saying that there is one more would take the room of that one.
+  assert.deepEqual(
+    briefOf([1, 2, 3, 4], 2, (one) => one === 4),
+    [1, 2, 3, 4],
   );
 });
 
