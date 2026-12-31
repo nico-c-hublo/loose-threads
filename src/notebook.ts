@@ -51,6 +51,7 @@ export function ownerOf(path: AbsolutePath): AbsolutePath | null {
 }
 
 export const CONFIG = "config.json"; // beside the cards' folder
+export const ICON = "icon.svg"; // beside it, for a notebook that has its own
 // null when it isn't there.
 function configText(home: AbsolutePath): string | null {
   try {

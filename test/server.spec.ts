@@ -1143,6 +1143,16 @@ test(
   },
 );
 
+test("a notebook has its own icon, or else that of the page", within, async (context) => {
+  const { ask, notebook, page } = await served(context),
+    icon = async () => (await ask("/icon.svg")).text;
+  assert.equal((await ask("/icon.svg")).status, 404);
+  write(inside(page, "icon.svg"), "<svg>page</svg>");
+  assert.equal(await icon(), "<svg>page</svg>");
+  write(inside(notebook.home, "icon.svg"), "<svg>own</svg>");
+  assert.equal(await icon(), "<svg>own</svg>");
+});
+
 test("a notebook without settings says so, until they are chosen", within, async (context) => {
   const { ours, notebook, post } = await served(context);
   await told(
