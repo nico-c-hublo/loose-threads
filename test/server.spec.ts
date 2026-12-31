@@ -54,7 +54,7 @@ async function served(context: TestContext, refuses = false) {
     cwd = folder(root, "app"),
     claudeDir = folder(root, ".claude"),
     page = folder(root, "page");
-  write(inside(book, "config.json"), JSON.stringify({ claudeConfigDir: claudeDir }));
+  write(inside(book, "config.json"), JSON.stringify({ claudeConfigDir: claudeDir, lang: "en" }));
   const session = (n: number) => `- 2026-12-1${n} · Mac · S${n} · \`${uuid(n)}\` · ${cwd}`;
   const card = write(
     inside(book, "threads", "ci.md"),
@@ -1365,12 +1365,16 @@ test("a name that comes to the address of another notebook is refused", within, 
 });
 
 test("a notebook has its own icon, or else that of the page", within, async (context) => {
-  const { ask, notebook, page } = await served(context),
+  const { ask, ours, notebook, page } = await served(context),
     icon = async () => (await ask("/icon.svg")).text;
   assert.equal((await ask("/icon.svg")).status, 404);
   write(inside(page, "icon.svg"), "<svg>page</svg>");
   assert.equal(await icon(), "<svg>page</svg>");
-  write(inside(notebook.home, "icon.svg"), "<svg>own</svg>");
+  await told(
+    ours,
+    ({ hasIcon }) => hasIcon, // for the top of the page
+    () => write(inside(notebook.home, "icon.svg"), "<svg>own</svg>"),
+  );
   assert.equal(await icon(), "<svg>own</svg>");
 });
 

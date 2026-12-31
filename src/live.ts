@@ -9,11 +9,12 @@ import { openSessionsOf } from "./claude-files.ts";
 import type { Tabs } from "./claude.ts";
 import { dayOf, today } from "./dates.ts";
 import { isMissing, messageOf } from "./errors.ts";
-import { CONFIG } from "./notebook.ts";
+import { isFile } from "./files.ts";
+import { CONFIG, ICON } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
 import type { OpenSession } from "./open-sessions.ts";
-import { shorten } from "./paths.ts";
+import { inside, shorten } from "./paths.ts";
 import { ORDER } from "./projects.ts";
 import { settingsOf } from "./settings.ts";
 import type { News, SessionState, Snapshot } from "./snapshot.ts";
@@ -64,6 +65,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     return {
       home: shorten(notebook.home),
       host: followed.host,
+      hasIcon: isFile(inside(notebook.home, ICON)),
       claudeDir: shorten(notebook.claudeDir),
       settings: settingsOf(followed.notebook),
       isSetUp: followed.notebook.isSetUp,
@@ -133,6 +135,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     ...watched(notebook.claimsDir, ".json"),
     ...watched(notebook.home, ORDER),
     ...watched(notebook.home, CONFIG),
+    ...watched(notebook.home, ICON),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),
   ];
   // They take a few milliseconds to start, and say nothing of what changes meanwhile.

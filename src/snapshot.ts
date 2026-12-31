@@ -17,6 +17,7 @@ export type Tally = { right: number; wrong: number; inARow: number };
 export type Snapshot = {
   home: WrittenPath; // the folder of the notebook
   host: string | null; // the name in its address, null when another notebook has it
+  hasIcon: boolean; // whether it has one of its own
   claudeDir: WrittenPath; // the configuration of Claude Code that it reads
   settings: Settings;
   isSetUp: boolean; // false until the person has chosen them
