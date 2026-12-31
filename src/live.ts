@@ -20,7 +20,14 @@ import type { News, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 
-export type Followed = { notebook: Notebook; store: Store; tabs: Tabs; strings: PanelStrings };
+// `host` is the name in its address, null when it has none of its own.
+export type Followed = {
+  notebook: Notebook;
+  host: string | null;
+  store: Store;
+  tabs: Tabs;
+  strings: PanelStrings;
+};
 
 // One whose tab has just been opened is open too, although Claude Code doesn't say so yet.
 function stateOf(
@@ -56,6 +63,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     const drifts = cards.map((card) => [card.id, drifted(card)] as const);
     return {
       home: shorten(notebook.home),
+      host: followed.host,
       claudeDir: shorten(notebook.claudeDir),
       settings: settingsOf(followed.notebook),
       isSetUp: followed.notebook.isSetUp,

@@ -1,5 +1,6 @@
-// The server of the web interface, for one notebook. It can open sessions and change what the notebook holds, so
-// it answers this computer only, a page of its own only, and takes nothing but the ids of a card, of a session and
+// The server of the web interface, for all the notebooks that the person asked for: the name in the address says which
+// one, and a page only ever reaches its own. It can open sessions and change what a notebook holds, so
+// it answers this computer only, its own pages only, and takes nothing but the ids of a card, of a session and
 // of a project, the names of steps and tasks that are on a card, the settings, each among a few but the name of the
 // machine, and the title of an idea. These two texts are only ever written, on cards and in the settings: never a command
 // nor a path.
@@ -33,6 +34,8 @@ import { inside } from "./paths.ts";
 import { bringForward } from "./rex.ts";
 import { changesIn, oneLineOf } from "./settings.ts";
 import type { Settings } from "./settings.ts";
+import { hostOf, sameAddress } from "./served.ts";
+import type { Served } from "./served.ts";
 import { LONGEST } from "./snapshot.ts";
 import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
@@ -61,7 +64,12 @@ const HEADERS = {
   "cache-control": "no-cache",
 };
 
-export const addressOf = (port: number): string => `http://${ADDRESS}:${port}`;
+export const addressOf = (host: string, port: number): string => `http://${host}:${port}`;
+
+const answer = (response: ServerResponse, status: number, json?: unknown): void => {
+  response.writeHead(status, { ...HEADERS, "content-type": "application/json" });
+  response.end(json === undefined ? "" : JSON.stringify(json));
+};
 
 // What a request brings, null when it is more than we take or isn't JSON.
 async function bodyOf(request: IncomingMessage): Promise<unknown> {
@@ -101,8 +109,14 @@ const replyOf = (shown: Shown): Reply =>
     ? { ok: shown.trouble === null, said: shown.trouble ?? shown.said }
     : { ok: false, said: shown.why };
 
-type Served = { notebook: Notebook; page: AbsolutePath; port: number };
-export type Server = { address: string; close: () => void };
+// What answers for one notebook.
+type Serving = {
+  handle: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
+  close: () => void;
+};
+// `served` tells which notebooks there are now: the person can add one, or take one away, at any time.
+type Wanted = { served: () => Served[]; page: AbsolutePath; port: number };
+export type Server = { close: () => void };
 
 // What depends on the settings: the words, and what writes the name of the machine.
 function furnish(notebook: Notebook, opening: Opening) {
@@ -112,15 +126,16 @@ function furnish(notebook: Notebook, opening: Opening) {
   return { notebook, strings, store, filer: createFiler(notebook, store), tabs };
 }
 
-// Rejects when the port is taken, with the code EADDRINUSE.
-export async function openServer({ notebook: opened, page, port }: Served): Promise<Server> {
+function serve(opened: Notebook, { served, page }: Omit<Wanted, "port">): Serving {
   const opening = nothingOpening();
   let { notebook, strings, store, filer, tabs } = furnish(opened, opening);
   // The page changes the settings, and so may the person, in the file.
   function current(): Followed {
     const now = upToDate(notebook);
     if (now !== notebook) ({ notebook, strings, store, filer, tabs } = furnish(now, opening));
-    return { notebook, store, tabs, strings: strings.panel };
+    // The page goes there, unless it would find another notebook.
+    const host = sameAddress(notebook, served()) ? null : hostOf(notebook);
+    return { notebook, host, store, tabs, strings: strings.panel };
   }
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
@@ -130,20 +145,6 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
     changes += 1;
     for (const open of pages) open.write(`data: ${news}\n\n`);
   });
-
-  const answer = (response: ServerResponse, status: number, json?: unknown): void => {
-    response.writeHead(status, { ...HEADERS, "content-type": "application/json" });
-    response.end(json === undefined ? "" : JSON.stringify(json));
-  };
-  // Another site can have its own name lead to this address: only ours will do. And a request that asks for
-  // something to be done has to come from our page.
-  function isOurs({ headers, method }: IncomingMessage): boolean {
-    const { host } = headers;
-    return (
-      (host === `${ADDRESS}:${port}` || host === `localhost:${port}`) &&
-      (method === "GET" || headers.origin === `http://${host}`)
-    );
-  }
 
   async function show(cardId: unknown, sessionId: unknown): Promise<Reply> {
     const card = store.load().find(({ id }) => id === cardId),
@@ -368,6 +369,9 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
   // It shows by itself: the pages are told before this one has its answer.
   function changeSettings(changes: Partial<Settings>): Reply {
     try {
+      const next = { ...notebook, ...changes };
+      if (changes.name !== undefined && sameAddress(next, served()))
+        return { ok: false, said: strings.web.addressTaken(hostOf(next)) };
       saveSettings(notebook, changes);
       live.refresh();
       return { ok: true, said: "" };
@@ -398,8 +402,7 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (!isOurs(request)) return answer(response, 403);
-    const { pathname } = new URL(request.url ?? "/", addressOf(port)),
+    const { pathname } = new URL(request.url ?? "/", addressOf(ADDRESS, 0)),
       asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1];
     switch (`${request.method} ${pathname}`) {
       case "GET /":
@@ -530,22 +533,52 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
     answer(response, 404);
   }
 
+  return { handle, close: live.stop };
+}
+
+// Rejects when the port is taken, with the code EADDRINUSE.
+export async function openServer({ served, page, port }: Wanted): Promise<Server> {
+  const open = new Map<AbsolutePath, Serving>(), // by the folder of the notebook, from the first time that it is asked for
+    ledTo = new Map<string, AbsolutePath>(); // the notebook that each name led to
+  // Another site can have its own name lead to this computer: only that of a notebook will do. A notebook that has just
+  // changed its name keeps the one before, for the pages that are open there, unless another takes it. So does one whose
+  // settings can't be read: its page says why.
+  function servingAt(host: string): Serving | null {
+    const all = served(),
+      found =
+        all.find((one) => one.ok && hostOf(one.notebook) === host) ??
+        all.find((one) => one.home === ledTo.get(host));
+    if (!found) return null;
+    const serving =
+      open.get(found.home) ?? (found.ok ? serve(found.notebook, { served, page }) : null);
+    if (!serving) return null;
+    open.set(found.home, serving);
+    ledTo.set(host, found.home);
+    return serving;
+  }
+  async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const { host = "", origin } = request.headers,
+      [name = "", ...rest] = host.split(":"),
+      serving = rest.join(":") === String(port) ? servingAt(name) : null;
+    // What asks for something to be done has to come from the page of that same notebook.
+    const isOurs = request.method === "GET" || origin === `http://${host}`;
+    if (!serving || !isOurs) return answer(response, 403);
+    return serving.handle(request, response);
+  }
+
   const server = createServer((request, response) => {
     handle(request, response).catch((error) => {
       if (response.headersSent) response.end();
-      else answer(response, 500, { ok: false, said: strings.panel.failed(messageOf(error)) });
+      else answer(response, 500, { ok: false, said: messageOf(error) });
     });
   });
   const close = (): void => {
-    live.stop();
+    for (const serving of open.values()) serving.close();
     server.close();
     server.closeAllConnections();
   };
   return new Promise((resolve, reject) => {
-    server.once("error", (error) => {
-      live.stop();
-      reject(error);
-    });
-    server.listen(port, ADDRESS, () => resolve({ address: addressOf(port), close }));
+    server.once("error", reject);
+    server.listen(port, ADDRESS, () => resolve({ close }));
   });
 }

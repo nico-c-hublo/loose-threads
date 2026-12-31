@@ -31,6 +31,7 @@ export function tempFolder(): AbsolutePath {
 export function tempHome(): AbsolutePath {
   const home = tempFolder();
   process.env["HOME"] = home;
+  delete process.env["XDG_CONFIG_HOME"]; // or else the settings of who runs the tests
   return home;
 }
 export function folder(dir: AbsolutePath, ...parts: string[]): AbsolutePath {

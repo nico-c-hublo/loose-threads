@@ -23,6 +23,13 @@ function change(next: Connection): void {
   for (const listener of listeners) listener();
 }
 
+// A notebook that has another name has another address: the page goes there, and shows what it showed.
+function hear(next: Connection, news: News): void {
+  const host = news.ok ? news.snapshot.host : null;
+  if (host === null || host === location.hostname) change(next);
+  else location.hostname = host;
+}
+
 // Browsers keep six connections at most to one address, and this one stays open: were each tab to hold one, the
 // sixth could ask for nothing more and the seventh would never load. So a page listens only while it is in sight, and
 // asks from time to time while it isn't.
@@ -42,7 +49,7 @@ export function connect(): void {
     events.addEventListener("message", ({ data, lastEventId }) => {
       if (isAnother(lastEventId)) return location.reload();
       const news: unknown = JSON.parse(String(data));
-      if (isNews(news)) change({ news, unseen: null, lost: false });
+      if (isNews(news)) hear({ news, unseen: null, lost: false }, news);
     });
     events.addEventListener("error", () => change({ ...connection, lost: true }));
   }
@@ -60,7 +67,7 @@ export function connect(): void {
         if (!isHeard(heard)) return;
         if (isAnother(heard.server)) return location.reload();
         known = answer.headers.get("etag");
-        change({ ...connection, unseen: heard.news });
+        hear({ ...connection, unseen: heard.news }, heard.news);
       } catch {
         return; // no server for now, or the page is in sight again: it says so then
       }
