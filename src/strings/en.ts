@@ -217,7 +217,6 @@ Notebook: ${home}. It depends on the folder you are in.`,
     },
     types: { build: "Build", exploration: "Exploration" },
     toYou: (count: number) => `${count} for you`,
-    allProjects: "All projects",
     // How many threads of a project are closed, of each sort.
     closed: (done: number, aside: number) =>
       [
@@ -231,7 +230,6 @@ Notebook: ${home}. It depends on the folder you are in.`,
         .join(", "),
     hideClosed: "Hide them",
     today: "today",
-    total: "total",
     search: "Search",
     settings: "Settings",
     thisNotebook: "This notebook",

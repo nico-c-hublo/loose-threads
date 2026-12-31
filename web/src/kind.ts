@@ -11,7 +11,6 @@ import type { Tree, TreeNode } from "../../src/tree.ts";
 import { isToConfirm } from "./claims.ts";
 import { useWords } from "./words.ts";
 
-// In the order of their legend.
 export const KINDS = [
   "epic",
   "waiting",

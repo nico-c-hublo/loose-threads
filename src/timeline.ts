@@ -8,8 +8,8 @@ const LONGEST = 42; // days
 // `at` is where the day is, in hundredths of the width.
 export type Mark = { day: string; count: number; at: number };
 export type Strand = { project: Project | null; marks: Mark[]; count: number };
-// `weeks` are the days to name under it, a week apart, up to today.
-export type Timeline = { from: string; strands: Strand[]; weeks: Omit<Mark, "count">[] };
+// `days` is how many there are, from the first one up to today.
+export type Timeline = { from: string; days: number; strands: Strand[] };
 
 const daysIn = (nodes: TreeNode[]): string[] =>
   nodes.flatMap(({ card, under }) => [
@@ -32,12 +32,5 @@ export function timelineOf(trees: Tree[], today: string): Timeline {
     const marks = [...byDay].map(([day, same]) => ({ day, count: same.length, at: at(day) }));
     return { project, marks, count: shown.length };
   });
-  const weeks = Array.from({ length: Math.floor(span / 7) + 1 }, (_, n) =>
-    daysBefore(today, n * 7),
-  );
-  return {
-    from,
-    strands,
-    weeks: weeks.toReversed().map((day) => ({ day, at: at(day) })),
-  };
+  return { from, days: daysBetween(from, today) + 1, strands };
 }

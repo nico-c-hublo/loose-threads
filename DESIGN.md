@@ -115,7 +115,8 @@ Four blues of the same night, and two colors that mean something.
 **The Two Lines Rule.** Yellow and blue are never decoration. A project has no color of its own.
 
 **The Sign Rule.** The shape of a sign says the type of the thread, its color and its icon say where it is. A color
-never says it alone, and the name is one glance away: above the tree, and in what a screen reader says.
+never says it alone, and the name is close: above the tree for whose move it is and for what isn't a plain exploration, under the
+pointer for the others, on the card, and in what a screen reader says.
 
 ## Typography
 
@@ -134,6 +135,11 @@ never says it alone, and the name is one glance away: above the tree, and in wha
 The list takes 39% of the width, between 26 and 40rem, and scrolls with the page; the card stays in place beside
 it. A row is 3.375rem high, whatever the list, so that a project and its days share theirs. Under 900px, the card
 comes over the bottom of the list, and the days aren't shown.
+
+The search starts where the card does, beside the list of what it finds. It is 20rem wide, and 40 like the text of a card while it is
+in use. The settings are alone at the other end.
+
+Titles that take several lines are further from each other than their lines are: 1rem in a list, 0.625 in _Compact_.
 
 The person chooses the density. It changes the room around things and nothing else: letters, signs, buttons and the width of the
 list are the same in both. _Compact_ lowers the rows to 2.375rem and takes away about half of the margins, so that more threads
@@ -195,18 +201,23 @@ for both.
 
 ### To review
 
-The sessions that wait for the person to say where they go have a line of their own, after the three places: it is yellow, as they
+The sessions that wait for the person to say where they go have a line of their own, after those of the projects, as they can wait: it is yellow, as they
 are the person's to move, and it isn't there when there are none. One that is chosen takes the place of the card, with what
 it takes to decide and no more: what is asked of the person, in bold, then where it may go, its question, one yellow button that does
 what was proposed, and what becomes of it if it is left out. No ring calls
-for them: they can wait.
+for them.
 
 ### The tree
 
 The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign
 is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
-idea, pale for what is dormant, paused, done or set aside. The title of one that is set aside is struck through, as a
+idea, pale for what is dormant, paused, done or set aside. The titles of all those, ideas too, are in soft ink: what is in progress
+stands out. The title of one that is set aside is struck through, as a
 task's is. A branch passes under the signs that it joins.
+
+Over the tree, the signs that don't say what they mean have their name: the yellow ones, the blue one, that of a build and that of an
+epic. They stay under the tabs as the tree scrolls, on a screen of 45rem at least. A moon, a pause or a tick needs no name there: all of
+them took three lines, which left with the first threads.
 
 A branch where everything is dormant or paused is folded when the project opens. After that, only the person folds
 and unfolds, and what they do on a thread changes no other: a thread that they finish stays in its place as long as it is
@@ -237,8 +248,12 @@ Between 900px and 80rem, they go under one another, for the name to keep its roo
 
 ### The days
 
-One mark for each day, taller when there were more sessions, on a scale that is the same for every project. The
-scale never starts lower than six sessions, so that a quiet week doesn't look like a busy one.
+A thin line for each project, on the row of its name, which leads to a stop: the thread to go back to there, the one that opening the
+project shows, with what it is at. The stop is filled in yellow or in blue as in Pick up, and there is none where nothing waits. The
+days came first and in white, on the whole width: seen from afar, the past was all that the first page said.
+
+One mark for each day, in soft ink, taller when there were more sessions, on a scale that is the same for every project. The
+scale never starts lower than six sessions, so that a quiet week doesn't look like a busy one. Only the first day and today are named.
 
 ### The card
 
@@ -291,7 +306,8 @@ ticked alone has the same note without the yellow: nobody waits.
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
   pressed, at 60% while a session opens. It is the likeliest move: say that the thread is done, go to the session that
   is open, start one for the step that the thread is at, resume the latest session, or else start one. When Claude asks something, resuming comes before the
-  next step: the answer goes where the question was asked.
+  next step: the answer goes where the question was asked. A thread that is done or set aside has none: resuming it is underlined text,
+  as nothing is left to do.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for the menu of a card and for putting a task or a step elsewhere, with its name for those
   who don't see it.
@@ -301,18 +317,21 @@ ticked alone has the same note without the yellow: nobody waits.
   says where it is and how many follow it, or what choosing one will do. A field, then what can be chosen, in
   rows as those of a menu, under a name for each group. The first one that matches is ready for `⏎`. Its height doesn't
   change while something is typed.
+- **From the keyboard**: `⏎` on the thread that is chosen, in a list or in the search, goes to its button. A second one presses it.
 - **Leftovers**: the window that lists what is left over in a thread or a step that is to be done, by step, then in none.
-  A box ticks each, as on the card, and underlined text at the end of its line sets it aside or puts it elsewhere. The
+  A box ticks each, as on the card, and underlined text at the end of its line sets it aside or puts it elsewhere. A step that has tasks
+  left can't be ticked yet: it has a small full stop, as a ring would look like its box. The
   yellow button is at 60% until nothing is left, and words beside it say so. For a thread that is done already there is none: the window closes by
   itself.
 - **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. It says where the idea
   goes, and stays open, with what was typed, when it can't be noted. A search that finds nothing offers the same, as a row
   with the sign of an idea.
 - **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
-  decides about it, with a line between the two. It offers only what makes sense for that thread, and nothing that the
+  decides about it, with a line between the two. What it can become is behind “Status”, which says what it is now, unless there are only
+  one or two choices. It offers only what makes sense for that thread, and nothing that the
   yellow button does already. Raised night over the page. What the pointer or the keyboard is on is lighter.
 - A message that says what was changed has a button to undo it, when what was changed is no longer in sight. It leaves
-  after six seconds, but not while the pointer or the keyboard is on it.
+  after six seconds, but not while the pointer or the keyboard is on it. It is at the bottom of the card, for the list to stay in sight.
 - What has the keyboard has a 3px ring of ink around it.
 
 ### The empty notebook

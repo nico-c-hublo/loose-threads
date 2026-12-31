@@ -224,7 +224,7 @@ main {
   display: flex;
   gap: 8px;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   height: 5.25rem;
   padding: 0 var(--edge-out) 0 var(--edge-in);
 }
@@ -254,15 +254,15 @@ main {
 .resume {
   position: relative;
 }
-.route li {
+:is(.route li, .strand) {
   --c: var(--track);
   position: relative;
   transition: --c 600ms;
 }
-.route li.yours {
+:is(.route li, .strand).yours {
   --c: var(--yours);
 }
-.route li.busy {
+:is(.route li, .strand).busy {
   --c: var(--claude);
 }
 .route li::before {
@@ -286,7 +286,8 @@ main {
   align-items: center;
   width: 100%;
   min-height: var(--stop);
-  padding: 0.25rem 0 0.25rem calc(var(--x, -2.125rem) + 2.125rem);
+  /* Two titles that take several lines are further from each other than their lines are. */
+  padding: calc(var(--rows) / 2) 0 calc(var(--rows) / 2) calc(var(--x, -2.125rem) + 2.125rem);
   border: 0;
   border-radius: 8px;
   background: none;
@@ -301,9 +302,6 @@ main {
   line-height: 1.15;
 }
 /* That of the three places names a project too: it is always there. */
-.places-first .stop {
-  padding-block: calc(var(--rows) / 2);
-}
 .places-first .stop small {
   flex-basis: 100%;
 }
@@ -336,7 +334,9 @@ main {
   background: var(--ink);
 }
 /* Alone in its project, a stop has no line to say it. */
-.route :is(.busy, .yours:only-child) .stop:not([aria-current]) .dot {
+:is(.route :is(.busy, .yours:only-child), .strand:is(.busy, .yours))
+  .stop:not([aria-current])
+  .dot {
   border-color: var(--c);
   background: var(--c);
 }
@@ -354,8 +354,7 @@ main {
 }
 
 /* every project, and its days on the same rows: both start under a line of the same height */
-.projects .one,
-.strand {
+.projects .one {
   display: flex;
   gap: 1.25rem;
   align-items: center;
@@ -466,70 +465,102 @@ main {
   position: static;
   height: auto;
 }
+/* The days are a thin line, which leads to the thread to go back to. */
 .days {
-  padding: 0 var(--edge-out) 2.25rem calc(var(--edge-in) + 0.5rem);
+  padding: 0 var(--edge-out) 2.25rem var(--edge-in);
+}
+.dates,
+.strand {
+  display: grid;
+  grid-template-columns: minmax(7rem, 2fr) minmax(0, 3fr);
+}
+@media (max-width: 80rem) {
+  .dates,
+  .strand {
+    grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr);
+  }
 }
 .dates {
-  display: flex;
-  gap: 1.25rem; /* as in the rows under them, or each date would be beside its line */
-  align-items: end;
   height: var(--dates);
-  color: var(--soft);
 }
-.dates > span,
-.strand > span {
+.dates > span {
+  display: flex;
+  justify-content: space-between;
+}
+.dates > small {
+  padding-left: 3.375rem; /* level with the titles */
+}
+.strand {
+  height: var(--stop);
+}
+.lately {
   position: relative;
-  flex: 1;
+  z-index: 1; /* the mark of today is over the line that goes on to the stop */
   height: 100%;
+  cursor: pointer;
 }
-.dates em {
-  position: absolute;
-  top: 0;
-  font-size: 1rem;
-  font-style: normal;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.dates small {
-  align-self: start;
-}
-.days small {
-  width: 2.5rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.strand > span::before {
+.lately::before,
+.strand .stop::before {
   position: absolute;
   inset: calc(50% - 1px) 0 auto;
   height: 2px;
   background: var(--line);
   content: "";
 }
-.strand:hover > span::before {
+.lately:hover::before {
   background: var(--track);
-}
-.week {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: #1f2c60;
 }
 .mark {
   position: absolute;
   top: 50%;
-  width: 6px;
+  width: clamp(3px, 60% / var(--days), 6px);
   border-radius: 3px;
-  background: var(--ink);
+  background: var(--soft);
   transform: translate(-50%, -50%);
 }
 .mark::after {
   position: absolute;
-  inset: -6px -4px; /* easier to point at than what shows */
+  inset: -6px -1px; /* easier to point at than what shows */
   content: "";
 }
 .days p {
   margin-top: 1rem;
+}
+.strand .stop {
+  --x: 1.75rem;
+  position: relative;
+  flex-flow: column;
+  gap: 0;
+  align-items: start;
+  justify-content: center;
+  height: 100%;
+  padding-block: 0;
+  padding-left: 3.375rem;
+}
+/* From the last day to the stop. */
+.strand .stop::before {
+  right: auto;
+  width: var(--x);
+}
+.strand .stop :is(b, small) {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strand .stop small {
+  line-height: 1.25;
+}
+/* There is only room for one line. */
+[data-density="compact"] .strand .stop {
+  flex-flow: row;
+  gap: 1rem;
+  align-items: center;
+  justify-content: start;
+}
+[data-density="compact"] .strand .stop b {
+  flex: 0 1 auto;
 }
 
 /* the tree. A line ends on the middle of the stops, and leaves the one above it at 45 degrees. `--n` is how deep
@@ -541,11 +572,6 @@ main {
 }
 .project h2 {
   font-size: var(--name);
-}
-.project a {
-  color: var(--soft);
-  text-underline-offset: 5px;
-  white-space: nowrap;
 }
 /* While a thread is dragged, where it can go stands out, and the names of those that go with it step back. */
 .project.root {
@@ -572,6 +598,7 @@ main {
   color: var(--ink);
 }
 .dragging .legend {
+  position: static; /* the name of the project takes its place at the top */
   opacity: 0.35;
 }
 .dragging .row[data-drop-target]::before {
@@ -613,9 +640,22 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem 1.125rem;
-  margin: calc(var(--near) - 0.375rem) 0 calc(var(--near) - 0.125rem);
+  margin: calc(var(--near) - 0.75rem) -1rem calc(var(--near) - 0.75rem);
+  padding: 0.375rem 1rem 0.625rem;
+  background: var(--deep);
   font-size: 1rem;
   color: var(--soft);
+}
+/* It stays under the tabs, as long as it leaves enough of the tree to see. */
+@media (min-height: 45rem) {
+  .legend {
+    position: sticky;
+    top: calc(5.25rem + var(--told));
+    z-index: 2;
+  }
+  .legend + .tree .thread {
+    scroll-margin-top: calc(10.5rem + var(--told));
+  }
 }
 .legend li {
   display: flex;
@@ -712,7 +752,7 @@ main {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
-.row:is(.done, .aside, .dormant, .paused):not([data-selected]) b {
+.row:is(.done, .aside, .dormant, .paused, .idea):not([data-selected]) b {
   color: var(--soft);
 }
 /* As a task that is set aside. */
@@ -894,9 +934,13 @@ main {
 }
 
 /* the search, and the settings */
+/* It starts where the card does, beside the list of what it finds, and takes the width of a card once it is in use. */
 .search {
   position: relative;
-  flex: 0 1 13.75rem;
+  flex: 0 1 20rem;
+}
+.tools .search:is(:focus-within, :has(input:not(:placeholder-shown))) {
+  flex-basis: 40rem;
 }
 .search svg {
   position: absolute;
@@ -1195,7 +1239,10 @@ main {
   text-align: left;
   scroll-margin: calc(6rem + var(--told)) 0 1.25rem; /* the tabs stay over the top of the page */
 }
-.results button:hover,
+/* The one that shows, and more faintly the one under the pointer. */
+.results button:hover {
+  background: #ffffff0a;
+}
 .results button[aria-pressed="true"] {
   background: var(--pale);
 }
@@ -1430,9 +1477,8 @@ section p {
 }
 .places span {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .places .free {
   color: var(--soft);
@@ -1483,6 +1529,7 @@ section p {
   display: flex;
   gap: 1.5rem;
   align-items: center;
+  min-height: 4rem;
   padding: 0.625rem var(--edge-out) 0.625rem var(--edge-in);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
@@ -1492,8 +1539,10 @@ section p {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bar .main {
+.bar button {
   flex: none;
+}
+.bar .main {
   min-height: 2.75rem;
   padding-block: 0.25rem;
 }
@@ -1851,6 +1900,12 @@ h3 > span {
   width: 12px;
   height: 12px;
 }
+/* What is left in it comes first: no ring, which would look like a box to tick. */
+.still {
+  --tick: 10px;
+  border: 0;
+  background: var(--edge);
+}
 .steps .past {
   color: var(--soft);
 }
@@ -1921,23 +1976,32 @@ h3 > span {
   grid-column: 1 / 3;
 }
 .sessions small.open {
+  color: var(--ink);
+}
+.sessions small.busy {
   color: var(--claude);
 }
+/* Under the card, for the list and what is to be ticked there to stay in sight. */
 .toast {
+  --left: calc(var(--list) + var(--edge-in));
   position: fixed;
   bottom: 24px;
-  left: 50%;
+  left: var(--left);
   z-index: 9;
   display: flex;
   gap: 14px;
   align-items: center;
-  width: max-content; /* from the middle, it would only take what is on its right */
-  max-width: min(680px, calc(100vw - 32px));
+  width: max-content;
+  max-width: min(40rem, calc(100vw - var(--left) - 24px));
   padding: 13px 18px;
   border-radius: 10px;
   background: var(--ink);
   color: var(--bg);
-  transform: translateX(-50%);
+}
+.window .toast {
+  --left: 16px;
+  right: 16px;
+  margin-inline: auto;
 }
 .toast.failed {
   background: var(--bad);
@@ -2017,6 +2081,9 @@ h3 > span {
       opacity: 1;
     }
   }
+  .search {
+    transition: flex-basis 200ms ease-out;
+  }
   .chevron svg {
     transition: rotate 250ms ease-out;
   }
@@ -2066,7 +2133,7 @@ h3 > span {
     scroll-margin-bottom: calc(60vh + 1.25rem);
   }
   /* There is no room beside the menu: it goes over it. */
-  .places {
+  .under {
     right: 1rem !important;
     left: auto !important;
   }
@@ -2079,8 +2146,14 @@ h3 > span {
     top: var(--told);
     right: 0;
     z-index: 4;
-    left: 13rem;
+    left: 15rem;
+    justify-content: flex-end;
     padding: 0 1rem 0 0;
+  }
+  .toast {
+    --left: 16px;
+    right: 16px;
+    margin-inline: auto;
   }
   .days {
     display: none;

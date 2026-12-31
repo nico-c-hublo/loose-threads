@@ -1,5 +1,6 @@
 // What else can be done with a thread, behind three dots: open it elsewhere, or say where it stands.
 import { useRef } from "react";
+import type { ReactNode } from "react";
 import {
   Button,
   Menu,
@@ -29,7 +30,7 @@ function PriorityMenu({ card, cards, prioritize }: Places) {
         <small>{mine}</small>
         <ChevronRight aria-hidden="true" />
       </MenuItem>
-      <Popover className="menu places" offset={2} crossOffset={-6}>
+      <Popover className="menu under places" offset={2} crossOffset={-6}>
         <Menu
           selectionMode="single"
           disallowEmptySelection
@@ -58,6 +59,25 @@ function PriorityMenu({ card, cards, prioritize }: Places) {
             </>
           )}
         </Menu>
+      </Popover>
+    </SubmenuTrigger>
+  );
+}
+
+// What the person can say of where the thread stands. Two lines or fewer aren't worth a menu of their own.
+function StatusMenu({ card, children }: { card: Card; children: ReactNode[] }) {
+  const { panel } = useWords(),
+    now = panel.standing[card.status];
+  if (children.length < 3) return children;
+  return (
+    <SubmenuTrigger>
+      <MenuItem textValue={`${panel.status}, ${now}`}>
+        {panel.status}
+        <small>{now}</small>
+        <ChevronRight aria-hidden="true" />
+      </MenuItem>
+      <Popover className="menu under" offset={2} crossOffset={-6}>
+        <Menu aria-label={panel.status}>{children}</Menu>
       </Popover>
     </SubmenuTrigger>
   );
@@ -102,6 +122,18 @@ export function Others({
       {names[one]}
     </MenuItem>
   );
+  const standings = [
+    ...decisions.filter((one) => one !== "aside").map(item),
+    // One that is done already may have been done elsewhere: the person can say so later.
+    ...(places.card.status === "aside"
+      ? []
+      : [
+          <MenuItem key="elsewhere" onAction={() => sayDoneIn(back)}>
+            {web.doneElsewhere}
+          </MenuItem>,
+        ]),
+    ...(decisions.includes("aside") ? [item("aside")] : []),
+  ];
   return (
     <MenuTrigger>
       <Button ref={dots} className="others" aria-label={web.others}>
@@ -115,12 +147,7 @@ export function Others({
           </MenuSection>
           <Separator />
           <MenuSection aria-label={panel.status}>
-            {decisions.filter((one) => one !== "aside").map(item)}
-            {/* One that is done already may have been done elsewhere: the person can say so later. */}
-            {places.card.status !== "aside" && (
-              <MenuItem onAction={() => sayDoneIn(back)}>{web.doneElsewhere}</MenuItem>
-            )}
-            {decisions.includes("aside") && item("aside")}
+            <StatusMenu card={places.card}>{standings}</StatusMenu>
             {!isClosed(places.card) && <PriorityMenu {...places} />}
           </MenuSection>
           <Separator />

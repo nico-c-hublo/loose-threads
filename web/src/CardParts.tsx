@@ -54,7 +54,9 @@ export function Sessions({
         <ul className="sessions">
           {card.sessions.map((session) => {
             const { id, date, machine, title } = session,
-              state = now.sessions[id]?.is,
+              known = now.sessions[id],
+              state = known?.is,
+              isBusy = known?.is === "open" && known.busy,
               about = [isDay(date) ? day(date) : date, machine, note(session)].filter(Boolean),
               // The large button may be out of sight: what was asked for is said here.
               does =
@@ -72,7 +74,7 @@ export function Sessions({
                     {does}
                   </button>
                 )}
-                <small className={state}>{about.join(" · ")}</small>
+                <small className={isBusy ? "busy" : state}>{about.join(" · ")}</small>
               </li>
             );
           })}

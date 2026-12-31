@@ -3,8 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { daysBetween } from "../../src/dates.ts";
-import { Ring } from "./Knot.tsx";
-import { turnOf, useKindName } from "./kind.ts";
+import { turnOf } from "./kind.ts";
 import { useGlide } from "./motion.ts";
 import { writePlace } from "./place.ts";
 import type { Group, Placed, Resume } from "./resume.ts";
@@ -12,40 +11,33 @@ import { countLeft, leftIn } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
 import type { Proposal } from "../../src/card.ts";
 import { briefOf } from "./start.ts";
+import { StopButton, useStand, useTurn } from "./Stop.tsx";
 import { useUnfold } from "./unfold.ts";
 import { useWords } from "./words.ts";
 
 const SOME = 3; // threads of a project, before the rest is asked for
 
-type Choice = { today: string; selected: string | null; select: (card: string) => void };
+type Choice = {
+  today: string;
+  selected: string | null;
+  select: (card: string) => void;
+  goOn: () => void; // to the button of the one that is chosen
+};
 type StopShown = Choice & { thread: Placed; said?: string };
-// What a thread is at, when someone is to move. null for the others.
-function useTurn(): (thread: Placed, today: string) => string | null {
-  const { web } = useWords();
-  return ({ card, kind }, today) => {
-    if (kind === "busy") return web.working;
-    if (kind === "waiting") return web.waits(daysBetween(card.date, today));
-    return kind === "complete" || kind === "claimed" ? web.kinds[kind] : null;
-  };
-}
 // It says how old it is, unless there is better to say.
-function Stop({ thread, said, today, selected, select }: StopShown) {
+function Stop({ thread, said, today, selected, select, goOn }: StopShown) {
   const { panel } = useWords(),
     turn = useTurn(),
-    { card, kind } = thread;
+    { card, kind } = thread,
+    isChosen = card.id === selected;
   return (
     <li className={turnOf(kind)}>
-      <button
-        className="stop"
-        aria-current={card.id === selected || undefined}
-        onClick={() => select(card.id)}
-      >
-        <i className="dot" aria-hidden="true">
-          <Ring card={card.id} />
-        </i>
-        <b>{card.title}</b>
-        <small>{said ?? turn(thread, today) ?? panel.age(daysBetween(card.date, today))}</small>
-      </button>
+      <StopButton
+        {...{ card, isChosen }}
+        said={said ?? turn(thread, today) ?? panel.age(daysBetween(card.date, today))}
+        // Chosen already, the keyboard goes on to its button, as in the tree. A click has no number then.
+        onClick={({ detail }) => (isChosen && detail === 0 ? goOn() : select(card.id))}
+      />
     </li>
   );
 }
@@ -138,13 +130,9 @@ function Reviews({ proposals, reviewed, review, today }: Reviewing & Pick<Choice
 // They are of any project, and one of the three can hold a thread that waits for nobody: each says both.
 function Priorities({ threads, ...choice }: { threads: Placed[] } & Choice) {
   const { web, cli } = useWords(),
-    turn = useTurn(),
-    nameOf = useKindName();
+    standOf = useStand();
   const saidOf = (thread: Placed): string =>
-    [
-      thread.project?.title ?? cli.noProject,
-      turn(thread, choice.today) ?? nameOf(thread.kind),
-    ].join(" · ");
+    [thread.project?.title ?? cli.noProject, standOf(thread, choice.today)].join(" · ");
   return (
     <section className="group places-first">
       <h2>{web.priorities}</h2>
@@ -215,14 +203,15 @@ export function ResumeView({
   return (
     <div ref={list} className="resume">
       {first.length > 0 && <Priorities threads={first} {...choice} />}
-      {proposals.length > 0 && (
-        <Reviews {...{ proposals, reviewed, review }} today={choice.today} />
-      )}
       {groups.map((group) => (
         <Titled key={keyOf(group)} project={group.project}>
           <Threads threads={group.threads} {...choice} />
         </Titled>
       ))}
+      {/* They can wait, and what Claude asks can't. */}
+      {proposals.length > 0 && (
+        <Reviews {...{ proposals, reviewed, review }} today={choice.today} />
+      )}
       {hasThreads && !first.length && !groups.length && !proposals.length && (
         <p>{panel.waiting(0)}</p>
       )}

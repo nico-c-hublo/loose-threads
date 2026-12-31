@@ -1,11 +1,13 @@
-// Every project: its name and what is to be done there on the left, its days on the right, on the same rows. The
-// person drags a project to its place.
+// Every project: its name and whose move it is there on the left, its days and the thread to go back to on the right, on the
+// same rows. The person drags a project to its place.
 import { GridList, GridListItem, useDragAndDrop } from "react-aria-components";
 import { useCalls } from "./calls.ts";
 import { beforeWhich } from "./drop.ts";
 import { Grip } from "./Grip.tsx";
+import { turnOf } from "./kind.ts";
 import { toGoBackTo, yoursIn } from "./resume.ts";
 import type { Resume } from "./resume.ts";
+import { StopButton, useStand } from "./Stop.tsx";
 import type { Strand, Timeline } from "../../src/timeline.ts";
 import { useDay, useWords } from "./words.ts";
 
@@ -92,50 +94,68 @@ export function ProjectsView({ timeline: { strands, from }, resume, choose, put 
 
 const SCALE = 6; // sessions in a day, at least, for the tallest mark: one or two must not look like many
 
-// The names on the left say the rest to those who don't see it.
+// Beside each project: its days, up to today, then the thread to go back to there, the one that opening the project shows.
+type DaysShown = Pick<Shown, "timeline" | "resume" | "choose"> & {
+  today: string;
+  select: (card: string) => void;
+};
 export function DaysView({
-  timeline: { strands, weeks },
+  timeline: { strands, from, days },
+  resume,
+  today,
   choose,
-}: Pick<Shown, "timeline" | "choose">) {
-  const { web } = useWords(),
+  select,
+}: DaysShown) {
+  const { web, cli } = useWords(),
     day = useDay(),
+    standOf = useStand(),
     counts = strands.flatMap(({ marks }) => marks.map(({ count }) => count)),
-    most = Math.max(SCALE, ...counts);
+    most = Math.max(SCALE, ...counts),
+    rows = strands.map((strand) => ({
+      ...strand,
+      next: toGoBackTo(resume, strand.project?.id ?? null)[0],
+    }));
   return (
-    <div className="days" aria-hidden="true">
-      <div className="dates">
+    <div className="days" style={{ "--days": days }}>
+      <div className="dates" aria-hidden="true">
         <span>
-          {weeks.map((week, n) => (
-            <em key={week.day} style={{ left: `${week.at}%` }}>
-              {n === weeks.length - 1 ? web.today : day(week.day)}
-            </em>
-          ))}
+          <small>{day(from)}</small>
+          <small>{web.today}</small>
         </span>
-        <small>{web.total}</small>
+        {rows.some(({ next }) => next) && <small>{web.resume}</small>}
       </div>
-      {strands.map(({ project, marks, count }) => (
-        <div
-          key={project?.id ?? null}
-          className="strand"
-          onClick={() => choose(project?.id ?? null)}
-        >
-          <span>
-            {weeks.map((week) => (
-              <i key={week.day} className="week" style={{ left: `${week.at}%` }} />
-            ))}
-            {marks.map((mark) => (
-              <i
-                key={mark.day}
-                className="mark"
-                style={{ left: `${mark.at}%`, height: `${15 + (67 * mark.count) / most}%` }}
-                title={web.onDay(day(mark.day), web.sessions(mark.count))}
+      <ul aria-label={web.resume}>
+        {rows.map(({ project, marks, next }) => (
+          <li
+            key={project?.id ?? null}
+            className={["strand", next && turnOf(next.kind)].filter(Boolean).join(" ")}
+            aria-hidden={!next}
+          >
+            {/* The names on the left say it to those who don't see it. */}
+            <span className="lately" aria-hidden="true" onClick={() => choose(project?.id ?? null)}>
+              {marks.map((mark) => (
+                <i
+                  key={mark.day}
+                  className="mark"
+                  style={{ left: `${mark.at}%`, height: `${15 + (67 * mark.count) / most}%` }}
+                  title={web.onDay(day(mark.day), web.sessions(mark.count))}
+                />
+              ))}
+            </span>
+            {next && (
+              <StopButton
+                card={next.card}
+                said={standOf(next, today)}
+                of={project?.title ?? cli.noProject}
+                onClick={() => select(next.card.id)}
               />
-            ))}
-          </span>
-          <small>{count}</small>
-        </div>
-      ))}
-      <p className="small">{web.marks}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="small" aria-hidden="true">
+        {web.marks}
+      </p>
     </div>
   );
 }

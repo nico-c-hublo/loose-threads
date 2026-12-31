@@ -244,6 +244,24 @@ function Notebook({ now, lang, propose }: Shown) {
     if (place.view === "projects") return;
     goTo(place.view === "project" ? { ...place, card } : { view: "resume", card });
   }
+  // The keyboard goes to the yellow button of the thread that shows, or to what takes its place. On a narrow screen, a card that
+  // shows by itself is out of sight until it is chosen.
+  const beside = useRef<HTMLElement>(null),
+    isOnItsWay = useRef(false);
+  function reachButton(): boolean {
+    const button = beside.current?.querySelector<HTMLElement>(".go button");
+    button?.focus();
+    return button === document.activeElement;
+  }
+  useEffect(() => {
+    if (!isOnItsWay.current) return;
+    isOnItsWay.current = false;
+    reachButton();
+  });
+  function goOn(): void {
+    stay();
+    isOnItsWay.current = !reachButton();
+  }
   function end(id: string, doneIn: string | null): void {
     stay();
     void change(doneIn === null ? setStatus(id, "done") : finishIn(id, doneIn));
@@ -284,6 +302,16 @@ function Notebook({ now, lang, propose }: Shown) {
   }
   // What nothing was found for, as an idea in the project that shows, or in none.
   const here: Destination = { project: tree ? project : null };
+  // The thread that a search shows stays once it is left, whether the arrows chose it or it came first.
+  function leaveSearch(): void {
+    if (found) stay();
+    lookFor("");
+  }
+  function enterSearch(): void {
+    if (!found?.length) return void noteSearched();
+    goOn();
+    lookFor("");
+  }
   async function noteSearched(): Promise<void> {
     const isNoted = searched?.after === now && searched.query === query;
     if (!query.trim() || found?.length || isNoted) return;
@@ -377,7 +405,7 @@ function Notebook({ now, lang, propose }: Shown) {
       key={project}
       selected={card}
       isAsked={asked !== null}
-      {...{ tree, kinds, ways, select, folds, fold, move }}
+      {...{ tree, kinds, ways, select, goOn, folds, fold, move }}
       isGiving={dragged !== null}
       give={(to) => {
         if (card !== null && dragged) sortOn(card).put(dragged, { card: to });
@@ -387,7 +415,7 @@ function Notebook({ now, lang, propose }: Shown) {
     />
   );
   const hasThreads = now.cards.length > 0,
-    beside = besideOf({
+    shows = besideOf({
       ...{ view: place.view, hasThreads },
       isSearching: found !== null,
       isReviewing: reviewed !== null,
@@ -399,6 +427,7 @@ function Notebook({ now, lang, propose }: Shown) {
       today={now.today}
       selected={card}
       select={(id) => goTo({ view: "resume", card: id })}
+      goOn={goOn}
       proposals={now.proposals}
       reviewed={reviewed?.session.id ?? null}
       review={(session) => goTo({ view: "review", session })}
@@ -427,7 +456,7 @@ function Notebook({ now, lang, propose }: Shown) {
   );
   return (
     <Calls value={calls}>
-      <div className={beside === "days" ? "page every" : "page"}>
+      <div className={shows === "days" ? "page every" : "page"}>
         <section className="threads" aria-label={web.list}>
           <h1 className="unseen">{NAME}</h1>
           <nav className="tabs" aria-label={web.views}>
@@ -449,13 +478,17 @@ function Notebook({ now, lang, propose }: Shown) {
             list
           )}
         </section>
-        <main className={asked === null && !reviewed && beside !== "empty" ? "unasked" : ""}>
+        <main
+          ref={beside}
+          className={asked === null && !reviewed && shows !== "empty" ? "unasked" : ""}
+        >
           <div className="tools">
             <SearchField
               query={query}
               look={lookFor}
               move={moveInFound}
-              enter={() => void noteSearched()}
+              enter={enterSearch}
+              leave={leaveSearch}
             />
             <button
               aria-label={web.settings}
@@ -466,10 +499,10 @@ function Notebook({ now, lang, propose }: Shown) {
               <SlidersHorizontal />
             </button>
           </div>
-          {beside === "empty" ? (
+          {shows === "empty" ? (
             <EmptyView filing={now.settings.filing} note={() => askIdea({ to: here })} />
-          ) : beside === "days" ? (
-            <DaysView {...{ timeline, choose }} />
+          ) : shows === "days" ? (
+            <DaysView {...{ timeline, resume, choose, select }} today={now.today} />
           ) : reviewed ? (
             <ProposalView
               proposal={reviewed}

@@ -1,6 +1,6 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import {
   Button,
   Collection,
@@ -18,7 +18,7 @@ import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
 import { takes } from "./destinations.ts";
 import { Grip } from "./Grip.tsx";
-import { KINDS, isClosedKind, isBuild, isYours, useKindName } from "./kind.ts";
+import { isClosedKind, isBuild, isYours, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
 import { MiniWay } from "./MiniWay.tsx";
@@ -132,27 +132,26 @@ function ThreadRow({ row, moved, kinds, ways, isAsked }: RowShown) {
   );
 }
 
-// What each sign means, for those that are there to be seen. The two shapes too, once there are both.
+// What the signs mean that don't say it themselves, for those that are there to be seen: whose move it is, and what isn't a
+// plain exploration. The others have their name under the pointer, and on the card.
+const NAMED: readonly Kind[] = ["epic", "waiting", "complete", "claimed", "busy"];
 function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
   const { web } = useWords(),
     nameOf = useKindName();
   const kindIn = (card: Card): Kind => kinds.get(card.id) ?? card.status,
-    seen = new Set(cards.map(kindIn));
+    seen = new Set(cards.map(kindIn)),
+    named = NAMED.filter((kind) => seen.has(kind)),
+    hasBuild = cards.some((card) => isBuild(kindIn(card), card));
+  if (!hasBuild && !named.length) return null;
   return (
     <ul className="legend">
-      {cards.some((card) => isBuild(kindIn(card), card)) && (
-        <>
-          <li>
-            <i className="knot shape build" />
-            {web.types.build}
-          </li>
-          <li>
-            <i className="knot shape" />
-            {web.types.exploration}
-          </li>
-        </>
+      {hasBuild && (
+        <li>
+          <i className="knot shape build" />
+          {web.types.build}
+        </li>
       )}
-      {KINDS.filter((kind) => seen.has(kind)).map((kind) => (
+      {named.map((kind) => (
         <li key={kind}>
           <Knot kind={kind} />
           {nameOf(kind)}
@@ -190,6 +189,7 @@ type Shown = {
   selected: string | null;
   isAsked: boolean; // the person chose it, rather than it shows because it comes first
   select: (card: string) => void;
+  goOn: () => void; // to the button of the one that is chosen
   folds: Folds;
   fold: (folds: Folds) => void;
   dragged: string | null; // the thread that is on its way elsewhere
@@ -200,7 +200,7 @@ type Shown = {
   children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
-  const { label, roots, kinds, ways, today, selected, isAsked, select } = shown,
+  const { label, roots, kinds, ways, today, selected, isAsked, select, goOn } = shown,
     { folds, fold, dragged, drag, move, isGiving, give } = shown,
     { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
@@ -254,8 +254,17 @@ export function ThreadTree({ children, ...shown }: Shown) {
     onMove: ({ keys: [key], target }) => move(String(key), { parent: String(target.key) }),
     renderDragPreview: ([item]) => <Held {...{ cards, kinds }} id={item?.[CARD]} />,
   });
+  // Enter goes on to the button, from the row of the thread that is chosen only: on its handle, it starts a drag, and during one,
+  // it drops.
+  function onKey(event: KeyboardEvent): void {
+    const isOnRow = event.target instanceof Element && event.target.matches(".row[data-selected]");
+    if (event.key !== "Enter" || !isOnRow || dragged !== null || isGiving) return;
+    event.preventDefault();
+    event.stopPropagation();
+    goOn();
+  }
   return (
-    <div>
+    <div onKeyDownCapture={onKey}>
       <Legend cards={cardsIn(nodes)} kinds={kinds} />
       <Tree
         ref={list}

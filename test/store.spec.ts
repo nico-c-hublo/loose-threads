@@ -203,6 +203,33 @@ test("search ignores accents and case, and wants every word", () => {
   assert.equal(search(cards, "nothing").length, 0);
 });
 
+test("a search shows a word on its own first, then the start of one, and what is inside one last", () => {
+  const cards = [
+      parse('---\ntitle: "Ce qu\'ils savent"\ndate: 2026-12-29\n---', "inside"),
+      parse('---\ntitle: "Le bruit"\ndate: 2026-12-28\n---\n## Where I was\nIl vente.', "text"),
+      parse('---\ntitle: "Le ventilateur"\ndate: 2026-12-27\n---', "start"),
+      parse('---\ntitle: "Tenir compte du vent"\ndate: 2026-12-26\n---', "alone"),
+      parse('---\ntitle: "La route"\ndate: 2026-12-25\n---\n## Question\nEt le vent ?', "word"),
+    ],
+    ids = (query: string) => search(cards, query).map(({ card }) => card.id);
+  assert.deepEqual(ids("vent"), ["alone", "start", "word", "text", "inside"]);
+  assert.deepEqual(ids("Vént"), ids("vent"));
+});
+
+test("a search says where a word is only when it isn't in the title alone, and never looks at the folder", () => {
+  const text = `---\ntitle: "Le vent"\ndir: ~/app\n---\n## Sessions\n- 2026-12-29 · Mac · Le vent · \`3b5452ce-1e8d-42d8-bc86-000000000001\` · ~/app`,
+    excerpts = (cards: string[], query: string) =>
+      search(
+        cards.map((one, n) => parse(one, `${n}`)),
+        query,
+      ).map(({ excerpt }) => excerpt);
+  assert.deepEqual(excerpts([text], "vent"), [""]);
+  assert.deepEqual(excerpts([`${text}\n## Where I was\nLe vent tourne.`], "vent"), [
+    "Le vent tourne.",
+  ]);
+  assert.deepEqual(excerpts([text], "app"), []);
+});
+
 // A task that is in no step.
 const own = (task: string): TaskAt => ({ task, of: null });
 

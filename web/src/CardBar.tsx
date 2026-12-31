@@ -24,7 +24,7 @@ export function CardBar({ box, go, title, children }: Shown) {
           !seen.isIntersecting && seen.boundingClientRect.top < (seen.rootBounds?.top ?? 0);
         // It is the same button: the keyboard goes on from the one that takes its place.
         if (!isOver && bar.current?.contains(document.activeElement))
-          buttons.querySelector<HTMLElement>(".main")?.focus({ preventScroll: true });
+          buttons.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
         say(isOver);
       },
       { root },

@@ -37,12 +37,14 @@ It starts a server for the notebook and opens its page; Ctrl-C stops it. Run aga
 What changes in the notebook shows at once. When the server has stopped, the page says so at the top, and its signs lose their
 colors.
 
-- It opens on “Projects”: a line for each, over the last six weeks at most, with a mark for each day, the taller the
-  more sessions there were, whether Claude is working there, and how many threads are yours to move. Drag a project to put it where it matters to
-  you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
+- It opens on “Projects”: a line for each, with whether Claude is working there and how many threads are yours to move, then a
+  mark for each day of the last six weeks at most, the taller the more sessions there were, and at the end the thread to go back
+  to, with what it is at. A click on that one opens it. Drag a project to put it where it matters to
+  you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click on its name opens its threads,
   each under its parent.
-- “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
-  whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first. Each says
+- “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer or
+  whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first,
+  then the sessions to review. Each says
   what it is at, and since when it waits for your answer. In the three places, one that waits for nobody has neither color. The
   dormant ones are behind a link, which says in how many of them Claude asked something. The number beside “Pick up”, and in the
   title of the tab, is that of the threads that are yours to move and of the sessions to review.
@@ -53,7 +55,8 @@ colors.
   a question, or else what started the thread, a button, where you were and what blocks. Then the steps and the tasks, those
   that are done too, what is known, the sessions, each with a link to go back to it, the threads around it and its folder. It
   scrolls by itself, and the title and the button stay at the top.
-- The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the front. For an idea, or
+- The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the front. It is a plain link once the
+  thread is done or set aside. For an idea, or
   if no session can be resumed, it starts one on the card, in its folder, with a prompt that is ready and that you send.
 - When the thread has steps, its card shows them all, with what says when each is done and its tasks. Those of a step that is
   done are behind their count, after its name. The name of a step that
@@ -64,8 +67,8 @@ colors.
   card of that thread, and its prompt names both cards; if a session is open there already, the button says “Go to the session of this step”. When a session of the
   thread is open, going to it comes first. When Claude asks something, so does resuming the latest one, where it was asked.
 - The three dots hold what is rarer: “New session”, unless a button beside them starts one on this card already, and “Open the card in the editor”,
-  the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, set
-  it aside if you give up on it, or put it back in progress, which dates it from today. The threads under it stay as they
+  the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread, under “Status” when there is much to choose from: pause
+  it, mark it as done, set it aside if you give up on it, or put it back in progress, which dates it from today. The threads under it stay as they
   are. “Priority” shows the three places and the thread that has each: choose one, and this thread takes it.
 - “Done in another thread…”, there too, is for a thread whose work went on in another one, as an idea that became a part
   of something larger. Choose that one: this thread is done, and each of the two cards links to the other. A thread that
@@ -109,14 +112,17 @@ colors.
 - In a project, the sign of a thread says what it is: an epic, a broad question that the threads under it answer, an
   idea, one that waits for your answer, whose steps are all done, in which something looks done, that Claude is working on, that is in progress,
   dormant, paused, done or set aside. An epic that waits for your answer, whose steps are all done, or in which something looks done, has that sign
-  instead, as any other thread. A build is a square, an exploration a circle. The signs that are used are named above
-  the threads. The arrows go from one thread to the next, `→` and `←` unfold and fold. Those that are done or set aside
+  instead, as any other thread. A build is a square, an exploration a circle. The signs that say whose move it is are named above
+  the threads, with those of a build and of an epic, and stay in sight as you scroll; the others are named under the pointer. The arrows
+  go from one thread to the next, `→` and `←` unfold and fold, and `⏎` goes to the button of the one that is chosen. Those that are done or set aside
   are behind a link, except the one that is chosen.
 - A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
   unfold. One that is folded says how many threads are in it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
-- `/` goes to the search, which shows the first thread that it finds, `↓` and `↑` go through the others, `Esc` leaves it.
+- `/` goes to the search, which shows the first thread that it finds: those that have the word on its own, then at the start of
+  another one, come first. `↓` and `↑` go through the others, `⏎` goes to the button of the one that shows, and `Esc` leaves the search
+  with that one still on show.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
   language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model, and
   who ticks a task that looks done.

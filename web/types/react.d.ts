@@ -6,6 +6,7 @@ declare module "react" {
     "--c"?: string | undefined;
     "--n"?: number | undefined;
     "--count"?: number | undefined;
+    "--days"?: number | undefined;
     "--at"?: number | undefined;
   }
 }

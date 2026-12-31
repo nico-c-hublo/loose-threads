@@ -238,8 +238,8 @@ On the page, the sessions of the last weeks: one line for each project, one mark
 _Avoid_: chart, history
 
 **Pick up**:
-The list of what to go back to: the three places, the proposals, then what is waiting or complete and what Claude is working on in
-each project.
+The list of what to go back to: the three places, what is waiting or complete and what Claude is working on in each project, then
+the proposals.
 _Avoid_: inbox, queue, home
 
 **To review**:

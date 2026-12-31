@@ -6,7 +6,6 @@ import type { Destination, Project } from "../../src/card.ts";
 import type { Ways } from "../../src/steps.ts";
 import type { Tree } from "../../src/tree.ts";
 import type { Kinds } from "./kind.ts";
-import { writePlace } from "./place.ts";
 import { ThreadTree } from "./ThreadTree.tsx";
 import type { Folds } from "./ThreadTree.tsx";
 import { useWords } from "./words.ts";
@@ -19,6 +18,7 @@ type Shown = {
   selected: string | null;
   isAsked: boolean;
   select: (card: string) => void;
+  goOn: () => void;
   folds: Folds;
   fold: (folds: Folds) => void;
   move: (card: string, to: Destination) => void;
@@ -74,9 +74,6 @@ function Name({ project, title, drop }: Named) {
       <small>{web.dropForRoot}</small>
     </DropZone>
   ) : (
-    <div className="project">
-      {name}
-      <a href={writePlace({ view: "projects" })}>{web.allProjects}</a>
-    </div>
+    <div className="project">{name}</div>
   );
 }

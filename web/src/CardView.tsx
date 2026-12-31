@@ -13,7 +13,7 @@ import { CardBar } from "./CardBar.tsx";
 import { Kept, Links, Sessions } from "./CardParts.tsx";
 import { countClaims, isToConfirm, saidBy } from "./claims.ts";
 import type { Claims } from "./claims.ts";
-import { useKindName } from "./kind.ts";
+import { isClosedKind, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { AskSign } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
@@ -99,6 +99,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
     rest = useRest(going),
     box = useRef<HTMLElement>(null),
     go = useRef<HTMLDivElement>(null),
+    look = isClosedKind(kind) ? "link" : "main", // nothing is left to do about it: no move is likelier than another
     [first] = moves;
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -119,7 +120,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
   return (
     <article ref={box} className="card">
       <CardBar {...{ box, go }} title={card.title}>
-        {first && <MoveButton move={first} className="main" {...going} />}
+        {first && <MoveButton move={first} className={look} {...going} />}
       </CardBar>
       <button className="cross" aria-label={panel.close} title={panel.close} onClick={close}>
         <X />
@@ -170,7 +171,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
               </div>
             </>
           )}
-          <SessionButton {...{ box: go, way }} {...going} />
+          <SessionButton {...{ box: go, way, look }} {...going} />
           <DoneButLeft {...going} />
           <Drift {...{ card, now }} />
           <Kept {...of} name="where" title={panel.where} said={card.where} />

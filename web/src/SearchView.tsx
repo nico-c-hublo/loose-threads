@@ -52,9 +52,11 @@ export function SearchView(shown: Shown) {
                   <small>
                     {project?.title ?? cli.noProject}, {day(card.date)}
                   </small>
-                  <small>
-                    <Marked parts={excerptOf(unmarked(excerpt), words)} />
-                  </small>
+                  {excerpt && (
+                    <small>
+                      <Marked parts={excerptOf(unmarked(excerpt), words)} />
+                    </small>
+                  )}
                 </span>
               </button>
             </li>

@@ -610,11 +610,11 @@ test("the timeline counts sessions by day, those under a thread too, from the fi
     card("b", ["parent: a"], ["2026-12-24", "one day"]),
     card("c", [], ["2026-12-29"]),
   ];
-  const { from, strands, weeks } = timelineOf(
+  const { from, days, strands } = timelineOf(
     treeOf(cards, [project("empty"), project("app")]),
     TODAY,
   );
-  assert.equal(from, "2026-12-19");
+  assert.deepEqual([from, days], ["2026-12-19", 11]);
   assert.deepEqual(
     strands.map((strand) => [strand.project?.id, strand.count, strand.marks]),
     [
@@ -630,10 +630,6 @@ test("the timeline counts sessions by day, those under a thread too, from the fi
       [undefined, 1, [{ day: "2026-12-29", count: 1, at: 100 }]],
     ],
   );
-  assert.deepEqual(weeks, [
-    { day: "2026-12-22", at: 30 },
-    { day: "2026-12-29", at: 100 },
-  ]);
 });
 
 test("projects are in the person's order, then by their sessions, and what is in none comes last", () => {
@@ -674,8 +670,8 @@ test("the timeline goes back six weeks at most, and stands with no session at al
   assert.deepEqual([old.from, old.strands[0]?.count], ["2026-11-17", 1]);
   assert.deepEqual(timelineOf([], TODAY), {
     from: TODAY,
+    days: 1,
     strands: [],
-    weeks: [{ day: TODAY, at: 0 }],
   });
 });
 

@@ -21,7 +21,6 @@ const fields = (card: Card): string[] =>
     ...card.aside,
     ...card.notes.flatMap((note) => [note.title, ...note.lines]),
     ...card.sessions.map((session) => session.title),
-    card.dir ?? "",
   ].filter((text) => text.trim());
 
 export const wordsIn = (query: string): string[] => plain(query).split(/\s+/).filter(Boolean);
@@ -30,18 +29,54 @@ export const holds = (text: string, words: string[]): boolean => {
   return words.every((word) => all.includes(word));
 };
 
-// The cards holding every word of the query, accents and case aside: title matches first, then the most recent.
+// How a text has a word: not at all, inside another one, at the start of one, or on its own. `text` is plain already.
+type Fit = 0 | 1 | 2 | 3;
+const isInWord = (letter: string): boolean => /[\p{L}\p{N}]/u.test(letter);
+function fitOf(text: string, word: string): Fit {
+  let best: Fit = 0;
+  for (let at = text.indexOf(word); at >= 0 && best < 3; at = text.indexOf(word, at + 1)) {
+    if (isInWord(text.charAt(at - 1))) best ||= 1;
+    else best = isInWord(text.charAt(at + word.length)) ? 2 : 3;
+  }
+  return best;
+}
+// What each fit is worth, in the title and in the rest of a card: what starts a word of a title comes before what is only in
+// the text, and what is inside a word comes last.
+const IN_TITLE = [0, 1, 4, 5] as const,
+  IN_TEXT = [0, 0, 2, 3] as const;
+
+// The cards holding every word of the query, accents and case aside: those that have them best first, then the most recent.
+// There is no excerpt when only the title has them.
 export function search(cards: Card[], query: string): Found[] {
   const words = wordsIn(query),
-    count = (text: string) => words.filter((word) => plain(text).includes(word)).length;
+    sum = (worth: (word: string) => number) => words.reduce((all, word) => all + worth(word), 0);
   return cards
     .flatMap((card) => {
       const texts = fields(card);
       if (!holds(texts.join("\n"), words)) return [];
-      const excerpt = words.length
-        ? texts.slice(1).toSorted((a, b) => count(b) - count(a))[0]
-        : card.where;
-      return [{ card, words, excerpt: excerpt?.trim() ?? "", score: count(card.title) }];
+      const title = plain(card.title),
+        // A session often has the title of its thread.
+        rest = texts
+          .map((text) => ({ text, all: plain(text) }))
+          .filter(({ all }) => all.trim() !== title.trim());
+      // The one with the most words, then the one that has them best.
+      const [best] = rest
+        .map(({ text, all }) => ({
+          text,
+          worth: sum((word) => {
+            const fit = fitOf(all, word);
+            return fit && 3 + fit;
+          }),
+        }))
+        .toSorted((a, b) => b.worth - a.worth);
+      const excerpt = words.length ? (best?.worth ? best.text : "") : card.where,
+        score = sum((word) =>
+          Math.max(
+            IN_TITLE[fitOf(title, word)],
+            ...rest.map(({ all }) => IN_TEXT[fitOf(all, word)]),
+          ),
+        );
+      return [{ card, words, excerpt: excerpt.trim(), score }];
     })
     .sort((a, b) => b.score - a.score || b.card.date.localeCompare(a.card.date));
 }

@@ -84,10 +84,12 @@ export function MoveButton({ move, className, card, act, opening }: Moving) {
 
 type Shown = Omit<Going, "show" | "left" | "settle"> & {
   way: Way | null;
+  look: "main" | "link"; // of the first move
   box: RefObject<HTMLDivElement | null>;
 };
-export function SessionButton({ box, card, way, now, moves, act, opening, ...rarer }: Shown) {
+export function SessionButton(shown: Shown) {
   const { web, panel } = useWords(),
+    { box, look, card, way, now, moves, act, opening, ...rarer } = shown,
     note = useNote(now),
     [first, ...others] = moves,
     [latest] = card.sessions,
@@ -106,7 +108,7 @@ export function SessionButton({ box, card, way, now, moves, act, opening, ...rar
   const said = saidOf();
   return (
     <div ref={box} className="go">
-      {first && <MoveButton move={first} className="main" {...acting} />}
+      {first && <MoveButton move={first} className={look} {...acting} />}
       <span className="rest">
         {others.map((move) => (
           <MoveButton key={move.is} move={move} className="link" {...acting} />

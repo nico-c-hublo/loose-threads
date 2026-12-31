@@ -69,7 +69,7 @@ function LeftStep({ step, ...settling }: { step: Stage } & Settling) {
   return (
     <div className={done ? "past" : ""}>
       {done || card || tasks.todo.length ? (
-        <i className="tick">{mark}</i>
+        <i className={done ? "tick" : "tick still"}>{mark}</i>
       ) : (
         <TickBox className="tick" what={{ step: name }} done={false} tick={tick} />
       )}
