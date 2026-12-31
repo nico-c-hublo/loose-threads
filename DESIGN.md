@@ -344,7 +344,8 @@ that would take it is raised. A step that is done takes none, and shows it by ha
 
 Under the step or the task, in small letters: two or three words in yellow, since it is the person's to say, then the words of the
 reply in ink, between the quotation marks of the language, and what may be missing. Two links answer. They aren't yellow: the
-main button is, and leads to the first of them, with a ring around it for the pointer too. It says “check”, since it confirms nothing by itself. One that was
+main button is, and leads to the first of them, with a ring around it for the pointer too. It says “check”, since it confirms nothing by itself.
+Each answer is 2rem high and wider than its word, which a pale ground shows under the pointer; the words stay in line with the note. One that was
 ticked alone has the same note without the yellow: nobody waits.
 
 ### Buttons

@@ -1766,9 +1766,18 @@ button:is(.box, .tick):hover {
 .claim > span:not(:last-child) {
   flex: 1 1 100%;
 }
+/* The answers are easier to reach than their letters, and the words stay in line with those above. */
 .claim > span:last-child {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.25rem;
+  margin: 0.125rem 0 0 -0.625rem;
+}
+.claim > span:last-child > .link {
+  padding: 0.3125rem 0.625rem;
+  border-radius: var(--box);
+}
+.claim > span:last-child > .link:hover {
+  background: var(--light);
 }
 
 /* What puts a task or a step elsewhere comes after its last word. It takes no room: the text is as it would be without. */
