@@ -75,6 +75,7 @@ import type { Place } from "./place.ts";
 import type { Tick } from "./TickBox.tsx";
 import type { Sort } from "./sort.ts";
 import { TaskWindow } from "./TaskWindow.tsx";
+import { APP, titleOf } from "./title.ts";
 import { Toast } from "./Toast.tsx";
 import type { Outcome } from "./Toast.tsx";
 import { Words, langOfReader, useWords } from "./words.ts";
@@ -94,7 +95,6 @@ function FromTheTop({ list }: { list: string }) {
   return null;
 }
 
-const NAME = "Loose threads";
 type Shown = { now: Snapshot; lang: Lang; propose: (lang: Lang) => void };
 function Notebook({ now, lang, propose }: Shown) {
   const { web } = useWords(),
@@ -470,7 +470,7 @@ function Notebook({ now, lang, propose }: Shown) {
     <Calls value={calls}>
       <div className={shows === "days" ? "page every" : "page"}>
         <section className="threads" aria-label={web.list}>
-          <h1 className="unseen">{NAME}</h1>
+          <h1 className="unseen">{now.settings.name ?? APP}</h1>
           <nav className="tabs" aria-label={web.views}>
             {tab({ view: "projects" }, web.projects)}
             {tab({ view: "resume", card: null }, web.resume, waiting)}
@@ -502,6 +502,11 @@ function Notebook({ now, lang, propose }: Shown) {
               enter={enterSearch}
               leave={leaveSearch}
             />
+            {now.settings.name !== null && (
+              <p className="whose" aria-hidden="true" title={now.settings.name}>
+                <span>{now.settings.name}</span>
+              </p>
+            )}
             <button
               aria-label={web.settings}
               title={web.settings}
@@ -674,12 +679,15 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
   );
 }
 
-// How many wait for the person, on the tab of the browser too: it is what it is read for when the page is out of sight.
+// Which notebook it is, and how many wait for the person, on the tab of the browser too: it is what it is read for when the page is out of sight.
 function useTitle(latest: News | null): void {
-  const waiting = useMemo(() => (latest?.ok ? waitingIn(latest.snapshot) : null), [latest]);
+  const title = useMemo(
+    () => (latest?.ok ? titleOf(latest.snapshot.settings.name, waitingIn(latest.snapshot)) : null),
+    [latest],
+  );
   useEffect(() => {
-    if (waiting !== null) document.title = waiting ? `(${waiting}) ${NAME}` : NAME;
-  }, [waiting]);
+    if (title !== null) document.title = title;
+  }, [title]);
 }
 export function App() {
   const { news, unseen, lost } = useConnection();

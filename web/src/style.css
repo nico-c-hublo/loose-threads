@@ -1016,6 +1016,21 @@ main {
   border-radius: var(--corner);
   background: none;
 }
+/* Which notebook it is, for who has several. */
+.whose {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  font-size: var(--name);
+  font-weight: 700;
+}
+.whose span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Its icon ends where the days and the card do. */
 .tools > button {
   flex: none;
