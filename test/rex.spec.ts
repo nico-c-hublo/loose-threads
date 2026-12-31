@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { inside } from "../src/paths.ts";
-import { claudeArgs, paneOf } from "../src/rex.ts";
+import { claudeArgs, paneOf, sessionFor } from "../src/rex.ts";
 import { fakeRex, folder, goingOn, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
@@ -63,4 +63,20 @@ test("a session is found in its pane, whether a shell started it or not", async 
     "block:b",
     null,
   ]);
+});
+
+test("a tab opened from no pane goes beside a session of the notebook, or in the first one", async (context) => {
+  const alone = goingOn(context),
+    elsewhere = goingOn(context),
+    bin = folder(HOME, "several"),
+    several = { panes: { "block:a": alone }, sessions: ["session:1", "session:2"] };
+  context.after(() => void (process.env["PATH"] = usualPath));
+  process.env["PATH"] = `${bin}:${usualPath}`;
+  fakeRex(bin, several);
+  assert.equal(await sessionFor(() => [elsewhere, alone], {}), "block:a");
+  assert.equal(await sessionFor(() => [elsewhere], {}), "session:1");
+  // Where Rex knows by itself, it isn't told.
+  assert.equal(await sessionFor(() => [alone], { REX_BLOCK: "block:b" }), null);
+  fakeRex(bin, { ...several, sessions: ["session:1"] });
+  assert.equal(await sessionFor(() => [alone], {}), null);
 });

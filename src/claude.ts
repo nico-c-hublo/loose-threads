@@ -21,6 +21,7 @@ import {
   paneOf,
   rex,
   showInApp,
+  sessionFor,
   tabArgs,
 } from "./rex.ts";
 import { originOf, stepAt, wayOf } from "./steps.ts";
@@ -76,6 +77,11 @@ export function createTabs({
     while (!isListed() && (await isThere(pane))) await wait(LOOK_AGAIN, undefined, { ref: false });
     starting.delete(id);
   }
+  // Without a pane of its own to open it from, a tab goes beside another session of this notebook.
+  async function openIn(title: string, cwd: AbsolutePath, command: string[]) {
+    const beside = await sessionFor(() => openSessions(notebook.claudeDir).map(({ pid }) => pid));
+    return newTab(tabArgs(notebook, title, cwd, command, beside));
+  }
   // A session that is new has a `prompt`, ready to be sent. Claude Code's help doesn't tell of --prefill: its links,
   // claude-cli://, are what it is for.
   async function openTab(title: string, cwd: AbsolutePath, id: string, prompt?: string) {
@@ -83,7 +89,7 @@ export function createTabs({
       text = prompt?.replace(/[\s\p{Cc}]+/gu, " ").trim(), // a card can hold anything
       how = isNew ? ["--session-id", id, `--prefill=${text}`] : ["--resume", id];
     const before = processesOf(id),
-      tab = await newTab(tabArgs(notebook, title, cwd, claudeArgs(notebook, how)));
+      tab = await openIn(title, cwd, claudeArgs(notebook, how));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
     starting.set(id, { pane: tab.pane, isNew });
     untilListed(id, tab.pane, before).catch(() => starting.delete(id)); // who reads the notebook is told why
@@ -226,9 +232,7 @@ export function createTabs({
     if (none) return none;
     const title = strings.card(card.title),
       editor = (process.env["EDITOR"] || "vi").split(" ");
-    const tab = await newTab(
-      tabArgs(notebook, title, notebook.dir, [...editor, store.pathOf(card.id)]),
-    );
+    const tab = await openIn(title, notebook.dir, [...editor, store.pathOf(card.id)]);
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
     return { ...(await inFront(tab.pane, strings.opened(title))), said: strings.edited };
   }

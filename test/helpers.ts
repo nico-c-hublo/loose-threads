@@ -95,11 +95,16 @@ export const writeTranscript = (
 // does, it finds a pane only when it is told its session, and its app shows no other tab unless it is asked, which
 // it may refuse. Both note what they are asked to do.
 // The tab that it opens stays, until the test closes it.
-type FakeRex = { panes?: Record<string, number>; onNewTab?: string; refuses?: boolean };
+type FakeRex = {
+  panes?: Record<string, number>;
+  sessions?: string[];
+  onNewTab?: string;
+  refuses?: boolean;
+};
 export const NEW_PANE = "block:01a2bdcb-4c1f-7b74-bfc3-960fc419d296";
 export function fakeRex(
   bin: AbsolutePath,
-  { panes = {}, onNewTab = ":", refuses = false }: FakeRex = {},
+  { panes = {}, sessions = ["session:1"], onNewTab = ":", refuses = false }: FakeRex = {},
 ) {
   const log = inside(bin, "asked.log"),
     closed = inside(bin, "closed"),
@@ -118,7 +123,7 @@ export function fakeRex(
   script(
     inside(bin, "rex"),
     `case "$*" in
-ls*) ${say({ sessions: [{ session_id: "session:1" }] })};;
+ls*) ${say({ sessions: sessions.map((id) => ({ session_id: id })) })};;
 "block ls"*) ${say({ blocks })};;
 ${processes.join("\n")}
 "block call -s ${NEW_PANE} "*) if [ -e "${closed}" ]; then exit 1; fi; ${say({ foreground: null })};;

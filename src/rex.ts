@@ -62,9 +62,11 @@ export const tabArgs = (
   title: string,
   cwd: AbsolutePath,
   command: string[],
+  session: string | null = null,
 ): string[] => [
   "window",
   "new",
+  ...(session === null ? [] : ["-s", session]),
   label(title),
   "--json",
   "--interactive",
@@ -109,16 +111,36 @@ async function leaderOf(pid: number): Promise<number> {
   return ok ? Number(out) : pid; // it has just ended
 }
 
+const sessionIds = async (): Promise<string[]> =>
+  idsOf(await listed(["ls"], "sessions"), "session_id");
+
 // The pane that the process `pid` runs in, whichever session of Rex has it. null when it is in none: it was
 // started in another terminal. Of a group of processes, Rex names the leader as the one in front.
 export async function paneOf(pid: number): Promise<string | null> {
-  const sessions = idsOf(await listed(["ls"], "sessions"), "session_id");
+  const sessions = await sessionIds();
   const lists = await Promise.all(
     sessions.map((session) => listed(["block", "ls", "-s", session], "blocks")),
   );
   const panes = idsOf(lists.flat(), "block_id"),
     [leader, ...running] = await Promise.all([leaderOf(pid), ...panes.map(processIn)]);
   return panes[running.findIndex((one) => one === pid || one === leader)] ?? null;
+}
+
+// Where a new tab goes, null when Rex knows by itself: in the session of the pane that this runs in. A service runs in none: Rex then refuses to
+// choose between several sessions, and doesn't tell which one its app shows. So the tab goes beside the first of these
+// processes that is in a pane, or else in the first session.
+export async function sessionFor(
+  pids: () => number[],
+  { REX_BLOCK, REX_SESSION } = process.env,
+): Promise<string | null> {
+  if (REX_BLOCK || REX_SESSION) return null;
+  const [first = null, ...others] = await sessionIds();
+  if (!others.length) return null; // nothing to choose
+  for (const pid of pids()) {
+    const pane = await paneOf(pid);
+    if (pane !== null) return pane;
+  }
+  return first;
 }
 
 // Opens a tab, and gives its pane. The app goes on showing what it showed.
