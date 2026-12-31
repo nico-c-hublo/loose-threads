@@ -123,6 +123,7 @@ loose-threads tree [PROJECT] [--json]          every thread, under its parent
 loose-threads search WORDS [--json]            the cards that have these words
 loose-threads show CARD [--json]               a card, and what is around it
 loose-threads idea TITLE                       note an idea
+loose-threads session CARD ID                  put a past session on a card
 loose-threads move CARD --under CARD           put a card under another
 loose-threads move CARD --project PROJECT      or at the root of a project; none for no project
 loose-threads needs CARD CARD...               what must be done first, in full; none for nothing
@@ -145,6 +146,12 @@ Notebook: ${home}. It depends on the folder you are in.`,
     several: (name: string, ids: string[]) =>
       `“${name}” could be any of ${ids.length}: ${ids.slice(0, 8).join(", ")}${ids.length > 8 ? "…" : ""}`,
     noted: (title: string, path: string) => `Idea noted: “${title}”. ${path}`,
+    joined: (session: string, date: string, title: string) =>
+      `The session “${session}”, of ${date}, is now on “${title}”.`,
+    noSession: (id: string) =>
+      `no session of this notebook has the id “${id}”. Give all of it, or its first 8 characters at least`,
+    onCard: (session: string, title: string) =>
+      `the session “${session}” is already on “${title}”. A session is on one card only`,
     moved: (title: string, place: string) => `“${title}” is now in: ${place}`,
     waitsFor: (title: string, needs: string[]) =>
       needs.length

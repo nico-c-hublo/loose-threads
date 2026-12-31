@@ -5,7 +5,7 @@ import { today } from "./dates.ts";
 import { openNotebook } from "./notebook.ts";
 import { shorten } from "./paths.ts";
 import { openStore } from "./store.ts";
-import { listTranscripts } from "./transcripts.ts";
+import { findTranscript, listTranscripts } from "./transcripts.ts";
 
 function cut(text: string, max: number): string {
   const line = text.replace(/\s+/g, " ");
@@ -13,7 +13,6 @@ function cut(text: string, max: number): string {
 }
 
 const notebook = openNotebook(),
-  all = listTranscripts(notebook),
   ids = process.argv.slice(2);
 const linked = new Set(
   openStore(notebook)
@@ -24,15 +23,13 @@ console.log(
   `Notebook: ${shorten(notebook.home)}   machine: ${notebook.machine}   today: ${today()}\n`,
 );
 if (!ids.length)
-  for (const { id, date, cwd, title, prompts } of all) {
+  for (const { id, date, cwd, title, prompts } of listTranscripts(notebook)) {
     console.log(
       `${date} · ${id} · ${shorten(cwd)} · prompts: ${prompts.length}${linked.has(id) ? " · ON A CARD" : ""}\n    ${title || "(untitled)"} — ${cut(prompts[0] ?? "", 160)}`,
     );
   }
 for (const wanted of ids) {
-  const found = all.find(
-    ({ id }) => id === wanted || (wanted.length >= 8 && id.startsWith(wanted)),
-  );
+  const found = findTranscript(notebook, wanted);
   if (!found) {
     console.log(`${wanted}: no such session in this notebook\n`);
     continue;

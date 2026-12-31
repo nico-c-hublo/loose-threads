@@ -114,6 +114,7 @@ loose-threads tree [PROJET] [--json]           tous les fils, chacun sous son pa
 loose-threads search MOTS [--json]             les fiches qui contiennent ces mots
 loose-threads show FICHE [--json]              une fiche, et ce qui l'entoure
 loose-threads idea TITRE                       noter une idée
+loose-threads session FICHE ID                 mettre une session passée sur une fiche
 loose-threads move FICHE --under FICHE         ranger une fiche sous une autre
 loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; none pour aucun
 loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
@@ -136,6 +137,12 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     several: (name, ids) =>
       `« ${name} » peut être ${ids.length} fiches ou projets : ${ids.slice(0, 8).join(", ")}${ids.length > 8 ? "…" : ""}`,
     noted: (title, path) => `Idée notée : « ${title} ». ${path}`,
+    joined: (session, date, title) =>
+      `La session « ${session} », du ${date}, est maintenant sur « ${title} ».`,
+    noSession: (id) =>
+      `aucune session de ce carnet n'a l'identifiant « ${id} ». Donne-le en entier, ou au moins ses 8 premiers caractères`,
+    onCard: (session, title) =>
+      `la session « ${session} » est déjà sur « ${title} ». Une session n'est que sur une fiche`,
     moved: (title, place) => `« ${title} » est maintenant dans : ${place}`,
     waitsFor: (title, needs) =>
       needs.length

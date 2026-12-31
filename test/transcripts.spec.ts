@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
-import { listTranscripts } from "../src/transcripts.ts";
-import { folder, said, tempHome, writeTranscript } from "./helpers.ts";
+import { findTranscript, listTranscripts } from "../src/transcripts.ts";
+import { folder, said, tempHome, uuid, writeTranscript } from "./helpers.ts";
 
 const HOME = tempHome(),
   claudeDir = inside(HOME, ".claude"),
@@ -42,4 +42,14 @@ test("sessions of another notebook, and empty ones, are left out", () => {
     listTranscripts(openNotebook(own, {})).map(({ id }) => id),
     ["a"],
   );
+});
+
+test("a session is found by its id or the start of it, in its own notebook only", () => {
+  const id = uuid(5),
+    notebook = openNotebook(own, {});
+  writeTranscript(claudeDir, own, id, [said("user", "Mine", own)]);
+  assert.equal(findTranscript(notebook, id)?.id, id);
+  assert.equal(findTranscript(notebook, id.slice(0, 8))?.id, id);
+  assert.equal(findTranscript(notebook, id.slice(0, 7)), null);
+  assert.equal(findTranscript(openNotebook(other, {}), id), null);
 });

@@ -140,10 +140,10 @@ What I was waiting for.
 - `Sessions`: latest first, as date · machine · title · full session id · folder, copied from what
   `SESSIONS` prints. The machine is on its first line.
 - A card that is there already keeps its text. Change its place with `NOTEBOOK move CARD --under CARD` or
-  `--project PROJECT`, and its type with `NOTEBOOK type CARD epic`. When a session goes on with it, add its line under
-  `Sessions`, and if it is the latest, its date, `Where I was` and `Claude asks`: it may have settled what the card
-  still asks. Nothing else. The mod refuses `Edit` on a card, as its tools leave the sessions and the date alone: here, and
-  only here, use a script, which replaces these lines and no other.
+  `--project PROJECT`, and its type with `NOTEBOOK type CARD epic`. When a session goes on with it, put it there with
+  `NOTEBOOK session CARD ID`, which dates the card too. If it is now the first one under `Sessions`, bring `Where I was`
+  and `Claude asks` up to date with your tool `correct_card`: it may have settled what the card still asks. Nothing else.
+  Without the mod, you don't have that tool: use `Edit`. Never change a card with a script.
 - Only what the sessions say. They may be out of date: don't present something as true today unless you
   checked, and read-only checks only.
 - **No secrets and no personal data**: no password, token, key, customer or user information, even if a

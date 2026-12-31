@@ -153,6 +153,7 @@ place: it refuses what makes no sense. For what a card says, the mod gives Claud
 | `loose-threads search WORDS`                                  | The cards that have these words                       |
 | `loose-threads show CARD`                                     | A card, and what is around it in the tree             |
 | `loose-threads idea TITLE`                                    | Note an idea                                          |
+| `loose-threads session CARD ID`                               | Put a past session on a card, by its id               |
 | `loose-threads move CARD --under CARD` or `--project PROJECT` | Put a card under another, or at the root of a project |
 | `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
 | `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
@@ -162,6 +163,8 @@ place: it refuses what makes no sense. For what a card says, the mod gives Claud
   one has.
 - `none` takes away the project, what is needed, the priority or the type.
 - `tree`, `search` and `show` answer in JSON with `--json`.
+- `session` takes a session of the notebook that is on no card yet, as `bin/loose-threads-sessions.js` lists them. The card
+  takes its date if it is the latest. To put the session you are in on a card, type `/thread` in it.
 - The notebook is the one of the folder you are in, as below.
 
 ## Separate notebooks

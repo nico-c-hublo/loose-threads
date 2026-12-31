@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import type { AbsolutePath } from "../src/card.ts";
 import { fieldsOf, listOf } from "../src/json.ts";
-import { inside } from "../src/paths.ts";
-import { folder, program, tempHome, write } from "./helpers.ts";
+import { inside, shorten } from "../src/paths.ts";
+import { folder, program, said, tempHome, uuid, write, writeTranscript } from "./helpers.ts";
 
 const HOME = tempHome();
 let made = 0;
@@ -168,6 +168,43 @@ test("a command changes the card and says how it is now", () => {
   assert.ok(book.ids().includes("two-words-more"));
 });
 
+test("a past session goes on a card, which takes its date only if it is the latest", () => {
+  const book = sample(),
+    [first, second] = [uuid(71), uuid(72)] as const,
+    here = folder(book.root, "app"),
+    about = { type: "custom-title", customTitle: "Why is CI slow" };
+  writeTranscript(inside(HOME, ".claude"), here, first, [said("user", "Why?", here), about]);
+  writeTranscript(inside(HOME, ".claude"), here, second, [
+    said("user", "Before", here, { timestamp: "2026-11-30T12:00:00Z" }),
+  ]);
+  assert.equal(
+    run(book, "session", "ci", first).out,
+    "The session “Why is CI slow”, of 2026-12-20, is now on “Slow CI”.",
+  );
+  assert.equal(run(book, "session", "Slow CI", second).code, 0);
+  const text = book.get("ci"),
+    lines = text.split("\n").filter((line) => line.startsWith("- 20"));
+  assert.match(text, /^date: 2026-12-20$/m);
+  assert.match(text, /^By hand\.$/m);
+  assert.deepEqual(
+    lines.map((line) => line.replace(/ · [^·]* · /, " · machine · ")),
+    [
+      `- 2026-12-20 · machine · Why is CI slow · \`${first}\` · ${shorten(here)}`,
+      `- 2026-11-30 · machine · Slow CI · \`${second}\` · ${shorten(here)}`, // it had no title
+    ],
+  );
+
+  for (const [id, called] of [
+    [first, "Why is CI slow"],
+    [second, second],
+  ] as const) {
+    const { error, code } = run(book, "session", "cache", id);
+    assert.equal(code, 1);
+    assert.ok(error.includes(`“${called}” is already on “Slow CI”`), error);
+  }
+  assert.doesNotMatch(book.get("cache"), /Sessions/);
+});
+
 test("what can't be done is refused with the reason, and changes nothing", () => {
   const book = sample(),
     before = book.ids().map(book.get);
@@ -178,12 +215,14 @@ test("what can't be done is refused with the reason, and changes nothing", () =>
     [["show", "c"], /“c” could be any of 2: ci, cache/],
     [["move", "ci", "--project", "new"], /no project is called “new”.*\.loose-threads\/projects\//],
     [["priority", "cache", "2"], /done/],
+    [["session", "ci", uuid(99)], /no session of this notebook has the id/],
     [["tree", "--colour"], /--colour/],
     // These say how the commands are written.
     [["needs", "ci"], /^loose-threads needs/m],
     [["priority", "ci", "4"], /^loose-threads priority/m],
     [["type", "ci", "umbrella"], /^loose-threads type/m],
     [["type", "ci"], /^loose-threads type/m],
+    [["session", "ci"], /^loose-threads session/m],
     [["move", "ci"], /^loose-threads move/m],
     [["move", "ci", "--under", "cache", "--project", "app"], /^loose-threads move/m],
     [["idea", " "], /^loose-threads idea/m],

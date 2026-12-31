@@ -8,6 +8,7 @@ import type { Card, Project } from "./card.ts";
 import { today } from "./dates.ts";
 import { messageOf } from "./errors.ts";
 import { openNotebook } from "./notebook.ts";
+import type { Notebook } from "./notebook.ts";
 import { inOrder } from "./order.ts";
 import { shorten } from "./paths.ts";
 import { namedIn } from "./named.ts";
@@ -18,6 +19,7 @@ import { stringsFor } from "./strings/index.ts";
 import type { CliStrings, PanelStrings } from "./strings/index.ts";
 import { placeOf, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
+import { findTranscript } from "./transcripts.ts";
 import { runWeb } from "./web.ts";
 
 const OPTIONS = {
@@ -31,6 +33,7 @@ type Given = { json?: boolean; under?: string; project?: string };
 const NONE = "none"; // no project, no need, no priority or no type
 
 type Context = {
+  notebook: Notebook;
   store: Store;
   cards: Card[]; // latest first
   trees: Tree[];
@@ -197,6 +200,22 @@ const COMMANDS: Record<string, Command> = {
       return words.noted(title, shorten(store.pathOf(id)));
     },
   },
+  session: {
+    options: [],
+    run({ notebook, store, cards, words }, args) {
+      const [name, wanted, ...others] = args;
+      if (name === undefined || wanted === undefined || others.length) return null;
+      const card = pick(cards, name, words),
+        past = findTranscript(notebook, wanted);
+      if (!past) throw new Error(words.noSession(wanted));
+      const { id, date, cwd } = past,
+        holder = cards.find(({ sessions }) => sessions.some((session) => session.id === id));
+      if (holder) throw new Error(words.onCard(past.title || id, holder.title));
+      const title = past.title || card.title;
+      store.join(card.id, { id, date, machine: notebook.machine, title, cwd });
+      return words.joined(title, date, card.title);
+    },
+  },
   move: {
     options: ["under", "project"],
     run(context, args, { under, project }) {
@@ -281,6 +300,7 @@ export async function runCli(args: string[]): Promise<void> {
     const store = openStore(notebook),
       cards = store.load().toSorted(latestFirst);
     const context = {
+      notebook,
       store,
       cards,
       trees: inOrder(treeOf(cards, store.loadProjects()), store.loadOrder(), today()),

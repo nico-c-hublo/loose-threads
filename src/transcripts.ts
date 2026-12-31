@@ -103,16 +103,14 @@ function namesIn(dir: string): string[] {
   }
 }
 
-// Those where something was said, latest first.
-export function listTranscripts({
-  claudeDir,
-  owns,
-}: Notebook): (Transcript & { cwd: AbsolutePath })[] {
+// Those where something was said, latest first. With the start of an id, only those that have it are read.
+export type Past = Transcript & { cwd: AbsolutePath };
+export function listTranscripts({ claudeDir, owns }: Notebook, start = ""): Past[] {
   const root = projectsOf(claudeDir);
   return namesIn(root)
     .flatMap((folder) =>
       namesIn(join(root, folder))
-        .filter((name) => name.endsWith(".jsonl"))
+        .filter((name) => name.startsWith(start) && name.endsWith(".jsonl"))
         .map((name) => readTranscript(join(root, folder, name))),
     )
     .flatMap(({ cwd, ...rest }) =>
@@ -120,3 +118,6 @@ export function listTranscripts({
     )
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+// The one that has this id, or the first characters of it, 8 at least. null when there is none in this notebook.
+export const findTranscript = (notebook: Notebook, id: string): Past | null =>
+  (id.length >= 8 && listTranscripts(notebook, id)[0]) || null;
