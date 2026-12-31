@@ -173,7 +173,10 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       `l'interface web n'est pas compilée. Dans ${folder} : pnpm install, puis pnpm build`,
     oldBuild: (folder) =>
       `L'interface web est plus ancienne que son code. Pour la mettre à jour, dans ${folder} : pnpm install, puis pnpm build`,
-    noPort: (first, last) => `tous les ports de ${first} à ${last} sont pris`,
+    portTaken: (port) =>
+      `autre chose répond sur le port ${port}. Si c'est un loose-threads web d'avant une mise à jour, arrête-le avec Ctrl-C et recommence`,
+    needsClaudeDir: (claudeDir, config) =>
+      `ce carnet n'utilise le Claude Code de ${claudeDir} que dans ce terminal. Le serveur en a besoin dans ${config} : "claudeConfigDir": "${claudeDir}"`,
     noBrowser: (why) => `Le navigateur ne s'est pas ouvert : ${why}`,
     sessions: (count) => (count > 1 ? `${count} sessions` : `${count} session`),
     marks: "Un trait par jour. Plus il est haut, plus il y a eu de sessions.",
