@@ -149,7 +149,7 @@ a session starts there when nothing on its card says where, so write another fol
   who ticks a task that looks done.
   A change counts at once, here as in the file, and one that can't be kept says why, under it. That of this browser is the density: “Compact” takes away some of the room
   around things, for more threads at once, and nothing gets smaller. To read from a distance, zoom in the browser.
-- A notebook that has no `config.json` yet says what it is for, then asks for its settings, in the language of your browser. Nothing is
+- A notebook whose settings you haven't chosen yet says what it is for, then asks for its settings, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
 - A notebook that has no thread yet says what one is, and how to get one there: note an idea, which
   then shows, or start from a session.
@@ -243,7 +243,8 @@ that belongs to another notebook is never shown as resumable, opened or used.
   notebooks can't have the same address.
 - `claudeConfigDir`: the Claude Code configuration this notebook reads and opens sessions with. By
   default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`. The web interface doesn't read
-  `CLAUDE_CONFIG_DIR`, as its server is the same for all the notebooks: it says so when it has to be written here.
+  `CLAUDE_CONFIG_DIR`, as its server is the same for all the notebooks: it says so when it has to be written here, and what to
+  write. The page then asks for the other settings.
 - `claudeCommand`: what a tab runs to start or resume a session, `claude` by default. It can be a function or an
   alias of your shell, zsh or bash, and must hand over the arguments that it is given to `claude`. The page only takes
   a name: write a command that has arguments of its own in the file.
