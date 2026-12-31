@@ -120,6 +120,7 @@ type World = {
   prepared: Omit<Prepared, "on">; // what the notebook says is to be closed
   already: string[]; // what it says the card had
   tools: string[]; // those that Claude is given
+  told: Record<string, string>; // what each says of itself
   files: string[]; // those that exist
 };
 
@@ -152,6 +153,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     },
     already: [],
     tools: [],
+    told: {},
     files: [],
     ...given,
   };
@@ -244,6 +246,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
   on("command.register", (_, event) => ({ value: { command: event.name } }));
   on("tool.register", (_, event) => {
     world.tools.push(event.name);
+    world.told[event.name] = event.description;
     return { value: { tool: `mcp__loose-threads__${event.name}` } };
   });
   on("fs.exists", (_, event) => ({ value: world.files.includes(event.path) }));
@@ -872,6 +875,13 @@ test("Claude is given four tools, and reads the card that the session is on", as
   expect(await use($, "read_card", {})).toBe(`${CARD.path}\n\n## Question\n`);
   expect(world.tools).toEqual(["read_card", "add_to_card", "correct_card", "close_on_card"]);
   expect(last(world, "look")).toMatchObject({ session: "s1", card: null });
+});
+
+test("the tool that reads a card tells Claude of the command for the rest", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on);
+  await use($, "read_card", {});
+  expect(world.told["read_card"]).toContain("run the command `loose-threads` in Bash");
 });
 
 test("adding and correcting ask nothing, and write no key", async ($, on) => {

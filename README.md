@@ -157,7 +157,8 @@ can delete is one that it has just made, when you undo it and nothing was writte
 ## From a terminal
 
 Given a command, the same program answers it instead of opening the panel. Claude can use it too, to put a card in its
-place: it refuses what makes no sense. For what a card says, the mod gives Claude tools, as below.
+place: it refuses what makes no sense. For what a card says, the mod gives Claude tools, as below, and one of them tells it
+of this command, by the name that this link gives it:
 
     ln -s /path/to/loose-threads/bin/loose-threads.js ~/.local/bin/loose-threads
 

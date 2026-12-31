@@ -39,10 +39,13 @@ export const TOOLS: ToolSpec[] = [
     name: "read_card",
     description:
       "Reads a card of the person's Loose threads notebook: the Markdown file that says where a thread stands, with its question, " +
-      "its steps, its tasks and what is known. Without `card`, the one that this session is on.",
+      "its steps, its tasks and what is known. Without `card`, the one that this session is on. For what no tool of loose-threads " +
+      "does, run the command `loose-threads` in Bash: `tree` and `search` find cards, `move` puts one under another or in a " +
+      "project, `idea` notes a new one, and `--help` says the rest.",
     inputSchema: input({}),
     isReadOnly: true,
-    searchHint: "loose threads notebook card thread steps tasks read",
+    searchHint:
+      "loose threads notebook card thread steps tasks read find list tree move idea project",
     whenToUse: "Which card of Loose threads this session is on, and what it says.",
   },
   {
