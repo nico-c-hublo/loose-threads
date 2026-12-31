@@ -1,6 +1,6 @@
 // What the page shows of the way of a thread.
 import type { Stage, Way } from "../../src/steps.ts";
-import { spansOf } from "./blocks.ts";
+import { unmarked } from "./blocks.ts";
 import { briefOf } from "./start.ts";
 import { useWords } from "./words.ts";
 
@@ -32,10 +32,6 @@ export function useWayName(): (way: Way) => string {
   const { web } = useWords();
   return ({ steps, at }) => {
     const here = steps[at];
-    return here
-      ? spansOf(here.name)
-          .map(({ text }) => text)
-          .join("")
-      : web.allDone;
+    return here ? unmarked(here.name) : web.allDone;
   };
 }

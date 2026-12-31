@@ -7,6 +7,7 @@ import { markedIn } from "../../src/search.ts";
 import { stepOf } from "../../src/steps.ts";
 import type { Way } from "../../src/steps.ts";
 import type { Tree } from "../../src/tree.ts";
+import { unmarked } from "./blocks.ts";
 import { taskDestinationsFor } from "./destinations.ts";
 import { Finder, ThreadOption } from "./Finder.tsx";
 import type { Kinds } from "./kind.ts";
@@ -35,7 +36,7 @@ export function TaskWindow({ kinds, put, close, ...asked }: Shown) {
   };
   return (
     <Finder
-      title={web.moveOne(what.task)}
+      title={web.moveOne(unmarked(what.task))}
       about={web.taskIsIn(step)}
       field={isLeaving ? web.thread : web.stepOrThread}
       offered={web.destinations}

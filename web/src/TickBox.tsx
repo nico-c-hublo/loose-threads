@@ -2,6 +2,7 @@
 // ticked.
 import type { ReactNode } from "react";
 import type { Tickable } from "../../src/card.ts";
+import { unmarked } from "./blocks.ts";
 
 export type Tick = (what: Tickable, done: boolean) => void;
 
@@ -18,7 +19,7 @@ export function TickBox({ className, what, done, tick, children }: Shown) {
       className={className}
       role="checkbox"
       aria-checked={done}
-      aria-label={"step" in what ? what.step : what.task}
+      aria-label={unmarked("step" in what ? what.step : what.task)}
       onClick={() => tick(what, !done)}
     >
       {children}

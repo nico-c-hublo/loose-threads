@@ -44,3 +44,8 @@ export const spansOf = (text: string): Span[] =>
         ? { is: "code", text: part.slice(1, -1) }
         : { is: /^https?:\/\/./.test(part) ? "link" : "text", text: part },
     );
+// Where nothing can be laid out: in a message, or for those who don't see the page.
+export const unmarked = (text: string): string =>
+  spansOf(text)
+    .map((span) => span.text)
+    .join("");

@@ -6,6 +6,7 @@ import { Check, Flag, GitBranch } from "lucide-react";
 import { keyOf } from "../../src/card.ts";
 import { isAtEnd } from "../../src/steps.ts";
 import type { Stage, Way } from "../../src/steps.ts";
+import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
 import { claimOf, isClaimed } from "./claims.ts";
 import type { Claims } from "./claims.ts";
@@ -102,7 +103,7 @@ export function Steps({ way, brief, isOver, rest, select, tick, claims, sort }: 
                 {mark}
               </TickBox>
             )}
-            <DropInto label={web.intoStep(name)} drop={dropOn(step, sort)}>
+            <DropInto label={web.intoStep(unmarked(name))} drop={dropOn(step, sort)}>
               {card ? (
                 <>
                   {done && <span className="unseen">{panel.standing.done}, </span>}
@@ -116,7 +117,7 @@ export function Steps({ way, brief, isOver, rest, select, tick, claims, sort }: 
                   {!done && step.thread === null && (
                     <button
                       className="beyond"
-                      aria-label={`${web.makeThread}, ${name}`}
+                      aria-label={`${web.makeThread}, ${unmarked(name)}`}
                       title={web.makeThread}
                       onClick={() => sort.makeThread(name)}
                     >

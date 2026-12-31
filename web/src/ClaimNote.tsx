@@ -2,6 +2,7 @@
 // longer matter. The person says whether it is so.
 import type { MouseEvent } from "react";
 import type { KeptClaim } from "../../src/card.ts";
+import { unmarked } from "./blocks.ts";
 import { isAlone } from "./claims.ts";
 import type { Claims } from "./claims.ts";
 import { useWords } from "./words.ts";
@@ -11,7 +12,7 @@ export function ClaimNote({ claim, accept, refuse }: Shown) {
   const { web } = useWords();
   if (!claim) return null;
   const { what, is, quote, isSure, missing } = claim,
-    name = "step" in what ? what.step : what.task,
+    name = unmarked("step" in what ? what.step : what.task),
     isGivenUp = is === "aside",
     yes = isGivenUp ? web.putAside : web.isRight,
     no = isGivenUp ? web.stillMatters : web.notYet;

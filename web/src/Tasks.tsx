@@ -6,6 +6,7 @@ import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-compo
 import type { DropTarget } from "react-aria-components";
 import { Check, CornerUpRight, GripVertical } from "lucide-react";
 import type { TaskAt, Tasks as All } from "../../src/card.ts";
+import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
 import { claimOf, isClaimed } from "./claims.ts";
 import type { Claims } from "./claims.ts";
@@ -75,7 +76,7 @@ function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
     onInsert: ({ target }) => land(target),
     renderDragPreview: ([item]) => (
       <div className="held">
-        <b>{item?.["text/plain"]}</b>
+        <b>{unmarked(item?.["text/plain"] ?? "")}</b>
       </div>
     ),
   });
@@ -90,7 +91,7 @@ function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
         dragAndDropHooks={dragAndDropHooks}
       >
         {({ id, said }) => (
-          <GridListItem id={id} textValue={said} className="task">
+          <GridListItem id={id} textValue={unmarked(said)} className="task">
             <Button slot="drag" className="grip">
               <GripVertical aria-hidden="true" />
             </Button>
@@ -103,7 +104,7 @@ function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
             <Said text={said} />
             <button
               className="beyond"
-              aria-label={web.moveOne(said)}
+              aria-label={web.moveOne(unmarked(said))}
               title={web.move}
               aria-haspopup="dialog"
               onClick={() => sort.ask({ task: said, of })}

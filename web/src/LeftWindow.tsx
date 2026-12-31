@@ -8,6 +8,7 @@ import { keyOf } from "../../src/card.ts";
 import type { Card, TaskAt, Tickable } from "../../src/card.ts";
 import { countLeft } from "../../src/steps.ts";
 import type { Left, Stage } from "../../src/steps.ts";
+import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
 import { claimOf, isAlone } from "./claims.ts";
 import type { Claims } from "./claims.ts";
@@ -39,14 +40,14 @@ function LeftTask({ what, tick, claims, setAside, ask }: { what: TaskAt } & Sett
       </span>
       <button
         className="link"
-        aria-label={`${web.putAside}, ${task}`}
+        aria-label={`${web.putAside}, ${unmarked(task)}`}
         onClick={() => setAside(what)}
       >
         {web.putAside}
       </button>
       <button
         className="link"
-        aria-label={web.moveOne(task)}
+        aria-label={web.moveOne(unmarked(task))}
         aria-haspopup="dialog"
         onClick={() => ask(what)}
       >
@@ -84,7 +85,7 @@ function LeftStep({ step, ...settling }: { step: Stage } & Settling) {
       {!done && (
         <button
           className="link"
-          aria-label={`${aside}, ${name}`}
+          aria-label={`${aside}, ${unmarked(name)}`}
           onClick={() => setAside({ step: keyOf(step) })}
         >
           {aside}
@@ -93,7 +94,7 @@ function LeftStep({ step, ...settling }: { step: Stage } & Settling) {
       {!done && step.thread === null && (
         <button
           className="link"
-          aria-label={`${web.makeThread}, ${name}`}
+          aria-label={`${web.makeThread}, ${unmarked(name)}`}
           onClick={() => makeThread(name)}
         >
           {web.makeThread}
@@ -123,7 +124,7 @@ export function LeftWindow(shown: Shown) {
     isClear = !left.length,
     [steps, tasks] = countLeft(left),
     count = panel.left(step ? 0 : steps, tasks), // the step that is to be done isn't left over in itself
-    title = isDone ? web.remains(card.title) : web.finish(step?.name ?? card.title),
+    title = isDone ? web.remains(card.title) : web.finish(step ? unmarked(step.name) : card.title),
     { claims } = settling,
     alone = step ? [] : claims.all.filter(isAlone);
   useGlide(list, ROWS, { opens: 400, closes: 400 });

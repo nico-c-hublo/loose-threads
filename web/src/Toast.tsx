@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { X } from "lucide-react";
 import type { Reply } from "../../src/snapshot.ts";
+import { unmarked } from "./blocks.ts";
 import { useWords } from "./words.ts";
 
 const SHOWN = 6000; // ms
@@ -19,7 +20,7 @@ export function Toast({ reply, close }: { reply: Outcome | null; close: () => vo
     <div role="status">
       {reply && (
         <div className={reply.ok ? "toast" : "toast failed"}>
-          {reply.said}
+          {unmarked(reply.said)}
           {reply.undo && (
             <button className="undo" onClick={reply.undo}>
               {web.undo}

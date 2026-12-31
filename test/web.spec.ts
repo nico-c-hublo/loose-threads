@@ -9,7 +9,7 @@ import { countLeft, leftIn, wayOf, waysOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
-import { blocksOf, spansOf } from "../web/src/blocks.ts";
+import { blocksOf, spansOf, unmarked } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
 import {
   destinationsFor,
@@ -725,6 +725,14 @@ test("a thread that Claude is working on keeps its place, and is no longer the p
       ["works", true],
     ],
   );
+});
+
+test("a message says a name without its backticks, and leaves one that is alone", () => {
+  assert.equal(
+    unmarked("Read `logs/pump.csv`, then https://a.b/c"),
+    "Read logs/pump.csv, then https://a.b/c",
+  );
+  assert.equal(unmarked("The ` key"), "The ` key");
 });
 
 test("an excerpt starts a little before the word that was searched for", () => {
