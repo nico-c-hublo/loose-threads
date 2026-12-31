@@ -281,7 +281,13 @@ const COMMANDS: Record<string, Command> = {
 export async function runCli(args: string[]): Promise<void> {
   // For the service alone. It is in no folder: whatever is wrong with the notebook there is none of its business.
   if (args.join(" ") === "web --serve") {
-    await serveAll();
+    // Several days of them are in one file.
+    const { error } = console;
+    console.error = (...said: unknown[]) => error(new Date().toISOString(), ...said);
+    await serveAll().catch((why) => {
+      console.error(messageOf(why));
+      process.exit(1);
+    });
     return process.exit(); // whatever a notebook was still waiting for
   }
   const notebook = openNotebook(),

@@ -14,7 +14,14 @@ import { run } from "./run.ts";
 import { addressOf, openServer } from "./server.ts";
 import { addServed, hostOf, loadServed, openServed, sameAddress } from "./served.ts";
 import type { Server } from "./server.ts";
-import { isInstalled, nodePath, removeService, startService, stopService } from "./service.ts";
+import {
+  isInstalled,
+  logPath,
+  nodePath,
+  removeService,
+  startService,
+  stopService,
+} from "./service.ts";
 import { stringsFor } from "./strings/index.ts";
 import type { WebStrings } from "./strings/index.ts";
 
@@ -123,10 +130,10 @@ export async function installWeb(
   if ((await isAt(address, notebook)) !== null) throw new Error(strings.portTaken(port));
   await startService([nodePath(), COMMAND, "web", "--serve"]);
   for (let i = 0; !(await isAt(address, notebook)); i++) {
-    if (i === 50) throw new Error(strings.notStarted);
+    if (i === 50) throw new Error(strings.notStarted(shorten(logPath())));
     await wait(200);
   }
-  console.log(strings.installed(address));
+  console.log(strings.installed(address, shorten(logPath())));
   await openPage(address, strings);
 }
 export async function uninstallWeb({ lang }: Notebook): Promise<void> {

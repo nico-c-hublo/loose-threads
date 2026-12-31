@@ -1,8 +1,9 @@
 // The service that keeps the server running. launchctl and the browser are simulated, and what is said to launchd is
 // read back by macOS itself.
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
@@ -14,7 +15,7 @@ import { openServer } from "../src/server.ts";
 import type { Server } from "../src/server.ts";
 import { nodePath, plistOf } from "../src/service.ts";
 import { installWeb, runWeb, serveAll, uninstallWeb } from "../src/web.ts";
-import { fakeRex, folder, script, tempHome, write } from "./helpers.ts";
+import { fakeRex, folder, program, script, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
   PLIST = inside(HOME, "Library", "LaunchAgents", "loose-threads.web.plist");
@@ -35,6 +36,7 @@ test("launchd is told what the page needs, whatever is in it", { skip: !isMac },
     { ProgramArguments: command, EnvironmentVariables: env, ...when } = readPlist(file);
   assert.deepEqual(command, [odd, "web"]);
   assert.deepEqual(env, { PATH: `${odd}:/bin`, EDITOR: 'nvim "x"' });
+  assert.equal(when["StandardErrorPath"], inside(HOME, "Library", "Logs", "loose-threads.log"));
   assert.deepEqual([when["RunAtLoad"], when["KeepAlive"]], [true, true]);
 });
 
@@ -48,6 +50,8 @@ test("Node goes by a path that an update leaves there, when it has one", () => {
   assert.equal(nodePath(real, "/nowhere"), real);
 });
 
+// A test that has taken too long stops waiting too: the file would never end.
+const soon = ({ signal }: TestContext): Promise<void> => wait(20, undefined, { signal });
 const freePort = (): Promise<number> =>
   new Promise((resolve) => {
     const probe = createServer().listen(0, "127.0.0.1", () => {
@@ -87,8 +91,10 @@ esac`,
     const times = (what: string): number => asked().filter((line) => line === what).length;
     // What launchd does with it.
     async function started(count: number): Promise<Server> {
-      while (times("launchctl bootstrap") < count) await wait(20);
-      return openServer({ served: loadServed, page, port });
+      while (times("launchctl bootstrap") < count) await soon(context);
+      const server = await openServer({ served: loadServed, page, port });
+      context.after(server.close);
+      return server;
     }
 
     const [server] = await Promise.all([started(1), installWeb(notebook, { page, port })]);
@@ -98,7 +104,7 @@ esac`,
     );
     assert.match(
       said.at(-1) ?? "",
-      /^The notebook is at http:\/\/perso\.localhost:\d+\. Its server now/,
+      /^The notebook is at http:\/\/perso\.localhost:\d+\. Its server now .*~\/Library\/Logs\/loose-threads\.log\.$/,
     );
     assert.equal(asked().at(-1), `open http://perso.localhost:${port}`);
 
@@ -117,6 +123,20 @@ esac`,
   },
 );
 
+test("what goes wrong in the service is written with its time", () => {
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [program("loose-threads.js"), "web", "--serve"],
+    {
+      encoding: "utf8",
+      env: { HOME, PATH: "/usr/bin:/bin", XDG_CONFIG_HOME: write(inside(HOME, "file"), "") },
+      timeout: 10_000,
+    },
+  );
+  assert.equal(status, 1);
+  assert.match(stderr, /^\d{4}-\d\d-\d\dT\S+Z \S/);
+});
+
 test(
   "the server leaves its place once the page is built again",
   { timeout: 10_000 },
@@ -130,9 +150,10 @@ test(
         );
     write(inside(page, "index.html"), "before");
     context.mock.method(console, "error", () => {});
+    context.after(() => void write(inside(page, "index.html"), "over")); // or else it would go on
     let isOver = false;
     const serving = serveAll({ page, port }).then(() => (isOver = true));
-    while (!(await answers())) await wait(20);
+    while (!(await answers())) await soon(context);
     // Neither its sources nor a build that has only begun end it.
     write(inside(page, "..", "src", "App.tsx"), "");
     rmSync(page, { recursive: true });

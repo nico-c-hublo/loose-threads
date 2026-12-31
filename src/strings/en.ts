@@ -185,10 +185,11 @@ Notebook: ${home}. It depends on the folder you are in.`,
       `port ${port} is taken. If it is by a loose-threads web in a terminal, stop it there with Ctrl-C and start again`,
     needsClaudeDir: (claudeDir: string, config: string) =>
       `this notebook uses the Claude Code of ${claudeDir} in this terminal only. The server needs it in ${config}: "claudeConfigDir": "${claudeDir}"`,
-    installed: (address: string) =>
-      `The notebook is at ${address}. Its server now starts by itself each time you log in.`,
+    installed: (address: string, log: string) =>
+      `The notebook is at ${address}. Its server now starts by itself each time you log in. What goes wrong is in ${log}.`,
     uninstalled: "The server of the notebooks has stopped, and no longer starts by itself.",
-    notStarted: "macOS has started the server, but it doesn't answer.",
+    notStarted: (log: string) =>
+      `macOS has started the server, but it doesn't answer. The end of ${log} may say why`,
     noBrowser: (why: string) => `The browser didn't open: ${why}`,
     sessions: (count: number) => (count === 1 ? "1 session" : `${count} sessions`),
     marks: "One mark for each day. The taller it is, the more sessions there were.",
@@ -501,7 +502,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     latest: (why: string) => `Latest session: ${uncapped(why)}`,
     under: "Threads under it",
     noAnswer: "The notebook's server doesn't answer.",
-    lost: "The notebook's server has stopped. To start it again: loose-threads web",
+    lost: "The notebook's server has stopped. If it doesn't come back by itself: loose-threads web",
     notThere: "This session is no longer on the card.",
     noCard: "This card is no longer in the notebook.",
   },
