@@ -50,8 +50,11 @@ and without having to remember what was in progress.
 ## Capabilities and Constraints
 
 - Today the page shows the notebook, goes to sessions and starts them, for the next step too, opens a card in the
-  editor, puts the projects in order, ticks steps and tasks, changes the status of a thread, says in which other
-  it was done, puts it in one of the three places, moves it under another or to another project, and notes ideas.
+  editor, puts the projects in order, ticks steps and tasks or sets them aside, moves tasks, makes a step a thread,
+  changes the status of a thread, says in which other it was done, makes it an epic, puts it in one of the three places,
+  moves it under another or to another project, and notes ideas.
+- It asks what only the person can say: where a new session goes, whether what looks done is, what becomes of what is left
+  over. It also holds the settings.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,
   where the question is with what led to it.
 - No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent.
@@ -64,8 +67,8 @@ and without having to remember what was in progress.
 Undecided:
 
 - Whether a wide public can use it without Rex, or on another system than macOS.
-- How a new person starts: the page has no welcome, and an empty notebook shows little.
-- The licence, and where it is published. The repository has neither yet.
+- How a new person starts: a notebook without settings opens on a welcome that asks for them, but an empty one still shows
+  little.
 
 ## Brand Commitments
 
@@ -74,7 +77,9 @@ Undecided:
 
 ## Evidence on Hand
 
-- The real notebooks are personal. Nothing from them may appear in a screenshot, an example or a demo.
+- The repository is public, on GitHub, under the MIT licence.
+- The real notebooks are personal. Nothing from them may appear in a screenshot, an example, a demo or a report kept in
+  the repository.
 - There is no demo notebook, screenshot, testimonial or usage figure. Don't invent any.
 
 ## Product Principles
