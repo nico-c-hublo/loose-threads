@@ -1273,6 +1273,37 @@ test(
   },
 );
 
+test("settings that can't be read keep no other notebook from working", within, async (context) => {
+  const { all } = await servedTogether(context, "torn", "whole"),
+    [torn, whole] = all;
+  assert.ok(torn && whole);
+  const works = async (): Promise<void> => {
+    assert.deepEqual(titlesIn(await told(whole.ours, () => true)), ["whole"]);
+    assert.match(
+      (await whole.post("/api/status", { card: "own", status: "active" })).text,
+      /"ok":true/,
+    );
+  };
+  // From the start, nothing says at which address it is.
+  write(torn.config, "{");
+  assert.equal((await torn.ask("/api/news")).status, 403);
+  await works();
+
+  // Mended, it is there. Broken again, its page says why.
+  write(torn.config, "{}");
+  assert.deepEqual(titlesIn(await told(torn.ours, () => true)), ["torn"]);
+  const { why } = {
+    why: "",
+    ...(await news(
+      torn.ours,
+      ({ ok }) => !ok,
+      () => write(torn.config, "{"),
+    )),
+  };
+  assert.match(why, /torn\/\.loose-threads\/config\.json: /);
+  await works();
+});
+
 test("a notebook that changes its name tells its page where to go", within, async (context) => {
   const { all, port } = await servedTogether(context, "before", "other"),
     [before, other] = all;
