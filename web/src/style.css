@@ -260,15 +260,15 @@ main {
 .resume {
   position: relative;
 }
-:is(.route li, .strand) {
+:is(.route li, .strand, .next-stop) {
   --c: var(--track);
   position: relative;
   transition: --c 600ms;
 }
-:is(.route li, .strand).yours {
+:is(.route li, .strand, .next-stop).yours {
   --c: var(--yours);
 }
-:is(.route li, .strand).busy {
+:is(.route li, .strand, .next-stop).busy {
   --c: var(--claude);
 }
 .route li::before {
@@ -340,7 +340,9 @@ main {
   background: var(--ink);
 }
 /* Hollow, those of the person would be quieter than Claude's, which can wait. */
-:is(.route :is(.busy, .yours), .strand:is(.busy, .yours)) .stop:not([aria-current]) .dot {
+:is(.route :is(.busy, .yours), :is(.strand, .next-stop):is(.busy, .yours))
+  .stop:not([aria-current])
+  .dot {
   border-color: var(--c);
   background: var(--c);
 }
@@ -377,10 +379,13 @@ main {
   font-size: var(--name);
   text-overflow: ellipsis;
 }
-.projects .one:hover .name {
+.projects .one:hover:not(:has(.next-stop:hover)) .name {
   text-decoration: underline;
   text-decoration-color: var(--edge);
   text-underline-offset: 4px;
+}
+.next-stop {
+  display: none; /* it is beside the name, with the days */
 }
 /* What drags a project is beside its name, in the margin. */
 .projects .one {
@@ -459,10 +464,10 @@ main {
     line-height: 1.15;
   }
 }
-.projects .yours {
+.turns .yours {
   color: var(--yours);
 }
-.projects .busy {
+.turns .busy {
   color: var(--claude);
 }
 .every main {
@@ -2193,8 +2198,34 @@ h3 > span {
     right: 16px;
     margin-inline: auto;
   }
+  /* The days leave, and the thread to go back to goes under the name of its project. */
   .days {
     display: none;
+  }
+  .projects .one {
+    flex-wrap: wrap;
+    row-gap: 0;
+    height: auto;
+  }
+  .projects .one .name {
+    flex: 1 1 0;
+    line-height: var(--stop);
+  }
+  .projects .one .grip {
+    top: calc((var(--stop) - 2.75rem) / 2);
+  }
+  .next-stop {
+    --x: 0.5625rem;
+    display: block;
+    flex: 1 0 100%;
+    min-width: 0;
+    margin-bottom: var(--rows);
+    white-space: normal;
+  }
+  .next-stop .stop {
+    position: relative;
+    min-height: 2.25rem;
+    padding-block: 0.25rem;
   }
   main {
     position: fixed;

@@ -22,15 +22,17 @@ export function useStand(): (thread: Placed, today: string) => string {
   return (thread, today) => turn(thread, today) ?? nameOf(thread.kind);
 }
 
-type Shown = {
+type Faced = {
   card: Card;
   said: string;
   of?: string; // its project, for those who don't see which row it is on
+};
+type Shown = Faced & {
   isChosen?: boolean;
   onClick: (gesture: { detail: number }) => void;
 };
-export const StopButton = ({ card, said, of, isChosen = false, onClick }: Shown) => (
-  <button className="stop" aria-current={isChosen || undefined} onClick={onClick}>
+export const StopFace = ({ card, said, of }: Faced) => (
+  <>
     <i className="dot" aria-hidden="true">
       <Ring card={card.id} />
     </i>
@@ -38,5 +40,10 @@ export const StopButton = ({ card, said, of, isChosen = false, onClick }: Shown)
     <b title={of === undefined ? undefined : card.title}>{card.title}</b>
     <small>{said}</small>
     {of !== undefined && <span className="unseen">, {of}</span>}
+  </>
+);
+export const StopButton = ({ isChosen = false, onClick, ...faced }: Shown) => (
+  <button className="stop" aria-current={isChosen || undefined} onClick={onClick}>
+    <StopFace {...faced} />
   </button>
 );

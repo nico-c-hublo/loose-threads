@@ -1,17 +1,18 @@
 // Every project: its name and whose move it is there on the left, its days and the thread to go back to on the right, on the
 // same rows. The person drags a project to its place.
-import { GridList, GridListItem, useDragAndDrop } from "react-aria-components";
+import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
 import { useCalls } from "./calls.ts";
 import { beforeWhich } from "./drop.ts";
 import { Grip } from "./Grip.tsx";
 import { turnOf } from "./kind.ts";
 import { toGoBackTo, yoursIn } from "./resume.ts";
 import type { Resume } from "./resume.ts";
-import { StopButton, useStand } from "./Stop.tsx";
+import { StopButton, StopFace, useStand } from "./Stop.tsx";
 import type { Strand, Timeline } from "../../src/timeline.ts";
 import { useDay, useWords } from "./words.ts";
 
 type Choose = (project: string | null) => void;
+type Select = (card: string) => void;
 type RowShown = { strand: Strand; from: string; resume: Resume };
 function Row({ strand: { project, marks, count }, from, resume }: RowShown) {
   const { web, cli } = useWords(),
@@ -42,14 +43,35 @@ function Row({ strand: { project, marks, count }, from, resume }: RowShown) {
   );
 }
 
+// On a narrow screen, the thread to go back to is under the name of its project: there is no room for what is beside it. This
+// button keeps the click from the row, which opens the project.
+type NextShown = { project: string | null; resume: Resume; today: string; select: Select };
+function Next({ project, resume, today, select }: NextShown) {
+  const standOf = useStand(),
+    [next] = toGoBackTo(resume, project);
+  return (
+    next && (
+      <div className={["next-stop", turnOf(next.kind)].filter(Boolean).join(" ")}>
+        <Button className="stop" onPress={() => select(next.card.id)}>
+          <StopFace card={next.card} said={standOf(next, today)} />
+        </Button>
+      </div>
+    )
+  );
+}
+
 type Shown = {
   timeline: Timeline;
   resume: Resume;
+  today: string;
   choose: Choose;
+  select: Select;
   put: (project: string, before: string | null) => void;
 };
-export function ProjectsView({ timeline: { strands, from }, resume, choose, put }: Shown) {
+export function ProjectsView({ timeline, choose, put, ...going }: Shown) {
   const { web } = useWords(),
+    { strands, from } = timeline,
+    { resume, today } = going,
     rows = strands.flatMap((strand) =>
       strand.project ? [{ id: strand.project.id, title: strand.project.title, strand }] : [],
     ),
@@ -72,7 +94,7 @@ export function ProjectsView({ timeline: { strands, from }, resume, choose, put 
       <GridList
         aria-label={web.projects}
         items={rows}
-        dependencies={[resume]}
+        dependencies={[resume, today]}
         dragAndDropHooks={dragAndDropHooks}
         onAction={(id) => choose(String(id))}
       >
@@ -80,13 +102,17 @@ export function ProjectsView({ timeline: { strands, from }, resume, choose, put 
           <GridListItem id={id} textValue={title} className="one">
             <Grip />
             <Row {...{ strand, from, resume }} />
+            <Next project={id} {...going} />
           </GridListItem>
         )}
       </GridList>
       {loose && (
-        <button className="one" onClick={() => choose(null)}>
-          <Row strand={loose} {...{ from, resume }} />
-        </button>
+        <>
+          <button className="one" onClick={() => choose(null)}>
+            <Row strand={loose} {...{ from, resume }} />
+          </button>
+          <Next project={null} {...going} />
+        </>
       )}
     </div>
   );
@@ -95,10 +121,7 @@ export function ProjectsView({ timeline: { strands, from }, resume, choose, put 
 const SCALE = 6; // sessions in a day, at least, for the tallest mark: one or two must not look like many
 
 // Beside each project: its days, up to today, then the thread to go back to there, the one that opening the project shows.
-type DaysShown = Pick<Shown, "timeline" | "resume" | "choose"> & {
-  today: string;
-  select: (card: string) => void;
-};
+type DaysShown = Omit<Shown, "put">;
 export function DaysView({
   timeline: { strands, from, days },
   resume,

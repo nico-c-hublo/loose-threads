@@ -42,7 +42,7 @@ colors.
   mark for each day of the last six weeks at most, the taller the more sessions there were, and at the end the thread to go back
   to, with what it is at: one that is yours to move if there is any, those of the three places first. A click on that one opens it. Drag a project to put it where it matters to
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click on its name opens its threads,
-  each under its parent, at the one to go back to.
+  each under its parent, at the one to go back to. In a narrow window, or once you zoom in, the marks leave and that thread is under the name.
 - “Pick up” has the three places, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first,
   then the sessions to review. Behind “2 more” is never the question that has waited the longest. Each says

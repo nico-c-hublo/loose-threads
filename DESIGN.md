@@ -292,6 +292,9 @@ the pointer or the keyboard. A line of ink says where it will go. What is in no 
 At the end of a row, whose move it is: “Claude is working” in blue and how many are the person's in yellow, both when both are true.
 Between 900px and 80rem, they go under one another, for the name to keep its room.
 
+Under 900px, which is also what zooming in comes to, there is no room for the days. The stop that they lead to goes under the name of its
+project, with what it is at: from a distance, it is what the page is read for.
+
 ### The days
 
 A thin line for each project, on the row of its name, which leads to a stop: the thread to go back to there, the one that opening the

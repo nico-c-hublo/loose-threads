@@ -448,7 +448,11 @@ function Notebook({ now, lang, propose }: Shown) {
     />
   ) : (
     inProject || (
-      <ProjectsView {...{ timeline, resume, choose }} put={(id, to) => void put(id, to)} />
+      <ProjectsView
+        {...{ timeline, resume, choose, select }}
+        today={now.today}
+        put={(id, to) => void put(id, to)}
+      />
     )
   );
   // Going elsewhere leaves the search.
