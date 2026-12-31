@@ -6,6 +6,8 @@ import { en } from "./en.ts";
 import type { Strings } from "./en.ts";
 import { fr } from "./fr.ts";
 
+export type { Strings };
+
 const TABLES = { en, fr } satisfies Record<string, Strings>;
 export type Lang = keyof typeof TABLES;
 export type PanelStrings = Strings["panel"];

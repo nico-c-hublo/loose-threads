@@ -77,8 +77,11 @@ const isLoaded = async (): Promise<boolean> =>
 // launchctl comes back before the service has ended.
 export async function stopService(): Promise<void> {
   if (!(await isLoaded())) return;
-  await run("launchctl", ["bootout", `${domain()}/${LABEL}`]);
-  for (let i = 0; i < 50 && (await isLoaded()); i++) await wait(100);
+  const { err } = await run("launchctl", ["bootout", `${domain()}/${LABEL}`]);
+  for (let i = 0; await isLoaded(); i++) {
+    if (i === 50) throw new Error(`launchctl: ${err || "bootout: timed out"}`);
+    await wait(100);
+  }
 }
 // Starts it now, and each time that the person logs in.
 export async function startService(command: string[]): Promise<void> {

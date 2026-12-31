@@ -16,6 +16,7 @@ import { openServer } from "../src/server.ts";
 import type { Server } from "../src/server.ts";
 import { nodePath, plistOf } from "../src/service.ts";
 import { installWeb, runWeb, serveAll, uninstallWeb } from "../src/web.ts";
+import { stringsFor } from "../src/strings/index.ts";
 import { fakeRex, folder, program, script, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
@@ -153,18 +154,66 @@ test("the service says which notebooks can't be shown", async (context) => {
   assert.ok(said.some((text) => text.includes("broken/.loose-threads/config.json: ")));
 });
 
+test("the service is said to be gone only once macOS has stopped it", { timeout: 15_000 }, () => {
+  const root = folder(HOME, "asked"),
+    bin = folder(HOME, "asked", "bin"),
+    loaded = write(inside(root, "loaded"), ""),
+    launchctl = (bootout: string): void =>
+      script(
+        inside(bin, "launchctl"),
+        `case "$1" in\nprint) [ -e "${loaded}" ];;\nbootout) ${bootout};;\nesac`,
+      );
+  write(inside(root, ".loose-threads", "config.json"), "{}");
+  write(PLIST, "");
+  const web = (...options: string[]) =>
+    spawnSync(process.execPath, [program("loose-threads.js"), "web", ...options], {
+      cwd: root,
+      encoding: "utf8",
+      env: { HOME, PATH: `${bin}:/usr/bin:/bin` },
+      timeout: 10_000,
+    });
+  launchctl('echo "Boot-out failed: 5" >&2; exit 5');
+  const kept = web("--uninstall");
+  assert.equal(kept.status, 1);
+  assert.match(kept.stderr, /^That didn't work: launchctl: Boot-out failed: 5/);
+  assert.equal(existsSync(PLIST), true);
+
+  launchctl(`rm "${loaded}"`);
+  const gone = web("--uninstall");
+  assert.deepEqual([gone.status, gone.stderr], [0, ""]);
+  assert.match(gone.stdout, /has stopped/);
+  assert.equal(existsSync(PLIST), false);
+});
+
+test("the service is asked for by one option, in a terminal that has Rex", () => {
+  const web = (...options: string[]) => {
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      [program("loose-threads.js"), "web", ...options],
+      { cwd: folder(HOME, "options"), encoding: "utf8", env: { HOME, PATH: "/usr/bin:/bin" } },
+    );
+    assert.equal(status, 1);
+    return stderr;
+  };
+  assert.match(web("--install", "--uninstall"), /web --install/); // how it is used
+  assert.ok(web("--install").includes(stringsFor("en").panel.rexNotFound));
+  assert.equal(existsSync(PLIST), false);
+});
+
 test("what goes wrong in the service is written with its time", () => {
+  const config = folder(HOME, "unreadable");
+  folder(config, "loose-threads", SERVED); // no file: it ends before it takes the port of who runs the tests
   const { status, stderr } = spawnSync(
     process.execPath,
     [program("loose-threads.js"), "web", "--serve"],
     {
       encoding: "utf8",
-      env: { HOME, PATH: "/usr/bin:/bin", XDG_CONFIG_HOME: write(inside(HOME, "file"), "") },
+      env: { HOME, PATH: "/usr/bin:/bin", XDG_CONFIG_HOME: config },
       timeout: 10_000,
     },
   );
   assert.equal(status, 1);
-  assert.match(stderr, /^\d{4}-\d\d-\d\dT\S+Z \S/);
+  assert.match(stderr, /^\d{4}-\d\d-\d\dT\S+Z That didn't work: EISDIR/);
 });
 
 test(

@@ -20,7 +20,7 @@ import type { CliStrings, PanelStrings } from "./strings/index.ts";
 import { placeOf, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
 import { findTranscript } from "./transcripts.ts";
-import { installWeb, runWeb, serveAll, uninstallWeb } from "./web.ts";
+import { installWeb, runWeb, serveAll, serviceStrings, uninstallWeb } from "./web.ts";
 
 const OPTIONS = {
   json: { type: "boolean" },
@@ -285,7 +285,7 @@ export async function runCli(args: string[]): Promise<void> {
     const { error } = console;
     console.error = (...said: unknown[]) => error(new Date().toISOString(), ...said);
     await serveAll().catch((why) => {
-      console.error(messageOf(why));
+      console.error(serviceStrings().panel.failed(messageOf(why)));
       process.exit(1);
     });
     return process.exit(); // whatever a notebook was still waiting for

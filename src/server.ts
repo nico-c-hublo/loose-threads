@@ -41,6 +41,7 @@ import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
+import type { Strings } from "./strings/index.ts";
 import { asideOf, stepOf, wayOf } from "./steps.ts";
 import { allUnder, prioritiesOf } from "./tree.ts";
 
@@ -101,6 +102,12 @@ function taskDestinationIn({
   const isIn = step === null || isText(step),
     isBefore = before === null || isText(before);
   return other === undefined && isIn && isBefore ? { of: step, before } : null;
+}
+
+// Something went wrong that has no answer of its own.
+function fail(response: ServerResponse, error: unknown, { panel }: Strings): void {
+  if (response.headersSent) response.end();
+  else answer(response, 500, { ok: false, said: panel.failed(messageOf(error)) });
 }
 
 const nameIn = (what: Tickable): string => ("step" in what ? what.step : what.task);
@@ -535,7 +542,11 @@ function serve(opened: Notebook, { served, page }: Omit<Wanted, "port">): Servin
     answer(response, 404);
   }
 
-  return { handle, close: live.stop };
+  return {
+    handle: (request, response) =>
+      handle(request, response).catch((error) => fail(response, error, strings)),
+    close: live.stop,
+  };
 }
 
 // Rejects when the port is taken, with the code EADDRINUSE.
@@ -570,10 +581,7 @@ export async function openServer({ served, page, port }: Wanted): Promise<Server
   }
 
   const server = createServer((request, response) => {
-    handle(request, response).catch((error) => {
-      if (response.headersSent) response.end();
-      else answer(response, 500, { ok: false, said: messageOf(error) });
-    });
+    handle(request, response).catch((error) => fail(response, error, stringsFor("en"))); // no notebook to have a language
   });
   const close = (): void => {
     for (const serving of open.values()) serving.close();
