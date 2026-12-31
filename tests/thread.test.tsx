@@ -109,6 +109,7 @@ type World = {
   refuted: object; // what its second reading says of each
   unfiled: Unfiled | undefined; // what the notebook tells of a session that is to be filed
   choice: string; // what the person picks when asked
+  unasked: string; // why the question has no answer, when it has none
   requests: Request[];
   prompts: string[];
   readings: string[]; // the prompts of what looks done, then of each second reading
@@ -139,6 +140,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     refuted: { missing: "", finished: true },
     unfiled: undefined,
     choice: "",
+    unasked: "",
     requests: [],
     prompts: [],
     readings: [],
@@ -239,6 +241,7 @@ function setUp(on: On, given: Partial<World> = {}): World {
     const [question] = event.questions;
     world.options.push(question!.options.map((option) => option.label));
     world.asked.push(question!.question);
+    if (world.unasked) return { deny: world.unasked };
     return {
       result: { questions: event.questions, answers: { [question!.question]: world.choice } },
     };
@@ -929,6 +932,29 @@ test("nothing is ticked when the person says no, or something else", async ($, o
   world.choice = "Only once it is printed";
   expect(await use($, "close_on_card", given)).toContain("“Only once it is printed”");
   expect(last(world, "close")).toBe(undefined);
+});
+
+test("a question that can't be asked isn't said to be refused", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on, { choice: "Yes" });
+  const given = { as: "done", tasks: ["Try"], why: "It is there." };
+  world.unasked = "The user doesn't want to proceed with this tool use.";
+  expect(await use($, "close_on_card", given)).toContain("The person didn't agree");
+  world.unasked = "InputValidationError";
+  const failed = await use($, "close_on_card", given);
+  expect(failed).toContain("couldn't be asked");
+  expect(failed).toContain("InputValidationError");
+
+  // The dialog takes 2000 characters: what the person would tick is never cut.
+  world.unasked = "";
+  world.asked = [];
+  const around = "\n\n- Task: Try a part (Draw a part)\n\nTick this on the card “CAD”?".length;
+  const why = "x".repeat(2000 - around);
+  expect(await use($, "close_on_card", { ...given, why: `${why}x` })).toContain("fewer things");
+  expect(world.asked).toEqual([]);
+  expect(last(world, "close")).toBe(undefined);
+  expect(await use($, "close_on_card", { ...given, why })).toContain("The person agreed");
+  expect(world.asked[0]).toHaveLength(2000);
 });
 
 test("setting a thread aside says what goes with it", async ($, on) => {

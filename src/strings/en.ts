@@ -567,6 +567,10 @@ Notebook: ${home}. It depends on the folder you are in.`,
       agreed: (title: string) => `The person agreed: it is written on the card “${title}”.`,
       refused: (title: string) =>
         `The person didn't agree: nothing has changed on the card “${title}”.`,
+      tooLong: (length: number, longest: number) =>
+        `The person wasn't asked, and nothing has changed on the card: the question would have ${length} characters, and ${longest} is the most. Close fewer things at a time, the tasks of a step before the step, or say why in fewer words.`,
+      notAsked: (title: string, why: string) =>
+        `The person couldn't be asked, and nothing has changed on the card “${title}”: ${why}`,
       instead: (words: string) =>
         `Nothing has changed on the card. The person answered: “${words}”`,
       nobody:

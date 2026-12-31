@@ -2,10 +2,12 @@
 // correcting are free. Ticking, setting aside and finishing are asked of the person first, in the session.
 import type { ToolSpec } from "claude-code";
 import type { Tickable } from "../src/card.ts";
+import { messageOf } from "../src/errors.ts";
 import { fieldsOf, isText, textsIn } from "../src/json.ts";
 import type { Naming, Prepared, RunningSession } from "../src/protocol.ts";
 import { stringsFor } from "../src/strings/index.ts";
 import type { Lang } from "../src/strings/index.ts";
+import { LONGEST_QUESTION, askPerson } from "./ask.ts";
 import { addToCard, closeOnCard, correctCard, prepareToClose, readCard } from "./notebook.ts";
 import type { $ } from "./notebook.ts";
 
@@ -199,14 +201,18 @@ export async function runTool(
       if (!done) return { deny: words.mismatched };
       if (!isAttended) return { deny: agree.nobody };
       const { on, closing } = done;
-      const answer = await $.ui
-        .ask(questionOf(lang, done, textIn(why).trim()), {
-          header: agree.header,
-          options: [agree.yes, agree.no],
-        })
-        .catch(() => agree.no); // closed without an answer
-      if (answer !== agree.yes)
-        return { result: answer === agree.no ? agree.refused(on.title) : agree.instead(answer) };
+      const question = questionOf(lang, done, textIn(why).trim());
+      if (question.length > LONGEST_QUESTION)
+        return { deny: agree.tooLong(question.length, LONGEST_QUESTION) };
+      let answer: string | null;
+      try {
+        const { header, yes, no } = agree;
+        answer = await askPerson($, question, { header, options: [yes, no] });
+      } catch (error) {
+        return { deny: agree.notAsked(on.title, messageOf(error)) };
+      }
+      if (answer === null || answer === agree.no) return { result: agree.refused(on.title) };
+      if (answer !== agree.yes) return { result: agree.instead(answer) };
       await closeOnCard($, session, on.id, closing);
       return { result: agree.agreed(on.title) };
     }

@@ -530,6 +530,10 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       no: "Non",
       agreed: (title) => `Accord donné : c'est écrit sur la fiche « ${title} ».`,
       refused: (title) => `Pas d'accord donné : rien n'a changé sur la fiche « ${title} ».`,
+      tooLong: (length, longest) =>
+        `La question n'a pas été posée, et rien n'a changé sur la fiche : elle aurait ${length} caractères, pour ${longest} au plus. Ferme moins de choses à la fois, les tâches d'une étape avant l'étape, ou dis pourquoi en moins de mots.`,
+      notAsked: (title, why) =>
+        `La question n'a pas pu être posée, et rien n'a changé sur la fiche « ${title} » : ${why}`,
       instead: (words) => `Rien n'a changé sur la fiche. Réponse donnée : « ${words} »`,
       nobody:
         "Il faut l'accord de la personne, et personne n'est devant la session : rien n'a changé.",

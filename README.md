@@ -398,7 +398,8 @@ for another one that you name.
 | `close_on_card` | Tick or set aside steps and tasks, mark the thread as done or set it aside  | Only if you agree, each time |
 
 - You are asked in the session, with what is to be closed, what shows it, and what else goes with it. “No”, `Esc` or an
-  answer of your own changes nothing, and Claude is told what you answered. With `claude -p`, nobody can agree: nothing is closed.
+  answer of your own changes nothing, and Claude is told what you answered. With `claude -p`, nobody can agree: nothing is closed. When
+  there is too much for one question, you aren't asked: Claude is told to close it in several goes.
 - Nothing is done with something left over, here either: Claude is told what is left, and you aren't asked.
 - A correction can't tick, untick, set aside, move or remove a step or a task, nor touch the lines at the top or the sessions.
 - What you agree to tick counts as an answer to what Opus had said of it.

@@ -22,6 +22,7 @@ import {
   thisSession,
 } from "./notebook.ts";
 import type { $ } from "./notebook.ts";
+import { askPerson } from "./ask.ts";
 import { claimsIn } from "./claims.ts";
 import { whereToFile } from "./filing.ts";
 import { afterExchange, fromConversation } from "./summary.ts";
@@ -157,10 +158,8 @@ async function choose(
   const fresh = strings.fresh(suggested);
   const same = opening?.same;
   const options = [...(same ? [strings.join(same.title)] : []), fresh, strings.notNow];
-  const answer = await $.ui
-    .ask(strings.which, { header: strings.header, options })
-    .catch(() => strings.notNow); // closed without an answer
-  if (answer === strings.notNow || !answer.trim()) return null;
+  const answer = await askPerson($, strings.which, { header: strings.header, options });
+  if (answer === null || answer === strings.notNow || !answer.trim()) return null;
   if (same && answer === strings.join(same.title)) return { join: same };
   return { create: answer === fresh ? suggested : answer.trim() };
 }
