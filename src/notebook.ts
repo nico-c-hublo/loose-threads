@@ -11,6 +11,7 @@ import type { AbsolutePath } from "./card.ts";
 import { projectsOf } from "./claude-files.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { isFolder, replaceFile } from "./files.ts";
+import { fieldsOf } from "./json.ts";
 import { expand, inside } from "./paths.ts";
 import { configIn, settingsOf, withSettings } from "./settings.ts";
 import type { Config, Settings } from "./settings.ts";
@@ -29,7 +30,7 @@ export type Notebook = Settings & {
   claudeIsUsual: boolean;
   owns: (path: AbsolutePath) => boolean;
   keeps: (transcript: AbsolutePath) => boolean;
-  isSetUp: boolean; // whether it has a config.json
+  isSetUp: boolean; // whether the person has chosen its settings
 };
 
 // The real path of the part that exists: a link must not lead from one notebook to another.
@@ -65,11 +66,13 @@ type Chosen = Settings & Pick<Notebook, "isSetUp">;
 function readConfig(home: AbsolutePath): Chosen & Pick<Config, "claudeConfigDir"> {
   try {
     const text = configText(home),
-      { machine, ...config } = configIn(text === null ? null : JSON.parse(text));
+      json: unknown = text === null ? null : JSON.parse(text),
+      { machine, ...config } = configIn(json);
     return {
       ...config,
       machine: machine ?? hostname().replace(/\..*$/, ""),
-      isSetUp: text !== null,
+      // `claudeConfigDir` is written by hand, before the page can ask for the others.
+      isSetUp: Object.keys(fieldsOf(json)).some((name) => name !== "claudeConfigDir"),
     };
   } catch (error) {
     throw new Error(`${inside(home, CONFIG)}: ${messageOf(error)}`, { cause: error });

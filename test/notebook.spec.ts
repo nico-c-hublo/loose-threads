@@ -166,6 +166,9 @@ test("a notebook without a config.json has the usual settings, and says that non
   );
   const { isSetUp, lang, machine, filing } = openNotebook(root, {});
   assert.deepEqual([isSetUp, lang, machine, filing], [true, "fr", "Mac", "ask"]);
+  // The configuration of Claude Code has to be written by hand: the page still asks for the rest.
+  write(config, '{ "claudeConfigDir": "~/fresh/.claude" }');
+  assert.equal(openNotebook(root, {}).isSetUp, false);
 });
 
 test("changing a setting touches that line only", () => {
