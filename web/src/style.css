@@ -339,10 +339,8 @@ main {
   border: 7px solid var(--c);
   background: var(--ink);
 }
-/* Alone in its project, a stop has no line to say it. */
-:is(.route :is(.busy, .yours:only-child), .strand:is(.busy, .yours))
-  .stop:not([aria-current])
-  .dot {
+/* Hollow, those of the person would be quieter than Claude's, which can wait. */
+:is(.route :is(.busy, .yours), .strand:is(.busy, .yours)) .stop:not([aria-current]) .dot {
   border-color: var(--c);
   background: var(--c);
 }

@@ -229,9 +229,10 @@ gradually, and what has changed still lights up.
 ### The line
 
 What to pick up: one line for each project, under its name, and one for the three places. Its stops carry no icon:
-the line already says what they are, yellow where it is the person's to move, blue where Claude is working, with a stop filled in blue. A thread
-keeps its place when it goes from one to the other. Alone in its project, a stop has no line, and is filled in yellow too. One of
-the three places can hold a thread that waits for nobody: its part of the line is the color of a track.
+the line already says what they are, yellow where it is the person's to move, blue where Claude is working, and each stop is filled with the same. Those of the person
+were white rings at first, and Claude's work drew the eye more than what waited for them. A thread
+keeps its place when it goes from one to the other. Alone in its project, a stop has no line. One of
+the three places can hold a thread that waits for nobody: its part of the line is the color of a track, and its stop is a white ring.
 
 The name of this list, at the top, has a number in yellow beside it: the threads that are the person's to move and the sessions to
 review. The title of the tab has it too, for a page that is behind another.
