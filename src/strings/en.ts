@@ -106,7 +106,9 @@ export const en = {
     opened: (title: string) => `Opened in a tab: ${title}`,
     openedElsewhere: (title: string, folder: string) =>
       `Opened in ${folder}, as its own folder is gone: ${title}`,
-    noTab: "Rex didn't open the tab.",
+    noTab: "Rex didn't open the tab, and doesn't say why. Go to Rex, then try again.",
+    rexNotFound:
+      "Rex isn't found from the terminal that this page was started in. Stop its server there with Ctrl-C, then run loose-threads web in a tab of Rex. No Rex yet? It is at superlogical.com/rex.",
     typed: "Typed into Claude's tab. Sending it is up to you.",
     notReady: "Claude wasn't ready: nothing was typed.",
     edited: "Card opened in a tab.",

@@ -34,6 +34,7 @@ Text you paste goes into the field you're typing in, on one line. With no field 
     loose-threads web
 
 It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
+Start it in a tab of Rex: another terminal may not find the `rex` command, and the page can't open a session without it.
 What changes in the notebook shows at once. When the server has stopped, the page says so at the top, and its signs lose their
 colors.
 

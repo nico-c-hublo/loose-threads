@@ -14,6 +14,7 @@ import { openServer } from "../src/server.ts";
 import { isNews } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
 import { openStore, parse } from "../src/store.ts";
+import { stringsFor } from "../src/strings/index.ts";
 import { runWeb } from "../src/web.ts";
 import {
   NEW_PANE,
@@ -21,6 +22,7 @@ import {
   fakeRex,
   folder,
   goingOn,
+  script,
   tempHome,
   uuid,
   write,
@@ -188,6 +190,29 @@ test(
     assert.deepEqual(await said(1), { ok: false, said: `Already open: Slow CI. ${why}` });
     assert.deepEqual(await said(2), { ok: false, said: `Opened in a tab: Slow CI. ${why}` });
     assert.ok(!asked().includes("open -a Rex"));
+  },
+);
+
+test(
+  "a page that was started where Rex isn't found says where to start it instead",
+  within,
+  async (context) => {
+    const { show, post, asked } = await served(context),
+      answer = async (sent: Promise<{ text: string }>): Promise<unknown> =>
+        JSON.parse((await sent).text);
+    process.env["PATH"] = "/usr/bin:/bin"; // that of a terminal that isn't Rex's
+    context.after(() => void (process.env["PATH"] = usualPath));
+    const said = stringsFor("en").panel.rexNotFound;
+    assert.match(said, /run loose-threads web in a tab of Rex/);
+    for (const session of [uuid(1), uuid(2)])
+      // open, and to be resumed
+      assert.deepEqual(await answer(show({ card: "ci", session })), { ok: false, said });
+    for (const path of ["/api/start", "/api/edit"])
+      assert.deepEqual(await answer(post(path, { card: "ci", session: null })), {
+        ok: false,
+        said,
+      });
+    assert.deepEqual(asked(), []);
   },
 );
 
@@ -1122,4 +1147,18 @@ test("web opens the page, and the same one when asked again", within, async (con
   assert.equal(said[0], `The notebook is at ${server.address}. Ctrl-C stops it.`);
   assert.match(said[1] ?? "", /^The web interface is older than its sources/);
   assert.equal(said[2], `The notebook is open already, at ${server.address}.`);
+});
+
+test("web says at once that the page can't reach Rex", within, async (context) => {
+  const { notebook, page } = await served(context),
+    bin = folder(HOME, "without-rex"),
+    said: string[] = [];
+  script(inside(bin, "open"), ":"); // or else the browser of who runs the tests
+  process.env["PATH"] = `${bin}:/usr/bin:/bin`;
+  context.after(() => void (process.env["PATH"] = usualPath));
+  context.mock.method(console, "log", () => {});
+  context.mock.method(console, "error", (text: string) => void said.push(text));
+  const server = await runWeb(notebook, page);
+  context.after(() => server?.close());
+  assert.deepEqual(said, [stringsFor("en").panel.rexNotFound]);
 });

@@ -1,4 +1,6 @@
 // Talking to Rex, through its command line: opening a tab, finding the pane a program runs in, going to it.
+import { accessSync, constants } from "node:fs";
+import { delimiter, join } from "node:path";
 import type { AbsolutePath } from "./card.ts";
 import { messageOf } from "./errors.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
@@ -8,6 +10,20 @@ import type { Ran } from "./run.ts";
 import { fit } from "./tui/text.ts";
 
 export const rex = (args: string[], stdin = ""): Promise<Ran> => run("rex", args, stdin);
+
+// Whether its command is found from here. Rex puts it in the PATH of its own tabs: a server that was started in another
+// terminal has none, even if Rex is there.
+export function isRexFound(): boolean {
+  const dirs = (process.env["PATH"] ?? "").split(delimiter);
+  return dirs.some((dir) => {
+    try {
+      accessSync(join(dir, "rex"), constants.X_OK);
+      return true;
+    } catch {
+      return false; // not in this one
+    }
+  });
+}
 
 // Rex looks for a pane in the session that the command comes from. Named as the session too, a pane stands for the
 // one that it is in.

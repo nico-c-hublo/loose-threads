@@ -102,7 +102,9 @@ export const fr: Strings = {
     opened: (title) => `Ouvert dans un onglet : ${title}`,
     openedElsewhere: (title, folder) =>
       `Ouvert dans ${folder}, son dossier n'existe plus : ${title}`,
-    noTab: "Rex n'a pas ouvert l'onglet.",
+    noTab: "Rex n'a pas ouvert l'onglet, sans dire pourquoi. Va voir dans Rex, puis réessaie.",
+    rexNotFound:
+      "Rex est introuvable depuis le terminal où cette page a été lancée. Arrête son serveur là-bas avec Ctrl-C, puis lance loose-threads web dans un onglet de Rex. Pas encore Rex ? Il est sur superlogical.com/rex.",
     typed: "Texte écrit dans l'onglet de Claude, à toi de l'envoyer.",
     notReady: "Claude n'était pas prêt : rien n'a été écrit.",
     edited: "Fiche ouverte dans un onglet.",

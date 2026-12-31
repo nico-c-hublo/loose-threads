@@ -15,6 +15,7 @@ import {
   claudeArgs,
   inPane,
   isPaneClosed,
+  isRexFound,
   isThere,
   newTab,
   paneOf,
@@ -115,6 +116,8 @@ export function createTabs({
     );
   }
 
+  // Without its command, nothing can be asked of Rex, and what the system says of that helps nobody.
+  const noRex = (): Shown | null => (isRexFound() ? null : { ok: false, why: strings.rexNotFound });
   const refusal = (session: Session, why: keyof PanelStrings["why"]): Shown => ({
     ok: false,
     why: strings.notResumed(strings.why[why](session.machine)),
@@ -135,7 +138,7 @@ export function createTabs({
   }
   // Goes to the session where it is open, or resumes it in a new tab.
   async function show(card: Card, session: Session): Promise<Shown> {
-    const there = await goTo(card, session);
+    const there = noRex() ?? (await goTo(card, session));
     if (there) return there;
     // It has no transcript as long as nothing was said in it. When its tab was closed before that, there is nothing to
     // resume, and the card starts another one like it.
@@ -193,6 +196,8 @@ export function createTabs({
     }
   }
   async function startNow(shownCard: Card, { text = "", there = null }: Start): Promise<Shown> {
+    const none = noRex();
+    if (none) return none;
     // The one on show may not have the session that was just started from it.
     const card = store.load().find(({ id }) => id === shownCard.id) ?? shownCard;
     const unsaid = card.sessions.find(({ id }) => starting.get(id)?.isNew),
@@ -217,6 +222,8 @@ export function createTabs({
   }
 
   async function edit(card: Card): Promise<Shown> {
+    const none = noRex();
+    if (none) return none;
     const title = strings.card(card.title),
       editor = (process.env["EDITOR"] || "vi").split(" ");
     const tab = await newTab(

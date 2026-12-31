@@ -7,6 +7,7 @@ import { codeOf, isMissing } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
 import { expand, inside, shorten } from "./paths.ts";
+import { isRexFound } from "./rex.ts";
 import { run } from "./run.ts";
 import { addressOf, openServer } from "./server.ts";
 import type { Server } from "./server.ts";
@@ -61,7 +62,7 @@ async function firstFree(notebook: Notebook, page: AbsolutePath): Promise<Server
 
 // The server, null when it was there already.
 export async function runWeb(notebook: Notebook, page = PAGE): Promise<Server | null> {
-  const strings = stringsFor(notebook.lang).web,
+  const { web: strings, panel } = stringsFor(notebook.lang),
     built = builtAt(page);
   if (built === null) throw new Error(strings.notBuilt(shorten(REPOSITORY)));
   if (built < sourcesChangedAt()) console.error(strings.oldBuild(shorten(REPOSITORY)));
@@ -73,6 +74,7 @@ export async function runWeb(notebook: Notebook, page = PAGE): Promise<Server | 
     throw new Error(strings.noPort(PORTS[0] ?? 0, PORTS.at(-1) ?? 0));
   const address = server?.address ?? addressOf(port ?? 0);
   console.log(server ? strings.started(address) : strings.already(address));
+  if (server && !isRexFound()) console.error(panel.rexNotFound);
   const browser = await run("open", [address]);
   if (!browser.ok) console.error(strings.noBrowser(browser.err));
   return server;
