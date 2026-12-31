@@ -190,6 +190,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     uninstalled: "The server of the notebooks has stopped, and no longer starts by itself.",
     notStarted: (log: string) =>
       `macOS has started the server, but it doesn't answer. The end of ${log} may say why`,
+    silent: (log: string) =>
+      `the server that macOS keeps running doesn't answer. The end of ${log} may say why. To install it again, with the PATH and the EDITOR of this terminal: loose-threads web --install`,
     noBrowser: (why: string) => `The browser didn't open: ${why}`,
     sessions: (count: number) => (count === 1 ? "1 session" : `${count} sessions`),
     marks: "One mark for each day. The taller it is, the more sessions there were.",

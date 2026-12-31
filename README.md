@@ -42,7 +42,8 @@ colors.
 
 The server then starts by itself each time you log in, on macOS, and no terminal has to stay open. Run it once, in a tab of
 Rex, whose `PATH` and `EDITOR` it keeps: run it again if they change, or if this repository moves. It comes back after a
-crash, and starts on the new code after a `pnpm build`. What goes wrong is in `~/Library/Logs/loose-threads.log`.
+crash, and starts on the new code after a `pnpm build`. What goes wrong is in `~/Library/Logs/loose-threads.log`:
+`loose-threads web` says so when it doesn't answer, and leaves it as it is.
 `loose-threads web --uninstall` stops it, for all the notebooks.
 
 There is one server for all your notebooks, on port 4390, and the address says which one you see: a notebook that is named
