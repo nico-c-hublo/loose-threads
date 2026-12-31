@@ -88,15 +88,22 @@ export function saveSettings({ home }: Notebook, changes: Partial<Settings>): vo
   replaceFile(home, CONFIG, withSettings(configText(home), changes));
 }
 
+// Where the default notebook is.
+export const usualHome = ({ XDG_CONFIG_HOME }: NodeJS.ProcessEnv = process.env): AbsolutePath =>
+  inside(expand(XDG_CONFIG_HOME || "~/.config", process.cwd()), "loose-threads");
+// Where the notebook is that a folder belongs to.
+export function homeOf(path: AbsolutePath, env = process.env): AbsolutePath {
+  const root = ownerOf(path);
+  return root ? inside(root, MARKER) : usualHome(env);
+}
+
 export function openNotebook(
   cwd: AbsolutePath = expand(process.cwd()),
   env: NodeJS.ProcessEnv = process.env,
 ): Notebook {
-  const { XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR } = env,
-    root = ownerOf(cwd);
-  const home = root
-    ? inside(root, MARKER)
-    : inside(expand(XDG_CONFIG_HOME || "~/.config", process.cwd()), "loose-threads");
+  const { CLAUDE_CONFIG_DIR } = env,
+    root = ownerOf(cwd),
+    home = homeOf(cwd, env);
   const { claudeConfigDir, ...settings } = readConfig(home);
   const owns = (path: AbsolutePath): boolean => ownerOf(path) === root;
   // CLAUDE_CONFIG_DIR may be left over from the other side of the fence: it counts only if it's ours.
