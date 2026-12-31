@@ -178,10 +178,11 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       `le port ${port} est pris. Si c'est par un loose-threads web dans un terminal, arrête-le là-bas avec Ctrl-C et recommence`,
     needsClaudeDir: (claudeDir, config) =>
       `ce carnet n'utilise le Claude Code de ${claudeDir} que dans ce terminal. Le serveur en a besoin dans ${config} : "claudeConfigDir": "${claudeDir}"`,
-    installed: (address) =>
-      `Le carnet est à l'adresse ${address}. Son serveur se lance maintenant tout seul à chaque ouverture de session.`,
+    installed: (address, log) =>
+      `Le carnet est à l'adresse ${address}. Son serveur se lance maintenant tout seul à chaque ouverture de session. Ce qui ne va pas est écrit dans ${log}.`,
     uninstalled: "Le serveur des carnets est arrêté, et ne se lance plus tout seul.",
-    notStarted: "macOS a lancé le serveur, mais il ne répond pas.",
+    notStarted: (log) =>
+      `macOS a lancé le serveur, mais il ne répond pas. La fin de ${log} dit peut-être pourquoi`,
     noBrowser: (why) => `Le navigateur ne s'est pas ouvert : ${why}`,
     sessions: (count) => (count > 1 ? `${count} sessions` : `${count} session`),
     marks: "Un trait par jour. Plus il est haut, plus il y a eu de sessions.",
@@ -471,7 +472,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     latest: (why) => `Dernière session : ${uncapped(why)}`,
     under: "Fils rangés dessous",
     noAnswer: "Le serveur du carnet ne répond pas.",
-    lost: "Le serveur du carnet s'est arrêté. Pour le relancer : loose-threads web",
+    lost: "Le serveur du carnet s'est arrêté. S'il ne revient pas tout seul : loose-threads web",
     notThere: "Cette session n'est plus sur la fiche.",
     noCard: "Cette fiche n'est plus dans le carnet.",
   },

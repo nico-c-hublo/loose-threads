@@ -11,6 +11,8 @@ import { run } from "./run.ts";
 
 const LABEL = "loose-threads.web",
   FILE = `${LABEL}.plist`;
+// What the service would have said in a terminal.
+export const logPath = (): AbsolutePath => expand("~/Library/Logs/loose-threads.log");
 const agents = (): AbsolutePath => expand("~/Library/LaunchAgents");
 const domain = (): string => `gui/${process.getuid?.() ?? ""}`;
 
@@ -59,6 +61,8 @@ ${dict({
   Label: string(LABEL),
   ProgramArguments: `<array>${command.map(string).join("")}</array>`,
   EnvironmentVariables: dict(Object.fromEntries(kept)),
+  StandardOutPath: string(logPath()),
+  StandardErrorPath: string(logPath()),
   RunAtLoad: "<true/>",
   KeepAlive: "<true/>", // started again whenever it ends, after ten seconds if it had just started
 })}
@@ -78,7 +82,7 @@ export async function stopService(): Promise<void> {
 }
 // Starts it now, and each time that the person logs in.
 export async function startService(command: string[]): Promise<void> {
-  mkdirSync(agents(), { recursive: true });
+  for (const dir of [agents(), inside(logPath(), "..")]) mkdirSync(dir, { recursive: true });
   replaceFile(agents(), FILE, plistOf(command));
   const { ok, err } = await run("launchctl", ["bootstrap", domain(), inside(agents(), FILE)]);
   if (!ok) throw new Error(`launchctl: ${err}`);
