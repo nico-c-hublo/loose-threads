@@ -17,6 +17,7 @@ type Shown = {
   today: string;
   selected: string | null;
   isAsked: boolean;
+  isBeside: () => boolean;
   select: (card: string) => void;
   goOn: () => void;
   folds: Folds;

@@ -1,6 +1,6 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import {
   Button,
   Collection,
@@ -48,29 +48,38 @@ function Lines({ row: { first, goesOn }, holds }: { row: Row; holds: boolean }) 
   );
 }
 
-type ThreadShown = {
+// What the page is brought to: the thread that the person chose, or the one that shows by itself as they arrive.
+type Reaching = {
+  isAsked: boolean;
+  isBeside: () => boolean; // its card shows: on a narrow screen, one that nobody chose doesn't
+  hasArrived: RefObject<boolean>;
+};
+type ThreadShown = Reaching & {
   row: Row;
   kind: Kind;
   way: Way | null;
   isChosen: boolean;
-  isAsked: boolean;
   isOpen: boolean; // whether those under it show
   under: { count: number; yours: string[]; said: string };
 };
-function Thread({ row, kind, way, isChosen, isAsked, isOpen, under }: ThreadShown) {
+function Thread({ row, kind, way, isChosen, isOpen, under, ...reaching }: ThreadShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     calls = useCalls(),
     box = useRef<HTMLDivElement>(null),
     { card, goesOn } = row,
+    { isAsked, isBeside, hasArrived } = reaching,
     isCalling = under.yours.some((id) => calls.has(id)),
     yours = isCalling ? "yours calls" : under.yours.length ? "yours" : "";
   // The one that the person chose may be out of sight, also when the page opens. React Aria draws the rows after the
-  // tree, so it is for each row to say that it is there. One that shows by itself moves nothing: the name of the project
-  // would leave, and the page would move alone when another one comes first.
+  // tree, so it is for each row to say that it is there. One that shows by itself is brought into sight when the project opens,
+  // and moves nothing from then on: the page would move alone when another one comes first.
   useLayoutEffect(() => {
-    if (isChosen && isAsked) box.current?.scrollIntoView({ block: "nearest" });
-  }, [isChosen, isAsked]);
+    if (!isChosen) return;
+    if (isAsked || (!hasArrived.current && isBeside()))
+      box.current?.scrollIntoView({ block: "nearest" });
+    hasArrived.current = true;
+  }, [isChosen, isAsked, isBeside, hasArrived]);
   return (
     <div ref={box} className="thread" style={{ "--n": goesOn.length - 1 }}>
       <Grip />
@@ -96,8 +105,8 @@ function Thread({ row, kind, way, isChosen, isAsked, isOpen, under }: ThreadShow
   );
 }
 
-type RowShown = { row: Row; kinds: Kinds; ways: Ways; moved: Set<string>; isAsked: boolean };
-function ThreadRow({ row, moved, kinds, ways, isAsked }: RowShown) {
+type RowShown = Reaching & { row: Row; kinds: Kinds; ways: Ways; moved: Set<string> };
+function ThreadRow({ row, moved, kinds, ways, ...reaching }: RowShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     wayName = useWayName(),
@@ -119,14 +128,15 @@ function ThreadRow({ row, moved, kinds, ways, isAsked }: RowShown) {
       <TreeItemContent>
         {({ isExpanded, isSelected }) => (
           <Thread
-            {...{ row, kind, way, under, isAsked }}
+            {...{ row, kind, way, under }}
+            {...reaching}
             isChosen={isSelected}
             isOpen={isExpanded}
           />
         )}
       </TreeItemContent>
       <Collection items={row.under}>
-        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways, isAsked }} />}
+        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways }} {...reaching} />}
       </Collection>
     </TreeItem>
   );
@@ -188,6 +198,7 @@ type Shown = {
   today: string;
   selected: string | null;
   isAsked: boolean; // the person chose it, rather than it shows because it comes first
+  isBeside: () => boolean;
   select: (card: string) => void;
   goOn: () => void; // to the button of the one that is chosen
   folds: Folds;
@@ -200,10 +211,11 @@ type Shown = {
   children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
-  const { label, roots, kinds, ways, today, selected, isAsked, select, goOn } = shown,
+  const { label, roots, kinds, ways, today, selected, isAsked, isBeside, select, goOn } = shown,
     { folds, fold, dragged, drag, move, isGiving, give } = shown,
     { web } = useWords(),
-    list = useRef<HTMLDivElement>(null);
+    list = useRef<HTMLDivElement>(null),
+    hasArrived = useRef(false);
   useGlide(list, ".tree > .row", { opens: 350, closes: 250, isTree: true });
   const left = useMemo(() => unfinished(roots, selected), [roots, selected]),
     hidden = useMemo(() => {
@@ -283,11 +295,12 @@ export function ThreadTree({ children, ...shown }: Shown) {
         }}
         expandedKeys={parents.filter((id) => !isFolded(id))}
         onExpandedChange={(keys) => {
+          hasArrived.current = true; // the one that shows may be in a branch that they unfold
           const changed = parents.filter((id) => keys.has(id) === isFolded(id));
           fold(new Map([...folds, ...changed.map((id) => [id, !keys.has(id)] as const)]));
         }}
       >
-        {(row) => <ThreadRow {...{ row, moved, kinds, ways, isAsked }} />}
+        {(row) => <ThreadRow {...{ row, moved, kinds, ways, isAsked, isBeside, hasArrived }} />}
       </Tree>
       <div className="after">
         {hidden.done + hidden.aside > 0 && (

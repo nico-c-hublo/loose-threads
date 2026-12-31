@@ -1,5 +1,5 @@
 // The page: a list of threads on the left, the one that is chosen on the right. Or why there is nothing to show.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
@@ -248,6 +248,10 @@ function Notebook({ now, lang, propose }: Shown) {
   // shows by itself is out of sight until it is chosen.
   const beside = useRef<HTMLElement>(null),
     isOnItsWay = useRef(false);
+  const isBeside = useCallback(
+    () => beside.current?.querySelector(".card")?.checkVisibility() ?? false,
+    [],
+  );
   function reachButton(): boolean {
     const button = beside.current?.querySelector<HTMLElement>(".go button");
     button?.focus();
@@ -413,6 +417,7 @@ function Notebook({ now, lang, propose }: Shown) {
       key={project}
       selected={card}
       isAsked={asked !== null}
+      isBeside={isBeside}
       {...{ tree, kinds, ways, select, goOn, folds, fold, move }}
       isGiving={dragged !== null}
       give={(to) => {

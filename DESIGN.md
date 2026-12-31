@@ -261,6 +261,9 @@ Over the tree, the signs that don't say what they mean have their name: the yell
 epic. They stay under the tabs as the tree scrolls, on a screen of 45rem at least. A moon, a pause or a tick needs no name there: all of
 them took three lines, which left with the first threads.
 
+When the project opens, its tree scrolls to the thread whose card shows, even if nobody chose it: the card says which project it is in.
+From then on, the page only moves for a thread that the person chooses. On a narrow screen, where that card doesn't show, it stays at the top.
+
 A branch where everything is dormant or paused is folded when the project opens. After that, only the person folds
 and unfolds, and what they do on a thread changes no other: a thread that they finish stays in its place as long as it is
 chosen. A folded branch says how many threads are in it, before
