@@ -232,6 +232,9 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     notSetUp:
       "Choisis ses paramètres pour commencer. Tu pourras les changer plus tard, avec le bouton en haut à droite.",
     start: "Commencer",
+    name: "Nom de ce carnet",
+    aboutName: "Il distingue ce carnet de tes autres carnets. Vide : aucun.",
+    needsLetter: "Ce nom a besoin d'une lettre ou d'un chiffre.",
     language: "Langue",
     machine: "Nom de cette machine",
     aboutMachine:

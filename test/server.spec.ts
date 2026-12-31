@@ -1062,6 +1062,7 @@ test(
       lang: "en",
       machine,
       claudeCommand: null,
+      name: null,
       filing: "off",
       filingModel: "opus",
       ticking: "ask",
@@ -1070,6 +1071,7 @@ test(
     assert.equal(first.claudeDir, shorten(notebook.claudeDir));
 
     const chosen = {
+      name: "Perso",
       lang: "fr",
       machine: "Mini",
       claudeCommand: "lclaude",

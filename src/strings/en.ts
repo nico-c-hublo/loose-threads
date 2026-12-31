@@ -244,6 +244,9 @@ Notebook: ${home}. It depends on the folder you are in.`,
     notSetUp:
       "Choose its settings to start. You can change them later, from the button at the top right.",
     start: "Start",
+    name: "Name of this notebook",
+    aboutName: "It tells this notebook from your others. Empty: none.",
+    needsLetter: "This name needs a letter or a digit.",
     language: "Language",
     machine: "Name of this machine",
     aboutMachine:
