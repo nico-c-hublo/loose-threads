@@ -289,10 +289,12 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
         <MachineField value={draft.machine} type={(machine) => change({ machine })} />
         <CommandField value={command} type={typeCommand} />
         <FilingChoice {...{ settings, change }} />
-        {trouble && <p role="alert">{trouble}</p>}
-        <button className="main" aria-disabled={isStuck}>
-          {web.start}
-        </button>
+        <div className="ending">
+          {trouble && <p role="alert">{trouble}</p>}
+          <button className="main" aria-disabled={isStuck}>
+            {web.start}
+          </button>
+        </div>
       </form>
     </Window>
   );

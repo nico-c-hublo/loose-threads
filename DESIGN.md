@@ -301,7 +301,8 @@ They fade in for 250ms.
 The settings are in two parts, with a line between them: those of the notebook, then those of the browser. A choice counts at
 once, and what it means is under it. Only what is typed has a button, which is yellow once there is something to save. The
 title has the keyboard first: on a choice, an arrow would make another one by surprise. The first time, the same choices are under a
-word of welcome, without those of the browser, and one yellow button starts.
+word of welcome, without those of the browser, and one yellow button starts. It stays at the bottom of the window when the choices
+are too long for the screen: they fade away over it, which says that there are more.
 
 ## Do's and Don'ts
 

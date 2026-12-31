@@ -1057,6 +1057,29 @@ main {
   color: var(--soft);
   opacity: 1;
 }
+/* What ends the window stays in sight when the rest is too long for the screen. The rest fades away over it, which says that
+   there is more. */
+.settings .ending {
+  position: sticky;
+  bottom: -2.5rem; /* over the room under the window's text, which it would stay above */
+  margin: 0 -2.5rem -2.5rem;
+  padding: 0.75rem 2.5rem 2rem;
+  background: var(--raised);
+}
+.settings .ending::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1.75rem; /* the room under what comes last, which stays whole once it is reached */
+  background: linear-gradient(transparent, var(--raised));
+  content: "";
+  pointer-events: none;
+}
+.settings .ending [role="alert"] {
+  margin-bottom: 0.75rem;
+}
+.window.settings:has(.ending) {
+  scroll-padding-bottom: 8rem; /* what the keyboard goes to isn't under it */
+}
 .choices {
   display: grid;
   grid-auto-flow: column;
