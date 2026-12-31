@@ -118,6 +118,8 @@ What changes in the notebook shows at once.
   threads at once, “Large” to read from a distance.
 - A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
+- A notebook that has no thread yet says what one is, and how to get one there: note an idea, which
+  then shows, or start from a session.
 
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says
 when it wasn't.

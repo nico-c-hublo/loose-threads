@@ -169,6 +169,15 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     onDay: (day, sessions) => `${day} : ${sessions}`,
     threadsOf: (project) => `Fils : ${project}`,
     emptyProject: "Aucun fil ici pour l'instant.",
+    empty: "Rien ici pour l'instant",
+    aboutThreads:
+      "Un fil, c'est une chose que tu explores ou que tu fabriques avec Claude Code, en une ou plusieurs sessions. Sa fiche dit où tu en étais, ce que Claude demande et ce qui reste à faire, pour la reprendre des semaines plus tard.",
+    howToFill: {
+      off: "Ou tape `/thread` dans une session de Claude Code : elle aura sa fiche ici.",
+      ask: "Tes nouvelles sessions t'attendront dans « À relire ».",
+      auto: "Tes nouvelles sessions arriveront ici toutes seules.",
+    },
+    needsMod: "Il faut pour ça que le mod soit installé, comme le dit le README.",
     fold: (title) => `Plier ou déplier ce qui est sous « ${title} »`,
     below: (count) => (count > 1 ? `${count} fils dessous` : `${count} fil dessous`),
     kinds: {

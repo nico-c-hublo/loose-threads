@@ -293,6 +293,11 @@ ticked alone has the same note without the yellow: nobody waits.
   after six seconds, but not while the pointer or the keyboard is on it.
 - What has the keyboard has a 3px ring of ink around it.
 
+### The empty notebook
+
+As long as it has no thread, what one is takes the place of the card, and of the days: a title, two sentences, and the yellow
+button that notes an idea. Under it, in soft ink, how sessions get there, by who files them.
+
 ### Windows
 
 The whole card, whose edges can be dragged, and the settings. Escape, the cross or a click beside closes them.

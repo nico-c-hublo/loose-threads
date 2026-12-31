@@ -67,8 +67,8 @@ and without having to remember what was in progress.
 Undecided:
 
 - Whether a wide public can use it without Rex, or on another system than macOS.
-- How a new person starts: a notebook without settings opens on a welcome that asks for them, but an empty one still shows
-  little.
+- How a new person starts: an empty notebook says what a thread is and how to get one, but the welcome before it asks for
+  settings without saying what the notebook is for.
 
 ## Brand Commitments
 

@@ -9,6 +9,7 @@ import { countLeft, leftIn, wayOf, waysOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
+import { besideOf } from "../web/src/beside.ts";
 import { blocksOf, spansOf, unmarked } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
 import {
@@ -525,6 +526,22 @@ test("what Claude asks is answered in the session where it was asked, before any
     { is: "next", card: "b", session: null },
   ]);
   assert.deepEqual(moves(asked, {}), [{ is: "next", card: "a", session: null }]); // none can be resumed
+});
+
+test("a notebook without a thread says what one is, except while searching or reviewing", () => {
+  const nowhere = { isSearching: false, isReviewing: false, isInProject: false },
+    empty = { ...nowhere, hasThreads: false },
+    used = { ...nowhere, hasThreads: true };
+  for (const view of ["projects", "project", "resume", "review"] as const)
+    assert.equal(besideOf({ ...empty, view }), "empty");
+  assert.equal(besideOf({ ...empty, view: "project", isInProject: true }), "empty");
+  assert.equal(besideOf({ ...empty, view: "resume", isSearching: true }), "thread");
+  assert.equal(besideOf({ ...empty, view: "review", isReviewing: true }), "proposal");
+  // With one, the days are for the projects, and for one that is gone.
+  assert.equal(besideOf({ ...used, view: "projects" }), "days");
+  assert.equal(besideOf({ ...used, view: "project" }), "days");
+  assert.equal(besideOf({ ...used, view: "project", isInProject: true }), "thread");
+  assert.equal(besideOf({ ...used, view: "resume" }), "thread");
 });
 
 test("a thread is in a color only when someone is to move", () => {

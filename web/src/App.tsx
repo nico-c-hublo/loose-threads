@@ -50,10 +50,12 @@ import { noteOwnChange } from "./motion.ts";
 import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { WholeCard } from "./WholeCard.tsx";
+import { besideOf } from "./beside.ts";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { DoneInWindow } from "./DoneInWindow.tsx";
+import { EmptyView } from "./EmptyView.tsx";
 import { IdeaWindow } from "./IdeaWindow.tsx";
 import { JoinWindow } from "./JoinWindow.tsx";
 import { MoveWindow } from "./MoveWindow.tsx";
@@ -264,6 +266,8 @@ function Notebook({ now, lang, propose }: Shown) {
     const answer = (await noteIdea(title, to)) ?? noAnswer;
     if (!answer.ok) return answer;
     uncover(to);
+    // The first thread of a notebook shows at once: there was none to stay on.
+    if (!now.cards.length && "project" in to) choose(to.project);
     tell(answer);
     return answer;
   }
@@ -369,9 +373,16 @@ function Notebook({ now, lang, propose }: Shown) {
       note={() => askIdea({ to: here })}
     />
   );
-  const isEvery = !found && !isResume && !tree; // the project may be gone
+  const hasThreads = now.cards.length > 0,
+    beside = besideOf({
+      ...{ view: place.view, hasThreads },
+      isSearching: found !== null,
+      isReviewing: reviewed !== null,
+      isInProject: Boolean(tree),
+    });
   const list = isResume ? (
     <ResumeView
+      hasThreads={hasThreads}
       today={now.today}
       selected={card}
       select={(id) => goTo({ view: "resume", card: id })}
@@ -397,7 +408,7 @@ function Notebook({ now, lang, propose }: Shown) {
   );
   return (
     <Calls value={calls}>
-      <div className={isEvery ? "page every" : "page"}>
+      <div className={beside === "days" ? "page every" : "page"}>
         <div className="threads">
           <h1 className="unseen">Loose threads</h1>
           <nav className="tabs">
@@ -419,7 +430,7 @@ function Notebook({ now, lang, propose }: Shown) {
             list
           )}
         </div>
-        <main className={asked === null && !reviewed ? "unasked" : ""}>
+        <main className={asked === null && !reviewed && beside !== "empty" ? "unasked" : ""}>
           <div className="tools">
             <SearchField
               query={query}
@@ -436,7 +447,9 @@ function Notebook({ now, lang, propose }: Shown) {
               <SlidersHorizontal />
             </button>
           </div>
-          {isEvery ? (
+          {beside === "empty" ? (
+            <EmptyView filing={now.settings.filing} note={() => askIdea({ to: here })} />
+          ) : beside === "days" ? (
             <DaysView {...{ timeline, choose }} />
           ) : reviewed ? (
             <ProposalView

@@ -1243,6 +1243,12 @@ h3 {
 section p {
   text-wrap: pretty;
 }
+/* How a notebook that has no thread gets one, after the button that notes an idea. */
+.how {
+  margin-top: 1.75rem;
+  color: var(--soft);
+  text-wrap: pretty;
+}
 /* What Claude asks, after its sign, which is level with the first line. */
 .asking {
   display: flex;

@@ -2,6 +2,7 @@
 // and has no Node.
 import type { Standing, Type } from "../card.ts";
 import { uncapped } from "../plain.ts";
+import type { WhoFiles } from "../settings.ts";
 
 // After what became of a thread, for those under it.
 const several = (count: number, one: string): string =>
@@ -179,6 +180,15 @@ Notebook: ${home}. It depends on the folder you are in.`,
     onDay: (day: string, sessions: string) => `${day}: ${sessions}`,
     threadsOf: (project: string) => `Threads: ${project}`,
     emptyProject: "No thread here yet.",
+    empty: "Nothing here yet",
+    aboutThreads:
+      "A thread is something that you find out or make with Claude Code, over one or several sessions. Its card says where you were, what Claude asks and what's left to do, so that you can pick it up weeks later.",
+    howToFill: {
+      off: "Or type `/thread` in a Claude Code session: it gets its card here.",
+      ask: "Your new sessions will wait for you under “To review”.",
+      auto: "Your new sessions will come here by themselves.",
+    } satisfies Record<WhoFiles, string>,
+    needsMod: "For that, the mod must be installed, as the README says.",
     fold: (title: string) => `Fold or unfold what is under “${title}”`,
     below: (count: number) => (count === 1 ? "1 thread under it" : `${count} threads under it`),
     kinds: {

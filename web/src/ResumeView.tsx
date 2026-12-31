@@ -203,8 +203,9 @@ export function ResumeView({
   proposals,
   reviewed,
   review,
+  hasThreads,
   ...choice
-}: Choice & Reviewing & { resume: Resume; ways: Ways }) {
+}: Choice & Reviewing & { resume: Resume; ways: Ways; hasThreads: boolean }) {
   const { web, panel } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, "h2, li, .asleep > .link", { opens: 400, closes: 400 });
@@ -223,7 +224,9 @@ export function ResumeView({
           <Threads threads={group.threads} {...choice} />
         </Titled>
       ))}
-      {!first.length && !groups.length && !proposals.length && <p>{panel.waiting(0)}</p>}
+      {hasThreads && !first.length && !groups.length && !proposals.length && (
+        <p>{panel.waiting(0)}</p>
+      )}
       <Folded groups={dormant} name={web.dormant} {...choice} />
       <Folded
         groups={left}
