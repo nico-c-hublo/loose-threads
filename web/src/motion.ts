@@ -67,8 +67,9 @@ function foldBack(list: HTMLElement, before: Tops, now: Tops, duration: number):
 }
 
 // In a list, what comes, leaves or changes place takes the others along: they slide to where they are now. It looks
-// at the page rather than at what React draws, since React Aria draws its rows later than the tree they are in. The
-// list must have a position, for the places to be counted from its top.
+// at the page rather than at what React draws, since React Aria draws its rows later than the list they are in. The
+// list must have a position, for the places to be counted from its top. One that shows another card must be another
+// list, with a key: what it held wouldn't be compared.
 export function useGlide(
   list: RefObject<HTMLElement | null>,
   items: string,
@@ -77,21 +78,27 @@ export function useGlide(
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    let tops = topsIn(box, items);
+    let tops: Tops = new Map();
+    const look = (): void => {
+      tops = topsIn(box, items);
+    };
     const changes = new MutationObserver(() => {
       const before = tops;
-      tops = topsIn(box, items);
+      look();
       if (!before.size || isStill()) return;
       glide(before, tops, { opens, closes });
       if (isTree) foldBack(box, before, tops, closes);
     });
-    changes.observe(box, { childList: true, subtree: true });
     // Another density, or a narrower page: the places change, and nothing is to be shown.
-    const sizes = new ResizeObserver(() => {
-      tops = topsIn(box, items);
+    const sizes = new ResizeObserver(look);
+    // Not before the page is drawn: until then the rows come one after the other, and would push those below.
+    const opening = requestAnimationFrame(() => {
+      look();
+      changes.observe(box, { childList: true, subtree: true });
+      sizes.observe(box);
     });
-    sizes.observe(box);
     return () => {
+      cancelAnimationFrame(opening);
       changes.disconnect();
       sizes.disconnect();
     };

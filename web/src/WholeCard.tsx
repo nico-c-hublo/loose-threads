@@ -194,7 +194,13 @@ export function WholeCard(shown: Shown) {
                 .join("\n")
                 .trim()}
             >
-              <Tasks {...card} label={panel.todo} of={null} {...{ tick, claims, sort }} />
+              <Tasks
+                key={card.id}
+                {...card}
+                label={panel.todo}
+                of={null}
+                {...{ tick, claims, sort }}
+              />
             </Kept>
           </div>
           <Kept card={card} title={panel.blocked} said={card.blocked} />

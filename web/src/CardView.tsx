@@ -184,6 +184,7 @@ export function CardView({ kind, project, way, choose, see, close, ...going }: S
               <section ref={lights.todo} className="next">
                 <h3>{panel.todo}</h3>
                 <Tasks
+                  key={card.id}
                   todo={card.todo}
                   label={panel.todo}
                   of={null}
