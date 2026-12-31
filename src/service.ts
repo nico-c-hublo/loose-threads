@@ -60,6 +60,7 @@ ${dict({
   ProgramArguments: `<array>${command.map(string).join("")}</array>`,
   EnvironmentVariables: dict(Object.fromEntries(kept)),
   RunAtLoad: "<true/>",
+  KeepAlive: "<true/>", // started again whenever it ends, after ten seconds if it had just started
 })}
 </plist>
 `;
