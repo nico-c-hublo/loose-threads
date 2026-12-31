@@ -13,7 +13,7 @@ import { isRexFound } from "./rex.ts";
 import { run } from "./run.ts";
 import { addressOf, openServer } from "./server.ts";
 import { addServed, hostOf, loadServed, openServed, sameAddress } from "./served.ts";
-import type { Server } from "./server.ts";
+import type { Server, ServerOptions } from "./server.ts";
 import {
   isInstalled,
   logPath,
@@ -28,6 +28,7 @@ import type { Strings, WebStrings } from "./strings/index.ts";
 const REPOSITORY = expand(join(import.meta.dirname, "..")),
   PAGE = inside(REPOSITORY, "web", "dist"),
   COMMAND = inside(REPOSITORY, "bin", "loose-threads.js");
+export const SERVE = ["web", "--serve"]; // what the service asks of the command
 const PORT = 4390;
 const QUIET = 500; // ms without a change, for a build to be over
 
@@ -51,23 +52,24 @@ const sourcesChangedAt = (): number =>
     ),
   );
 
-// Whether the server at this address has this notebook. null when nothing answers.
-async function isAt(address: string, { home }: Notebook): Promise<boolean | null> {
+// What answers at the address of a notebook: a server that has it, something else, or nothing.
+type Answering = "ours" | "other" | "nothing";
+async function whatIsAt(address: string, { home }: Notebook): Promise<Answering> {
   let answer: Response;
   try {
     answer = await fetch(`${address}/api/notebook`, { signal: AbortSignal.timeout(1000) });
   } catch {
-    return null; // nobody there
+    return "nothing"; // nobody there
   }
   try {
-    return fieldsOf(await answer.json())["home"] === home;
+    return fieldsOf(await answer.json())["home"] === home ? "ours" : "other";
   } catch {
-    return false; // not one of ours
+    return "other"; // it doesn't speak as ours does
   }
 }
 
-// Has the server show this notebook, whichever it was started for. Its address, unless it can't have one.
-function register(notebook: Notebook): string {
+// Has the server show this notebook, whichever it was started for. Gives the name in its address, unless it can't have one.
+function makeServed(notebook: Notebook): string {
   const { web: strings } = stringsFor(notebook.lang),
     host = hostOf(notebook);
   if (sameAddress(notebook, loadServed())) throw new Error(strings.addressTaken(host));
@@ -91,23 +93,24 @@ async function openPage(address: string, strings: WebStrings): Promise<void> {
 }
 
 // The server, null when it was there already: it is the same one for all the notebooks.
-type How = { page?: AbsolutePath; port?: number };
+type PageAndPort = Partial<Pick<ServerOptions, "page" | "port">>;
 export async function runWeb(
   notebook: Notebook,
-  { page = PAGE, port = PORT }: How = {},
+  { page = PAGE, port = PORT }: PageAndPort = {},
 ): Promise<Server | null> {
   const { web: strings, panel } = stringsFor(notebook.lang);
   checkBuild(page, strings);
-  const address = addressOf(register(notebook), port),
-    isThere = await isAt(address, notebook);
-  if (isThere === false) throw new Error(strings.portTaken(port));
+  const address = addressOf(makeServed(notebook), port),
+    there = await whatIsAt(address, notebook);
+  if (there === "other") throw new Error(strings.portTaken(port));
   // It isn't installed again unasked: this terminal may lack what the one that it comes from had, as the editor.
-  if (isThere === null && isInstalled()) throw new Error(strings.silent(shorten(logPath())));
-  const server = isThere
-    ? null
-    : await openServer({ served: loadServed, page, port }).catch((error) => {
-        throw codeOf(error) === "EADDRINUSE" ? new Error(strings.portTaken(port)) : error;
-      });
+  if (there === "nothing" && isInstalled()) throw new Error(strings.silent(shorten(logPath())));
+  const server =
+    there === "ours"
+      ? null
+      : await openServer({ served: loadServed, page, port }).catch((error) => {
+          throw codeOf(error) === "EADDRINUSE" ? new Error(strings.portTaken(port)) : error;
+        });
   console.log(server ? strings.started(address) : strings.already(address));
   if (server && !isRexFound()) console.error(panel.rexNotFound);
   await openPage(address, strings);
@@ -117,16 +120,16 @@ export async function runWeb(
 // Has macOS keep the server running, without a terminal, for this notebook and those that were served already.
 export async function installWeb(
   notebook: Notebook,
-  { page = PAGE, port = PORT }: How = {},
+  { page = PAGE, port = PORT }: PageAndPort = {},
 ): Promise<void> {
   const { web: strings, panel } = stringsFor(notebook.lang);
   if (!isRexFound()) throw new Error(panel.rexNotFound); // the service has the PATH of this terminal
   checkBuild(page, strings);
-  const address = addressOf(register(notebook), port);
+  const address = addressOf(makeServed(notebook), port);
   await stopService();
-  if ((await isAt(address, notebook)) !== null) throw new Error(strings.portTaken(port));
-  await startService([nodePath(), COMMAND, "web", "--serve"]);
-  for (let i = 0; !(await isAt(address, notebook)); i++) {
+  if ((await whatIsAt(address, notebook)) !== "nothing") throw new Error(strings.portTaken(port));
+  await startService([nodePath(), COMMAND, ...SERVE]);
+  for (let i = 0; (await whatIsAt(address, notebook)) !== "ours"; i++) {
     if (i === 50) throw new Error(strings.notStarted(shorten(logPath())));
     await wait(200);
   }
@@ -164,7 +167,7 @@ export function serviceStrings(): Strings {
 }
 // What the service runs, until the page is built again: macOS then starts it on the code of now. It has no folder, so no
 // notebook of its own, and nobody to open a page for.
-export async function serveAll({ page = PAGE, port = PORT }: How = {}): Promise<void> {
+export async function serveAll({ page = PAGE, port = PORT }: PageAndPort = {}): Promise<void> {
   const all = loadServed(),
     { panel, web: strings } = serviceStrings();
   checkBuild(page, strings);

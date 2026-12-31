@@ -12,6 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -158,6 +159,15 @@ export const writeOpen = (
     inside(openSessionsOf(claudeDir), `${pid}.json`),
     JSON.stringify({ pid, sessionId: id, status }),
   );
+
+// A port of this computer that nobody has.
+export const freePort = (): Promise<number> =>
+  new Promise((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const at = probe.address();
+      probe.close(() => resolve(at && typeof at === "object" ? at.port : 0));
+    });
+  });
 
 // A process that goes on until the end of the test, started in a pane of Rex or, without one, in another terminal.
 export function goingOn(context: TestContext, pane?: string): number {

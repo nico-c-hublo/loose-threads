@@ -126,10 +126,10 @@ export async function paneOf(pid: number): Promise<string | null> {
   return panes[running.findIndex((one) => one === pid || one === leader)] ?? null;
 }
 
-// Where a new tab goes, null when Rex knows by itself: in the session of the pane that this runs in. A service runs in none: Rex then refuses to
-// choose between several sessions, and doesn't tell which one its app shows. So the tab goes beside the first of these
-// processes that is in a pane, or else in the first session.
-export async function sessionFor(
+// Beside which pane, or in which session, a new tab goes. null when Rex knows by itself: in the session of the pane that
+// this runs in. A service runs in none: Rex then refuses to choose between several sessions, and doesn't tell which one
+// its app shows. So the tab goes beside the first of these processes that is in a pane, or else in the first session.
+export async function whereToOpen(
   pids: () => number[],
   { REX_BLOCK, REX_SESSION } = process.env,
 ): Promise<string | null> {

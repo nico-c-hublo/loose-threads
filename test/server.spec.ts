@@ -4,7 +4,6 @@ import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer as createHttpServer, request } from "node:http";
-import { createServer } from "node:net";
 import { chmodSync, existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import type { AbsolutePath, Claim } from "../src/card.ts";
 import { today } from "../src/dates.ts";
@@ -25,6 +24,7 @@ import {
   SHOWN,
   fakeRex,
   folder,
+  freePort,
   goingOn,
   script,
   tempHome,
@@ -37,14 +37,6 @@ import {
 const HOME = tempHome(),
   usualPath = process.env["PATH"];
 let made = 0;
-
-const freePort = (): Promise<number> =>
-  new Promise((resolve) => {
-    const probe = createServer().listen(0, "127.0.0.1", () => {
-      const at = probe.address();
-      probe.close(() => resolve(at && typeof at === "object" ? at.port : 0));
-    });
-  });
 
 const servedAs = (notebook: Notebook): Served => ({ home: notebook.home, ok: true, notebook });
 // A notebook with one card and its two sessions, the first of them in the pane "block:a".
@@ -209,7 +201,6 @@ test("the page is given to this computer only, under its own name", within, asyn
   const { ask, ours } = await served(context);
   assert.deepEqual(await ask("/"), { status: 200, text: "<p>the page</p>" });
   assert.equal((await ask("/assets/a.js")).status, 200);
-  assert.equal((await ask("/", { host: ours.replace("127.0.0.1", "localhost") })).status, 200);
   const port = /\d+$/.exec(ours)?.[0] ?? "";
   const here = ["127.0.0.1", "localhost", "[::1]", "other.localhost"].map(
     (name) => `${name}:${port}`,

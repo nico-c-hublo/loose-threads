@@ -2,7 +2,7 @@
 // the person. `web` opens the web interface. Without a command, it opens the panel.
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { parseArgs, styleText } from "node:util";
+import { isDeepStrictEqual, parseArgs, styleText } from "node:util";
 import { PRIORITIES, STANDINGS, TYPES, latestFirst, standingOf, standingsInOrder } from "./card.ts";
 import type { Card, Project } from "./card.ts";
 import { today } from "./dates.ts";
@@ -20,7 +20,7 @@ import type { CliStrings, PanelStrings } from "./strings/index.ts";
 import { placeOf, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
 import { findTranscript } from "./transcripts.ts";
-import { installWeb, runWeb, serveAll, serviceStrings, uninstallWeb } from "./web.ts";
+import { SERVE, installWeb, runWeb, serveAll, serviceStrings, uninstallWeb } from "./web.ts";
 
 const OPTIONS = {
   json: { type: "boolean" },
@@ -280,7 +280,7 @@ const COMMANDS: Record<string, Command> = {
 
 export async function runCli(args: string[]): Promise<void> {
   // For the service alone. It is in no folder: whatever is wrong with the notebook there is none of its business.
-  if (args.join(" ") === "web --serve") {
+  if (isDeepStrictEqual(args, SERVE)) {
     // Several days of them are in one file.
     const { error } = console;
     console.error = (...said: unknown[]) => error(new Date().toISOString(), ...said);

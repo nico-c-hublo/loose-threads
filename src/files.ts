@@ -9,29 +9,23 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import type { Stats } from "node:fs";
 import type { AbsolutePath } from "./card.ts";
 import { codeOf, isMissing, isOutOfReach } from "./errors.ts";
 import { inside } from "./paths.ts";
-import { plain } from "./plain.ts";
+import { slugOf } from "./plain.ts";
 
 // One we can't look into is none: it holds nothing that we could open.
-export function isFolder(path: AbsolutePath): boolean {
+function statOf(path: AbsolutePath): Stats | null {
   try {
-    return statSync(path).isDirectory();
+    return statSync(path);
   } catch (error) {
-    if (isOutOfReach(error)) return false;
+    if (isOutOfReach(error)) return null;
     throw error;
   }
 }
-
-export function isFile(path: AbsolutePath): boolean {
-  try {
-    return statSync(path).isFile();
-  } catch (error) {
-    if (isOutOfReach(error)) return false;
-    throw error;
-  }
-}
+export const isFolder = (path: AbsolutePath): boolean => statOf(path)?.isDirectory() ?? false;
+export const isFile = (path: AbsolutePath): boolean => statOf(path)?.isFile() ?? false;
 
 // In one step: a reader never sees half a file.
 export function replaceFile(dir: AbsolutePath, name: string, text: string): void {
@@ -65,12 +59,7 @@ export function openFolder(dir: AbsolutePath, ending = ".md") {
   }
   // The file is named after its title, or `fallback` when nothing of it can go in a name.
   function create(title: string, fallback: string, text: string): string {
-    const base =
-      plain(title)
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 50)
-        .replace(/-$/, "") || fallback;
+    const base = slugOf(title).slice(0, 50).replace(/-$/, "") || fallback;
     mkdirSync(dir, { recursive: true });
     for (let n = 1; ; n++) {
       const id = n === 1 ? base : `${base}-${n}`;

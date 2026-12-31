@@ -21,7 +21,7 @@ import {
   paneOf,
   rex,
   showInApp,
-  sessionFor,
+  whereToOpen,
   tabArgs,
 } from "./rex.ts";
 import { originOf, stepAt, wayOf } from "./steps.ts";
@@ -79,7 +79,7 @@ export function createTabs({
   }
   // Without a pane of its own to open it from, a tab goes beside another session of this notebook.
   async function openIn(title: string, cwd: AbsolutePath, command: string[]) {
-    const beside = await sessionFor(() => openSessions(notebook.claudeDir).map(({ pid }) => pid));
+    const beside = await whereToOpen(() => openSessions(notebook.claudeDir).map(({ pid }) => pid));
     return newTab(tabArgs(notebook, title, cwd, command, beside));
   }
   // A session that is new has a `prompt`, ready to be sent. Claude Code's help doesn't tell of --prefill: its links,

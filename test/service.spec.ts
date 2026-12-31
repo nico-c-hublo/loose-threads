@@ -17,7 +17,7 @@ import type { Server } from "../src/server.ts";
 import { nodePath, plistOf } from "../src/service.ts";
 import { installWeb, runWeb, serveAll, uninstallWeb } from "../src/web.ts";
 import { stringsFor } from "../src/strings/index.ts";
-import { fakeRex, folder, program, script, tempHome, write } from "./helpers.ts";
+import { fakeRex, folder, freePort, program, script, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
   PLIST = inside(HOME, "Library", "LaunchAgents", "loose-threads.web.plist");
@@ -54,13 +54,6 @@ test("Node goes by a path that an update leaves there, when it has one", () => {
 
 // A test that has taken too long stops waiting too: the file would never end.
 const soon = ({ signal }: TestContext): Promise<void> => wait(20, undefined, { signal });
-const freePort = (): Promise<number> =>
-  new Promise((resolve) => {
-    const probe = createServer().listen(0, "127.0.0.1", () => {
-      const at = probe.address();
-      probe.close(() => resolve(at && typeof at === "object" ? at.port : 0));
-    });
-  });
 
 test(
   "the service is installed, installed again only when asked, and removed",

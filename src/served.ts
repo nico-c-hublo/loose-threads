@@ -8,7 +8,7 @@ import { isFolder, replaceFile } from "./files.ts";
 import { homeOf, openNotebook, ownerOf, usualHome } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { expand, inside, shorten } from "./paths.ts";
-import { slugOf } from "./settings.ts";
+import { slugOf } from "./plain.ts";
 
 export const SERVED = "notebooks";
 export type Served = { home: AbsolutePath } & (
