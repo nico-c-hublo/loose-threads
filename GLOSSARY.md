@@ -259,6 +259,10 @@ _Avoid_: owner, assignee
 What the page does, once, when a thread starts to wait or is complete: a ring leaves its sign, or the number that counts it lights up.
 _Avoid_: alert, notification
 
+**Lap**:
+What the page shows for as long as Claude works on a thread: an arc that goes around its sign.
+_Avoid_: spinner, loader; ring, which is the one of a call
+
 **CLI**:
 What `loose-threads` does when it is given a command: read the cards and put them in their place from a
 terminal, for Claude as for the person.

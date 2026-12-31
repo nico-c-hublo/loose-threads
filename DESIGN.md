@@ -202,13 +202,20 @@ Depth is a lighter blue. Only a window and a menu have a shadow (`0 24px 70px #0
 ## Motion
 
 The page stays on a second screen all day: what moves says that something has changed, once, and then rests. Nothing
-moves when the page opens, under the pointer or in a loop, and nothing has to end before the page can be used.
+moves when the page opens, under the pointer or in a loop, and nothing has to end before the page can be used. One thing
+is an exception, since it says what goes on and not what has changed: the lap.
+
+**The Lap Rule.** For as long as Claude works on a thread, an arc goes around its sign, in 2.4s, and nothing else on the page
+ever loops. It must stay weaker than the call: it never leaves the sign, the sign is hollow while those of the person are
+filled, and all the arcs go around together, so that six sessions make one movement. It goes by steps, 30 a second, which
+halves what it costs on a page that is open all day. When the server has stopped, it does too: the page no longer knows. A cursor
+that blinks in the icon was tried, and was lost from afar; a sign that pales and comes back said less that work goes on.
 
 **The One Call Rule.** Only a thread that becomes the person's to move calls for their eyes, because Claude asks something or
 its last step is done: a ring leaves its sign, for 1.2s. Where the thread is only counted, beside a project or a folded branch, the number lights up instead. Nothing
 else may use a ring, or be as strong. What looks done can wait: its thread is yellow, and doesn't call.
 
-- **Claude starts or ends**: the color of the sign fades, for 600ms. When Claude ends, the call waits four seconds,
+- **Claude starts or ends**: the color of the sign fades, for 600ms, and the arc comes in with it. When Claude ends, the call waits four seconds,
   since the card may still have a question that is settled.
 - **A branch unfolds or folds**: its threads come out of their parent, for 350ms, and go back into it, for 250ms. At 200ms,
   the eye only saw that it was done.
@@ -221,7 +228,7 @@ else may use a ring, or be as strong. What looks done can wait: its thread is ye
 - **A message or a window**: it fades in, for 250ms.
 
 For those who asked their system for less motion, nothing slides or fades in, a marker is at its new stop at once, and there
-is no ring. Colors still change
+is no ring and no lap: the sign of what Claude works on is filled with blue. Colors still change
 gradually, and what has changed still lights up.
 
 ## Components
@@ -229,7 +236,7 @@ gradually, and what has changed still lights up.
 ### The line
 
 What to pick up: one line for each project, under its name, and one for the three places. Its stops carry no icon:
-the line already says what they are, yellow where it is the person's to move, blue where Claude is working, and each stop is filled with the same. Those of the person
+the line already says what they are, yellow where it is the person's to move, blue where Claude is working, and each stop has the same color: filled for the person, a ring with the lap for Claude. Those of the person
 were white rings at first, and Claude's work drew the eye more than what waited for them. A thread
 keeps its place when it goes from one to the other. Alone in its project, a stop has no line. One of
 the three places can hold a thread that waits for nobody: its part of the line is the color of a track, and its stop is a white ring.
@@ -254,7 +261,7 @@ for them.
 ### The tree
 
 The threads of a project. Threads side by side share a line, which leaves their parent at 45 degrees. Their sign
-is on the line: filled with yellow or blue when someone has to act, a white ring in progress, a dashed one for an
+is on the line: filled with yellow when the person has to act, a blue ring with the lap while Claude works, a white ring in progress, a dashed one for an
 idea, pale for what is dormant, paused, done or set aside. The titles of all those, ideas too, are in soft ink: what is in progress
 stands out. The title of one that is set aside is struck through, as a
 task's is. A branch passes under the signs that it joins.
@@ -300,7 +307,7 @@ project, with what it is at: from a distance, it is what the page is read for.
 
 A thin line for each project, on the row of its name, which leads to a stop: the thread to go back to there, the one that opening the
 project shows, with what it is at. A thread that is the person's to move comes before one of the three places that waits
-for nobody, as when it is paused. The stop is filled in yellow or in blue as in Pick up, and there is none where nothing waits. The
+for nobody, as when it is paused. The stop is yellow or blue as in Pick up, and there is none where nothing waits. The
 days came first and in white, on the whole width: seen from afar, the past was all that the first page said.
 
 One mark for each day, in soft ink, taller when there were more sessions, on a scale that is the same for every project. The

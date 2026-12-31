@@ -4,6 +4,12 @@
   inherits: true;
   initial-value: #f1f4ff;
 }
+/* Where the arc is that goes around the sign of what Claude works on. */
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 /* How much of a row shows while it comes or leaves: all but the lines that pass by, or they would be cut. */
 @property --shown {
   syntax: "<number>";
@@ -29,6 +35,8 @@
   --track: #5a6aac; /* the lines that join the threads: 3 to 1, quieter than their names */
   --yours: #ffb938; /* what waits for the person, and what they can do about it */
   --claude: #6ea0ff; /* what Claude works on */
+  /* what the arc around its sign goes over */
+  --lap: color-mix(in oklab, var(--claude) 32%, var(--deep));
   --idea: #6fe3c4; /* what is only an idea yet */
   --on: #17122b; /* what is written on yellow or on blue */
   --bad: #ff9d8a;
@@ -2122,6 +2130,65 @@ h3 > span {
     from,
     40% {
       opacity: 1;
+    }
+  }
+  /* An arc goes around the sign of what Claude works on, for as long as it does. The sign is hollow then: moving and
+     full, it would be stronger than those of the person. Once the server has stopped, nobody knows: it is full and rests. */
+  :root:not(:has(.notice.lost)) {
+    & :is(.knot.busy, :is(.route li, .strand, .next-stop).busy .dot) {
+      border-width: var(--rim);
+      border-color: var(--lap);
+      transition:
+        color 600ms,
+        background-color 600ms,
+        border-color 600ms;
+    }
+    & .knot.busy {
+      --rim: 3px;
+      background: var(--deep);
+      color: var(--claude);
+    }
+    & :is(.route li, .strand, .next-stop).busy .stop {
+      & .dot {
+        --rim: 4px;
+      }
+      &:not([aria-current]) .dot {
+        background: var(--deep);
+      }
+      &[aria-current] .dot {
+        --rim: 7px;
+      }
+    }
+    /* It goes by small steps, 30 a second: smooth enough for a pixel at a time, for half the work of the computer on a
+       page that stays open all day. */
+    & :is(.knot.busy, :is(.route li, .strand, .next-stop).busy .dot)::after {
+      position: absolute;
+      inset: calc(-1 * var(--rim));
+      padding: var(--rim);
+      border-radius: inherit;
+      background: conic-gradient(
+        from var(--turn),
+        transparent 35%,
+        var(--claude) 70% 97%,
+        transparent
+      );
+      mask:
+        linear-gradient(black, black) content-box exclude,
+        linear-gradient(black, black);
+      content: "";
+      pointer-events: none;
+      transition: opacity 600ms;
+      animation: lap 2400ms steps(72) infinite;
+    }
+  }
+  @starting-style {
+    :is(.knot, .dot)::after {
+      opacity: 0;
+    }
+  }
+  @keyframes lap {
+    to {
+      --turn: 360deg;
     }
   }
   .search {

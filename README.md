@@ -121,7 +121,8 @@ colors.
 - A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
   unfold. One that is folded says how many threads are in it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
-  card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
+  card that Claude has just written lights up. An arc goes around the sign of a thread for as long as Claude is working on
+  it. If you ask your system for less motion, only the colors change.
 - `/` goes to the search, which shows the first thread that it finds: those that have the word on its own, then at the start of
   another one, come first. `↓` and `↑` go through the others, `⏎` goes to the button of the one that shows, and `Esc` leaves the search
   with that one still on show.

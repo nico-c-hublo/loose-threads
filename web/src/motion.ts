@@ -1,5 +1,6 @@
 // How the page moves: only to show what has changed, once, and without keeping anyone waiting. Nothing moves when it
-// opens. The colors of a sign, its ring and the messages are in the styles, and so is what `--shown` hides in a row.
+// opens, but the arc around the signs of what Claude works on. It is in the styles, as are the colors of a sign, its ring
+// and the messages, and what `--shown` hides in a row.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
@@ -121,6 +122,16 @@ export function useComeIn(box: RefObject<HTMLElement | null>, card: string): voi
         { duration: 300, easing: EASE },
       );
   }, [box, card]);
+}
+
+// The arcs start when Claude does, each at its own time. They go around together all the same: six sessions make one
+// movement, and not six.
+export function keepLapsTogether(): void {
+  document.addEventListener("animationstart", ({ animationName, target }) => {
+    if (animationName !== "lap" || !(target instanceof Element)) return;
+    for (const running of target.getAnimations({ subtree: true }))
+      if (running instanceof CSSAnimation && running.animationName === "lap") running.startTime = 0;
+  });
 }
 
 // What the person has just changed doesn't light up: they know. The server tells it a moment later.

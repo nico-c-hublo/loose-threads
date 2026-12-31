@@ -1065,6 +1065,17 @@ test("DESIGN.md says every color, corner and size of letters that the styles hav
   );
 });
 
+test("only the arc around what Claude works on goes on and on, and not for those who asked for less motion", () => {
+  const styles = readFileSync(new URL("../web/src/style.css", import.meta.url), "utf8"),
+    before = styles.slice(0, styles.indexOf("animation: lap")),
+    around = [...before.matchAll(/^(\S.*) \{$/gm)].at(-1)?.[1];
+  assert.deepEqual(
+    styles.match(/[^;{]*\binfinite\b/g)?.map((one) => one.trim()),
+    ["animation: lap 2400ms steps(72) infinite"],
+  );
+  assert.equal(around, "@media (prefers-reduced-motion: no-preference)");
+});
+
 test("a density that isn't known is the normal one", () => {
   assert.deepEqual(DENSITIES.map(readDensity), [...DENSITIES]);
   for (const kept of [null, "", "large"]) assert.equal(readDensity(kept), "normal");

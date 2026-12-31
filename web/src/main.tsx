@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { messageOf } from "../../src/errors.ts";
 import { App } from "./App.tsx";
 import { connect } from "./connection.ts";
+import { keepLapsTogether } from "./motion.ts";
 import { isAgain } from "./once.ts";
 import "@fontsource-variable/cabin/index.css";
 import "./style.css";
@@ -18,6 +19,7 @@ const actsOnce =
 document.addEventListener("click", actsOnce("button"), true);
 document.addEventListener("keydown", actsOnce("button, [role=row]"), true);
 
+keepLapsTogether();
 connect();
 const root = document.getElementById("root");
 if (root)
