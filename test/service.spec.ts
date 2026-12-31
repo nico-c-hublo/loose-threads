@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
@@ -13,7 +13,7 @@ import { loadServed } from "../src/served.ts";
 import { openServer } from "../src/server.ts";
 import type { Server } from "../src/server.ts";
 import { nodePath, plistOf } from "../src/service.ts";
-import { installWeb, runWeb, uninstallWeb } from "../src/web.ts";
+import { installWeb, runWeb, serveAll, uninstallWeb } from "../src/web.ts";
 import { fakeRex, folder, script, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
@@ -32,10 +32,10 @@ test("launchd is told what the page needs, whatever is in it", { skip: !isMac },
       inside(HOME, "odd.plist"),
       plistOf([odd, "web"], { PATH: `${odd}:/bin:/bin`, EDITOR: 'nvim "x"', SECRET: "no" }),
     ),
-    { ProgramArguments: command, EnvironmentVariables: env, RunAtLoad: atLogin } = readPlist(file);
+    { ProgramArguments: command, EnvironmentVariables: env, ...when } = readPlist(file);
   assert.deepEqual(command, [odd, "web"]);
   assert.deepEqual(env, { PATH: `${odd}:/bin`, EDITOR: 'nvim "x"' });
-  assert.equal(atLogin, true);
+  assert.deepEqual([when["RunAtLoad"], when["KeepAlive"]], [true, true]);
 });
 
 test("Node goes by a path that an update leaves there, when it has one", () => {
@@ -114,5 +114,32 @@ esac`,
     await uninstallWeb(notebook);
     assert.equal(existsSync(PLIST), false);
     assert.equal(existsSync(loaded), false);
+  },
+);
+
+test(
+  "the server leaves its place once the page is built again",
+  { timeout: 10_000 },
+  async (context) => {
+    const page = folder(HOME, "web", "dist"),
+      port = await freePort(),
+      answers = async (): Promise<boolean> =>
+        fetch(`http://127.0.0.1:${port}`).then(
+          () => true,
+          () => false,
+        );
+    write(inside(page, "index.html"), "before");
+    context.mock.method(console, "error", () => {});
+    let isOver = false;
+    const serving = serveAll({ page, port }).then(() => (isOver = true));
+    while (!(await answers())) await wait(20);
+    // Neither its sources nor a build that has only begun end it.
+    write(inside(page, "..", "src", "App.tsx"), "");
+    rmSync(page, { recursive: true });
+    await wait(800);
+    assert.equal(isOver, false);
+    write(inside(page, "index.html"), "after");
+    await serving;
+    assert.equal(await answers(), false);
   },
 );

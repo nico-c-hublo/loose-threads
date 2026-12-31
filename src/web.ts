@@ -1,6 +1,6 @@
 // `loose-threads web`: opens the page of this notebook in the browser, and starts the server before that when it isn't
 // running. It is the same one for all the notebooks.
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { AbsolutePath } from "./card.ts";
@@ -22,6 +22,7 @@ const REPOSITORY = expand(join(import.meta.dirname, "..")),
   PAGE = inside(REPOSITORY, "web", "dist"),
   COMMAND = inside(REPOSITORY, "bin", "loose-threads.js");
 const PORT = 4390;
+const QUIET = 500; // ms without a change, for a build to be over
 
 const changedAt = (file: string): number => statSync(file).mtimeMs;
 // When the page was built, null when it never was.
@@ -133,11 +134,29 @@ export async function uninstallWeb({ lang }: Notebook): Promise<void> {
   console.log(stringsFor(lang).web.uninstalled);
 }
 
-// What the service runs. It has no folder, so no notebook of its own, and nobody to open a page for.
-export async function serveAll({ page = PAGE, port = PORT }: How = {}): Promise<Server> {
+// Resolves once the page is another than the one that is there now. While it is being built, there is none.
+async function rebuilt(page: AbsolutePath): Promise<void> {
+  const before = builtAt(page);
+  const isNew = (): boolean => ![before, null].includes(builtAt(page));
+  // The folder above: the one of the page may be made again.
+  const watcher = watch(inside(page, ".."), { recursive: true });
+  await new Promise<void>((resolve, reject) => {
+    let soon: NodeJS.Timeout | undefined;
+    watcher.on("change", () => {
+      clearTimeout(soon);
+      soon = setTimeout(() => isNew() && resolve(), QUIET);
+    });
+    watcher.on("error", reject);
+  }).finally(() => watcher.close());
+}
+
+// What the service runs, until the page is built again: macOS then starts it on the code of now. It has no folder, so no
+// notebook of its own, and nobody to open a page for.
+export async function serveAll({ page = PAGE, port = PORT }: How = {}): Promise<void> {
   const all = loadServed(),
     [lang = "en"] = all.flatMap((one) => (one.ok ? one.notebook.lang : []));
   checkBuild(page, stringsFor(lang).web);
   for (const one of all) if (!one.ok) console.error(one.why);
-  return openServer({ served: loadServed, page, port });
+  const server = await openServer({ served: loadServed, page, port });
+  await rebuilt(page).finally(server.close);
 }

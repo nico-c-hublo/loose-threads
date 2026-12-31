@@ -282,7 +282,7 @@ export async function runCli(args: string[]): Promise<void> {
   // For the service alone. It is in no folder: whatever is wrong with the notebook there is none of its business.
   if (args.join(" ") === "web --serve") {
     await serveAll();
-    return;
+    return process.exit(); // whatever a notebook was still waiting for
   }
   const notebook = openNotebook(),
     strings = stringsFor(notebook.lang),
