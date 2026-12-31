@@ -235,7 +235,8 @@ keeps its place when it goes from one to the other. Alone in its project, a stop
 the three places can hold a thread that waits for nobody: its part of the line is the color of a track, and its stop is a white ring.
 
 The name of this list, at the top, has a number in yellow beside it: the threads that are the person's to move and the sessions to
-review. The title of the tab has it too, for a page that is behind another.
+review. The title of the tab has it too, for a page that is behind another. It is all that changes on a page that is out of sight: the rest
+waits for someone to see it, with what moves to say what has changed.
 
 A color never says it alone: at the end of a stop is what the thread is at and, for one that waits for an answer, since when. In the
 three places, that goes under the title, after the name of the project. Three are shown for each

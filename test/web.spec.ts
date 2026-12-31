@@ -34,7 +34,7 @@ import type { Kind } from "../web/src/kind.ts";
 import { askedBy, canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
-import { longestWaitIn, resumeOf, toGoBackTo, yoursIn } from "../web/src/resume.ts";
+import { longestWaitIn, resumeOf, toGoBackTo, waitingIn, yoursIn } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { briefOf, startOf } from "../web/src/start.ts";
 import { saidOf } from "../web/src/way.ts";
@@ -768,6 +768,10 @@ test("what to go back to starts with the three places, then what waits this week
   assert.deepEqual(ids(toGoBackTo(resume, "app")), ["new"]);
   assert.deepEqual(ids(toGoBackTo(resume, null)), ["newer", "also", "second"]);
   assert.deepEqual(ids(yoursIn(toGoBackTo(resume, null))), ["newer", "also"]); // a place is no move of theirs
+  // The name of the tab counts the same ones, as it does for a page that is out of sight.
+  const now = { cards, projects: [project("empty"), project("app")], today: TODAY };
+  const count = waitingIn({ ...now, sessions: {}, claims: {}, proposals: [] });
+  assert.equal(count, yoursIn(toGoBackTo(resume)).length);
 });
 
 test("a place comes first when it is the person's to move, and not when it is paused", () => {

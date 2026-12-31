@@ -18,7 +18,7 @@ import type {
   Tickable,
 } from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
-import type { Reply, Snapshot } from "../../src/snapshot.ts";
+import type { News, Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import type { Lang } from "../../src/strings/index.ts";
 import { goTo, usePlace } from "./address.ts";
@@ -57,7 +57,7 @@ import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { besideOf } from "./beside.ts";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
-import { resumeOf, toGoBackTo, yoursIn } from "./resume.ts";
+import { resumeOf, toGoBackTo, waitingIn } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { DoneInWindow } from "./DoneInWindow.tsx";
 import { EmptyView } from "./EmptyView.tsx";
@@ -131,13 +131,8 @@ function Notebook({ now, lang, propose }: Shown) {
     calls = useCallsOf(kinds),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
 
-  // How many wait for the person, the sessions to review too: beside the name of the list, and on the tab of the browser.
-  const waiting = yoursIn(toGoBackTo(resume)).length + now.proposals.length;
-  useEffect(() => {
-    document.title = waiting ? `(${waiting}) ${NAME}` : NAME;
-  }, [waiting]);
-
-  const place = usePlace(),
+  const waiting = useMemo(() => waitingIn(now), [now]),
+    place = usePlace(),
     project = place.view === "project" ? place.project : null,
     tree = place.view === "project" && trees.find((one) => (one.project?.id ?? null) === project),
     isResume = place.view === "resume" || place.view === "review",
@@ -679,8 +674,16 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
   );
 }
 
+// How many wait for the person, on the tab of the browser too: it is what it is read for when the page is out of sight.
+function useTitle(latest: News | null): void {
+  const waiting = useMemo(() => (latest?.ok ? waitingIn(latest.snapshot) : null), [latest]);
+  useEffect(() => {
+    if (waiting !== null) document.title = waiting ? `(${waiting}) ${NAME}` : NAME;
+  }, [waiting]);
+}
 export function App() {
-  const { news, lost } = useConnection();
+  const { news, unseen, lost } = useConnection();
+  useTitle(unseen ?? news);
   // It may stop before it has told anything: the page would stay empty.
   if (!news)
     return lost ? <Lost said={stringsFor(langOfReader(navigator.languages)).web.lost} /> : null;

@@ -11,7 +11,7 @@ import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside, shorten } from "../src/paths.ts";
 import { openServer } from "../src/server.ts";
-import { isNews } from "../src/snapshot.ts";
+import { isHeard, isNews } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
 import { openStore, parse } from "../src/store.ts";
 import { stringsFor } from "../src/strings/index.ts";
@@ -132,13 +132,35 @@ test("a page that comes back can tell its server from another", within, async (c
   assert.notEqual(await idOf(another), id);
 });
 
+test(
+  "a page that is out of sight is only told what is new since it last asked",
+  within,
+  async (context) => {
+    const { ours, card } = await served(context),
+      look = (known = "") =>
+        fetch(`http://${ours}/api/news`, { headers: { "if-none-match": known } });
+    const first = await look(),
+      said: unknown = await first.json(),
+      etag = first.headers.get("etag") ?? assert.fail("it doesn't say which news it is");
+    assert.ok(isHeard(said) && said.news.ok);
+    assert.equal(said.server, await idOf(ours));
+    const same = await look(etag);
+    assert.deepEqual([same.status, await same.text()], [304, ""]);
+    const change = (): void => void write(card, "---\ntitle: Fast CI\n---\n");
+    await told(ours, ({ cards }) => cards[0]?.title === "Fast CI", change);
+    const next = await look(etag);
+    assert.equal(next.status, 200);
+    assert.match(await next.text(), /Fast CI/);
+  },
+);
+
 test("the page is given to this computer only, under its own name", within, async (context) => {
   const { ask, ours } = await served(context);
   assert.deepEqual(await ask("/"), { status: 200, text: "<p>the page</p>" });
   assert.equal((await ask("/assets/a.js")).status, 200);
   assert.equal((await ask("/", { host: ours.replace("127.0.0.1", "localhost") })).status, 200);
   for (const host of ["evil.example", "evil.example:80", ours.replace(/\d+$/, "1")])
-    for (const path of ["/", "/api/events", "/api/notebook"])
+    for (const path of ["/", "/api/events", "/api/news", "/api/notebook"])
       assert.deepEqual(await ask(path, { host }), { status: 403, text: "" }, `${host} ${path}`);
 });
 

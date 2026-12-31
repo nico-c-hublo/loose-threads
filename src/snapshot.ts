@@ -1,7 +1,7 @@
 // What the server tells the web interface: the whole notebook, again each time something changes in it. This
 // module has no Node: the interface uses it too.
 import type { Card, Checked, KeptClaim, Project, Proposal, WrittenPath } from "./card.ts";
-import { fieldsOf } from "./json.ts";
+import { fieldsOf, isText } from "./json.ts";
 import type { Settings } from "./settings.ts";
 
 // Where a session is. `until` is the day its transcript is deleted, if that is soon.
@@ -33,6 +33,8 @@ export type Snapshot = {
   trouble: string | null;
 };
 export type News = { ok: true; snapshot: Snapshot } | { ok: false; why: string };
+// What a page that is out of sight is told, with which server it comes from.
+export type Heard = { server: string; news: News };
 // Whether Claude is working on a thread, in one of its sessions.
 export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
   card.sessions.some(({ id }) => {
@@ -47,5 +49,7 @@ export const LONGEST = 200; // letters in the title of an idea that is noted fro
 
 // Both ends come from this repository: seeing which case it is tells the rest.
 export const isNews = (json: unknown): json is News => typeof fieldsOf(json)["ok"] === "boolean";
+export const isHeard = (json: unknown): json is Heard =>
+  isText(fieldsOf(json)["server"]) && isNews(fieldsOf(json)["news"]);
 export const isReply = (json: unknown): json is Reply =>
   typeof fieldsOf(json)["said"] === "string" && typeof fieldsOf(json)["ok"] === "boolean";

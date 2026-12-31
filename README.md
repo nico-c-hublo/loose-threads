@@ -48,7 +48,8 @@ colors.
   then the sessions to review. Behind “2 more” is never the question that has waited the longest. Each says
   what it is at, and since when it waits for your answer. In the three places, one that waits for nobody has neither color. The
   dormant ones are behind a link, which says in how many of them Claude asked something. The number beside “Pick up”, and in the
-  title of the tab, is that of the threads that are yours to move and of the sessions to review.
+  title of the tab, is that of the threads that are yours to move and of the sessions to review. The one in the title follows within
+  15 seconds when the tab is hidden, or a minute once it has been for long: the browser slows it down.
 - “To review” has the new sessions that wait for you to say where they go: those that the model wasn't sure of, or all of them
   if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
   out: it is then on no card, and doesn't come back. The next one takes its place.

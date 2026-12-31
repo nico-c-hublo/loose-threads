@@ -1,11 +1,12 @@
 // What to go back to: the three places, then the threads of each project that wait for the person or that Claude
 // is working on, and those they may have forgotten: the dormant ones, and those that are done with something left over.
 import type { Card, Project } from "../../src/card.ts";
-import { leftIn } from "../../src/steps.ts";
+import type { Snapshot } from "../../src/snapshot.ts";
+import { leftIn, waysOf } from "../../src/steps.ts";
 import type { Ways } from "../../src/steps.ts";
-import { prioritiesOf } from "../../src/tree.ts";
+import { prioritiesOf, treeOf } from "../../src/tree.ts";
 import type { Tree, TreeNode } from "../../src/tree.ts";
-import { isYours } from "./kind.ts";
+import { isYours, kindsOf } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 
 // A card with the project that it is in, which may be written on a card above it.
@@ -56,6 +57,14 @@ export function resumeOf(trees: Tree[], kinds: Kinds, ways: Ways): Resume {
 
 // Those that are the person's to move. One of the three places can hold a thread that waits for nobody: it isn't one.
 export const yoursIn = (threads: Placed[]): Placed[] => threads.filter(({ kind }) => isYours(kind));
+
+// How many things wait for the person, the sessions to review too.
+type Counted = Pick<Snapshot, "cards" | "projects" | "proposals" | "claims" | "sessions" | "today">;
+export function waitingIn(now: Counted): number {
+  const trees = treeOf(now.cards, now.projects),
+    kinds = kindsOf(trees, now, waysOf(now.cards));
+  return [...kinds.values()].filter(isYours).length + now.proposals.length;
+}
 
 // The one that Claude has waited on the longest, null when it asks nothing: soon dormant, it must be seen before.
 export const longestWaitIn = (threads: Placed[]): Placed | null =>

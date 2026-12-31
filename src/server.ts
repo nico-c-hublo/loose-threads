@@ -125,7 +125,9 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
     showing = new Map<string, Promise<Reply>>(); // by the id of the session
+  let changes = 0; // how many times something new was told
   const live = follow(current, (news) => {
+    changes += 1;
     for (const open of pages) open.write(`data: ${news}\n\n`);
   });
 
@@ -408,6 +410,18 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
         pages.add(response);
         response.on("close", () => pages.delete(response));
         return;
+      // For a page that is out of sight, which holds no connection: it asks from time to time, and says what it has already.
+      case "GET /api/news": {
+        const etag = `"${started} ${changes}"`,
+          isKnown = request.headers["if-none-match"] === etag;
+        response.writeHead(isKnown ? 304 : 200, {
+          ...HEADERS,
+          etag,
+          "content-type": "application/json",
+        });
+        response.end(isKnown ? "" : `{"server":"${started}","news":${live.now()}}`);
+        return;
+      }
       case "POST /api/show": {
         const { card, session } = fieldsOf(await bodyOf(request));
         return answer(response, 200, await showOnce(card, session));

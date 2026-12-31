@@ -1,6 +1,6 @@
 // What the server says of the notebook, and what the page asks of it.
 import { useSyncExternalStore } from "react";
-import { LONGEST, isNews, isReply } from "../../src/snapshot.ts";
+import { LONGEST, isHeard, isNews, isReply } from "../../src/snapshot.ts";
 import type {
   Decision,
   Destination,
@@ -12,9 +12,11 @@ import type {
 import type { Settings } from "../../src/settings.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
 
-// `news` is the last that was told, null before the first. `lost` when the server no longer answers.
-type Connection = { news: News | null; lost: boolean };
-let connection: Connection = { news: null, lost: false };
+// `news` is the last that was told, null before the first. `unseen` is what was heard since the page went out of sight, which
+// only the name of its tab says: were it to show at once, nobody would see what moves to say what has changed. `lost` when
+// the server no longer answers.
+type Connection = { news: News | null; unseen: News | null; lost: boolean };
+let connection: Connection = { news: null, unseen: null, lost: false };
 const listeners = new Set<() => void>();
 function change(next: Connection): void {
   connection = next;
@@ -22,25 +24,58 @@ function change(next: Connection): void {
 }
 
 // Browsers keep six connections at most to one address, and this one stays open: were each tab to hold one, the
-// sixth could ask for nothing more and the seventh would never load. So a page listens only while it is in sight.
+// sixth could ask for nothing more and the seventh would never load. So a page listens only while it is in sight, and
+// asks from time to time while it isn't.
+const EVERY = 15_000; // ms. A browser may make it a minute for a page that has been out of sight for long
 export function connect(): void {
   let events: EventSource | null = null,
+    asking: AbortController | null = null,
     server: string | null = null;
+  // Another server may be a newer one, with a page of its own.
+  function isAnother(id: string): boolean {
+    const known = server;
+    server = id;
+    return known !== null && known !== id;
+  }
   function listen(): void {
     events = new EventSource("/api/events"); // it tries again by itself
     events.addEventListener("message", ({ data, lastEventId }) => {
-      // Another server may be a newer one, with a page of its own.
-      if (server !== null && lastEventId !== server) return location.reload();
-      server = lastEventId;
+      if (isAnother(lastEventId)) return location.reload();
       const news: unknown = JSON.parse(String(data));
-      if (isNews(news)) change({ news, lost: false });
+      if (isNews(news)) change({ news, unseen: null, lost: false });
     });
     events.addEventListener("error", () => change({ ...connection, lost: true }));
+  }
+  function askAgain(): void {
+    const { signal } = (asking = new AbortController());
+    let known: string | null = null;
+    async function look(): Promise<void> {
+      try {
+        const answer = await fetch("/api/news", {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(EVERY)]),
+          ...(known !== null && { headers: { "if-none-match": known } }),
+        });
+        if (!answer.ok) return; // nothing new
+        const heard: unknown = await answer.json();
+        if (!isHeard(heard)) return;
+        if (isAnother(heard.server)) return location.reload();
+        known = answer.headers.get("etag");
+        change({ ...connection, unseen: heard.news });
+      } catch {
+        return; // no server for now, or the page is in sight again: it says so then
+      }
+    }
+    const timer = setInterval(() => void look(), EVERY);
+    signal.addEventListener("abort", () => clearInterval(timer));
+    void look();
   }
   function follow(): void {
     events?.close();
     events = null;
+    asking?.abort();
+    asking = null;
     if (document.visibilityState === "visible") listen();
+    else askAgain();
   }
   document.addEventListener("visibilitychange", follow);
   follow();
