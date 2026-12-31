@@ -108,7 +108,7 @@ export const en = {
       `Opened in ${folder}, as its own folder is gone: ${title}`,
     noTab: "Rex didn't open the tab, and doesn't say why. Go to Rex, then try again.",
     rexNotFound:
-      "Rex isn't found from the terminal that this page was started in. Stop its server there with Ctrl-C, then run loose-threads web in a tab of Rex. No Rex yet? It is at superlogical.com/rex.",
+      "Rex isn't found from where the server of the notebook was started. If that is a terminal, stop it there with Ctrl-C, then run loose-threads web in a tab of Rex. If it starts by itself, run loose-threads web --install in a tab of Rex. No Rex yet? It is at superlogical.com/rex.",
     typed: "Typed into Claude's tab. Sending it is up to you.",
     notReady: "Claude wasn't ready: nothing was typed.",
     edited: "Card opened in a tab.",
@@ -127,6 +127,7 @@ export const en = {
   cli: {
     usage: (home: string) => `loose-threads                                  open the panel
 loose-threads web                              open the notebook in the browser
+loose-threads web --install | --uninstall      have its server start by itself when you log in, or no longer
 loose-threads tree [PROJECT] [--json]          every thread, under its parent
 loose-threads search WORDS [--json]            the cards that have these words
 loose-threads show CARD [--json]               a card, and what is around it
@@ -181,9 +182,13 @@ Notebook: ${home}. It depends on the folder you are in.`,
     oldBuild: (folder: string) =>
       `The web interface is older than its sources. To update it, in ${folder}: pnpm install, then pnpm build`,
     portTaken: (port: number) =>
-      `something else answers on port ${port}. If it is a loose-threads web from before an update, stop it with Ctrl-C and start again`,
+      `port ${port} is taken. If it is by a loose-threads web in a terminal, stop it there with Ctrl-C and start again`,
     needsClaudeDir: (claudeDir: string, config: string) =>
       `this notebook uses the Claude Code of ${claudeDir} in this terminal only. The server needs it in ${config}: "claudeConfigDir": "${claudeDir}"`,
+    installed: (address: string) =>
+      `The notebook is at ${address}. Its server now starts by itself each time you log in.`,
+    uninstalled: "The server of the notebooks has stopped, and no longer starts by itself.",
+    notStarted: "macOS has started the server, but it doesn't answer.",
     noBrowser: (why: string) => `The browser didn't open: ${why}`,
     sessions: (count: number) => (count === 1 ? "1 session" : `${count} sessions`),
     marks: "One mark for each day. The taller it is, the more sessions there were.",

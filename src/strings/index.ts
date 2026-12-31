@@ -10,6 +10,7 @@ const TABLES = { en, fr } satisfies Record<string, Strings>;
 export type Lang = keyof typeof TABLES;
 export type PanelStrings = Strings["panel"];
 export type CliStrings = Strings["cli"];
+export type WebStrings = Strings["web"];
 
 // What each is called by those who speak it.
 export const LANGS = { en: "English", fr: "Français" } as const satisfies Record<Lang, string>;

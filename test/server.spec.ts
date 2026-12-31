@@ -1421,7 +1421,7 @@ test("web says why a notebook can't be served", within, async (context) => {
   );
   context.after(() => void stranger.close());
   await once(stranger, "listening");
-  await assert.rejects(web(notebook), /something else answers on port/);
+  await assert.rejects(web(notebook), /port \d+ is taken/);
   assert.deepEqual(asked(), []);
 });
 

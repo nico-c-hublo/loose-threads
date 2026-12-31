@@ -24,6 +24,15 @@ export function isFolder(path: AbsolutePath): boolean {
   }
 }
 
+export function isFile(path: AbsolutePath): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch (error) {
+    if (isOutOfReach(error)) return false;
+    throw error;
+  }
+}
+
 // In one step: a reader never sees half a file.
 export function replaceFile(dir: AbsolutePath, name: string, text: string): void {
   const draft = inside(dir, `.${name}.${process.pid}.tmp`);

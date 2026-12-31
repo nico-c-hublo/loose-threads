@@ -2,6 +2,7 @@
 // running. It is the same one for all the notebooks.
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import type { AbsolutePath } from "./card.ts";
 import { codeOf, isMissing } from "./errors.ts";
 import { fieldsOf } from "./json.ts";
@@ -13,10 +14,13 @@ import { run } from "./run.ts";
 import { addressOf, openServer } from "./server.ts";
 import { addServed, hostOf, loadServed, openServed, sameAddress } from "./served.ts";
 import type { Server } from "./server.ts";
+import { isInstalled, nodePath, removeService, startService, stopService } from "./service.ts";
 import { stringsFor } from "./strings/index.ts";
+import type { WebStrings } from "./strings/index.ts";
 
 const REPOSITORY = expand(join(import.meta.dirname, "..")),
-  PAGE = inside(REPOSITORY, "web", "dist");
+  PAGE = inside(REPOSITORY, "web", "dist"),
+  COMMAND = inside(REPOSITORY, "bin", "loose-threads.js");
 const PORT = 4390;
 
 const changedAt = (file: string): number => statSync(file).mtimeMs;
@@ -68,20 +72,32 @@ function register(notebook: Notebook): string {
   return host;
 }
 
+function checkBuild(page: AbsolutePath, strings: WebStrings): void {
+  const built = builtAt(page);
+  if (built === null) throw new Error(strings.notBuilt(shorten(REPOSITORY)));
+  if (built < sourcesChangedAt()) console.error(strings.oldBuild(shorten(REPOSITORY)));
+}
+async function openPage(address: string, strings: WebStrings): Promise<void> {
+  const browser = await run("open", [address]);
+  if (!browser.ok) console.error(strings.noBrowser(browser.err));
+}
+
 // The server, null when it was there already: it is the same one for all the notebooks.
 type How = { page?: AbsolutePath; port?: number };
 export async function runWeb(
   notebook: Notebook,
   { page = PAGE, port = PORT }: How = {},
 ): Promise<Server | null> {
-  const { web: strings, panel } = stringsFor(notebook.lang),
-    built = builtAt(page);
-  if (built === null) throw new Error(strings.notBuilt(shorten(REPOSITORY)));
-  if (built < sourcesChangedAt()) console.error(strings.oldBuild(shorten(REPOSITORY)));
-
+  const { web: strings, panel } = stringsFor(notebook.lang);
+  checkBuild(page, strings);
   const address = addressOf(register(notebook), port),
     isThere = await isAt(address, notebook);
   if (isThere === false) throw new Error(strings.portTaken(port));
+  // The service should answer: what it was given may be gone, as a Node that was updated.
+  if (isThere === null && isInstalled()) {
+    await installWeb(notebook, { page, port });
+    return null;
+  }
   const server = isThere
     ? null
     : await openServer({ served: loadServed, page, port }).catch((error) => {
@@ -89,7 +105,39 @@ export async function runWeb(
       });
   console.log(server ? strings.started(address) : strings.already(address));
   if (server && !isRexFound()) console.error(panel.rexNotFound);
-  const browser = await run("open", [address]);
-  if (!browser.ok) console.error(strings.noBrowser(browser.err));
+  await openPage(address, strings);
   return server;
+}
+
+// Has macOS keep the server running, without a terminal, for this notebook and those that were served already.
+export async function installWeb(
+  notebook: Notebook,
+  { page = PAGE, port = PORT }: How = {},
+): Promise<void> {
+  const { web: strings, panel } = stringsFor(notebook.lang);
+  checkBuild(page, strings);
+  if (!isRexFound()) throw new Error(panel.rexNotFound); // the service has the PATH of this terminal
+  const address = addressOf(register(notebook), port);
+  await stopService();
+  if ((await isAt(address, notebook)) !== null) throw new Error(strings.portTaken(port));
+  await startService([nodePath(), COMMAND, "web", "--serve"]);
+  for (let i = 0; !(await isAt(address, notebook)); i++) {
+    if (i === 50) throw new Error(strings.notStarted);
+    await wait(200);
+  }
+  console.log(strings.installed(address));
+  await openPage(address, strings);
+}
+export async function uninstallWeb({ lang }: Notebook): Promise<void> {
+  await removeService();
+  console.log(stringsFor(lang).web.uninstalled);
+}
+
+// What the service runs. It has no folder, so no notebook of its own, and nobody to open a page for.
+export async function serveAll({ page = PAGE, port = PORT }: How = {}): Promise<Server> {
+  const all = loadServed(),
+    [lang = "en"] = all.flatMap((one) => (one.ok ? one.notebook.lang : []));
+  checkBuild(page, stringsFor(lang).web);
+  for (const one of all) if (!one.ok) console.error(one.why);
+  return openServer({ served: loadServed, page, port });
 }
