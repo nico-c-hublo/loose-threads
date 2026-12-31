@@ -1,6 +1,7 @@
 // What a model says of the steps and of the tasks of a card, as the page shows it: under each, for the person to say.
-import { isSame } from "../../src/card.ts";
+import { isSame, keyOf } from "../../src/card.ts";
 import type { KeptClaim, Tickable } from "../../src/card.ts";
+import type { Stage } from "../../src/steps.ts";
 
 export type Claims = {
   all: KeptClaim[];
@@ -12,6 +13,13 @@ export type Claims = {
 export const isAlone = ({ ruling }: KeptClaim): boolean => ruling !== null;
 export const claimOf = ({ all }: Claims, what: Tickable, isDone = false): KeptClaim | null =>
   all.findLast((one) => isAlone(one) === isDone && isSame(one.what, what)) ?? null;
+// The tasks of a step that is done can be folded, for the one that the thread is at to come sooner. Not when the person has
+// something to see there: what is left to do, or what was ticked without them.
+export const canFold = (step: Stage, claims: Claims): boolean =>
+  step.done &&
+  step.tasks.todo.length === 0 &&
+  step.tasks.done.length + step.tasks.aside.length > 0 &&
+  !step.tasks.done.some((task) => claimOf(claims, { task, of: keyOf(step) }, true));
 // Changes when one comes or goes, of the steps and what is in them, or of the tasks that are in none.
 export const saidBy = ({ all }: Claims, isInStep: boolean): string =>
   all

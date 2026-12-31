@@ -53,7 +53,8 @@ What changes in the notebook shows at once.
   scrolls by itself, and the title and the button stay at the top.
 - The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the front. For an idea, or
   if no session can be resumed, it starts one on the card, in its folder, with a prompt that is ready and that you send.
-- When the thread has steps, its card shows them all, with what says when each is done and its tasks. The name of a step that
+- When the thread has steps, its card shows them all, with what says when each is done and its tasks. Those of a step that is
+  done are behind their count, after its name. The name of a step that
   became a thread leads to it. In the tree, a small line under its title says how far it is, and the
   name of its step.
 - “Start the next step” starts a new session for the step that the thread is at. Its prompt names the card and the step,

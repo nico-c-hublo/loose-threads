@@ -238,8 +238,8 @@ scale never starts lower than six sessions, so that a quiet week doesn't look li
 All of it, in one place that scrolls by itself. What it takes to go back comes first, and shows without scrolling on a screen of
 1440 by 900: what the thread is at, what Claude asks, the button and where the person was, then what blocks. When the card has
 50rem, what is to do goes beside that, then the sessions and what is around the thread, and what is only to be read goes under it.
-Otherwise all is in one column: what is to do, what is to be read, what is around. Nothing is cut or folded, and a part that has
-nothing to say isn't there.
+Otherwise all is in one column: what is to do, what is to be read, what is around. Nothing is cut or folded, but the tasks of the
+steps that are done, and a part that has nothing to say isn't there.
 
 Once the button is out of sight, a bar takes the top of the card: the title on one line, and that same button, lower. It isn't there
 before, so that there is only ever one yellow button.
@@ -257,7 +257,9 @@ The way of a thread, on its card: a line that goes down, 4px wide, soft behind t
 step it is at is the largest stop, a white ring, in bold, with what is written under it, then its tasks: their boxes
 have corners, so that they aren't stops. Neither yellow nor blue: a step is nobody's move. Once they are all done, the
 line ends with a yellow flag, the sign of the thread is one too, and the main button marks it as done: that is the
-person's move. They all show, with their tasks, then come the tasks that are in no step. Under one another, where the person was
+person's move. They all show, with their tasks, then come the tasks that are in no step. Those of a step that is
+done are behind their count, after its name, for the one that the thread is at to come sooner. They show when one is left to do, or
+was ticked without the person. Under one another, where the person was
 comes before the steps, which can be long.
 
 The handle of a task is before its box, on the row that has the pointer or the keyboard. A task is dragged by it and by

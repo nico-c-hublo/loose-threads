@@ -1,5 +1,5 @@
 // The way of a thread, as the stops of a line: what is behind it, where it is, and what comes next.
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { DropZone } from "react-aria-components";
 import { Check, Flag, GitBranch } from "lucide-react";
@@ -8,7 +8,7 @@ import { isAtEnd } from "../../src/steps.ts";
 import type { Stage, Way } from "../../src/steps.ts";
 import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
-import { claimOf } from "./claims.ts";
+import { canFold, claimOf } from "./claims.ts";
 import type { Claims } from "./claims.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
@@ -53,7 +53,8 @@ type Shown = {
 };
 export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) {
   const { web, panel } = useWords(),
-    list = useRef<HTMLOListElement>(null);
+    list = useRef<HTMLOListElement>(null),
+    [opened, open] = useState<ReadonlySet<string>>(new Set()); // the steps that are done whose tasks show
   useGlide(list, ":scope > li", { opens: 400, closes: 400 });
   return (
     <ol ref={list} className="steps">
@@ -61,7 +62,10 @@ export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) 
         const { name, detail, tasks, done, card } = step,
           isHere = n === way.at,
           of = keyOf(step),
-          mark = done && <Check strokeWidth={4} aria-hidden="true" />;
+          mark = done && <Check strokeWidth={4} aria-hidden="true" />,
+          isFolding = canFold(step, claims),
+          isOpen = !isFolding || opened.has(of),
+          count = panel.left(0, tasks.done.length + tasks.aside.length);
         return (
           <li
             key={n}
@@ -99,6 +103,22 @@ export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) 
                   )}
                 </>
               )}
+              {isFolding && (
+                <button
+                  className="link fold"
+                  aria-expanded={isOpen}
+                  aria-label={`${count}, ${unmarked(name)}`}
+                  onClick={() =>
+                    open(
+                      isOpen
+                        ? new Set([...opened].filter((one) => one !== of))
+                        : new Set([...opened, of]),
+                    )
+                  }
+                >
+                  {count}
+                </button>
+              )}
             </DropInto>
             {detail && (
               <p>
@@ -106,7 +126,7 @@ export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) 
               </p>
             )}
             <ClaimNote claim={claimOf(claims, { step: name })} {...claims} />
-            {[tasks.todo, tasks.done, tasks.aside].some((all) => all.length > 0) && (
+            {isOpen && [tasks.todo, tasks.done, tasks.aside].some((all) => all.length > 0) && (
               <Tasks {...tasks} label={name} {...{ of, tick, claims, sort }} />
             )}
           </li>

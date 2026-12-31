@@ -13,6 +13,8 @@ import { isEpic, treeOf } from "../src/tree.ts";
 import { besideOf } from "../web/src/beside.ts";
 import { blocksOf, spansOf, unmarked } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
+import { canFold } from "../web/src/claims.ts";
+import type { Claims } from "../web/src/claims.ts";
 import {
   destinationsFor,
   doersFor,
@@ -809,6 +811,32 @@ test("a long list is cut, unless only one would be left out", () => {
   assert.deepEqual(startOf([1, 2, 3, 4], 2), [1, 2]);
   assert.deepEqual(startOf([1, 2, 3], 2), [1, 2, 3]);
   assert.deepEqual(startOf([], 2), []);
+});
+
+test("the tasks of a step that is done fold, unless something there is for the person to see", () => {
+  const plan = parse(
+      "## Steps\n- [x] One\n  - [x] A\n  - [-] B\n- [x] Two\n- [x] Three\n  - [x] C\n  - [ ] D\n- [ ] Four\n  - [x] E\n",
+      "plan",
+    ),
+    claims = (all: KeptClaim[]): Claims => ({ all, accept: () => {}, refuse: () => {} }),
+    folding = (all: KeptClaim[]): string[] =>
+      (wayOf(plan, [plan])?.steps ?? [])
+        .filter((step) => canFold(step, claims(all)))
+        .map(({ name }) => name);
+  assert.deepEqual(folding([]), ["One"]);
+  // One that a model ticked without the person stays in sight, in that step only.
+  const alone: KeptClaim = {
+    what: { task: "A", of: "One" },
+    is: "done",
+    quote: "A works.",
+    isSure: true,
+    missing: "",
+    date: "2026-12-29",
+    session: uuid(1),
+    ruling: { is: "alone", at: "2026-12-29T10:00:00Z" },
+  };
+  assert.deepEqual(folding([alone]), []);
+  assert.deepEqual(folding([{ ...alone, what: { task: "E", of: "Four" } }]), ["One"]);
 });
 
 test("one that is never left out of a list stays in sight, wherever it is", () => {
