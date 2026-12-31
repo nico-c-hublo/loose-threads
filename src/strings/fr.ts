@@ -104,7 +104,7 @@ export const fr: Strings = {
       `Ouvert dans ${folder}, son dossier n'existe plus : ${title}`,
     noTab: "Rex n'a pas ouvert l'onglet, sans dire pourquoi. Va voir dans Rex, puis réessaie.",
     rexNotFound:
-      "Rex est introuvable depuis le terminal où cette page a été lancée. Arrête son serveur là-bas avec Ctrl-C, puis lance loose-threads web dans un onglet de Rex. Pas encore Rex ? Il est sur superlogical.com/rex.",
+      "Rex est introuvable depuis l'endroit où le serveur du carnet a été lancé. Si c'est un terminal, arrête-le là-bas avec Ctrl-C, puis lance loose-threads web dans un onglet de Rex. S'il se lance tout seul, lance loose-threads web --install dans un onglet de Rex. Pas encore Rex ? Il est sur superlogical.com/rex.",
     typed: "Texte écrit dans l'onglet de Claude, à toi de l'envoyer.",
     notReady: "Claude n'était pas prêt : rien n'a été écrit.",
     edited: "Fiche ouverte dans un onglet.",
@@ -121,6 +121,7 @@ export const fr: Strings = {
   cli: {
     usage: (home) => `loose-threads                                  ouvrir le panneau
 loose-threads web                              ouvrir le carnet dans le navigateur
+loose-threads web --install | --uninstall      lancer son serveur tout seul à l'ouverture de session, ou ne plus le faire
 loose-threads tree [PROJET] [--json]           tous les fils, chacun sous son parent
 loose-threads search MOTS [--json]             les fiches qui contiennent ces mots
 loose-threads show FICHE [--json]              une fiche, et ce qui l'entoure
@@ -174,9 +175,13 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     oldBuild: (folder) =>
       `L'interface web est plus ancienne que son code. Pour la mettre à jour, dans ${folder} : pnpm install, puis pnpm build`,
     portTaken: (port) =>
-      `autre chose répond sur le port ${port}. Si c'est un loose-threads web d'avant une mise à jour, arrête-le avec Ctrl-C et recommence`,
+      `le port ${port} est pris. Si c'est par un loose-threads web dans un terminal, arrête-le là-bas avec Ctrl-C et recommence`,
     needsClaudeDir: (claudeDir, config) =>
       `ce carnet n'utilise le Claude Code de ${claudeDir} que dans ce terminal. Le serveur en a besoin dans ${config} : "claudeConfigDir": "${claudeDir}"`,
+    installed: (address) =>
+      `Le carnet est à l'adresse ${address}. Son serveur se lance maintenant tout seul à chaque ouverture de session.`,
+    uninstalled: "Le serveur des carnets est arrêté, et ne se lance plus tout seul.",
+    notStarted: "macOS a lancé le serveur, mais il ne répond pas.",
     noBrowser: (why) => `Le navigateur ne s'est pas ouvert : ${why}`,
     sessions: (count) => (count > 1 ? `${count} sessions` : `${count} session`),
     marks: "Un trait par jour. Plus il est haut, plus il y a eu de sessions.",

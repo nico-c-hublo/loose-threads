@@ -20,13 +20,15 @@ import type { CliStrings, PanelStrings } from "./strings/index.ts";
 import { placeOf, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
 import { findTranscript } from "./transcripts.ts";
-import { runWeb } from "./web.ts";
+import { installWeb, runWeb, serveAll, uninstallWeb } from "./web.ts";
 
 const OPTIONS = {
   json: { type: "boolean" },
   under: { type: "string" },
   project: { type: "string" },
   help: { type: "boolean", short: "h" },
+  install: { type: "boolean" },
+  uninstall: { type: "boolean" },
 } as const;
 type Option = keyof typeof OPTIONS;
 type Given = { json?: boolean; under?: string; project?: string };
@@ -277,6 +279,11 @@ const COMMANDS: Record<string, Command> = {
 };
 
 export async function runCli(args: string[]): Promise<void> {
+  // For the service alone. It is in no folder: whatever is wrong with the notebook there is none of its business.
+  if (args.join(" ") === "web --serve") {
+    await serveAll();
+    return;
+  }
   const notebook = openNotebook(),
     strings = stringsFor(notebook.lang),
     home = shorten(notebook.home);
@@ -289,9 +296,15 @@ export async function runCli(args: string[]): Promise<void> {
       { help, ...given } = values,
       [name = "", ...rest] = positionals;
     if (help || name === "help") return console.log(strings.cli.usage(home));
-    if (name === "web" && !rest.length && !Object.keys(given).length) {
-      await runWeb(notebook);
-      return;
+    if (name === "web" && !rest.length) {
+      const [option, ...others] = Object.keys(given);
+      if (others.length) return refuse(strings.cli.usage(home));
+      if (option === "install") return await installWeb(notebook);
+      if (option === "uninstall") return await uninstallWeb(notebook);
+      if (option === undefined) {
+        await runWeb(notebook);
+        return;
+      }
     }
     const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
     const usage = strings.cli.usage(home),

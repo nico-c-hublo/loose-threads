@@ -1,0 +1,118 @@
+// The service that keeps the server running. launchctl and the browser are simulated, and what is said to launchd is
+// read back by macOS itself.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createServer } from "node:net";
+import { existsSync, readFileSync, symlinkSync } from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
+import { fieldsOf } from "../src/json.ts";
+import { openNotebook } from "../src/notebook.ts";
+import { inside } from "../src/paths.ts";
+import { loadServed } from "../src/served.ts";
+import { openServer } from "../src/server.ts";
+import type { Server } from "../src/server.ts";
+import { nodePath, plistOf } from "../src/service.ts";
+import { installWeb, runWeb, uninstallWeb } from "../src/web.ts";
+import { fakeRex, folder, script, tempHome, write } from "./helpers.ts";
+
+const HOME = tempHome(),
+  PLIST = inside(HOME, "Library", "LaunchAgents", "loose-threads.web.plist");
+const readPlist = (file: string): Record<string, unknown> =>
+  fieldsOf(
+    JSON.parse(
+      execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", file], { encoding: "utf8" }),
+    ),
+  );
+const isMac = process.platform === "darwin";
+
+test("launchd is told what the page needs, whatever is in it", { skip: !isMac }, () => {
+  const odd = "/tmp/a & b <c>",
+    file = write(
+      inside(HOME, "odd.plist"),
+      plistOf([odd, "web"], { PATH: `${odd}:/bin:/bin`, EDITOR: 'nvim "x"', SECRET: "no" }),
+    ),
+    { ProgramArguments: command, EnvironmentVariables: env, RunAtLoad: atLogin } = readPlist(file);
+  assert.deepEqual(command, [odd, "web"]);
+  assert.deepEqual(env, { PATH: `${odd}:/bin`, EDITOR: 'nvim "x"' });
+  assert.equal(atLogin, true);
+});
+
+test("Node goes by a path that an update leaves there, when it has one", () => {
+  const real = write(inside(HOME, "node", "26.1.0", "bin", "node"), ""),
+    latest = inside(HOME, "node", "26"),
+    other = write(inside(HOME, "other", "node"), "");
+  symlinkSync(inside(HOME, "node", "26.1.0"), latest);
+  const path = [inside(other, ".."), inside(real, ".."), `${latest}/bin`, "/nowhere"].join(":");
+  assert.equal(nodePath(real, path), `${latest}/bin/node`);
+  assert.equal(nodePath(real, "/nowhere"), real);
+});
+
+const freePort = (): Promise<number> =>
+  new Promise((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const at = probe.address();
+      probe.close(() => resolve(at && typeof at === "object" ? at.port : 0));
+    });
+  });
+
+test(
+  "the service is installed, repaired by the command that opens the page, and removed",
+  { timeout: 10_000 },
+  async (context) => {
+    const root = folder(HOME, "perso"),
+      page = folder(HOME, "page"),
+      bin = folder(HOME, "bin"),
+      loaded = inside(HOME, "loaded"),
+      port = await freePort(),
+      usualPath = process.env["PATH"],
+      said: string[] = [];
+    write(inside(root, ".loose-threads", "config.json"), "{}");
+    write(inside(page, "index.html"), "");
+    const { asked } = fakeRex(bin);
+    script(
+      inside(bin, "launchctl"),
+      `echo "launchctl $1" >> "${bin}/asked.log"
+case "$1" in
+print) [ -e "${loaded}" ];;
+bootstrap) touch "${loaded}";;
+bootout) rm "${loaded}";;
+esac`,
+    );
+    process.env["PATH"] = `${bin}:/usr/bin:/bin`;
+    context.after(() => void (process.env["PATH"] = usualPath));
+    context.mock.method(console, "log", (text: string) => void said.push(text));
+    context.mock.method(console, "error", () => {});
+    const notebook = openNotebook(root, {});
+    const times = (what: string): number => asked().filter((line) => line === what).length;
+    // What launchd does with it.
+    async function started(count: number): Promise<Server> {
+      while (times("launchctl bootstrap") < count) await wait(20);
+      return openServer({ served: loadServed, page, port });
+    }
+
+    const [server] = await Promise.all([started(1), installWeb(notebook, { page, port })]);
+    assert.match(
+      readFileSync(PLIST, "utf8"),
+      /bin\/loose-threads\.js<\/string><string>web<\/string>/,
+    );
+    assert.match(
+      said.at(-1) ?? "",
+      /^The notebook is at http:\/\/perso\.localhost:\d+\. Its server now/,
+    );
+    assert.equal(asked().at(-1), `open http://perso.localhost:${port}`);
+
+    // It should be there, and isn't.
+    server.close();
+    const [again] = await Promise.all([started(2), runWeb(notebook, { page, port })]);
+    assert.equal(times("launchctl bootout"), 1);
+
+    // As long as the page is open from elsewhere, there is no room for the service.
+    await assert.rejects(installWeb(notebook, { page, port }), /port \d+ is taken/);
+    again.close();
+
+    await uninstallWeb(notebook);
+    assert.equal(existsSync(PLIST), false);
+    assert.equal(existsSync(loaded), false);
+  },
+);
