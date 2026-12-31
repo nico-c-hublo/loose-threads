@@ -283,7 +283,8 @@ ticked alone has the same note without the yellow: nobody waits.
   decides about it, with a line between the two. It offers only what makes sense for that thread, and nothing that the
   yellow button does already. Raised night over the page, and one shade lighter over a window. What the pointer or the
   keyboard is on is lighter.
-- A message that says what was changed has a button to undo it, when what was changed is no longer in sight.
+- A message that says what was changed has a button to undo it, when what was changed is no longer in sight. It leaves
+  after six seconds, but not while the pointer or the keyboard is on it.
 - What has the keyboard has a 3px ring of ink around it.
 
 ### Windows

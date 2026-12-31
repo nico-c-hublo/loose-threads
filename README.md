@@ -93,8 +93,9 @@ What changes in the notebook shows at once.
   missing. “Done” ticks it. “Not yet” leaves it to do. A task that may no longer matter asks whether to set it aside. Until
   you answer, nothing changes on the card, and the thread is “to confirm”.
 - “Undo” takes back a change of status, of priority or of place, an idea, a step that became a thread, or what you said
-  of a session to review or of what looks done, for a few seconds, unless the lines at the top of the card have changed since, or, for a
-  session, a task or a step, anything on the card.
+  of a session to review or of what looks done, for a few seconds, and for as long as the pointer or the keyboard is on
+  the message, unless the lines at the top of the card have changed since, or, for a session, a task or a step, anything
+  on the card.
 - A click on the box of a step or of a task ticks it on the card, and a second one unticks it. A step that became a
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
