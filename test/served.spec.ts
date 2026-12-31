@@ -29,15 +29,23 @@ test("each notebook that was asked for is served, once", () => {
   addServed(openNotebook(work, {}), {});
   addServed(openNotebook(folder(HOME, "perso", "app"), {}), {});
   addServed(openNotebook(folder(HOME, "elsewhere"), {}), {}); // the default notebook too
-  assert.equal(readFileSync(LIST, "utf8"), "~/work\n~/perso\n");
+  assert.equal(readFileSync(LIST, "utf8"), "~\n~/perso\n");
   const all = loadServed({});
   assert.deepEqual(
     all.map((one) => one.ok && [hostOf(one.notebook), one.notebook.cwd]),
     [
-      ["loose-threads.localhost", work], // where its sessions start when nothing else says where
+      ["loose-threads.localhost", HOME], // where its sessions start when nothing else says where
       ["perso.localhost", perso.root],
     ],
   );
+});
+
+test("the default notebook stays when the folder that it was asked from is gone", () => {
+  const worktree = folder(HOME, "worktree");
+  write(LIST, "");
+  addServed(openNotebook(worktree, {}), {});
+  rmSync(worktree, { recursive: true });
+  assert.deepEqual(homes(), [inside(LIST, "..")]);
 });
 
 test("what the person wrote in the list stays, and a folder that is gone is left out", () => {
