@@ -502,10 +502,10 @@ function Notebook({ now, lang, propose }: Shown) {
               enter={enterSearch}
               leave={leaveSearch}
             />
-            {now.settings.name !== null && (
-              <p className="whose" aria-hidden="true" title={now.settings.name}>
+            {(now.settings.name !== null || now.hasIcon) && (
+              <p className="whose" aria-hidden="true" title={now.settings.name ?? undefined}>
                 <img src="/icon.svg" alt="" />
-                <span>{now.settings.name}</span>
+                {now.settings.name !== null && <span>{now.settings.name}</span>}
               </p>
             )}
             <button
