@@ -1380,12 +1380,23 @@ test("a notebook has its own icon, or else that of the page", within, async (con
   assert.equal((await ask("/icon.svg")).status, 404);
   write(inside(page, "icon.svg"), "<svg>page</svg>");
   assert.equal(await icon(), "<svg>page</svg>");
+  const own = inside(notebook.home, "icon.svg"),
+    first = await told(
+      ours,
+      (now) => now.icon !== null, // for the top of the page
+      () => write(own, "<svg>own</svg>"),
+    );
+  // Another one is told too, for the browser to let go of the one that it keeps.
   await told(
     ours,
-    ({ hasIcon }) => hasIcon, // for the top of the page
-    () => write(inside(notebook.home, "icon.svg"), "<svg>own</svg>"),
+    (now) => now.icon !== null && now.icon !== first.icon,
+    () => {
+      write(own, "<svg>new</svg>");
+      utimesSync(own, 1, 1);
+    },
   );
-  assert.equal(await icon(), "<svg>own</svg>");
+  assert.equal(await icon(), "<svg>new</svg>");
+  assert.equal((await ask("/icon.svg?1000")).text, "<svg>new</svg>");
 });
 
 test("a notebook without settings says so, until they are chosen", within, async (context) => {

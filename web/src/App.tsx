@@ -75,7 +75,7 @@ import type { Place } from "./place.ts";
 import type { Tick } from "./TickBox.tsx";
 import type { Sort } from "./sort.ts";
 import { TaskWindow } from "./TaskWindow.tsx";
-import { APP, titleOf } from "./title.ts";
+import { APP, iconOf, titleOf } from "./title.ts";
 import { Toast } from "./Toast.tsx";
 import type { Outcome } from "./Toast.tsx";
 import { Words, langOfReader, useWords } from "./words.ts";
@@ -502,9 +502,9 @@ function Notebook({ now, lang, propose }: Shown) {
               enter={enterSearch}
               leave={leaveSearch}
             />
-            {(now.settings.name !== null || now.hasIcon) && (
+            {(now.settings.name !== null || now.icon !== null) && (
               <p className="whose" aria-hidden="true" title={now.settings.name ?? undefined}>
-                <img src="/icon.svg" alt="" />
+                <img src={iconOf(now.icon)} alt="" />
                 {now.settings.name !== null && <span>{now.settings.name}</span>}
               </p>
             )}
@@ -689,6 +689,10 @@ function useTitle(latest: News | null): void {
   useEffect(() => {
     if (title !== null) document.title = title;
   }, [title]);
+  const icon = latest?.ok ? iconOf(latest.snapshot.icon) : null;
+  useEffect(() => {
+    if (icon !== null) document.querySelector("link[rel=icon]")?.setAttribute("href", icon);
+  }, [icon]);
 }
 export function App() {
   const { news, unseen, lost } = useConnection();

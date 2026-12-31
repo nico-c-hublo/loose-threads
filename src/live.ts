@@ -9,7 +9,7 @@ import { openSessionsOf } from "./claude-files.ts";
 import type { Tabs } from "./claude.ts";
 import { dayOf, today } from "./dates.ts";
 import { isMissing, messageOf } from "./errors.ts";
-import { isFile } from "./files.ts";
+import { changedAt } from "./files.ts";
 import { CONFIG, ICON } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { openSessions } from "./open-sessions.ts";
@@ -65,7 +65,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     return {
       home: shorten(notebook.home),
       host: followed.host,
-      hasIcon: isFile(inside(notebook.home, ICON)),
+      icon: changedAt(inside(notebook.home, ICON)),
       claudeDir: shorten(notebook.claudeDir),
       settings: settingsOf(followed.notebook),
       isSetUp: followed.notebook.isSetUp,

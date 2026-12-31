@@ -38,7 +38,7 @@ import type { Row } from "../web/src/rows.ts";
 import { longestWaitIn, resumeOf, toGoBackTo, waitingIn, yoursIn } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { briefOf, startOf } from "../web/src/start.ts";
-import { titleOf } from "../web/src/title.ts";
+import { iconOf, titleOf } from "../web/src/title.ts";
 import { saidOf } from "../web/src/way.ts";
 import { langOfReader } from "../web/src/words.ts";
 import { uuid } from "./helpers.ts";
@@ -1082,6 +1082,10 @@ test("the tab of the browser says which notebook it is, after how many wait in i
   assert.equal(titleOf("Work", 3), "(3) Work");
   assert.equal(titleOf("Work", 0), "Work");
   assert.equal(titleOf(null, 3), "(3) Loose threads");
+});
+
+test("the icon of the tab has another address each time it changes", () => {
+  assert.equal(new Set([null, 1, 2].map(iconOf)).size, 3);
 });
 
 test("a density that isn't known is the normal one", () => {

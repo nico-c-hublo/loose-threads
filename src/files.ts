@@ -26,6 +26,11 @@ function statOf(path: AbsolutePath): Stats | null {
 }
 export const isFolder = (path: AbsolutePath): boolean => statOf(path)?.isDirectory() ?? false;
 export const isFile = (path: AbsolutePath): boolean => statOf(path)?.isFile() ?? false;
+// When a file last changed, in ms. null when there is none.
+export function changedAt(path: AbsolutePath): number | null {
+  const found = statOf(path);
+  return found?.isFile() ? Math.round(found.mtimeMs) : null;
+}
 
 // In one step: a reader never sees half a file.
 export function replaceFile(dir: AbsolutePath, name: string, text: string): void {
