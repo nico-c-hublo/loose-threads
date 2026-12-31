@@ -23,7 +23,7 @@ import {
   stopService,
 } from "./service.ts";
 import { stringsFor } from "./strings/index.ts";
-import type { WebStrings } from "./strings/index.ts";
+import type { Strings, WebStrings } from "./strings/index.ts";
 
 const REPOSITORY = expand(join(import.meta.dirname, "..")),
   PAGE = inside(REPOSITORY, "web", "dist"),
@@ -120,8 +120,8 @@ export async function installWeb(
   { page = PAGE, port = PORT }: How = {},
 ): Promise<void> {
   const { web: strings, panel } = stringsFor(notebook.lang);
-  checkBuild(page, strings);
   if (!isRexFound()) throw new Error(panel.rexNotFound); // the service has the PATH of this terminal
+  checkBuild(page, strings);
   const address = addressOf(register(notebook), port);
   await stopService();
   if ((await isAt(address, notebook)) !== null) throw new Error(strings.portTaken(port));
@@ -154,17 +154,25 @@ async function rebuilt(page: AbsolutePath): Promise<void> {
   }).finally(() => watcher.close());
 }
 
+// It speaks for no notebook: it has the language of the first that can be read.
+export function serviceStrings(): Strings {
+  try {
+    return stringsFor(loadServed().find((one) => one.ok)?.notebook.lang ?? "en");
+  } catch {
+    return stringsFor("en"); // the list can't be read: that is what there is to say
+  }
+}
 // What the service runs, until the page is built again: macOS then starts it on the code of now. It has no folder, so no
 // notebook of its own, and nobody to open a page for.
 export async function serveAll({ page = PAGE, port = PORT }: How = {}): Promise<void> {
   const all = loadServed(),
-    [lang = "en"] = all.flatMap((one) => (one.ok ? one.notebook.lang : []));
-  checkBuild(page, stringsFor(lang).web);
+    { panel, web: strings } = serviceStrings();
+  checkBuild(page, strings);
   for (const [i, one] of all.entries()) {
-    if (!one.ok) console.error(one.why);
+    if (!one.ok) console.error(panel.failed(one.why));
     else if (sameAddress(one.notebook, all.slice(0, i)))
       console.error(
-        `${shorten(inside(one.home, CONFIG))}: ${stringsFor(one.notebook.lang).web.addressTaken(hostOf(one.notebook))}`,
+        `${shorten(inside(one.home, CONFIG))}: ${strings.addressTaken(hostOf(one.notebook))}`,
       );
   }
   const server = await openServer({ served: loadServed, page, port });

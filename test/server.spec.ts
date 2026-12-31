@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer as createHttpServer, request } from "node:http";
 import { createServer } from "node:net";
-import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import type { AbsolutePath, Claim } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
@@ -134,7 +134,7 @@ async function servedTogether(context: TestContext, ...names: string[]) {
   const server = await openServer({ served: loadServed, page: folder(HOME, "page"), port });
   context.after(() => {
     server.close();
-    rmSync(list);
+    rmSync(list, { recursive: true });
   });
   return { all, list, port };
 }
@@ -1362,6 +1362,25 @@ test("a name that comes to the address of another notebook is refused", within, 
   // Written in the file, it doesn't send the page to the other one.
   write(two.config, '{ "name": "one" }');
   assert.equal((await told(two.ours, ({ settings }) => settings.name === "one")).host, null);
+});
+
+test("what goes wrong as the page is answered is said in a sentence", within, async (context) => {
+  const { all, list } = await servedTogether(context, "failing"),
+    [failing] = all;
+  assert.ok(failing);
+  const said = async (path: string) => {
+    const { status, text } = await failing.ask(path);
+    return [status, String(fieldsOf(JSON.parse(text))["said"])];
+  };
+  chmodSync(write(inside(failing.root, ".loose-threads", "icon.svg"), ""), 0o000);
+  write(failing.config, '{ "lang": "fr" }');
+  await told(failing.ours, ({ settings }) => settings.lang === "fr");
+  const [status, french] = await said("/icon.svg");
+  assert.equal(status, 500);
+  assert.match(String(french), /^Ça n'a pas marché : EACCES/);
+  rmSync(list);
+  folder(list);
+  assert.match(String((await said("/"))[1]), /^That didn't work: EISDIR/);
 });
 
 test("a notebook has its own icon, or else that of the page", within, async (context) => {
