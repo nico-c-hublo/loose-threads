@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
 import type { Card, KeptClaim, Project } from "../src/card.ts";
+import { fieldsOf } from "../src/json.ts";
 import { inOrder, putBefore } from "../src/order.ts";
 import type { Snapshot } from "../src/snapshot.ts";
 import { countLeft, leftIn, wayOf, waysOf } from "../src/steps.ts";
@@ -1103,4 +1104,35 @@ test("the address brings back what was shown, whatever its name", () => {
   assert.deepEqual(readPlace("#resume&card=%"), { view: "resume", card: null });
   for (const hash of ["", "#", "#card=x", "#other=x", "#projects=x", "#resumes", "#review="])
     assert.deepEqual(readPlace(hash), { view: "projects" }, hash);
+});
+
+test("a page that the server has refused asks it again by itself", async (context) => {
+  const asked: Refused[] = [];
+  class Refused extends EventTarget {
+    static CLOSED = 2;
+    readyState = Refused.CLOSED;
+    constructor() {
+      super();
+      asked.push(this);
+    }
+    close(): void {}
+  }
+  // The page's own module, in what little it needs of a browser.
+  const browser = {
+    EventSource: Refused,
+    document: { visibilityState: "visible", addEventListener() {} },
+  };
+  Object.assign(globalThis, browser);
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = new URL("../web/src/connection.ts", import.meta.url).href;
+  const module: unknown = await import(page),
+    { connect } = fieldsOf(module);
+  assert.ok(typeof connect === "function");
+  Reflect.apply(connect, undefined, []);
+  for (const count of [1, 2, 3]) {
+    assert.equal(asked.length, count);
+    asked.at(-1)?.dispatchEvent(new Event("error"));
+    assert.equal(asked.length, count);
+    context.mock.timers.tick(5000);
+  }
 });
