@@ -180,7 +180,10 @@ Notebook: ${home}. It depends on the folder you are in.`,
       `the web interface isn't built. In ${folder}: pnpm install, then pnpm build`,
     oldBuild: (folder: string) =>
       `The web interface is older than its sources. To update it, in ${folder}: pnpm install, then pnpm build`,
-    noPort: (first: number, last: number) => `every port from ${first} to ${last} is taken`,
+    portTaken: (port: number) =>
+      `something else answers on port ${port}. If it is a loose-threads web from before an update, stop it with Ctrl-C and start again`,
+    needsClaudeDir: (claudeDir: string, config: string) =>
+      `this notebook uses the Claude Code of ${claudeDir} in this terminal only. The server needs it in ${config}: "claudeConfigDir": "${claudeDir}"`,
     noBrowser: (why: string) => `The browser didn't open: ${why}`,
     sessions: (count: number) => (count === 1 ? "1 session" : `${count} sessions`),
     marks: "One mark for each day. The taller it is, the more sessions there were.",

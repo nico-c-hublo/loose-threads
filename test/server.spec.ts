@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { request } from "node:http";
+import { once } from "node:events";
+import { createServer as createHttpServer, request } from "node:http";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import type { Claim } from "../src/card.ts";
@@ -12,7 +13,7 @@ import { openNotebook } from "../src/notebook.ts";
 import type { Notebook } from "../src/notebook.ts";
 import { inside, shorten } from "../src/paths.ts";
 import { openServer } from "../src/server.ts";
-import { SERVED, hostOf, loadServed } from "../src/served.ts";
+import { SERVED, addServed, hostOf, loadServed } from "../src/served.ts";
 import type { Served } from "../src/served.ts";
 import { isHeard, isNews } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
@@ -1361,12 +1362,16 @@ test("web opens the page, and the same one when asked again", within, async (con
     note = (text: string): void => void said.push(text);
   context.mock.method(console, "log", note);
   context.mock.method(console, "error", note);
-  await assert.rejects(runWeb(notebook, inside(page, "nowhere")), /pnpm install, then pnpm build$/);
+  await assert.rejects(
+    runWeb(notebook, { page: inside(page, "nowhere") }),
+    /pnpm install, then pnpm build$/,
+  );
   assert.deepEqual(asked(), []);
-  const server = await runWeb(notebook, page);
+  const port = await freePort(),
+    server = await runWeb(notebook, { page, port });
   context.after(() => server?.close());
   utimesSync(inside(page, "index.html"), 1, 1);
-  assert.equal(await runWeb(notebook, page), null);
+  assert.equal(await runWeb(notebook, { page, port }), null);
   assert.ok(server);
   const [address = "", again] = asked().map((line) => line.replace("open ", ""));
   assert.ok(address.startsWith(`http://${hostOf(notebook)}:`), address);
@@ -1374,6 +1379,50 @@ test("web opens the page, and the same one when asked again", within, async (con
   assert.equal(said[0], `The notebook is at ${address}. Ctrl-C stops it.`);
   assert.match(said[1] ?? "", /^The web interface is older than its sources/);
   assert.equal(said[2], `The notebook is open already, at ${address}.`);
+});
+
+test(
+  "web opens the page of its own notebook, on the server of another",
+  within,
+  async (context) => {
+    const { notebook, page } = await served(context),
+      { notebook: other, asked } = await served(context),
+      port = await freePort();
+    context.mock.method(console, "log", () => {});
+    context.mock.method(console, "error", () => {});
+    const server = await runWeb(notebook, { page, port });
+    context.after(() => server?.close());
+    assert.equal(await runWeb(other, { page, port }), null);
+    assert.equal(asked().at(-1), `open http://${hostOf(other)}:${port}`);
+    assert.deepEqual(titlesIn(await told(`${hostOf(other)}:${port}`, () => true)), ["Slow CI"]);
+  },
+);
+
+test("web says why a notebook can't be served", within, async (context) => {
+  const { notebook, page, asked } = await served(context),
+    { notebook: other } = await served(context),
+    port = await freePort(),
+    web = (one: Notebook) => runWeb(one, { page, port });
+  context.mock.method(console, "log", () => {});
+  context.mock.method(console, "error", () => {});
+  addServed(other);
+  await assert.rejects(
+    web({ ...notebook, name: hostOf(other).split(".")[0] ?? "" }),
+    /another name/i,
+  );
+  // The server that both share can't have the configuration that one terminal names.
+  await assert.rejects(
+    web({ ...notebook, claudeDir: inside(HOME, "mine") }),
+    /"claudeConfigDir": "~\/mine"$/,
+  );
+  const stranger = createHttpServer((_, response) => response.end("hello")).listen(
+    port,
+    "127.0.0.1",
+  );
+  context.after(() => void stranger.close());
+  await once(stranger, "listening");
+  await assert.rejects(web(notebook), /something else answers on port/);
+  assert.deepEqual(asked(), []);
 });
 
 test("web says at once that the page can't reach Rex", within, async (context) => {
@@ -1385,7 +1434,7 @@ test("web says at once that the page can't reach Rex", within, async (context) =
   context.after(() => void (process.env["PATH"] = usualPath));
   context.mock.method(console, "log", () => {});
   context.mock.method(console, "error", (text: string) => void said.push(text));
-  const server = await runWeb(notebook, page);
+  const server = await runWeb(notebook, { page, port: await freePort() });
   context.after(() => server?.close());
   assert.deepEqual(said, [stringsFor("en").panel.rexNotFound]);
 });
