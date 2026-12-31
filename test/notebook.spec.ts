@@ -143,6 +143,8 @@ test("a broken configuration is reported, not ignored", () => {
   );
   write(config, '{ "filingModel": "gpt" }');
   assert.throws(() => openNotebook(bad, {}), /"filingModel" must be "opus", "sonnet" or "haiku"/);
+  write(config, '{ "name": "!" }');
+  assert.throws(() => openNotebook(bad, {}), /config\.json: "name" must have a letter or a digit/);
   write(config, '{ "ticking": true }');
   assert.throws(() => openNotebook(bad, {}), /"ticking" must be a text/);
   write(config, '{ "ticking": "off" }');
@@ -213,6 +215,7 @@ test("a notebook has its settings as the file says now, and is the same one when
 
 test("the settings that the page asks for are among the known ones, and a machine has a plain name", () => {
   const known = {
+    name: "Perso",
     lang: "fr",
     claudeCommand: "my-claude_2",
     filing: "ask",
@@ -224,6 +227,8 @@ test("the settings that the page asks for are among the known ones, and a machin
     machine: "My Mac [31m - 2",
   });
   assert.equal(changesIn({ machine: "x".repeat(99) })?.machine?.length, 40);
+  assert.deepEqual(changesIn({ name: " Été\n2027 " }), { name: "Été 2027" });
+  assert.deepEqual(changesIn({ name: " " }), { name: null });
   for (const wrong of [
     ...[null, "fr", {}, { claudeConfigDir: "/x" }, { lang: "toString" }, { lang: "de" }],
     ...[
@@ -238,6 +243,8 @@ test("the settings that the page asks for are among the known ones, and a machin
       { claudeCommand: 1 },
       { machine: " " },
       { machine: 1 },
+      { name: "…" },
+      { name: 1 },
     ],
     { lang: "fr", filing: "yes" },
   ])

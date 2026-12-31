@@ -1,16 +1,18 @@
 // What is chosen once and then left alone, in a window of its own: the settings of the notebook, which its server
 // writes, and how much the page shows at once, which this browser keeps. The first time, only those of the notebook.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import {
   LONGEST_COMMAND,
   LONGEST_MACHINE,
+  LONGEST_NAME,
   MODELS,
   MODEL_NAMES,
   WHO_FILES,
   WHO_TICKS,
   commandIn,
   machineIn,
+  nameIn,
 } from "../../src/settings.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
@@ -177,6 +179,10 @@ function TextField(shown: Field) {
     </div>
   );
 }
+function NameField(typed: Typed) {
+  const { web } = useWords();
+  return <TextField {...typed} label={web.name} about={web.aboutName} longest={LONGEST_NAME} />;
+}
 function MachineField(typed: Typed) {
   const { web } = useWords();
   return (
@@ -196,12 +202,33 @@ function CommandField(typed: Typed) {
   );
 }
 
+// One that is saved by itself, with a button of its own.
+type Saved = Typed & { Field: ComponentType<Typed>; isSame: boolean; keep: () => void };
+function SavedField({ Field, isSame, keep, ...typed }: Saved) {
+  const { web } = useWords();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!isSame) keep();
+      }}
+    >
+      <Field {...typed}>
+        <button className="main" aria-disabled={isSame}>
+          {web.save}
+        </button>
+      </Field>
+    </form>
+  );
+}
+
 // What is typed says why it can't be kept, rather than leave its button dim without a word. A command that the file has
 // already can have arguments.
-type Refusals = Record<"ofMachine" | "ofCommand", (typed: string) => string>;
+type Refusals = Record<"ofName" | "ofMachine" | "ofCommand", (typed: string) => string>;
 function useRefusals(settings: Settings): Refusals {
   const { web } = useWords();
   return {
+    ofName: (typed) => (nameIn(typed) === undefined ? web.needsLetter : ""),
     ofMachine: (typed) => (machineIn(typed) ? "" : web.needsName),
     ofCommand: (typed) =>
       commandIn(typed) === undefined && typed !== settings.claudeCommand ? web.noArguments : "",
@@ -224,14 +251,14 @@ type Kept = Shown & { density: Density; keep: (density: Density) => void };
 export function SettingsWindow({ now, save, close, density, keep }: Kept) {
   const { web } = useWords(),
     { settings } = now,
+    [name, typeName] = useState(settings.name ?? ""),
     [machine, type] = useState(settings.machine),
     [command, typeCommand] = useState(settings.claudeCommand ?? ""),
     [trouble, tell] = useState<{ of: string | undefined; said: string } | null>(null),
     refusal = useRefusals(settings);
-  const named = machineIn(machine),
-    isSame = !named || named === settings.machine,
-    started = commandIn(command),
-    isKept = started === undefined || started === settings.claudeCommand;
+  const called = nameIn(name),
+    named = machineIn(machine),
+    started = commandIn(command);
   async function change(changes: Partial<Settings>): Promise<void> {
     const { ok, said } = await save(changes);
     tell(ok ? null : { of: Object.keys(changes)[0], said });
@@ -246,43 +273,40 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
       <Title>{web.settings}</Title>
       <h3>{web.thisNotebook}</h3>
       <Whose now={now} />
+      <SavedField
+        Field={NameField}
+        value={name}
+        type={typeName}
+        trouble={refusal.ofName(name) || chosen.troubleWith("name")}
+        isSame={called === undefined || called === settings.name}
+        keep={() => {
+          typeName(called ?? ""); // as it is written
+          void change({ name: called ?? null });
+        }}
+      />
       <LangChoice {...chosen} />
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (isSame) return;
+      <SavedField
+        Field={MachineField}
+        value={machine}
+        type={type}
+        trouble={refusal.ofMachine(machine) || chosen.troubleWith("machine")}
+        isSame={!named || named === settings.machine}
+        keep={() => {
           type(named); // as it is written
           void change({ machine: named });
         }}
-      >
-        <MachineField
-          value={machine}
-          type={type}
-          trouble={refusal.ofMachine(machine) || chosen.troubleWith("machine")}
-        >
-          <button className="main" aria-disabled={isSame}>
-            {web.save}
-          </button>
-        </MachineField>
-      </form>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (started === undefined || isKept) return;
+      />
+      <SavedField
+        Field={CommandField}
+        value={command}
+        type={typeCommand}
+        trouble={refusal.ofCommand(command) || chosen.troubleWith("claudeCommand")}
+        isSame={started === undefined || started === settings.claudeCommand}
+        keep={() => {
           typeCommand(started ?? ""); // as it is written
-          void change({ claudeCommand: started });
+          void change({ claudeCommand: started ?? null });
         }}
-      >
-        <CommandField
-          value={command}
-          type={typeCommand}
-          trouble={refusal.ofCommand(command) || chosen.troubleWith("claudeCommand")}
-        >
-          <button className="main" aria-disabled={isKept}>
-            {web.save}
-          </button>
-        </CommandField>
-      </form>
+      />
       <FilingChoice {...chosen} />
       <TickingChoice {...chosen} tally={now.tally} />
       <h3>{web.thisBrowser}</h3>
@@ -306,9 +330,12 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
     [draft, edit] = useState(now.settings),
     [trouble, tell] = useState(""),
     [isSaving, wait] = useState(false),
+    [name, typeName] = useState(now.settings.name ?? ""),
     [command, typeCommand] = useState(now.settings.claudeCommand ?? ""),
+    called = nameIn(name),
     started = commandIn(command),
-    isStuck = isSaving || !machineIn(draft.machine) || started === undefined,
+    isStuck =
+      isSaving || !machineIn(draft.machine) || called === undefined || started === undefined,
     settings = { ...draft, lang },
     refusal = useRefusals(now.settings);
   function change({ lang: other, ...changes }: Partial<Settings>): void {
@@ -317,9 +344,9 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
   }
   const chosen: Chosen = { settings, change, troubleWith: () => "" }; // nothing is written yet
   async function start(): Promise<void> {
-    if (isStuck || started === undefined) return;
+    if (isStuck || called === undefined || started === undefined) return;
     wait(true);
-    const { ok, said } = await save({ ...settings, claudeCommand: started });
+    const { ok, said } = await save({ ...settings, name: called, claudeCommand: started });
     if (ok) return close();
     tell(said);
     wait(false);
@@ -336,6 +363,7 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
         }}
       >
         <LangChoice {...chosen} />
+        <NameField value={name} type={typeName} trouble={refusal.ofName(name)} />
         <MachineField
           value={draft.machine}
           type={(machine) => change({ machine })}

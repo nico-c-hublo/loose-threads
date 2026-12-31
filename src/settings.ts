@@ -1,7 +1,8 @@
-// What the person chooses for a notebook, in its config.json: its language, the name of the machine, what starts
+// What the person chooses for a notebook, in its config.json: its name, its language, that of the machine, what starts
 // Claude Code, who puts a new session on a card, and with which model, and who ticks a task that looks done. This module has no Node: the page offers the
 // same choices.
 import { fieldsOf, isText } from "./json.ts";
+import { plain } from "./plain.ts";
 import { isLang, langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
 
@@ -28,6 +29,7 @@ const whoTicks = (json: unknown): WhoTicks | undefined => WHO_TICKS.find((one) =
 export const CLAIMING: Model = "opus";
 
 export type Settings = {
+  name: string | null; // what tells it from the other notebooks
   lang: Lang;
   machine: string;
   claudeCommand: string | null; // what starts Claude Code in a tab, when it isn't `claude`
@@ -36,8 +38,8 @@ export type Settings = {
   ticking: WhoTicks;
 };
 export const settingsOf = (settings: Settings): Settings => {
-  const { lang, machine, claudeCommand, filing, filingModel, ticking } = settings;
-  return { lang, machine, claudeCommand, filing, filingModel, ticking };
+  const { name, lang, machine, claudeCommand, filing, filingModel, ticking } = settings;
+  return { name, lang, machine, claudeCommand, filing, filingModel, ticking };
 };
 
 // A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
@@ -59,7 +61,10 @@ export function configIn(json: unknown): Config {
   if (!filingModel) throw new Error('"filingModel" must be "opus", "sonnet" or "haiku"');
   const ticking = whoTicks(text("ticking") ?? "ask");
   if (!ticking) throw new Error('"ticking" must be "ask" or "auto"');
+  const name = nameIn(text("name") ?? "");
+  if (name === undefined) throw new Error('"name" must have a letter or a digit');
   return {
+    name,
     filing,
     filingModel,
     ticking,
@@ -87,6 +92,19 @@ export const LONGEST_MACHINE = 40; // letters
 export const machineIn = (text: string): string =>
   oneLineOf(text.replaceAll("·", "-"), LONGEST_MACHINE);
 
+export const LONGEST_NAME = 40; // letters
+// What a name comes to where only plain letters, digits and hyphens can go.
+export const slugOf = (name: string): string =>
+  plain(name)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+// null when there is none, undefined for one that would come to nothing there.
+export function nameIn(text: string): string | null | undefined {
+  const name = oneLineOf(text, LONGEST_NAME);
+  if (!name) return null;
+  return slugOf(name) ? name : undefined;
+}
+
 export const LONGEST_COMMAND = 40; // letters
 // The page takes the name of a program, a function or an alias. A whole line for the shell to read is for the file: the
 // server would run what any program on this computer asks. null is for `claude`, undefined for what can't be taken.
@@ -98,21 +116,27 @@ export function commandIn(text: string): string | null | undefined {
 
 // What the page asks to change, null when one of them can't be, or when there is none.
 export function changesIn(json: unknown): Partial<Settings> | null {
-  const { lang, machine, claudeCommand, filing, filingModel, ticking } = fieldsOf(json),
+  const { name, lang, machine, claudeCommand, filing, filingModel, ticking } = fieldsOf(json),
     changes: Partial<Settings> = {};
+  if (name !== undefined) {
+    const named = name === null ? null : isText(name) ? nameIn(name) : undefined;
+    if (named === undefined) return null;
+    changes.name = named;
+  }
   if (lang !== undefined) {
     if (!isLang(lang)) return null;
     changes.lang = lang;
   }
   if (machine !== undefined) {
-    const name = isText(machine) ? machineIn(machine) : "";
-    if (!name) return null;
-    changes.machine = name;
+    const named = isText(machine) ? machineIn(machine) : "";
+    if (!named) return null;
+    changes.machine = named;
   }
   if (claudeCommand !== undefined) {
-    const name = claudeCommand === null ? null : isText(claudeCommand) && commandIn(claudeCommand);
-    if (name === false || name === undefined) return null;
-    changes.claudeCommand = name;
+    const command =
+      claudeCommand === null ? null : isText(claudeCommand) && commandIn(claudeCommand);
+    if (command === false || command === undefined) return null;
+    changes.claudeCommand = command;
   }
   if (filing !== undefined) {
     const who = whoFiles(filing);
