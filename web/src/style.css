@@ -224,9 +224,12 @@ main {
   position: relative;
 }
 .route li {
-  --c: var(--yours);
+  --c: var(--track);
   position: relative;
   transition: --c 600ms;
+}
+.route li.yours {
+  --c: var(--yours);
 }
 .route li.busy {
   --c: var(--claude);
@@ -295,7 +298,7 @@ main {
   background: var(--ink);
 }
 /* Alone in its project, a stop has no line to say it. */
-.route .busy .stop:not([aria-current]) .dot {
+.route :is(.busy, .yours:only-child) .stop:not([aria-current]) .dot {
   border-color: var(--c);
   background: var(--c);
 }

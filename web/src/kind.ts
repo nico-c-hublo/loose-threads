@@ -32,6 +32,9 @@ export type Kinds = ReadonlyMap<string, Kind>; // by the id of the card
 export const isCalling = (kind: Kind | undefined): boolean =>
   kind === "waiting" || kind === "complete";
 export const isYours = (kind: Kind | undefined): boolean => isCalling(kind) || kind === "claimed";
+// Whose move a thread is, which gives its line a color: the person's, Claude's, or nobody's.
+export const turnOf = (kind: Kind): "yours" | "busy" | undefined =>
+  kind === "busy" ? kind : isYours(kind) ? "yours" : undefined;
 
 // All the steps are done, nothing is left over nor asked, and the person hasn't said that the thread is done.
 export const isOver = (card: Card, way: Way | null): boolean =>

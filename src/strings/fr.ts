@@ -393,6 +393,12 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     resumeOne: "Rouvrir",
     isOpen: "Ouverte",
     working: "Claude travaille",
+    waits: (days) =>
+      days <= 0
+        ? "Attend ta réponse"
+        : days === 1
+          ? "Attend depuis hier"
+          : `Attend depuis ${days} j`,
     newSession: "Nouvelle session",
     next: "Lancer la suite",
     others: "Autres gestes",

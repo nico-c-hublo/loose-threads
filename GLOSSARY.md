@@ -251,6 +251,10 @@ What the page says a thread is, by one sign: an epic, busy, dormant, complete, c
 standing.
 _Avoid_: type, which is what the thread is for; state
 
+**Turn**:
+Whose move a thread is, which gives its line a color in Pick up: the person's, Claude's, or nobody's.
+_Avoid_: owner, assignee
+
 **Call**:
 What the page does, once, when a thread starts to wait or is complete: a ring leaves its sign, or the number that counts it lights up.
 _Avoid_: alert, notification

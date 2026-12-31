@@ -181,8 +181,12 @@ gradually, and what has changed still lights up.
 
 What to pick up: one line for each project, under its name, and one for the three places. Its stops carry no icon:
 the line already says what they are, yellow where it is the person's to move, blue where Claude is working, with a stop filled in blue. A thread
-keeps its place when it goes from one to the other. Three are shown for each project, the latest first, with their
-age: it is what says how they are sorted. What is at the end of a stop goes under its title when the list is too narrow
+keeps its place when it goes from one to the other. Alone in its project, a stop has no line, and is filled in yellow too. One of
+the three places can hold a thread that waits for nobody: its part of the line is the color of a track.
+
+A color never says it alone: at the end of a stop is what the thread is at and, for one that waits for an answer, since when. In the
+three places, one that waits for nobody says that it is paused, dormant or an idea, or else its project. Three are shown for each
+project, the latest first. What is at the end of a stop goes under its title when the list is too narrow
 for both.
 
 ### To review

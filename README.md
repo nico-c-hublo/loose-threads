@@ -41,8 +41,9 @@ What changes in the notebook shows at once.
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
   each under its parent.
 - “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
-  whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first. The dormant ones
-  are behind a link.
+  whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first. Each says
+  what it is at, and since when it waits for your answer. In the three places, one that waits for nobody has neither color. The
+  dormant ones are behind a link.
 - “To review” has the new sessions that wait for you to say where they go: those that the model wasn't sure of, or all of them
   if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
   out: it is then on no card, and doesn't come back. The next one takes its place.

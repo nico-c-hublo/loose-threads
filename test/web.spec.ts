@@ -23,7 +23,7 @@ import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { askedIn, nextIn } from "../web/src/found.ts";
-import { kindOf, kindsOf } from "../web/src/kind.ts";
+import { KINDS, kindOf, kindsOf, turnOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
 import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
@@ -525,6 +525,13 @@ test("what Claude asks is answered in the session where it was asked, before any
     { is: "next", card: "b", session: null },
   ]);
   assert.deepEqual(moves(asked, {}), [{ is: "next", card: "a", session: null }]); // none can be resumed
+});
+
+test("a thread is in a color only when someone is to move", () => {
+  const those = (turn: string | undefined): Kind[] => KINDS.filter((kind) => turnOf(kind) === turn);
+  assert.deepEqual(those("yours"), ["waiting", "complete", "claimed"]);
+  assert.deepEqual(those("busy"), ["busy"]);
+  assert.equal(those(undefined).length, KINDS.length - 4);
 });
 
 test("a thread calls for the person when it starts to wait, not as long as it does", () => {

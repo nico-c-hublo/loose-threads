@@ -420,6 +420,12 @@ Notebook: ${home}. It depends on the folder you are in.`,
     resumeOne: "Resume",
     isOpen: "Open",
     working: "Claude is working",
+    waits: (days: number) =>
+      days <= 0
+        ? "Waiting for your answer"
+        : days === 1
+          ? "Waiting since yesterday"
+          : `Waiting for ${days} days`,
     newSession: "New session",
     next: "Start the next step",
     others: "More actions",
