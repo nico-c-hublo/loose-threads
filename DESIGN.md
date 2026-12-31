@@ -175,7 +175,8 @@ it. A row is 3.375rem high, whatever the list, so that a project and its days sh
 comes over the bottom of the list, and the days aren't shown.
 
 The search starts where the card does, beside the list of what it finds. It is 20rem wide, and 40 like the text of a card while it is
-in use. The settings are alone at the other end.
+in use. At the other end are the settings and, before them, the icon and the name of the notebook, when it has one: it is read once, to
+know which of two pages this is, and must not come before what to go back to. Under 40rem, only the icon is left.
 
 Titles that take several lines are further from each other than their lines are: 1rem in a list, 0.625 in _Compact_.
 

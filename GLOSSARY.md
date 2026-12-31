@@ -20,9 +20,14 @@ A set of cards and their settings, for the folders that belong to it. Notebooks 
 _Avoid_: instance, workspace; notebook for the panel
 
 **Settings**:
-What the person chooses for a notebook, in its `config.json`: its language, the name of the machine, what starts Claude
+What the person chooses for a notebook, in its `config.json`: its name, its language, the name of the machine, what starts Claude
 Code, who files the new sessions, and with which model, and who ticks a task that a model is sure of. How dense the page is belongs to the browser.
 _Avoid_: preferences; configuration, which is Claude Code's
+
+**Name**:
+What tells a notebook from the others: at the top of its page, in the tab of the browser and in its address. It can have
+none.
+_Avoid_: title, which is that of a card; label
 
 **Session**:
 One conversation with Claude Code, on one card at most.
@@ -232,6 +237,19 @@ _Avoid_: notebook, app, interface
 **Web interface**:
 The notebook in the browser: a page, and the server that tells it what the notebook holds.
 _Avoid_: site, app, dashboard
+
+**Server**:
+The program that answers the pages. There is one for all the notebooks, and the address of a page says which one it is
+of.
+_Avoid_: backend, daemon
+
+**Served**:
+Said of a notebook that the server has, since `loose-threads web` was run in it.
+_Avoid_: registered, open, which is for a session
+
+**Service**:
+The server as macOS starts it when the person logs in, without a terminal.
+_Avoid_: daemon, agent
 
 **Timeline**:
 On the page, the sessions of the last weeks: one line for each project, one mark for each day.
