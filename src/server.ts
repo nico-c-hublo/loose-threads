@@ -1,9 +1,9 @@
 // The server of the web interface, for all the notebooks that the person asked for: the name in the address says which
 // one, and a page only ever reaches its own. It can open sessions and change what a notebook holds, so
 // it answers this computer only, its own pages only, and takes nothing but the ids of a card, of a session and
-// of a project, the names of steps and tasks that are on a card, the settings, each among a few but the name of the
-// machine, and the title of an idea. These two texts are only ever written, on cards and in the settings: never a command
-// nor a path.
+// of a project, the names of steps and tasks that are on a card, the title of an idea and the settings, each among a few
+// but three: the names of the notebook and of the machine, and what starts Claude Code. That one can only be the name of
+// a program. The other texts are only ever written, on cards and in the settings: never a command nor a path.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -72,6 +72,21 @@ const answer = (response: ServerResponse, status: number, json?: unknown): void 
   response.end(json === undefined ? "" : JSON.stringify(json));
 };
 
+// The first of these files that is there.
+function sendFile(response: ServerResponse, ...files: AbsolutePath[]): void {
+  const [file, ...others] = files;
+  if (file === undefined) return answer(response, 404);
+  let content: Buffer;
+  try {
+    content = readFileSync(file);
+  } catch (error) {
+    if (isMissing(error) || codeOf(error) === "EISDIR") return sendFile(response, ...others);
+    throw error;
+  }
+  const type = TYPES[extname(file)] ?? "application/octet-stream";
+  response.writeHead(200, { ...HEADERS, "content-type": type }).end(content);
+}
+
 // What a request brings, null when it is more than we take or isn't JSON.
 async function bodyOf(request: IncomingMessage): Promise<unknown> {
   let text = "";
@@ -122,7 +137,7 @@ type Serving = {
   close: () => void;
 };
 // `served` tells which notebooks there are now: the person can add one, or take one away, at any time.
-type Wanted = { served: () => Served[]; page: AbsolutePath; port: number };
+export type ServerOptions = { served: () => Served[]; page: AbsolutePath; port: number };
 export type Server = { close: () => void };
 
 // What depends on the settings: the words, and what writes the name of the machine.
@@ -133,7 +148,7 @@ function furnish(notebook: Notebook, opening: Opening) {
   return { notebook, strings, store, filer: createFiler(notebook, store), tabs };
 }
 
-function serve(opened: Notebook, { served, page }: Omit<Wanted, "port">): Serving {
+function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">): Serving {
   const opening = nothingOpening();
   let { notebook, strings, store, filer, tabs } = furnish(opened, opening);
   // The page changes the settings, and so may the person, in the file.
@@ -393,21 +408,6 @@ function serve(opened: Notebook, { served, page }: Omit<Wanted, "port">): Servin
       return { written: store.setType(id, type), said: strings.cli.typed(title, type) };
     });
 
-  // The first of these files that is there.
-  function sendFile(response: ServerResponse, ...files: AbsolutePath[]): void {
-    const [file, ...others] = files;
-    if (file === undefined) return answer(response, 404);
-    let content: Buffer;
-    try {
-      content = readFileSync(file);
-    } catch (error) {
-      if (isMissing(error) || codeOf(error) === "EISDIR") return sendFile(response, ...others);
-      throw error;
-    }
-    const type = TYPES[extname(file)] ?? "application/octet-stream";
-    response.writeHead(200, { ...HEADERS, "content-type": type }).end(content);
-  }
-
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { pathname } = new URL(request.url ?? "/", addressOf(ADDRESS, 0)),
       asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1];
@@ -550,7 +550,7 @@ function serve(opened: Notebook, { served, page }: Omit<Wanted, "port">): Servin
 }
 
 // Rejects when the port is taken, with the code EADDRINUSE.
-export async function openServer({ served, page, port }: Wanted): Promise<Server> {
+export async function openServer({ served, page, port }: ServerOptions): Promise<Server> {
   const open = new Map<AbsolutePath, Serving>(), // by the folder of the notebook, from the first time that it is asked for
     ledTo = new Map<string, AbsolutePath>(); // the notebook that each name led to
   // Another site can have its own name lead to this computer: only that of a notebook will do. A notebook that has just

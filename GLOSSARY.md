@@ -29,6 +29,11 @@ What tells a notebook from the others: at the top of its page, in the tab of the
 none.
 _Avoid_: title, which is that of a card; label
 
+**Address**:
+Where the page of a notebook is, in the browser: its name or, without one, that of its folder says which one it is. Two
+notebooks can't have the same.
+_Avoid_: URL, host, which is only its name in the code
+
 **Session**:
 One conversation with Claude Code, on one card at most.
 _Avoid_: conversation, chat

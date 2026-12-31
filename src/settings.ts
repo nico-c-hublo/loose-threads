@@ -1,8 +1,8 @@
-// What the person chooses for a notebook, in its config.json: its name, its language, that of the machine, what starts
-// Claude Code, who puts a new session on a card, and with which model, and who ticks a task that looks done. This module has no Node: the page offers the
-// same choices.
+// What the person chooses for a notebook, in its config.json: its name, its language, the name of the machine, what
+// starts Claude Code, who puts a new session on a card, and with which model, and who ticks a task that looks done. This
+// module has no Node: the page offers the same choices.
 import { fieldsOf, isText } from "./json.ts";
-import { plain } from "./plain.ts";
+import { slugOf } from "./plain.ts";
 import { isLang, langOf } from "./strings/index.ts";
 import type { Lang } from "./strings/index.ts";
 
@@ -93,12 +93,7 @@ export const machineIn = (text: string): string =>
   oneLineOf(text.replaceAll("·", "-"), LONGEST_MACHINE);
 
 export const LONGEST_NAME = 40; // letters
-// What a name comes to where only plain letters, digits and hyphens can go.
-export const slugOf = (name: string): string =>
-  plain(name)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-// null when there is none, undefined for one that would come to nothing there.
+// null when there is none, undefined for one that would come to nothing in an address.
 export function nameIn(text: string): string | null | undefined {
   const name = oneLineOf(text, LONGEST_NAME);
   if (!name) return null;
