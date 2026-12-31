@@ -32,14 +32,25 @@
   --idea: #6fe3c4; /* what is only an idea yet */
   --on: #17122b; /* what is written on yellow or on blue */
   --bad: #ff9d8a;
-  --lit: #2c3a70; /* behind what has just changed on a card */
+  --lit: #2c3a70; /* behind what has just changed on a card, and a field under the pointer */
+  --closed: #34437d; /* the sign of what is done */
+  --light: #ffffff14; /* over any of them: what the pointer or the keyboard is on, and code */
+  --faint: #ffffff0a; /* the same, beside one that is chosen */
+  --lift: 0 24px 70px #03071880; /* under what is over the page */
+
+  /* the corners: those of what is small, of what can be pressed or typed in, and of what is over the page. The ends of a
+     line are round */
+  --box: 4px;
+  --corner: 8px;
+  --pane: 14px;
+  --ends: 999px;
 
   --list: clamp(26rem, 39vw, 40rem); /* the room for the threads */
   --name: 1.3125rem; /* the letters of the title of a thread, in a list */
   --title: 2.5rem;
   --knot: 1.625rem; /* the sign of a thread */
   --dates: 2.5rem; /* the line of the dates, over the days */
-  --told: 0rem; /* the height of a notice at the top, when there is one */
+  --told: 0px; /* the height of what is said over the page, which tells it itself */
 
   /* what the density changes: the room around things, never their size */
   --stop: 3.375rem; /* the height of a thread in a list */
@@ -94,23 +105,18 @@ ul {
 ul {
   list-style: none;
 }
-h1 {
-  font-size: 1.375rem;
-  line-height: 1.1;
-}
 
-/* It stays in sight: a page that no longer changes would pass for a quiet one. What sticks to the top is under it. */
-:root:has(.notice) {
-  --told: 2.9375rem;
-}
-/* What the signs say may no longer be so. */
-.lost ~ .page .knot {
-  filter: grayscale(1) brightness(0.65);
-}
-.notice {
+/* They stay in sight: a page that no longer changes would pass for a quiet one. What sticks to the top is under them. */
+.notices {
   position: sticky;
   top: 0;
   z-index: 6;
+}
+/* What the signs say may no longer be so. */
+.notices:has(.lost) ~ .page .knot {
+  filter: grayscale(1) brightness(0.65);
+}
+.notice {
   padding: 0.625rem 1.5rem;
   background: var(--raised);
   color: var(--bad);
@@ -289,7 +295,7 @@ main {
   /* Two titles that take several lines are further from each other than their lines are. */
   padding: calc(var(--rows) / 2) 0 calc(var(--rows) / 2) calc(var(--x, -2.125rem) + 2.125rem);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
   text-align: left;
   scroll-margin: calc(6rem + var(--told)) 0 1.25rem; /* the tabs stay over the top of the page */
@@ -394,7 +400,7 @@ main {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
   color: var(--soft);
   opacity: 0;
@@ -432,7 +438,7 @@ main {
   position: absolute;
   inset: -1.5px 0 auto;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--ends);
   background: var(--ink);
   content: "";
 }
@@ -514,7 +520,7 @@ main {
   position: absolute;
   top: 50%;
   width: clamp(3px, 60% / var(--days), 6px);
-  border-radius: 3px;
+  border-radius: var(--ends);
   background: var(--soft);
   transform: translate(-50%, -50%);
 }
@@ -576,7 +582,7 @@ main {
 /* While a thread is dragged, where it can go stands out, and the names of those that go with it step back. */
 .project.root {
   position: sticky;
-  top: 5.875rem;
+  top: calc(5.875rem + var(--told));
   z-index: 4;
   outline: 0;
 }
@@ -585,7 +591,7 @@ main {
   position: absolute;
   inset: -0.625rem -0.75rem;
   z-index: -1;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--deep);
   box-shadow: inset 0 0 0 2px var(--track);
   content: "";
@@ -604,7 +610,7 @@ main {
 .dragging .row[data-drop-target]::before {
   position: absolute;
   inset: 1px -0.5rem 1px 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--pale);
   box-shadow: inset 0 0 0 3px var(--ink);
   content: "";
@@ -624,7 +630,7 @@ main {
   align-items: center;
   max-width: 24rem;
   padding: 0.5rem 0.875rem;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--raised);
 }
 .held b {
@@ -653,7 +659,8 @@ main {
     top: calc(5.25rem + var(--told));
     z-index: 2;
   }
-  .legend + .tree .thread {
+  /* React Aria puts an element of its own between the two. */
+  .legend ~ .tree .thread {
     scroll-margin-top: calc(10.5rem + var(--told));
   }
 }
@@ -668,6 +675,10 @@ main {
 .tree {
   --half: calc(var(--stop) / 2);
   position: relative;
+}
+/* Where no sign needs its name, the first one is as far from that of the project as the names would be. */
+.tree:not(.legend ~ .tree) {
+  margin-top: calc(var(--near) / 2);
 }
 .row {
   position: relative;
@@ -723,7 +734,7 @@ main {
   left: var(--x);
   width: calc(var(--step) * 1.41422);
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--ends);
   background: var(--track);
   transform: rotate(45deg);
   transform-origin: 0 50%;
@@ -748,7 +759,7 @@ main {
     0 0 0 6px var(--ink);
 }
 .row[data-focus-visible] b {
-  border-radius: 3px;
+  border-radius: var(--box);
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
@@ -807,12 +818,12 @@ main {
   color: var(--soft);
 }
 .knot.done {
-  border-color: #34437d;
-  background: #34437d;
+  border-color: var(--closed);
+  background: var(--closed);
   color: var(--soft);
 }
 .knot.build {
-  border-radius: 18%;
+  border-radius: var(--box);
 }
 .knot.shape {
   border-color: var(--soft);
@@ -954,13 +965,13 @@ main {
   height: 2.75rem;
   padding: 0 0.5rem 0 2.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--pale);
   color: var(--ink);
   font: inherit;
 }
 .search input:hover {
-  background: #223369;
+  background: var(--lit);
 }
 /* The cross of the other buttons, in place of the browser's. */
 .search input::-webkit-search-cancel-button {
@@ -991,8 +1002,13 @@ main {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
+}
+/* Its icon ends where the days and the card do. */
+.tools > button {
+  flex: none;
+  margin-right: -0.75rem;
 }
 .tools button:hover {
   background: var(--pale);
@@ -1005,7 +1021,7 @@ main {
 .finder h2 {
   margin-bottom: 0.25rem;
   padding-right: 3rem;
-  font-size: 1.375rem;
+  font-size: var(--name);
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -1032,7 +1048,7 @@ main {
   min-width: 0;
   padding: 0 0.875rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--bg);
   color: var(--ink);
   font: inherit;
@@ -1062,16 +1078,16 @@ main {
   align-items: center;
   min-height: 2.75rem;
   padding: 0.3rem 0.875rem;
-  border-radius: 7px;
+  border-radius: var(--corner);
   outline-offset: -3px;
   cursor: pointer;
 }
 /* The one that Enter chooses, and more faintly the one under the pointer. */
 .offered [role="option"]:hover {
-  background: #ffffff0a;
+  background: var(--faint);
 }
 .offered [role="option"][data-focused] {
-  background: #ffffff14;
+  background: var(--light);
 }
 .offered [role="option"] > span:not(.knot, .unseen) {
   flex: 1;
@@ -1087,7 +1103,7 @@ main {
 .settings h2 {
   outline: 0;
   margin-bottom: 1.5rem;
-  font-size: calc(var(--title) * 0.85);
+  font-size: 2.125rem; /* that of a card would reach the cross */
   line-height: 1.12;
 }
 .settings fieldset {
@@ -1123,12 +1139,12 @@ main {
 }
 .settings > h3 {
   margin-bottom: 0.5rem;
-  font-size: 1.375rem;
+  font-size: var(--name);
 }
 .settings > :is(form, fieldset, [role="alert"]) + h3 {
   margin-top: 2rem;
   padding-top: 1.75rem;
-  border-top: 1px solid #ffffff1f;
+  border-top: 1px solid var(--line);
 }
 .settings > h3 + fieldset {
   margin-top: 1rem;
@@ -1160,7 +1176,7 @@ main {
 }
 /* Yellow once there is something to save: there is one for each field. */
 .settings .noting .main[aria-disabled="true"] {
-  background: #ffffff14;
+  background: var(--light);
   color: var(--soft);
   opacity: 1;
 }
@@ -1193,7 +1209,7 @@ main {
   grid-auto-columns: 1fr;
   margin-top: 0.5rem;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--deep);
 }
 .choices label {
@@ -1201,7 +1217,7 @@ main {
   display: grid;
   place-items: center;
   height: 2.75rem;
-  border-radius: 7px;
+  border-radius: var(--box);
   color: var(--soft);
   cursor: pointer;
 }
@@ -1234,14 +1250,14 @@ main {
   width: 100%;
   padding: 0.625rem 0.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
   text-align: left;
   scroll-margin: calc(6rem + var(--told)) 0 1.25rem; /* the tabs stay over the top of the page */
 }
 /* The one that shows, and more faintly the one under the pointer. */
 .results button:hover {
-  background: #ffffff0a;
+  background: var(--faint);
 }
 .results button[aria-pressed="true"] {
   background: var(--pale);
@@ -1287,8 +1303,8 @@ main {
   line-height: 1.4;
 }
 mark {
-  border-radius: 3px;
-  background: #5b4a12;
+  border-radius: var(--box);
+  background: var(--track);
   color: var(--ink);
 }
 
@@ -1296,18 +1312,24 @@ mark {
 a {
   color: inherit;
 }
+/* The letters of code are as tall as those around them, whatever the font that the system has for it: Cabin's are 0.49 of
+   their size, and Menlo's more. */
 code,
 pre {
   font:
-    0.88em/1.45 ui-monospace,
+    1em/1.45 ui-monospace,
     Menlo,
     monospace;
+  font-size-adjust: 0.49;
   overflow-wrap: anywhere;
 }
 code {
   padding: 1px 4px;
-  border-radius: 4px;
-  background: #ffffff14;
+  line-height: 1; /* a line that has some is no higher than the others */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone; /* on two lines, it has its corners on both */
+  border-radius: var(--box);
+  background: var(--light);
 }
 pre {
   margin: 6px 0;
@@ -1346,8 +1368,8 @@ h3 {
 .lead {
   font-size: var(--name);
   line-height: 1.45;
+  text-wrap: balance;
 }
-.lead,
 section p {
   text-wrap: pretty;
 }
@@ -1417,7 +1439,7 @@ section p {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
 }
 /* Its dots are further in than its edge is. */
@@ -1433,9 +1455,9 @@ section p {
 .menu {
   min-width: 16rem;
   padding: 0.375rem;
-  border-radius: 10px;
+  border-radius: var(--pane);
   background: var(--raised);
-  box-shadow: 0 24px 70px #03071880;
+  box-shadow: var(--lift);
 }
 .menu [role="menu"] {
   outline: 0;
@@ -1452,12 +1474,12 @@ section p {
   align-items: center;
   min-height: 2.75rem;
   padding: 0.375rem 0.875rem;
-  border-radius: 7px;
+  border-radius: var(--corner);
   outline-offset: 0;
   cursor: pointer;
 }
 .menu :is([role="menuitem"], [role="menuitemradio"]):is(:hover, [data-focused], [data-open]) {
-  background: #ffffff14;
+  background: var(--light);
 }
 /* What a line leads to is at its end. */
 .menu [data-has-submenu] small {
@@ -1487,7 +1509,7 @@ section p {
   min-height: 3.375rem;
   padding: 0.5rem 1.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--yours);
   color: var(--on);
   font-weight: 700;
@@ -1594,11 +1616,10 @@ section p {
   max-height: calc(100vh - 32px);
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--pane);
   background: var(--raised);
   color: var(--ink);
-  box-shadow: 0 24px 70px #03071880;
-  --track: #6374b6; /* 3 to 1 there too */
+  box-shadow: var(--lift);
 }
 .window::backdrop {
   background: #060b1fb8;
@@ -1613,11 +1634,11 @@ section p {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
 }
 .cross:hover {
-  background: #ffffff14;
+  background: var(--light);
 }
 .window > .cross {
   position: absolute;
@@ -1648,7 +1669,7 @@ section p {
   padding-left: 1.9rem;
 }
 .task[data-focus-visible] {
-  border-radius: 4px;
+  border-radius: var(--box);
 }
 .box {
   display: grid;
@@ -1660,7 +1681,7 @@ section p {
   height: 1.15rem;
   padding: 0;
   border: 2px solid var(--soft);
-  border-radius: 4px;
+  border-radius: var(--box);
   background: none;
 }
 /* A box is small, and what takes the click isn't. */
@@ -1754,7 +1775,7 @@ button:is(.box, .tick):hover {
   margin: -0.25rem -1.75rem -0.25rem 0;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--corner);
   background: none;
   color: var(--soft);
   vertical-align: middle;
@@ -1787,7 +1808,7 @@ button:is(.box, .tick):hover {
   position: absolute;
   inset: -0.25rem -0.5rem;
   z-index: -1;
-  border-radius: 8px;
+  border-radius: var(--corner);
   box-shadow: inset 0 0 0 2px var(--track);
   content: "";
 }
@@ -1821,6 +1842,11 @@ button:is(.box, .tick):hover {
   font-size: 1rem;
   font-weight: 400;
   color: var(--soft);
+}
+/* Those that do the same are under one another, whatever comes after them. */
+.those :is(.tasks > li, .steps > li > div) > .link + .link {
+  min-width: 6.75rem;
+  text-align: right;
 }
 .those .claim {
   flex: 1 1 100%;
@@ -1994,7 +2020,7 @@ h3 > span {
   width: max-content;
   max-width: min(40rem, calc(100vw - var(--left) - 24px));
   padding: 13px 18px;
-  border-radius: 10px;
+  border-radius: var(--pane);
   background: var(--ink);
   color: var(--bg);
 }
@@ -2026,11 +2052,11 @@ h3 > span {
   margin: -0.5rem -0.5rem -0.5rem -0.25rem;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: none;
 }
 .toast .dismiss:hover {
-  background: #17122b1f;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .toast :focus-visible {
   outline-color: currentColor; /* ink wouldn't show on ink */
@@ -2053,7 +2079,7 @@ h3 > span {
 .calls {
   margin: -0.15rem -0.4rem;
   padding: 0.15rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--box);
   animation: light 1200ms ease-out;
 }
 @keyframes light {
@@ -2148,7 +2174,7 @@ h3 > span {
     z-index: 4;
     left: 15rem;
     justify-content: flex-end;
-    padding: 0 1rem 0 0;
+    padding: 0 1.25rem 0 0;
   }
   .toast {
     --left: 16px;

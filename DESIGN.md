@@ -16,6 +16,13 @@ colors:
   mint: "#6fe3c4"
   on-line: "#17122b"
   alarm: "#ff9d8a"
+  yellow-lit: "#ffc95f"
+  yellow-pressed: "#eaa526"
+  closed: "#34437d"
+  light: "#ffffff14"
+  faint: "#ffffff0a"
+  shade: "#03071880"
+  veil: "#060b1fb8"
 typography:
   title:
     fontFamily: "Cabin Variable, system-ui, sans-serif"
@@ -23,6 +30,11 @@ typography:
     fontWeight: 700
     lineHeight: 1.12
     letterSpacing: "-0.012em"
+  window:
+    fontFamily: "Cabin Variable, system-ui, sans-serif"
+    fontSize: "2.125rem"
+    fontWeight: 700
+    lineHeight: 1.12
   name:
     fontFamily: "Cabin Variable, system-ui, sans-serif"
     fontSize: "1.3125rem"
@@ -38,8 +50,10 @@ typography:
     fontSize: "1rem"
     fontWeight: 400
 rounded:
+  box: "4px"
   control: "8px"
   window: "14px"
+  ends: "999px"
 components:
   button-main:
     backgroundColor: "{colors.yellow-line}"
@@ -47,11 +61,25 @@ components:
     rounded: "{rounded.control}"
     padding: "0.5rem 1.75rem"
     height: "3.375rem"
+  button-main-hover:
+    backgroundColor: "{colors.yellow-lit}"
+  button-main-active:
+    backgroundColor: "{colors.yellow-pressed}"
   field-search:
     backgroundColor: "{colors.night-pale}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
     height: "2.75rem"
+  field-search-hover:
+    backgroundColor: "{colors.rule}"
+  menu:
+    backgroundColor: "{colors.night-raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.window}"
+    padding: "0.375rem"
+  menu-item-hover:
+    backgroundColor: "{colors.light}"
+    rounded: "{rounded.control}"
   window:
     backgroundColor: "{colors.night-raised}"
     textColor: "{colors.ink}"
@@ -106,8 +134,13 @@ Four blues of the same night, and two colors that mean something.
   window. **Pale night** (#1b2a5c): a field, and what the pointer is on.
 - **Ink** (#f1f4ff): text. **Soft ink** (#aab6e0): what can be read second.
 - **Track** (#5a6aac): the lines of a tree, where no thread is ahead of another. It has 3 to 1 on deep night and no
-  more: brighter, there is so much of it that it hides the yellow. In a window, whose blue is lighter, it is #6374b6, for
-  the same 3 to 1.
+  more: brighter, there is so much of it that it hides the yellow. It is also behind the words that a search finds and behind
+  the text that is selected: a dark yellow was there first, and yellow is for whose move it is.
+- **Rule** (#2c3a70): a line between two parts. It is also behind what has just changed on a card, and a field that the pointer
+  is on. **Edge** (#7d8cc4): around what can be pressed, and under a link.
+- **Closed** (#34437d): the sign of a thread that is done.
+- **Light** (#ffffff14): over any of the blues, what the pointer or the keyboard is on in a menu or a window, and behind code.
+  **Faint** (#ffffff0a): what the pointer is on, beside one that is chosen.
 - **Alarm** (#ff9d8a): a card's folder that is on another branch, a session that didn't open.
 
 ### Named Rules
@@ -125,10 +158,15 @@ pointer for the others, on the card, and in what a screen reader says.
 ### Hierarchy
 
 - **Title** (700, 2.5rem, 1.12): the thread that is chosen. One on the page.
-- **Name** (400, 1.3125rem, 1.2; 700 when chosen): a thread or a project in a list, and what Claude asks.
+- **Window** (700, 2.125rem, 1.12): the title of the settings, and the word of welcome, which would reach the cross in the size of a
+  title.
+- **Name** (400, 1.3125rem, 1.2; 700 when chosen): a thread or a project in a list, and what Claude asks. In bold, the title of
+  the other windows, and the two parts of the settings.
 - **Body** (400, 1.125rem, 1.5): the text of a card, 40rem wide at most.
 - **Heading** (600, body size, soft ink): the parts of a card. No capitals, no icon.
 - **Small** (400, 1rem, soft ink): a date, a folder. Nothing on the page is smaller.
+- **Code** (the size of the text around it): in the font that the system has for it. `font-size-adjust` makes its letters as tall
+  as Cabin's, which are 0.49 of their size: Menlo's are taller, and would look like the larger text.
 
 ## Layout
 
@@ -155,6 +193,10 @@ Depth is a lighter blue. Only a window and a menu have a shadow (`0 24px 70px #0
 - A stop is round for an exploration and square for a build. The one that is chosen has a second
   ring. An epic is round, and the only one filled with white: it is no stop, the threads under it are. Only a build
   is square.
+- Corners have three sizes. **Box** (4px) is for what is small: the box of a task, the sign of a build, what is behind a word.
+  **Control** (8px) is for what can be pressed or typed in, and for a row that is lit. **Window** (14px) is for what is over the
+  page: a window, a menu, a message. One inside another follows it: a menu leaves 6px around its rows, and 8 and 6 make 14.
+- The ends of a line are round.
 - No borders around zones, rows or parts of a card. Space separates them.
 
 ## Motion
@@ -342,7 +384,9 @@ button that notes an idea. Under it, in soft ink, how sessions get there, by who
 ### The server that has stopped
 
 A line over the page, which stays in sight as the list scrolls, and the signs without their colors, dimmer: what they say may no
-longer be so, and seen from afar, a page that no longer changes would pass for a quiet one.
+longer be so, and seen from afar, a page that no longer changes would pass for a quiet one. When it stops before the page has
+shown anything, that line is there alone. What can't be read in the settings of Claude Code is said in the same place, and the page
+starts under both, however many lines they take.
 
 ### Windows
 

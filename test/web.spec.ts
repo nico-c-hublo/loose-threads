@@ -986,6 +986,22 @@ test("the density changes the room around things, never the size of a letter, of
       assert.match(line, /^\s*--(stop|step|side|edge-in|edge-out|above|parts|between|near|rows): /);
 });
 
+test("DESIGN.md says every color, corner and size of letters that the styles have", () => {
+  const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8"),
+    styles = read("../web/src/style.css"),
+    design = read("../DESIGN.md"),
+    inStyles = [
+      ...styles.matchAll(/#[\da-f]{3,8}\b/gi),
+      ...styles.matchAll(/(?<=border-radius: |--(?:box|corner|pane|ends): )[\d.]+(?:px|rem)/g),
+      ...styles.matchAll(/(?<=font-size: |--(?:name|title): )[\d.]+(?:px|rem|em)/g),
+    ].map(([value]) => value);
+  assert.ok(inStyles.length > 30);
+  assert.deepEqual(
+    [...new Set(inStyles)].filter((value) => !design.includes(value)),
+    [],
+  );
+});
+
 test("a density that isn't known is the normal one", () => {
   assert.deepEqual(DENSITIES.map(readDensity), [...DENSITIES]);
   for (const kept of [null, "", "large"]) assert.equal(readDensity(kept), "normal");

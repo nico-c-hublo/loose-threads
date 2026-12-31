@@ -1,5 +1,6 @@
 // The page: a list of threads on the left, the one that is chosen on the right. Or why there is nothing to show.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
 import { inOrder, putBefore } from "../../src/order.ts";
@@ -613,6 +614,32 @@ function Notebook({ now, lang, propose }: Shown) {
   );
 }
 
+// What is said over the page, one line or more: what sticks to the top of the page goes under it, and needs its height.
+function Notices({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const { style } = document.documentElement,
+      sizes = new ResizeObserver(([one]) => {
+        style.setProperty("--told", `${one?.borderBoxSize[0]?.blockSize ?? 0}px`);
+      });
+    if (box.current) sizes.observe(box.current);
+    return () => {
+      sizes.disconnect();
+      style.removeProperty("--told");
+    };
+  }, []);
+  return (
+    <div ref={box} className="notices">
+      {children}
+    </div>
+  );
+}
+const Lost = ({ said }: { said: string }) => (
+  <p className="notice lost" role="alert">
+    {said}
+  </p>
+);
+
 function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
   // As long as the notebook has no settings, the page is in the language of who reads it, until they choose one.
   const [proposed, propose] = useState(() => langOfReader(navigator.languages)),
@@ -624,12 +651,12 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
   return (
     <I18nProvider locale={words.panel.locale}>
       <Words value={words}>
-        {lost && (
-          <p className="notice lost" role="alert">
-            {words.web.lost}
-          </p>
+        {(lost || now.trouble) && (
+          <Notices>
+            {lost && <Lost said={words.web.lost} />}
+            {now.trouble && <p className="notice">{now.trouble}</p>}
+          </Notices>
         )}
-        {now.trouble && <p className="notice">{now.trouble}</p>}
         <Notebook {...{ now, lang, propose }} />
       </Words>
     </I18nProvider>
@@ -638,7 +665,9 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
 
 export function App() {
   const { news, lost } = useConnection();
-  if (!news) return null;
+  // It may stop before it has told anything: the page would stay empty.
+  if (!news)
+    return lost ? <Lost said={stringsFor(langOfReader(navigator.languages)).web.lost} /> : null;
   if (!news.ok)
     return (
       <p className="notice" role="alert">

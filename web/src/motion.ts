@@ -142,13 +142,17 @@ export function useLight<Part extends HTMLElement>(
     last.current = { card, said };
     if (before.card !== card || before.said === said) return;
     if (performance.now() - changed < OWN) return;
-    const lit = "var(--lit)",
-      around = "0 0 0 0.625rem";
+    const around = "0 0 0 0.625rem",
+      lit = {
+        background: "var(--lit)",
+        boxShadow: `${around} var(--lit)`,
+        borderRadius: "var(--box)",
+      };
     part.current?.animate(
       [
-        { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px" },
-        { background: lit, boxShadow: `${around} ${lit}`, borderRadius: "2px", offset: 0.4 },
-        { background: "transparent", boxShadow: `${around} transparent`, borderRadius: "2px" },
+        lit,
+        { ...lit, offset: 0.4 },
+        { ...lit, background: "transparent", boxShadow: `${around} transparent` },
       ],
       { duration: 2000 },
     );
