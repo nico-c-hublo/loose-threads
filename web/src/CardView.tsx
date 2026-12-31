@@ -11,7 +11,7 @@ import type { Way } from "../../src/steps.ts";
 import type { Spot } from "../../src/tree.ts";
 import { CardBar } from "./CardBar.tsx";
 import { Kept, Links, Sessions } from "./CardParts.tsx";
-import { saidBy } from "./claims.ts";
+import { countClaims, isToConfirm, saidBy } from "./claims.ts";
 import type { Claims } from "./claims.ts";
 import { useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
@@ -111,7 +111,11 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
     doneIn = now.cards.find(({ id }) => id === card.doneIn),
     of = { card },
     links = { kinds, select },
-    stepsAside = asideOf(card, now.cards);
+    stepsAside = asideOf(card, now.cards),
+    looksDone = claims.all.filter(isToConfirm);
+  // Its first answer takes the keyboard, which brings it into sight.
+  const goToClaim = (): void =>
+    box.current?.querySelector<HTMLElement>(".claim.done button")?.focus();
   return (
     <article ref={box} className="card">
       <CardBar {...{ box, go }} title={card.title}>
@@ -122,7 +126,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
       </button>
       <div className="parts">
         <div>
-          <nav className="above">
+          <nav className="above" aria-label={web.above}>
             <button className="plain" onClick={() => choose(spot.project?.id ?? null)}>
               {spot.project?.title ?? cli.noProject}
             </button>
@@ -138,6 +142,14 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
           <h2 ref={title}>{card.title}</h2>
           <p className="standing">
             {nameOf(kind, card)}, {panel.age(daysBetween(card.date, now.today))}
+            {looksDone.length > 0 && (
+              <>
+                {" · "}
+                <button className="link" onClick={goToClaim}>
+                  {web.lookDone(...countClaims(looksDone))}
+                </button>
+              </>
+            )}
           </p>
           {doneIn && (
             <p className="done-in">
@@ -158,7 +170,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
               </div>
             </>
           )}
-          <SessionButton box={go} {...going} />
+          <SessionButton {...{ box: go, way }} {...going} />
           <DoneButLeft {...going} />
           <Drift {...{ card, now }} />
           <Kept {...of} name="where" title={panel.where} said={card.where} />

@@ -8,13 +8,14 @@ import { inOrder, putBefore } from "../src/order.ts";
 import type { Snapshot } from "../src/snapshot.ts";
 import { countLeft, leftIn, wayOf, waysOf } from "../src/steps.ts";
 import { parse } from "../src/store.ts";
+import { stringsFor } from "../src/strings/index.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
 import { besideOf } from "../web/src/beside.ts";
 import { blocksOf, spansOf, unmarked } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
 import { isAgain } from "../web/src/once.ts";
-import { canFold } from "../web/src/claims.ts";
+import { canFold, countClaims, isToConfirm } from "../web/src/claims.ts";
 import type { Claims } from "../web/src/claims.ts";
 import {
   destinationsFor,
@@ -33,7 +34,7 @@ import type { Kind } from "../web/src/kind.ts";
 import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
-import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
+import { resumeOf, toGoBackTo, yoursIn } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { briefOf, startOf } from "../web/src/start.ts";
 import { saidOf } from "../web/src/way.ts";
@@ -692,9 +693,19 @@ test("a card's text keeps its lists, its code and its links", () => {
     { is: "text", text: "Run " },
     { is: "code", text: "a b" },
     { is: "text", text: ", see (" },
-    { is: "link", text: "https://x.dev/a?b=1" },
+    { is: "link", text: "https://x.dev/a?b=1", to: "https://x.dev/a?b=1" },
     { is: "text", text: ")." },
   ]);
+  assert.deepEqual(spansOf("From [Ana](https://x.dev/a), [`b`](https://x.dev/b)."), [
+    { is: "text", text: "From " },
+    { is: "link", text: "Ana", to: "https://x.dev/a" },
+    { is: "text", text: ", " },
+    { is: "link", text: "b", to: "https://x.dev/b" },
+    { is: "text", text: "." },
+  ]);
+  // Only an address leads somewhere: the rest is shown as it is written.
+  for (const text of ["[x](javascript:alert(1))", "[ ] [[card]] (a)", "[x](notes.md)"])
+    assert.deepEqual(spansOf(text), [{ is: "text", text }]);
   assert.deepEqual(spansOf("javascript:alert(1) `"), [
     { is: "text", text: "javascript:alert(1) `" },
   ]);
@@ -735,6 +746,34 @@ test("what to go back to starts with the three places, then what waits this week
   assert.deepEqual(ids(toGoBackTo(resume)), ["second", "new", "newer", "also"]);
   assert.deepEqual(ids(toGoBackTo(resume, "app")), ["new"]);
   assert.deepEqual(ids(toGoBackTo(resume, null)), ["second", "newer", "also"]);
+  assert.deepEqual(ids(yoursIn(toGoBackTo(resume, null))), ["newer", "also"]); // a place is no move of theirs
+});
+
+test("the dormant threads are counted with those in which Claude asked something", () => {
+  const { en, fr } = { en: stringsFor("en").web, fr: stringsFor("fr").web };
+  assert.equal(en.dormant(1, 0), "1 dormant thread");
+  assert.equal(en.dormant(1, 1), "1 dormant thread, with a question from Claude");
+  assert.equal(en.dormant(12, 4), "12 dormant threads, 4 with a question from Claude");
+  assert.equal(fr.dormant(12, 0), "12 fils endormis");
+  assert.equal(fr.dormant(12, 4), "12 fils endormis, dont 4 avec une question de Claude");
+});
+
+test("what looks done is counted by steps and tasks, without what was ticked alone or may not matter", () => {
+  const claim = (more: Partial<KeptClaim>): KeptClaim => ({
+    ...{ what: { task: "A", of: null }, is: "done", quote: "", isSure: true, missing: "" },
+    ...{ date: TODAY, session: uuid(1), ruling: null },
+    ...more,
+  });
+  const claims = [
+      claim({}),
+      claim({ what: { step: "One" } }),
+      claim({ is: "aside" }),
+      claim({ ruling: { is: "alone", at: TODAY } }),
+    ],
+    count = countClaims(claims.filter(isToConfirm));
+  assert.deepEqual(count, [1, 1]);
+  assert.equal(stringsFor("en").web.lookDone(...count), "1 step and 1 task look done");
+  assert.equal(stringsFor("fr").web.lookDone(0, 1), "1 tâche semble faite");
 });
 
 test("a thread that Claude is working on keeps its place, and is no longer the person's to move", () => {
@@ -779,6 +818,7 @@ test("a message says a name without its backticks, and leaves one that is alone"
     "Read logs/pump.csv, then https://a.b/c",
   );
   assert.equal(unmarked("The ` key"), "The ` key");
+  assert.equal(unmarked("Ask [Ana](https://a.b/c)"), "Ask Ana");
 });
 
 test("a search shows the first thread that it finds, until the person chooses one in it", () => {

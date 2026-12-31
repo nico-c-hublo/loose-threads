@@ -24,7 +24,7 @@ export function ClaimNote({ claim, accept, refuse }: Shown) {
     if (claim) refuse(claim);
   }
   return (
-    <div className={isAlone(claim) ? "claim alone" : "claim"}>
+    <div className={isAlone(claim) ? "claim alone" : `claim ${is}`}>
       <b>{isAlone(claim) ? web.tickedAlone : isGivenUp ? web.looksAside : web.looksDone(isSure)}</b>
       {quote && <q>{quote}</q>}
       {missing && <span>{web.toCheck(missing)}</span>}

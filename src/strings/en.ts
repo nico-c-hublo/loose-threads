@@ -2,7 +2,7 @@
 // and has no Node.
 import type { Standing, Type } from "../card.ts";
 import { uncapped } from "../plain.ts";
-import type { WhoFiles } from "../settings.ts";
+import type { WhoFiles, WhoTicks } from "../settings.ts";
 
 // After what became of a step, for the tasks that it has to do.
 const withIts = (tasks: number): string =>
@@ -66,12 +66,14 @@ export const en = {
       deleted: () => "No transcript",
     },
     until: (day: string) => `Deleted around ${day}`,
+    // What the folder of a card is on, and what to do about it. `now` is empty when it is on no branch.
     drift: {
-      gone: "This folder is gone.",
-      unknown: (why: string) => `Can't tell which branch this folder is on: ${why}`,
+      gone: "This thread's folder is gone: its sessions will open in another one.",
+      unknown: (why: string) => `Can't tell which branch this thread's folder is on: ${why}`,
       now: (now: string, branch: string) =>
-        `This folder is on ${now || "no branch"}, not ${branch}.`,
-      at: (branch: string, folder: string) => `${branch} is in ${folder}.`,
+        `This thread's folder is on ${now || "no branch"}, but its work is on ${branch}. Switch branches before you go on, if ${branch} is still there.`,
+      at: (now: string, branch: string, folder: string) =>
+        `This thread's folder is on ${now || "no branch"}, but its work is on ${branch}, in ${folder}. Ask Claude to work there.`,
     },
     resume: "Resume",
     start: "Start",
@@ -181,6 +183,15 @@ Notebook: ${home}. It depends on the folder you are in.`,
     sessions: (count: number) => (count === 1 ? "1 session" : `${count} sessions`),
     marks: "One mark for each day. The taller it is, the more sessions there were.",
     onDay: (day: string, sessions: string) => `${day}: ${sessions}`,
+    // What the marks show, for those who don't see them. `last` is null when there was none.
+    sessionsSince: (count: number, from: string, last: string | null) =>
+      last === null
+        ? `No session since ${from}`
+        : `${several(count, "session")} since ${from}, the latest on ${last}`,
+    // The zones of the page, for those who go from one to the next without seeing them.
+    views: "Views",
+    list: "List",
+    above: "Above this thread",
     threadsOf: (project: string) => `Threads: ${project}`,
     emptyProject: "No thread here yet.",
     empty: "Nothing here yet",
@@ -192,7 +203,10 @@ Notebook: ${home}. It depends on the folder you are in.`,
       auto: "Your new sessions will come here by themselves.",
     } satisfies Record<WhoFiles, string>,
     needsMod: "For that, the mod must be installed, as the README says.",
-    fold: (title: string) => `Fold or unfold what is under “${title}”`,
+    // On the arrow of a thread, which is said with its title.
+    fold: "Fold",
+    unfold: "Unfold",
+    howToDrag: "Press Enter, choose where with the arrows or Tab, then press Enter again.",
     below: (count: number) => (count === 1 ? "1 thread under it" : `${count} threads under it`),
     kinds: {
       busy: "Claude is working",
@@ -225,8 +239,10 @@ Notebook: ${home}. It depends on the folder you are in.`,
     whose: (home: string, claudeDir: string) =>
       `Its cards are in ${home}. Its sessions are those of Claude Code in ${claudeDir}.`,
     welcome: "Welcome to your notebook",
+    aboutNotebook:
+      "It keeps a card for each thing that you explore with Claude Code, so that you can pick it up weeks later.",
     notSetUp:
-      "It has no settings yet. Choose them here: you can change them later, from the button at the top right.",
+      "Choose its settings to start. You can change them later, from the button at the top right.",
     start: "Start",
     language: "Language",
     machine: "Name of this machine",
@@ -265,17 +281,30 @@ Notebook: ${home}. It depends on the folder you are in.`,
     // How right it was about a task when it was sure, by what the person said.
     tally: (right: number, wrong: number, inARow: number) =>
       right + wrong === 0
-        ? "You haven't confirmed any that it was sure of yet. Wait for about 100 without a mistake before you let it tick."
+        ? "You haven't confirmed any that it was sure of yet."
         : wrong === 0
-          ? `When it was sure, it was right ${right} times out of ${right}. Wait for about 100 without a mistake before you let it tick.`
-          : `When it was sure, it was right ${right} times out of ${right + wrong}, and ${inARow} times since its last mistake. Wait for about 100 without one before you let it tick.`,
+          ? `When it was sure, it was right ${right} times out of ${right}.`
+          : `When it was sure, it was right ${right} times out of ${right + wrong}, and ${inARow} times since its last mistake.`,
+    // What to make of it, by who ticks now. `isEnough` once it was right often enough to be left alone.
+    adviceOnTicking: {
+      ask: (isEnough: boolean): string =>
+        isEnough
+          ? "That is enough to let it tick, if you want."
+          : "Wait for about 100 without a mistake before you let it tick.",
+      auto: () => "If it makes mistakes, go back to “You confirm”.",
+    } satisfies Record<WhoTicks, (isEnough: boolean) => string>,
     notSaved: (why: string) => `The settings stay as they were: ${why}`,
     density: "Density",
     densities: { normal: "Normal", compact: "Compact" },
     resume: "Pick up",
     priorities: "Priorities",
     notPlaced: (why: string) => `The project went back to its place: ${why}`,
-    dormant: (count: number) => (count === 1 ? "1 dormant thread" : `${count} dormant threads`),
+    // `asking` is how many of them have something that Claude asked.
+    dormant: (count: number, asking: number) =>
+      count === 1
+        ? `1 dormant thread${asking ? ", with a question from Claude" : ""}`
+        : `${count} dormant threads${asking ? `, ${asking} with a question from Claude` : ""}`,
+    askedOn: (age: string) => `Question, ${age}`,
     more: (count: number) => `${count} more`,
     stepsDone: (done: number, count: number) => `${done} of ${count}`,
     aside: "Set aside",
@@ -320,11 +349,11 @@ Notebook: ${home}. It depends on the folder you are in.`,
     noEpic: "No longer an epic",
     // A session that a model wasn't sure of, and what the person makes of it.
     toReview: "To review",
+    whereToFile: "Where does this session go?",
     goesOnWith: (isSure: boolean): string => (isSure ? "It goes on with" : "It may go on with"),
     isNew: (place: string, isSure: boolean) =>
       `${isSure ? "It is" : "It may be"} a new thread, ${uncapped(place)}.`,
-    ranIn: (day: string, folder: string, isSure: boolean) =>
-      `Session of ${day}, in ${folder}.${isSure ? "" : " Claude isn't sure where it goes."}`,
+    ranIn: (day: string, folder: string) => `Session of ${day}, in ${folder}.`,
     joinThis: "Add to this thread",
     makeThread: "Make it a thread",
     joinOne: (isOther: boolean): string =>
@@ -332,6 +361,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     whichThread: (title: string) => `Which thread does “${title}” go on with?`,
     willJoin: "The session will be on its card.",
     leaveOut: "Leave it out",
+    ifLeftOut: "Left out, it goes on no card and won't be proposed again.",
     joined: (title: string) => `Session added to “${title}”.`,
     isThread: (title: string) => `“${title}” is a thread now.`,
     leftOut: (title: string) => `“${title}” is on no card, and won't be proposed again.`,
@@ -385,6 +415,9 @@ Notebook: ${home}. It depends on the folder you are in.`,
     tickedAlone: "Ticked by Claude",
     alsoTicked: "To check before you finish",
     toCheck: (missing: string) => `To check: ${missing}`,
+    // At the top of the card, how much of it looks done, in the words of what is left over.
+    lookDone: (steps: number, tasks: number) =>
+      `${leftOver(steps, tasks)} ${steps + tasks === 1 ? "looks" : "look"} done`,
     isRight: "Done",
     notYet: "Not yet",
     stillMatters: "Keep it",
@@ -395,6 +428,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     leftOver: (left: string) =>
       `Left over: ${left}. Tick what is done, set aside or put elsewhere the rest.`,
     nothingLeft: "Nothing is left over.",
+    onceNothingLeft: "You can once nothing is left over.",
     endStep: "Mark the step as done",
     putAside: "Set aside",
     outOfPlan: "Take out of the plan",
@@ -444,7 +478,9 @@ Notebook: ${home}. It depends on the folder you are in.`,
           ? "Waiting since yesterday"
           : `Waiting for ${days} days`,
     newSession: "New session",
-    next: "Start the next step",
+    next: "New session for this step",
+    goToStep: "Go to the session of this step",
+    forStep: (step: string) => `Step: ${step}`,
     others: "More actions",
     edit: "Open the card in the editor",
     latest: (why: string) => `Latest session: ${uncapped(why)}`,

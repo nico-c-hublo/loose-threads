@@ -36,6 +36,7 @@ export function ProposalView(shown: Shown) {
       <div className="short">
         <h2>{title}</h2>
         <p className="done-in">
+          <b>{web.whereToFile}</b>{" "}
           {card ? (
             <>
               {web.goesOnWith(isSure)}{" "}
@@ -69,7 +70,11 @@ export function ProposalView(shown: Shown) {
               {web.leaveOut}
             </button>
           </span>
-          <small>{web.ranIn(day(session.date), folder, isSure)}</small>
+          <small>
+            {web.ranIn(day(session.date), folder)}
+            <br />
+            {web.ifLeftOut}
+          </small>
         </div>
       </div>
     </article>

@@ -1,7 +1,7 @@
 // What is left over in a thread that the person wants to be done, or in one of its steps. Nothing is done with something
 // left: each is ticked, set aside or put elsewhere here, and then the thread or the step can be. What was ticked without the
 // person is there too: ticked by mistake, it wouldn't be left over.
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { keyOf } from "../../src/card.ts";
@@ -121,6 +121,7 @@ export function LeftWindow(shown: Shown) {
     { web, panel } = useWords(),
     list = useRef<HTMLDivElement>(null),
     end = useRef<HTMLButtonElement>(null),
+    why = useId(),
     isClear = !left.length,
     [steps, tasks] = countLeft(left),
     count = panel.left(step ? 0 : steps, tasks), // the step that is to be done isn't left over in itself
@@ -199,14 +200,22 @@ export function LeftWindow(shown: Shown) {
         )}
       </div>
       {!isDone && (
-        <button
-          ref={end}
-          className="main"
-          aria-disabled={!isClear}
-          onClick={() => isClear && finish()}
-        >
-          {step ? web.endStep : web.end}
-        </button>
+        <div className="go">
+          <button
+            ref={end}
+            className="main"
+            aria-disabled={!isClear}
+            aria-describedby={isClear ? undefined : why}
+            onClick={() => isClear && finish()}
+          >
+            {step ? web.endStep : web.end}
+          </button>
+          {!isClear && (
+            <span id={why} className="wait">
+              {web.onceNothingLeft}
+            </span>
+          )}
+        </div>
       )}
       {children}
     </Window>

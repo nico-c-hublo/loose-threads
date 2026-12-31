@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { daysBetween } from "../../src/dates.ts";
 import { Ring } from "./Knot.tsx";
 import { turnOf, useKindName } from "./kind.ts";
-import type { Kind } from "./kind.ts";
 import { useGlide } from "./motion.ts";
 import { writePlace } from "./place.ts";
 import type { Group, Placed, Resume } from "./resume.ts";
@@ -136,19 +135,18 @@ function Reviews({ proposals, reviewed, review, today }: Reviewing & Pick<Choice
   );
 }
 
-// One of the three places can hold a thread that waits for nobody. It is then good to know why, or else its project.
-const AT_REST: Kind[] = ["paused", "dormant", "idea"];
+// They are of any project, and one of the three can hold a thread that waits for nobody: each says both.
 function Priorities({ threads, ...choice }: { threads: Placed[] } & Choice) {
   const { web, cli } = useWords(),
     turn = useTurn(),
     nameOf = useKindName();
   const saidOf = (thread: Placed): string =>
-    turn(thread, choice.today) ??
-    (AT_REST.includes(thread.kind)
-      ? nameOf(thread.kind)
-      : (thread.project?.title ?? cli.noProject));
+    [
+      thread.project?.title ?? cli.noProject,
+      turn(thread, choice.today) ?? nameOf(thread.kind),
+    ].join(" · ");
   return (
-    <section className="group">
+    <section className="group places-first">
       <h2>{web.priorities}</h2>
       <ul className="route">
         {threads.map((thread) => (
@@ -163,7 +161,7 @@ const keyOf = ({ project }: Group): string => project?.id ?? "";
 // Those that call for nothing today, behind a link that counts them.
 type Folded = Choice & {
   groups: Group[];
-  name: (count: number) => string;
+  name: (threads: Placed[]) => string;
   saidOf?: (thread: Placed) => string;
 };
 function Folded({ groups, name, saidOf, ...choice }: Folded) {
@@ -176,7 +174,7 @@ function Folded({ groups, name, saidOf, ...choice }: Folded) {
   return (
     <div className="asleep">
       <button className="link" aria-expanded={isOpen} onClick={() => open(!isOpen)}>
-        {name(all.length)}
+        {name(all)}
       </button>
       {isOpen &&
         groups.map((group) => (
@@ -213,6 +211,7 @@ export function ResumeView({
   useLayoutEffect(() => {
     list.current?.querySelector(".stop[aria-current]")?.scrollIntoView({ block: "nearest" });
   }, []);
+  const ageOf = ({ card }: Placed): string => panel.age(daysBetween(card.date, choice.today));
   return (
     <div ref={list} className="resume">
       {first.length > 0 && <Priorities threads={first} {...choice} />}
@@ -227,10 +226,15 @@ export function ResumeView({
       {hasThreads && !first.length && !groups.length && !proposals.length && (
         <p>{panel.waiting(0)}</p>
       )}
-      <Folded groups={dormant} name={web.dormant} {...choice} />
+      <Folded
+        groups={dormant}
+        name={(all) => web.dormant(all.length, all.filter(({ card }) => card.asks).length)}
+        saidOf={(thread) => (thread.card.asks ? web.askedOn(ageOf(thread)) : ageOf(thread))}
+        {...choice}
+      />
       <Folded
         groups={left}
-        name={web.doneWithLeft}
+        name={(all) => web.doneWithLeft(all.length)}
         saidOf={({ card }) => panel.left(...countLeft(leftIn(card, ways.get(card.id) ?? null)))}
         {...choice}
       />

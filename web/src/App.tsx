@@ -57,7 +57,7 @@ import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { besideOf } from "./beside.ts";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
-import { resumeOf, toGoBackTo } from "./resume.ts";
+import { resumeOf, toGoBackTo, yoursIn } from "./resume.ts";
 import { ResumeView } from "./ResumeView.tsx";
 import { DoneInWindow } from "./DoneInWindow.tsx";
 import { EmptyView } from "./EmptyView.tsx";
@@ -94,6 +94,7 @@ function FromTheTop({ list }: { list: string }) {
   return null;
 }
 
+const NAME = "Loose threads";
 type Shown = { now: Snapshot; lang: Lang; propose: (lang: Lang) => void };
 function Notebook({ now, lang, propose }: Shown) {
   const { web } = useWords(),
@@ -129,6 +130,12 @@ function Notebook({ now, lang, propose }: Shown) {
     resume = useMemo(() => resumeOf(trees, kinds, ways), [trees, kinds, ways]),
     calls = useCallsOf(kinds),
     found = useMemo(() => (query.trim() ? search(now.cards, query) : null), [now.cards, query]);
+
+  // How many wait for the person, the sessions to review too: beside the name of the list, and on the tab of the browser.
+  const waiting = yoursIn(toGoBackTo(resume)).length + now.proposals.length;
+  useEffect(() => {
+    document.title = waiting ? `(${waiting}) ${NAME}` : NAME;
+  }, [waiting]);
 
   const place = usePlace(),
     project = place.view === "project" ? place.project : null,
@@ -403,23 +410,29 @@ function Notebook({ now, lang, propose }: Shown) {
     )
   );
   // Going elsewhere leaves the search.
-  const tab = (to: Place, name: string) => (
+  const tab = (to: Place, name: string, count = 0) => (
     <a
       href={writePlace(to)}
       aria-current={!found && isResume === (to.view === "resume") ? "page" : undefined}
       onClick={() => lookFor("")}
     >
       {name}
+      {count > 0 && (
+        <small className="yours" title={web.toYou(count)}>
+          <span aria-hidden="true">{count}</span>
+          <span className="unseen">, {web.toYou(count)}</span>
+        </small>
+      )}
     </a>
   );
   return (
     <Calls value={calls}>
       <div className={beside === "days" ? "page every" : "page"}>
-        <div className="threads">
-          <h1 className="unseen">Loose threads</h1>
-          <nav className="tabs">
+        <section className="threads" aria-label={web.list}>
+          <h1 className="unseen">{NAME}</h1>
+          <nav className="tabs" aria-label={web.views}>
             {tab({ view: "projects" }, web.projects)}
-            {tab({ view: "resume", card: null }, web.resume)}
+            {tab({ view: "resume", card: null }, web.resume, waiting)}
           </nav>
           <FromTheTop
             list={found ? `search ${query}` : tree ? `project ${project ?? ""}` : place.view}
@@ -435,7 +448,7 @@ function Notebook({ now, lang, propose }: Shown) {
           ) : (
             list
           )}
-        </div>
+        </section>
         <main className={asked === null && !reviewed && beside !== "empty" ? "unasked" : ""}>
           <div className="tools">
             <SearchField

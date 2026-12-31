@@ -2,15 +2,16 @@
 // aside, each in the order in which they are written.
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
-import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
+import { GridList, GridListItem, useDragAndDrop } from "react-aria-components";
 import type { DropTarget, GridListItemProps } from "react-aria-components";
-import { Check, CornerUpRight, GripVertical, Undo2 } from "lucide-react";
+import { Check, CornerUpRight, Undo2 } from "lucide-react";
 import type { TaskAt, Tasks as All, Tickable } from "../../src/card.ts";
 import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
 import { claimOf } from "./claims.ts";
 import type { Claims } from "./claims.ts";
 import { beforeWhich, rowsFor } from "./drop.ts";
+import { Grip } from "./Grip.tsx";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import type { Sort } from "./sort.ts";
@@ -95,9 +96,7 @@ function OpenTasks({ todo, label, of, tick, claims, sort }: ToDo) {
           <GridListItem id={id} textValue={unmarked(said)} className="task" render={still}>
             {/* The button is for the keyboard: react-aria lets the pointer go through it. */}
             <span className="handle" draggable>
-              <Button slot="drag" className="grip">
-                <GripVertical aria-hidden="true" />
-              </Button>
+              <Grip />
             </span>
             <TickBox
               className="box"

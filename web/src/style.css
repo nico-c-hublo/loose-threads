@@ -206,6 +206,13 @@ small,
   color: var(--ink);
   font-weight: 600;
 }
+/* How many are the person's to move, wherever the page is. */
+.tabs small {
+  margin-left: 0.5rem;
+  color: var(--yours);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 main {
   position: sticky;
   top: var(--told);
@@ -292,6 +299,13 @@ main {
   font-size: var(--name);
   font-weight: 400;
   line-height: 1.15;
+}
+/* That of the three places names a project too: it is always there. */
+.places-first .stop {
+  padding-block: calc(var(--rows) / 2);
+}
+.places-first .stop small {
+  flex-basis: 100%;
 }
 .stop:hover b {
   text-decoration: underline;
@@ -427,8 +441,26 @@ main {
 .tasks .react-aria-DropIndicator[data-drop-target]::after {
   inset-block-start: 2px;
 }
+/* Whose move it is there: Claude's, then the person's, at the end as it is what they look for. */
+.turns {
+  display: flex;
+  flex: none;
+  gap: 1rem;
+}
+/* Under one another, they leave the name the room it had with one. */
+@media (min-width: 901px) and (max-width: 80rem) {
+  .turns {
+    flex-direction: column-reverse;
+    gap: 0;
+    align-items: end;
+    line-height: 1.15;
+  }
+}
 .projects .yours {
   color: var(--yours);
+}
+.projects .busy {
+  color: var(--claude);
 }
 .every main {
   position: static;
@@ -1039,6 +1071,9 @@ main {
 .settings > p {
   margin-bottom: 0.75rem;
 }
+.settings form > p {
+  margin-bottom: 1.75rem;
+}
 .settings > p + :is(form, fieldset) {
   margin-top: 1.5rem;
 }
@@ -1289,8 +1324,12 @@ section p {
   margin: calc(0.375rem - var(--near)) 0 var(--near);
   color: var(--soft);
 }
-.done-in .link {
+:is(.standing, .done-in) .link,
+.done-in b {
   color: var(--ink);
+}
+.done-in b {
+  font-weight: 600;
 }
 .plain {
   padding: 0;
@@ -1739,6 +1778,9 @@ button:is(.box, .tick):hover {
 }
 .those h3 {
   margin-top: 1.25rem;
+}
+.those + .go {
+  margin-top: 0;
 }
 .those .steps > li::before {
   display: none; /* those that are done aren't there: it would lead nowhere */

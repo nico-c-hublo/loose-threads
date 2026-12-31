@@ -33,17 +33,22 @@ export function blocksOf(lines: string[]): Block[] {
   return blocks;
 }
 
-export type Span = { is: "text" | "code" | "link"; text: string };
-// `code` between backticks, and addresses.
+export type Span = { is: "text" | "code"; text: string } | { is: "link"; text: string; to: string };
+// `code` between backticks, addresses, and [names](addresses). Such a name can be between backticks itself.
+const NAMED = /^\[([^[\]]+)\]\((https?:\/\/[^\s<>()`]+)\)$/;
+function spanOf(part: string): Span {
+  const [, name, to] = NAMED.exec(part) ?? [];
+  if (name && to) return { is: "link", text: name.replaceAll("`", ""), to };
+  if (/^`[^`]+`$/.test(part)) return { is: "code", text: part.slice(1, -1) };
+  return /^https?:\/\/./.test(part)
+    ? { is: "link", text: part, to: part }
+    : { is: "text", text: part };
+}
 export const spansOf = (text: string): Span[] =>
   text
-    .split(/(`[^`]+`|https?:\/\/[^\s<>`]*[^\s<>`.,;:!?)»])/)
+    .split(/(\[[^[\]]+\]\(https?:\/\/[^\s<>()`]+\)|`[^`]+`|https?:\/\/[^\s<>`]*[^\s<>`.,;:!?)»])/)
     .filter(Boolean)
-    .map((part) =>
-      /^`[^`]+`$/.test(part)
-        ? { is: "code", text: part.slice(1, -1) }
-        : { is: /^https?:\/\/./.test(part) ? "link" : "text", text: part },
-    );
+    .map(spanOf);
 // Where nothing can be laid out: in a message, or for those who don't see the page.
 export const unmarked = (text: string): string =>
   spansOf(text)

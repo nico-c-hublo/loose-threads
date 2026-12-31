@@ -185,16 +185,20 @@ the line already says what they are, yellow where it is the person's to move, bl
 keeps its place when it goes from one to the other. Alone in its project, a stop has no line, and is filled in yellow too. One of
 the three places can hold a thread that waits for nobody: its part of the line is the color of a track.
 
+The name of this list, at the top, has a number in yellow beside it: the threads that are the person's to move and the sessions to
+review. The title of the tab has it too, for a page that is behind another.
+
 A color never says it alone: at the end of a stop is what the thread is at and, for one that waits for an answer, since when. In the
-three places, one that waits for nobody says that it is paused, dormant or an idea, or else its project. Three are shown for each
-project, the latest first. What is at the end of a stop goes under its title when the list is too narrow
+three places, that goes under the title, after the name of the project. Three are shown for each
+project, the latest first. The dormant ones are behind a link, which says in how many Claude asked something. What is at the end of a stop goes under its title when the list is too narrow
 for both.
 
 ### To review
 
 The sessions that wait for the person to say where they go have a line of their own, after the three places: it is yellow, as they
 are the person's to move, and it isn't there when there are none. One that is chosen takes the place of the card, with what
-it takes to decide and no more: its question, where it may go, and one yellow button that does what was proposed. No ring calls
+it takes to decide and no more: what is asked of the person, in bold, then where it may go, its question, one yellow button that does
+what was proposed, and what becomes of it if it is left out. No ring calls
 for them: they can wait.
 
 ### The tree
@@ -228,6 +232,9 @@ nothing else moves until the drop.
 One row for each, in the person's order. The handle that drags one is in the margin, and shows on the row that has
 the pointer or the keyboard. A line of ink says where it will go. What is in no project stays last.
 
+At the end of a row, whose move it is: “Claude is working” in blue and how many are the person's in yellow, both when both are true.
+Between 900px and 80rem, they go under one another, for the name to keep its room.
+
 ### The days
 
 One mark for each day, taller when there were more sessions, on a scale that is the same for every project. The
@@ -245,7 +252,8 @@ Once the button is out of sight, a bar takes the top of the card: the title on o
 before, so that there is only ever one yellow button.
 
 A task has a box with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
-What the thread is at is said close under the title, in words and in soft ink: its sign is in the list. For a thread that was done in
+What the thread is at is said close under the title, in words and in soft ink: its sign is in the list. When something looks done, a
+link there says how many, and goes to the first one, which can be far down. For a thread that was done in
 another, a line there leads to that one.
 
 What Claude asks comes first, after the sign of a question, which tells it from what started the thread: that one has
@@ -282,7 +290,7 @@ ticked alone has the same note without the yellow: nobody waits.
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
   pressed, at 60% while a session opens. It is the likeliest move: say that the thread is done, go to the session that
-  is open, start the next step, resume the latest session, or else start one. When Claude asks something, resuming comes before the
+  is open, start one for the step that the thread is at, resume the latest session, or else start one. When Claude asks something, resuming comes before the
   next step: the answer goes where the question was asked.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for the menu of a card and for putting a task or a step elsewhere, with its name for those
@@ -295,7 +303,7 @@ ticked alone has the same note without the yellow: nobody waits.
   change while something is typed.
 - **Leftovers**: the window that lists what is left over in a thread or a step that is to be done, by step, then in none.
   A box ticks each, as on the card, and underlined text at the end of its line sets it aside or puts it elsewhere. The
-  yellow button is at 60% until nothing is left. For a thread that is done already there is none: the window closes by
+  yellow button is at 60% until nothing is left, and words beside it say so. For a thread that is done already there is none: the window closes by
   itself.
 - **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. It says where the idea
   goes, and stays open, with what was typed, when it can't be noted. A search that finds nothing offers the same, as a row
@@ -325,7 +333,7 @@ They fade in for 250ms. What is only to be read is never in one.
 The settings are in two parts, with a line between them: those of the notebook, then those of the browser. A choice counts at
 once, and what it means is under it. Only what is typed has a button, which is yellow once there is something to save. The
 title has the keyboard first: on a choice, an arrow would make another one by surprise. The first time, the same choices are under a
-word of welcome, without those of the browser, and one yellow button starts. It stays at the bottom of the window when the choices
+word of welcome, which says what the notebook is for, without those of the browser, and one yellow button starts. It stays at the bottom of the window when the choices
 are too long for the screen: they fade away over it, which says that there are more.
 
 ## Do's and Don'ts

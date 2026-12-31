@@ -11,6 +11,11 @@ const goingOn = (left: number): string =>
 const leftOver = (steps: number, tasks: number): string =>
   [steps && several(steps, "étape"), tasks && several(tasks, "tâche")].filter(Boolean).join(" et ");
 
+const folderOn = (branch: string): string =>
+  branch
+    ? `Le dossier de ce fil est sur ${branch}`
+    : "Le dossier de ce fil n'est sur aucune branche";
+
 export const fr: Strings = {
   panel: {
     locale: "fr-FR",
@@ -60,10 +65,12 @@ export const fr: Strings = {
     },
     until: (day) => `S'efface vers le ${day}`,
     drift: {
-      gone: "Ce dossier n'existe plus.",
-      unknown: (why) => `Impossible de savoir sur quelle branche est ce dossier : ${why}`,
-      now: (now, branch) => `Ce dossier est sur ${now || "aucune branche"}, pas sur ${branch}.`,
-      at: (branch, folder) => `${branch} est dans ${folder}.`,
+      gone: "Le dossier de ce fil n'existe plus : ses sessions s'ouvriront dans un autre.",
+      unknown: (why) => `Impossible de savoir sur quelle branche est le dossier de ce fil : ${why}`,
+      now: (now, branch) =>
+        `${folderOn(now)}, mais son travail est sur ${branch}. Change de branche avant de continuer, si ${branch} existe encore.`,
+      at: (now, branch, folder) =>
+        `${folderOn(now)}, mais son travail est sur ${branch}, dans ${folder}. Demande à Claude de travailler là-bas.`,
     },
     resume: "Reprendre",
     start: "Démarrer",
@@ -169,6 +176,13 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     sessions: (count) => (count > 1 ? `${count} sessions` : `${count} session`),
     marks: "Un trait par jour. Plus il est haut, plus il y a eu de sessions.",
     onDay: (day, sessions) => `${day} : ${sessions}`,
+    sessionsSince: (count, from, last) =>
+      last === null
+        ? `Aucune session depuis le ${from}`
+        : `${several(count, "session")} depuis le ${from}, la dernière le ${last}`,
+    views: "Vues",
+    list: "Liste",
+    above: "Au-dessus de ce fil",
     threadsOf: (project) => `Fils : ${project}`,
     emptyProject: "Aucun fil ici pour l'instant.",
     empty: "Rien ici pour l'instant",
@@ -180,7 +194,10 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       auto: "Tes nouvelles sessions arriveront ici toutes seules.",
     },
     needsMod: "Il faut pour ça que le mod soit installé, comme le dit le README.",
-    fold: (title) => `Plier ou déplier ce qui est sous « ${title} »`,
+    fold: "Plier",
+    unfold: "Déplier",
+    howToDrag:
+      "Appuie sur Entrée, choisis où avec les flèches ou Tab, puis appuie encore sur Entrée.",
     below: (count) => (count > 1 ? `${count} fils dessous` : `${count} fil dessous`),
     kinds: {
       busy: "Claude travaille",
@@ -210,8 +227,10 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     whose: (home, claudeDir) =>
       `Ses fiches sont dans ${home}. Ses sessions sont celles de Claude Code dans ${claudeDir}.`,
     welcome: "Bienvenue dans ton carnet",
+    aboutNotebook:
+      "Il garde une fiche pour chaque chose que tu explores avec Claude Code, pour que tu puisses la reprendre des semaines plus tard.",
     notSetUp:
-      "Il n'a pas encore de paramètres. Choisis-les ici : tu pourras les changer plus tard, avec le bouton en haut à droite.",
+      "Choisis ses paramètres pour commencer. Tu pourras les changer plus tard, avec le bouton en haut à droite.",
     start: "Commencer",
     language: "Langue",
     machine: "Nom de cette machine",
@@ -249,17 +268,28 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     },
     tally: (right, wrong, inARow) =>
       right + wrong === 0
-        ? "Tu n'as encore rien confirmé dont il était sûr. Attends une centaine de cas sans erreur avant de le laisser cocher."
+        ? "Tu n'as encore rien confirmé dont il était sûr."
         : wrong === 0
-          ? `Quand il était sûr, il a eu raison ${right} fois sur ${right}. Attends une centaine de cas sans erreur avant de le laisser cocher.`
-          : `Quand il était sûr, il a eu raison ${right} fois sur ${right + wrong}, dont ${inARow} depuis sa dernière erreur. Attends une centaine de cas sans erreur avant de le laisser cocher.`,
+          ? `Quand il était sûr, il a eu raison ${right} fois sur ${right}.`
+          : `Quand il était sûr, il a eu raison ${right} fois sur ${right + wrong}, dont ${inARow} depuis sa dernière erreur.`,
+    adviceOnTicking: {
+      ask: (isEnough) =>
+        isEnough
+          ? "C'est assez pour le laisser cocher, si tu veux."
+          : "Attends une centaine de cas sans erreur avant de le laisser cocher.",
+      auto: () => "S'il se trompe, reviens à « Tu confirmes ».",
+    },
     notSaved: (why) => `Les paramètres restent comme avant : ${why}`,
     density: "Densité",
     densities: { normal: "Normal", compact: "Condensé" },
     resume: "À reprendre",
     priorities: "Priorités",
     notPlaced: (why) => `Le projet est revenu à sa place : ${why}`,
-    dormant: (count) => (count > 1 ? `${count} fils endormis` : `${count} fil endormi`),
+    dormant: (count, asking) =>
+      count > 1
+        ? `${count} fils endormis${asking ? `, dont ${asking} avec une question de Claude` : ""}`
+        : `${count} fil endormi${asking ? ", avec une question de Claude" : ""}`,
+    askedOn: (age) => `Question, ${age}`,
     more: (count) => (count > 1 ? `${count} autres` : `${count} autre`),
     stepsDone: (done, count) => `${done} sur ${count}`,
     aside: "Écarté",
@@ -299,17 +329,18 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     makeEpic: "En faire un epic",
     noEpic: "Ce n'est plus un epic",
     toReview: "À relire",
-    goesOnWith: (isSure) => (isSure ? "C'est la suite de" : "Peut-être la suite de"),
+    whereToFile: "Où ranger cette session ?",
+    goesOnWith: (isSure) => (isSure ? "C'est la suite de" : "C'est peut-être la suite de"),
     isNew: (place, isSure) =>
-      `${isSure ? "C'est" : "Peut-être"} un nouveau fil, ${uncapped(place)}.`,
-    ranIn: (day, folder, isSure) =>
-      `Session du ${day}, dans ${folder}.${isSure ? "" : " Claude hésite sur sa place."}`,
+      `${isSure ? "C'est" : "C'est peut-être"} un nouveau fil, ${uncapped(place)}.`,
+    ranIn: (day, folder) => `Session du ${day}, dans ${folder}.`,
     joinThis: "Ajouter à ce fil",
     makeThread: "En faire un fil",
     joinOne: (isOther) => (isOther ? "Ajouter à un autre fil…" : "Ajouter à un fil…"),
     whichThread: (title) => `De quel fil « ${title} » est-elle la suite ?`,
     willJoin: "La session sera sur sa fiche.",
     leaveOut: "Laisser de côté",
+    ifLeftOut: "Laissée de côté, elle n'ira sur aucune fiche et ne sera plus proposée.",
     joined: (title) => `Session ajoutée à « ${title} ».`,
     isThread: (title) => `« ${title} » est maintenant un fil.`,
     leftOut: (title) => `« ${title} » n'est sur aucune fiche et ne sera plus proposée.`,
@@ -375,6 +406,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     tickedAlone: "Coché par Claude",
     alsoTicked: "À vérifier avant de terminer",
     toCheck: (missing) => `À vérifier : ${missing}`,
+    lookDone: (steps, tasks) =>
+      `${leftOver(steps, tasks)} ${steps + tasks > 1 ? "semblent faites" : "semble faite"}`,
     isRight: "Fait",
     notYet: "Pas encore",
     stillMatters: "Garder",
@@ -384,6 +417,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     leftOver: (left) =>
       `Il reste ${left}. Coche ce qui est fait, écarte le reste ou range-le ailleurs.`,
     nothingLeft: "Il ne reste rien.",
+    onceNothingLeft: "Ce sera possible quand il ne restera rien.",
     endStep: "Terminer cette étape",
     putAside: "Écarter",
     outOfPlan: "Sortir du plan",
@@ -414,7 +448,9 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
           ? "Attend depuis hier"
           : `Attend depuis ${days} j`,
     newSession: "Nouvelle session",
-    next: "Lancer la suite",
+    next: "Nouvelle session pour cette étape",
+    goToStep: "Aller à la session de cette étape",
+    forStep: (step) => `Étape : ${step}`,
     others: "Autres gestes",
     edit: "Ouvrir la fiche dans l'éditeur",
     latest: (why) => `Dernière session : ${uncapped(why)}`,

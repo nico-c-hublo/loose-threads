@@ -54,6 +54,9 @@ export function resumeOf(trees: Tree[], kinds: Kinds, ways: Ways): Resume {
   };
 }
 
+// Those that are the person's to move. One of the three places can hold a thread that waits for nobody: it isn't one.
+export const yoursIn = (threads: Placed[]): Placed[] => threads.filter(({ kind }) => isYours(kind));
+
 // All that is to go back to, or what there is of it in one project: the person's to move before Claude's.
 export function toGoBackTo({ first, groups }: Resume, project?: string | null): Placed[] {
   const all = [...first, ...groups.flatMap(({ threads }) => threads)].filter(

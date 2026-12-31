@@ -125,6 +125,7 @@ function FilingChoice({ settings, change, troubleWith }: Chosen) {
     </>
   );
 }
+const ENOUGH = 100; // times that it was right in a row, before it can be left alone
 type Counted = Chosen & Pick<Snapshot, "tally">;
 function TickingChoice({ settings, change, troubleWith, tally }: Counted) {
   const { web } = useWords(),
@@ -140,7 +141,8 @@ function TickingChoice({ settings, change, troubleWith, tally }: Counted) {
       choose={(ticking) => change({ ticking })}
       trouble={troubleWith("ticking")}
     >
-      {web.aboutTicking[ticking]} {web.tally(right, wrong, inARow)}
+      {web.aboutTicking[ticking]} {web.tally(right, wrong, inARow)}{" "}
+      {web.adviceOnTicking[ticking](inARow >= ENOUGH)}
     </Choice>
   );
 }
@@ -325,8 +327,8 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
   return (
     <Window name="settings" label={web.welcome} close={close}>
       <Title>{web.welcome}</Title>
+      <p>{web.aboutNotebook}</p>
       <p>{web.notSetUp}</p>
-      <Whose now={now} />
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -341,6 +343,7 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
         />
         <CommandField value={command} type={typeCommand} trouble={refusal.ofCommand(command)} />
         <FilingChoice {...chosen} />
+        <Whose now={now} />
         <div className="ending">
           {trouble && <p role="alert">{trouble}</p>}
           <button className="main" aria-disabled={isStuck}>

@@ -38,13 +38,14 @@ What changes in the notebook shows at once. When the server has stopped, the pag
 colors.
 
 - It opens on “Projects”: a line for each, over the last six weeks at most, with a mark for each day, the taller the
-  more sessions there were, and how many threads are yours to move. Drag a project to put it where it matters to
+  more sessions there were, whether Claude is working there, and how many threads are yours to move. Drag a project to put it where it matters to
   you; with the keyboard, go to its handle with `→`, then `⏎`, the arrows and `⏎` again. A click opens its threads,
   each under its parent.
 - “Pick up” has the three places, the sessions to review, then, for each project, in the same order, the threads that wait for your answer or
   whose steps are all done, or in which something looks done, in yellow, and those that Claude is working on, in blue, the latest first. Each says
   what it is at, and since when it waits for your answer. In the three places, one that waits for nobody has neither color. The
-  dormant ones are behind a link.
+  dormant ones are behind a link, which says in how many of them Claude asked something. The number beside “Pick up”, and in the
+  title of the tab, is that of the threads that are yours to move and of the sessions to review.
 - “To review” has the new sessions that wait for you to say where they go: those that the model wasn't sure of, or all of them
   if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
   out: it is then on no card, and doesn't come back. The next one takes its place.
@@ -58,11 +59,11 @@ colors.
   done are behind their count, after its name. The name of a step that
   became a thread leads to it. In the tree, a small line under its title says how far it is, and the
   name of its step.
-- “Start the next step” starts a new session for the step that the thread is at. Its prompt names the card and the step,
+- “New session for this step” starts one for the step that the thread is at, which is named under the button. Its prompt names the card and the step,
   with what says when it is done and its open tasks: read it, and send it. A step that became a thread is started from the
-  card of that thread, and its prompt names both cards; if Claude is there already, it is gone to. When a session of the
+  card of that thread, and its prompt names both cards; if a session is open there already, the button says “Go to the session of this step”. When a session of the
   thread is open, going to it comes first. When Claude asks something, so does resuming the latest one, where it was asked.
-- The three dots hold what is rarer: “New session”, even when there is one to resume, and “Open the card in the editor”,
+- The three dots hold what is rarer: “New session”, unless a button beside them starts one on this card already, and “Open the card in the editor”,
   the one that `$EDITOR` names, in a Rex tab. Then what you decide about the thread: pause it, mark it as done, set
   it aside if you give up on it, or put it back in progress, which dates it from today. The threads under it stay as they
   are. “Priority” shows the three places and the thread that has each: choose one, and this thread takes it.
@@ -96,7 +97,8 @@ colors.
   card since, says so. They are behind a link at the end of “Pick up”.
 - What looks done after a reply says so, under the step or the task, with the words of Claude that show it, and what may be
   missing. “Done” ticks it. “Not yet” leaves it to do. A task that may no longer matter asks whether to set it aside. Until
-  you answer, nothing changes on the card, and the thread is “to confirm”.
+  you answer, nothing changes on the card, and the thread is “to confirm”: the top of the card says how many there are, and leads to
+  the first one.
 - “Undo” takes back a change of status, of priority or of place, an idea, a step that became a thread, or what you said
   of a session to review or of what looks done, for a few seconds, and for as long as the pointer or the keyboard is on
   the message, unless the lines at the top of the card have changed since, or, for a session, a task or a step, anything
@@ -120,7 +122,7 @@ colors.
   who ticks a task that looks done.
   A change counts at once, here as in the file, and one that can't be kept says why, under it. That of this browser is the density: “Compact” takes away some of the room
   around things, for more threads at once, and nothing gets smaller. To read from a distance, zoom in the browser.
-- A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
+- A notebook that has no `config.json` yet says what it is for, then asks for its settings, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
 - A notebook that has no thread yet says what one is, and how to get one there: note an idea, which
   then shows, or start from a session.

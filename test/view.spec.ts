@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { Checked } from "../src/card.ts";
 import { fieldsOf } from "../src/json.ts";
 import { expand, shorten } from "../src/paths.ts";
 import { parse } from "../src/store.ts";
 import type { Resumable } from "../src/store.ts";
-import { stringsFor } from "../src/strings/index.ts";
+import { driftText, stringsFor } from "../src/strings/index.ts";
+import type { Lang } from "../src/strings/index.ts";
 import { makeTheme } from "../src/tui/theme.ts";
 import { width } from "../src/tui/text.ts";
 import { newUi } from "../src/ui.ts";
@@ -172,8 +174,24 @@ test("the card and the chosen thread of a narrow screen say when the folder is o
       .map((line) => line.plain)
       .join(" ")
       .replace(/[│▌\s]+/g, " ");
-    assert.match(text, /This folder is on main, not feat\/x\. feat\/x is in ~\/work2\./, `${cols}`);
+    assert.match(
+      text,
+      /This thread's folder is on main, but its work is on feat\/x, in ~\/work2\. Ask Claude to work there\./,
+      `${cols}`,
+    );
   }
+});
+
+test("a folder that isn't on the card's branch comes with what to do about it", () => {
+  const said = (lang: Lang, found: NonNullable<Checked>): string =>
+    driftText(stringsFor(lang).panel, "feat/x", found);
+  assert.match(
+    said("en", { now: "main", at: null }),
+    /on main, .* on feat\/x\. Switch branches before you go on, if feat\/x is still there\.$/,
+  );
+  assert.match(said("en", { now: "", at: null }), /is on no branch, but its work is on feat\/x\./);
+  assert.match(said("fr", { now: "", at: null }), /n'est sur aucune branche, mais son travail/);
+  assert.match(said("en", { gone: true }), /its sessions will open in another one/);
 });
 
 test("the two languages say the same things", () => {

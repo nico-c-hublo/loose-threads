@@ -11,6 +11,12 @@ export type Claims = {
 
 // A task that was ticked without the person has one once it is done. The others are about what is to do.
 export const isAlone = ({ ruling }: KeptClaim): boolean => ruling !== null;
+// Something looks done, and it is for the person to say. That a task may no longer matter can wait until they come to it.
+export const isToConfirm = ({ is, ruling }: KeptClaim): boolean => is === "done" && ruling === null;
+export function countClaims(claims: KeptClaim[]): [steps: number, tasks: number] {
+  const steps = claims.filter(({ what }) => "step" in what).length;
+  return [steps, claims.length - steps];
+}
 export const claimOf = ({ all }: Claims, what: Tickable, isDone = false): KeptClaim | null =>
   all.findLast((one) => isAlone(one) === isDone && isSame(one.what, what)) ?? null;
 // The tasks of a step that is done can be folded, for the one that the thread is at to come sooner. Not when the person has

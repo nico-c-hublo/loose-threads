@@ -2,7 +2,9 @@
 import type { RefObject } from "react";
 import type { Card, Decision, Priority, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
-import type { Left } from "../../src/steps.ts";
+import { stepAt } from "../../src/steps.ts";
+import type { Left, Way } from "../../src/steps.ts";
+import { unmarked } from "./blocks.ts";
 import type { Move } from "./moves.ts";
 import { Others } from "./Others.tsx";
 import type { Asking } from "./Others.tsx";
@@ -62,7 +64,7 @@ export function MoveButton({ move, className, card, act, opening }: Moving) {
       case "start":
         return card.sessions.length ? web.newSession : panel.start;
       case "next":
-        return web.next;
+        return move.session === null ? web.next : web.goToStep;
       case "go":
         return web.goTo;
       case "resume":
@@ -80,19 +82,28 @@ export function MoveButton({ move, className, card, act, opening }: Moving) {
   );
 }
 
-type Shown = Omit<Going, "show" | "left" | "settle"> & { box: RefObject<HTMLDivElement | null> };
-export function SessionButton({ box, card, now, moves, act, opening, ...rarer }: Shown) {
+type Shown = Omit<Going, "show" | "left" | "settle"> & {
+  way: Way | null;
+  box: RefObject<HTMLDivElement | null>;
+};
+export function SessionButton({ box, card, way, now, moves, act, opening, ...rarer }: Shown) {
   const { web, panel } = useWords(),
     note = useNote(now),
     [first, ...others] = moves,
     [latest] = card.sessions,
+    step = stepAt(way),
     startsHere = moves.some(
       (move) => (move.is === "start" || move.is === "next") && move.card === card.id,
     );
   const acting = { card, act, opening };
-  // Why it starts a new one rather than resume the latest, or that the one it resumes goes away soon.
-  const resumed = card.sessions.find((one) => first?.is === "resume" && one.id === first.session),
-    said = resumed ? note(resumed) : first?.is === "start" && latest && web.latest(note(latest));
+  // Which step it is for, why it starts a new one rather than resume the latest, or that the one it resumes goes away soon.
+  const resumed = card.sessions.find((one) => first?.is === "resume" && one.id === first.session);
+  function saidOf(): string {
+    if (resumed) return note(resumed);
+    if (first?.is === "next" && step) return web.forStep(unmarked(step.name));
+    return first?.is === "start" && latest ? web.latest(note(latest)) : "";
+  }
+  const said = saidOf();
   return (
     <div ref={box} className="go">
       {first && <MoveButton move={first} className="main" {...acting} />}

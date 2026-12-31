@@ -17,7 +17,7 @@ export const isLang = (json: unknown): json is Lang => isText(json) && Object.ha
 export const langOf = (json: unknown): Lang => (isLang(json) ? json : "en");
 export const stringsFor = (lang: Lang): Strings => TABLES[lang];
 
-// That a card's folder is no longer on the card's branch.
+// That a card's folder is no longer on the card's branch, and what to do about it.
 export function driftText(
   { drift }: PanelStrings,
   branch: string,
@@ -25,6 +25,5 @@ export function driftText(
 ): string {
   if ("gone" in found) return drift.gone;
   if ("unknown" in found) return drift.unknown(found.unknown);
-  const now = drift.now(found.now, branch);
-  return found.at ? `${now} ${drift.at(branch, found.at)}` : now;
+  return found.at ? drift.at(found.now, branch, found.at) : drift.now(found.now, branch);
 }

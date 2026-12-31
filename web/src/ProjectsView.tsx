@@ -1,32 +1,41 @@
 // Every project: its name and what is to be done there on the left, its days on the right, on the same rows. The
 // person drags a project to its place.
-import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
-import { GripVertical } from "lucide-react";
-import type { Project } from "../../src/card.ts";
+import { GridList, GridListItem, useDragAndDrop } from "react-aria-components";
 import { useCalls } from "./calls.ts";
 import { beforeWhich } from "./drop.ts";
-import { toGoBackTo } from "./resume.ts";
+import { Grip } from "./Grip.tsx";
+import { toGoBackTo, yoursIn } from "./resume.ts";
 import type { Resume } from "./resume.ts";
-import type { Timeline } from "../../src/timeline.ts";
+import type { Strand, Timeline } from "../../src/timeline.ts";
 import { useDay, useWords } from "./words.ts";
 
 type Choose = (project: string | null) => void;
-type RowShown = { project: Project | null; count: number; resume: Resume };
-function Row({ project, count, resume }: RowShown) {
+type RowShown = { strand: Strand; from: string; resume: Resume };
+function Row({ strand: { project, marks, count }, from, resume }: RowShown) {
   const { web, cli } = useWords(),
     calls = useCalls(),
+    day = useDay(),
     here = toGoBackTo(resume, project?.id ?? null),
-    yours = here.filter(({ kind }) => kind !== "busy"),
+    yours = yoursIn(here),
+    last = marks.at(-1),
+    name = project?.title ?? cli.noProject,
     isCalling = yours.some(({ card }) => calls.has(card.id));
   return (
     <>
-      <span className="name">{project?.title ?? cli.noProject}</span>
-      {yours.length > 0 ? (
-        <small className={isCalling ? "yours calls" : "yours"}>{web.toYou(yours.length)}</small>
-      ) : (
-        here.length > 0 && <small>{web.kinds.busy}</small>
-      )}
-      <span className="unseen">{web.sessions(count)}</span>
+      <span className="name" title={name}>
+        {name}
+      </span>
+      <span className="turns">
+        {here.some(({ kind }) => kind === "busy") && (
+          <small className="busy">{web.kinds.busy}</small>
+        )}
+        {yours.length > 0 && (
+          <small className={isCalling ? "yours calls" : "yours"}>{web.toYou(yours.length)}</small>
+        )}
+      </span>
+      <span className="unseen">
+        {web.sessionsSince(count, day(from), last ? day(last.day) : null)}
+      </span>
     </>
   );
 }
@@ -37,10 +46,10 @@ type Shown = {
   choose: Choose;
   put: (project: string, before: string | null) => void;
 };
-export function ProjectsView({ timeline: { strands }, resume, choose, put }: Shown) {
+export function ProjectsView({ timeline: { strands, from }, resume, choose, put }: Shown) {
   const { web } = useWords(),
-    rows = strands.flatMap(({ project, count }) =>
-      project ? [{ id: project.id, project, count }] : [],
+    rows = strands.flatMap((strand) =>
+      strand.project ? [{ id: strand.project.id, title: strand.project.title, strand }] : [],
     ),
     loose = strands.find(({ project }) => !project); // it stays last
   const { dragAndDropHooks } = useDragAndDrop({
@@ -65,18 +74,16 @@ export function ProjectsView({ timeline: { strands }, resume, choose, put }: Sho
         dragAndDropHooks={dragAndDropHooks}
         onAction={(id) => choose(String(id))}
       >
-        {({ id, ...row }) => (
-          <GridListItem id={id} textValue={row.project.title} className="one">
-            <Button slot="drag" className="grip">
-              <GripVertical aria-hidden="true" />
-            </Button>
-            <Row {...row} resume={resume} />
+        {({ id, title, strand }) => (
+          <GridListItem id={id} textValue={title} className="one">
+            <Grip />
+            <Row {...{ strand, from, resume }} />
           </GridListItem>
         )}
       </GridList>
       {loose && (
         <button className="one" onClick={() => choose(null)}>
-          <Row {...loose} resume={resume} />
+          <Row strand={loose} {...{ from, resume }} />
         </button>
       )}
     </div>

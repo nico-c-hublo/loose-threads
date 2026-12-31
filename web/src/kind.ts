@@ -8,6 +8,7 @@ import { isAtEnd, leftIn } from "../../src/steps.ts";
 import type { Way, Ways } from "../../src/steps.ts";
 import { isEpic } from "../../src/tree.ts";
 import type { Tree, TreeNode } from "../../src/tree.ts";
+import { isToConfirm } from "./claims.ts";
 import { useWords } from "./words.ts";
 
 // In the order of their legend.
@@ -43,10 +44,8 @@ export const isOver = (card: Card, way: Way | null): boolean =>
 // The thread is closed, and Claude is no longer working on it.
 export const isClosedKind = (kind: Kind): boolean => kind === "done" || kind === "aside";
 
-// Something in the thread looks done, and it is for the person to say. That a task may no longer matter can wait until they
-// open the card.
 const isClaimed = (card: Card, { claims }: Pick<Snapshot, "claims">): boolean =>
-  (claims[card.id] ?? []).some(({ is, ruling }) => is === "done" && ruling === null);
+  (claims[card.id] ?? []).some(isToConfirm);
 
 type Now = Pick<Snapshot, "today" | "sessions" | "claims">;
 // What a dormant thread asks isn't shown as waiting: too many would be. An epic goes on as long as those under it do,

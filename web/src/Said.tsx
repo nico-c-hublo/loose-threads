@@ -2,12 +2,14 @@
 import { blocksOf, spansOf } from "./blocks.ts";
 
 export function Said({ text }: { text: string }) {
-  return spansOf(text).map(({ is, text: part }, n) => {
-    if (is === "code") return <code key={n}>{part}</code>;
-    if (is === "text") return part;
+  return spansOf(text).map((span, n) => {
+    if (span.is !== "link")
+      return span.is === "code" ? <code key={n}>{span.text}</code> : span.text;
+    // Its name could say anything: where it leads is one glance away.
+    const { to, text: name } = span;
     return (
-      <a key={n} href={part} target="_blank" rel="noreferrer">
-        {part}
+      <a key={n} href={to} title={to === name ? undefined : to} target="_blank" rel="noreferrer">
+        {name}
       </a>
     );
   });

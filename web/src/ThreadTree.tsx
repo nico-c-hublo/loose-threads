@@ -9,7 +9,7 @@ import {
   TreeItemContent,
   useDragAndDrop,
 } from "react-aria-components";
-import { ChevronRight, GripVertical } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { isClosed } from "../../src/card.ts";
 import type { Card, Destination } from "../../src/card.ts";
 import type { Way, Ways } from "../../src/steps.ts";
@@ -17,6 +17,7 @@ import { allUnder } from "../../src/tree.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
 import { takes } from "./destinations.ts";
+import { Grip } from "./Grip.tsx";
 import { KINDS, isClosedKind, isBuild, isYours, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
@@ -72,9 +73,7 @@ function Thread({ row, kind, way, isChosen, isAsked, isOpen, under }: ThreadShow
   }, [isChosen, isAsked]);
   return (
     <div ref={box} className="thread" style={{ "--n": goesOn.length - 1 }}>
-      <Button slot="drag" className="grip">
-        <GripVertical aria-hidden="true" />
-      </Button>
+      <Grip />
       <Lines row={row} holds={under.count > 0 && isOpen} />
       <span className="at" title={nameOf(kind, card)}>
         <Knot kind={kind} card={card} />
@@ -89,7 +88,7 @@ function Thread({ row, kind, way, isChosen, isAsked, isOpen, under }: ThreadShow
         </small>
       )}
       {under.count > 0 && (
-        <Button slot="chevron" className="chevron" aria-label={web.fold(card.title)}>
+        <Button slot="chevron" className="chevron" aria-label={isOpen ? web.fold : web.unfold}>
           <ChevronRight />
         </Button>
       )}
