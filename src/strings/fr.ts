@@ -473,6 +473,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     under: "Fils rangés dessous",
     noAnswer: "Le serveur du carnet ne répond pas.",
     lost: "Le serveur du carnet s'est arrêté. S'il ne revient pas tout seul : loose-threads web",
+    notThisOne:
+      "Un autre carnet est maintenant à cette adresse, et rien n'a changé. Recharge la page.",
     notThere: "Cette session n'est plus sur la fiche.",
     noCard: "Cette fiche n'est plus dans le carnet.",
   },

@@ -1,6 +1,6 @@
 // What the server says of the notebook, and what the page asks of it.
 import { useSyncExternalStore } from "react";
-import { LONGEST, isHeard, isNews, isReply } from "../../src/snapshot.ts";
+import { LONGEST, SHOWS, isHeard, isNews, isReply, shownAs } from "../../src/snapshot.ts";
 import type {
   Decision,
   Destination,
@@ -23,9 +23,11 @@ function change(next: Connection): void {
   for (const listener of listeners) listener();
 }
 
+let shown = ""; // the notebook that the page shows, for the server to refuse what is meant for another
 // A notebook that has another name has another address: the page goes there, and shows what it showed.
 function hear(next: Connection, news: News): void {
   const host = news.ok ? news.snapshot.host : null;
+  if (news.ok) shown = shownAs(news.snapshot.home);
   if (host === null || host === location.hostname) change(next);
   else location.hostname = host;
 }
@@ -101,6 +103,7 @@ async function ask(path: string, what: object): Promise<Reply | null> {
   try {
     const answer = await fetch(path, {
         method: "POST",
+        headers: { [SHOWS]: shown },
         body: JSON.stringify(what),
         signal: AbortSignal.timeout(LONGEST_WAIT),
       }),

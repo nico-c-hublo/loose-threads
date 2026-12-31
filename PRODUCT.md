@@ -46,8 +46,8 @@ and without having to remember what was in progress.
   far more often than it is clicked, often from a distance, and it changes by itself as the cards do.
 - An action there is short: choose a thread, go to its session, and leave the page.
 - One server, on 127.0.0.1, has all the notebooks, and can start by itself at login. A page is of one notebook, which its
-  address, its name and its icon say. The others are never shown there, nor hinted at, except when a name is refused because
-  one of them has it.
+  address, its name and its icon say. The others are never shown there, nor hinted at, except when one of
+  them has the name that this one asks for, or had.
 - Notebooks can be large: the trial one holds 145 cards.
 
 ## Capabilities and Constraints

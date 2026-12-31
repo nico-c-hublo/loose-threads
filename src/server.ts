@@ -30,13 +30,13 @@ import { follow } from "./live.ts";
 import type { Followed } from "./live.ts";
 import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
-import { inside } from "./paths.ts";
+import { inside, shorten } from "./paths.ts";
 import { bringForward } from "./rex.ts";
 import { changesIn, oneLineOf } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 import { hostOf, sameAddress } from "./served.ts";
 import type { Served } from "./served.ts";
-import { LONGEST } from "./snapshot.ts";
+import { LONGEST, SHOWS, shownAs } from "./snapshot.ts";
 import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
@@ -404,6 +404,8 @@ function serve(opened: Notebook, { served, page }: Omit<Wanted, "port">): Servin
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { pathname } = new URL(request.url ?? "/", addressOf(ADDRESS, 0)),
       asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1];
+    if (request.method !== "GET" && request.headers[SHOWS] !== shownAs(shorten(notebook.home)))
+      return answer(response, 409, { ok: false, said: strings.web.notThisOne });
     switch (`${request.method} ${pathname}`) {
       case "GET /":
         return sendFile(response, inside(page, "index.html"));
@@ -543,11 +545,12 @@ export async function openServer({ served, page, port }: Wanted): Promise<Server
   // Another site can have its own name lead to this computer: only that of a notebook will do. A notebook that has just
   // changed its name keeps the one before, for the pages that are open there, unless another takes it. So does one whose
   // settings can't be read: its page says why.
+  // When two have the same name, it goes on leading where it did.
   function servingAt(host: string): Serving | null {
     const all = served(),
-      found =
-        all.find((one) => one.ok && hostOf(one.notebook) === host) ??
-        all.find((one) => one.home === ledTo.get(host));
+      isLast = ({ home }: Served): boolean => home === ledTo.get(host),
+      named = all.filter((one) => one.ok && hostOf(one.notebook) === host),
+      found = named.find(isLast) ?? named[0] ?? all.find(isLast);
     if (!found) return null;
     const serving =
       open.get(found.home) ?? (found.ok ? serve(found.notebook, { served, page }) : null);
