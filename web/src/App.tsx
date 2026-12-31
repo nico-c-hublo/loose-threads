@@ -42,6 +42,7 @@ import {
   undo,
   useConnection,
 } from "./connection.ts";
+import { askedIn, nextIn } from "./found.ts";
 import { kindsOf } from "./kind.ts";
 import { LargeCard } from "./LargeCard.tsx";
 import { LeftWindow } from "./LeftWindow.tsx";
@@ -94,6 +95,7 @@ function Notebook({ now, lang, propose }: Shown) {
     [opening, setOpening] = useState<string | null>(null), // a session, a card to start one from, or the editor
     [reply, setReply] = useState<Outcome | null>(null),
     [query, look] = useState(""),
+    [isPicked, pick] = useState(false), // whether a thread was chosen since that was typed
     [density, keepDensity] = useDensity(),
     // The first time, that comes first. The window stays the one that it was once the settings are there.
     [setting, set] = useState<"first" | "any" | null>(now.isSetUp ? null : "first"),
@@ -134,7 +136,7 @@ function Notebook({ now, lang, propose }: Shown) {
   // Until one is chosen, what comes first is shown: of what is found, or, in a project, of what is to go back to
   // there.
   const chosen = place.view === "projects" || place.view === "review" ? null : place.card,
-    asked = found && !found.some((one) => one.card.id === chosen) ? null : chosen,
+    asked = found ? askedIn(found, chosen, isPicked) : chosen,
     next = toGoBackTo(resume, isResume ? undefined : project),
     [first] = (found ?? [...next, ...(tree ? tree.roots : [])]).map((one) => one.card),
     byItself = found || (place.view !== "projects" && !reviewed) ? (first?.id ?? null) : null,
@@ -152,8 +154,14 @@ function Notebook({ now, lang, propose }: Shown) {
     const above = chosen === null ? [] : (spotOf(trees, chosen)?.above ?? []);
     if (above.length) fold(new Map([...folds, ...above.map(({ id }) => [id, false] as const)]));
   }
-  const select = (id: string): void =>
+  function lookFor(typed: string): void {
+    look(typed);
+    pick(false);
+  }
+  function select(id: string): void {
+    pick(true);
     goTo({ view: "project", project: spotOf(trees, id)?.project?.id ?? null, card: id });
+  }
   // It says how to take most changes back, and `back` does it for the others.
   function tell({ ok, said, undo: made }: Reply, back?: () => void): void {
     const takeBack = made === undefined ? back : () => void change(undo(made));
@@ -218,7 +226,9 @@ function Notebook({ now, lang, propose }: Shown) {
   });
   // The thread that shows by itself, because it comes first, stays when one is changed: another may come first then.
   function stay(): void {
-    if (chosen !== null || card === null || place.view === "projects") return;
+    if (asked !== null || card === null) return;
+    if (found) return select(card);
+    if (place.view === "projects") return;
     goTo(place.view === "project" ? { ...place, card } : { view: "resume", card });
   }
   function end(id: string, doneIn: string | null): void {
@@ -292,9 +302,8 @@ function Notebook({ now, lang, propose }: Shown) {
     void open(askedBy(move), () => startSession(move.card, there));
   }
   function moveInFound(by: number): void {
-    const at = found?.findIndex((one) => one.card.id === card) ?? -1,
-      next = found?.[at < 0 ? 0 : at + by];
-    if (next) select(next.card.id);
+    const next = found && nextIn(found, card, by);
+    if (next) select(next);
   }
   const choose = (id: string | null): void => goTo({ view: "project", project: id, card: null });
   const kind = shown && (kinds.get(shown.id) ?? shown.status),
@@ -381,7 +390,7 @@ function Notebook({ now, lang, propose }: Shown) {
     <a
       href={writePlace(to)}
       aria-current={!found && isResume === (to.view === "resume") ? "page" : undefined}
-      onClick={() => look("")}
+      onClick={() => lookFor("")}
     >
       {name}
     </a>
@@ -413,7 +422,8 @@ function Notebook({ now, lang, propose }: Shown) {
         <main className={asked === null && !reviewed ? "unasked" : ""}>
           <div className="tools">
             <SearchField
-              {...{ query, look }}
+              query={query}
+              look={lookFor}
               move={moveInFound}
               enter={() => void noteSearched()}
             />

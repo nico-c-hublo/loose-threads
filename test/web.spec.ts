@@ -22,6 +22,7 @@ import { DENSITIES, readDensity } from "../web/src/density.ts";
 import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
+import { askedIn, nextIn } from "../web/src/found.ts";
 import { kindOf, kindsOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
 import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
@@ -733,6 +734,21 @@ test("a message says a name without its backticks, and leaves one that is alone"
     "Read logs/pump.csv, then https://a.b/c",
   );
   assert.equal(unmarked("The ` key"), "The ` key");
+});
+
+test("a search shows the first thread that it finds, until the person chooses one in it", () => {
+  const found = [{ card: card("a") }, { card: card("b") }, { card: card("c") }];
+  assert.equal(askedIn(found, "c", false), null); // it was on show before the search
+  assert.equal(askedIn(found, "c", true), "c");
+  assert.equal(askedIn(found, "gone", true), null);
+});
+test("the arrows go through what a search finds, and stop at both ends", () => {
+  const found = [{ card: card("a") }, { card: card("b") }];
+  assert.equal(nextIn(found, "a", 1), "b");
+  assert.equal(nextIn(found, "b", 1), null);
+  assert.equal(nextIn(found, "a", -1), null);
+  assert.equal(nextIn(found, null, 1), "a");
+  assert.equal(nextIn([], null, 1), null);
 });
 
 test("an excerpt starts a little before the word that was searched for", () => {

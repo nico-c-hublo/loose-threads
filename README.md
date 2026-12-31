@@ -108,7 +108,7 @@ What changes in the notebook shows at once.
   unfold. One that is folded says how many threads are in it, in yellow when one of them waits for your answer.
 - What moves says what has changed: a ring leaves the sign of a thread that becomes yours to move, and the part of a
   card that Claude has just written lights up. If you ask your system for less motion, only the colors change.
-- `/` goes to the search, `↓` and `↑` through what it finds, `Esc` leaves it.
+- `/` goes to the search, which shows the first thread that it finds, `↓` and `↑` go through the others, `Esc` leaves it.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
   language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model, and
   who ticks a task that looks done.
