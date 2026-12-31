@@ -27,7 +27,7 @@ import { createFiler } from "./filing.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { follow } from "./live.ts";
 import type { Followed } from "./live.ts";
-import { saveSettings, upToDate } from "./notebook.ts";
+import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { inside } from "./paths.ts";
 import { bringForward } from "./rex.ts";
@@ -382,13 +382,15 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       return { written: store.setType(id, type), said: strings.cli.typed(title, type) };
     });
 
-  function sendFile(response: ServerResponse, ...path: string[]): void {
-    const file = inside(page, ...path);
+  // The first of these files that is there.
+  function sendFile(response: ServerResponse, ...files: AbsolutePath[]): void {
+    const [file, ...others] = files;
+    if (file === undefined) return answer(response, 404);
     let content: Buffer;
     try {
       content = readFileSync(file);
     } catch (error) {
-      if (isMissing(error) || codeOf(error) === "EISDIR") return answer(response, 404);
+      if (isMissing(error) || codeOf(error) === "EISDIR") return sendFile(response, ...others);
       throw error;
     }
     const type = TYPES[extname(file)] ?? "application/octet-stream";
@@ -401,7 +403,9 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1];
     switch (`${request.method} ${pathname}`) {
       case "GET /":
-        return sendFile(response, "index.html");
+        return sendFile(response, inside(page, "index.html"));
+      case `GET /${ICON}`:
+        return sendFile(response, inside(notebook.home, ICON), inside(page, ICON));
       case "GET /api/notebook":
         return answer(response, 200, { home: notebook.home });
       case "GET /api/events":
@@ -522,7 +526,7 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
         return isText(id) ? answer(response, 200, undo(id)) : answer(response, 400);
       }
     }
-    if (request.method === "GET" && asset) return sendFile(response, "assets", asset);
+    if (request.method === "GET" && asset) return sendFile(response, inside(page, "assets", asset));
     answer(response, 404);
   }
 
