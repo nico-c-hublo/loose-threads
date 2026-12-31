@@ -183,6 +183,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     uninstalled: "Le serveur des carnets est arrêté, et ne se lance plus tout seul.",
     notStarted: (log) =>
       `macOS a lancé le serveur, mais il ne répond pas. La fin de ${log} dit peut-être pourquoi`,
+    silent: (log) =>
+      `le serveur que macOS fait tourner ne répond pas. La fin de ${log} dit peut-être pourquoi. Pour le réinstaller, avec le PATH et l'EDITOR de ce terminal : loose-threads web --install`,
     noBrowser: (why) => `Le navigateur ne s'est pas ouvert : ${why}`,
     sessions: (count) => (count > 1 ? `${count} sessions` : `${count} session`),
     marks: "Un trait par jour. Plus il est haut, plus il y a eu de sessions.",

@@ -62,7 +62,7 @@ const freePort = (): Promise<number> =>
   });
 
 test(
-  "the service is installed, repaired by the command that opens the page, and removed",
+  "the service is installed, installed again only when asked, and removed",
   { timeout: 10_000 },
   async (context) => {
     const root = folder(HOME, "perso"),
@@ -111,7 +111,11 @@ esac`,
 
     // It should be there, and isn't.
     server.close();
-    const [again] = await Promise.all([started(2), runWeb(notebook, { page, port })]);
+    const before = readFileSync(PLIST, "utf8");
+    await assert.rejects(runWeb(notebook, { page, port }), /web --install$/);
+    assert.equal(readFileSync(PLIST, "utf8"), before);
+    assert.equal(times("launchctl bootstrap"), 1);
+    const [again] = await Promise.all([started(2), installWeb(notebook, { page, port })]);
     assert.equal(times("launchctl bootout"), 1);
 
     // As long as the page is open from elsewhere, there is no room for the service.

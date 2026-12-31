@@ -101,11 +101,8 @@ export async function runWeb(
   const address = addressOf(register(notebook), port),
     isThere = await isAt(address, notebook);
   if (isThere === false) throw new Error(strings.portTaken(port));
-  // The service should answer: what it was given may be gone, as a Node that was updated.
-  if (isThere === null && isInstalled()) {
-    await installWeb(notebook, { page, port });
-    return null;
-  }
+  // It isn't installed again unasked: this terminal may lack what the one that it comes from had, as the editor.
+  if (isThere === null && isInstalled()) throw new Error(strings.silent(shorten(logPath())));
   const server = isThere
     ? null
     : await openServer({ served: loadServed, page, port }).catch((error) => {
