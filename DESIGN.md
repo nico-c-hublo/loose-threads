@@ -265,7 +265,8 @@ ticked alone has the same note without the yellow: nobody waits.
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
   pressed, at 60% while a session opens. It is the likeliest move: say that the thread is done, go to the session that
-  is open, start the next step, resume the latest session, or else start one.
+  is open, start the next step, resume the latest session, or else start one. When Claude asks something, resuming comes before the
+  next step: the answer goes where the question was asked.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for resizing, for the menu of a card and for putting a task or a step elsewhere, with its name for those
   who don't see it.

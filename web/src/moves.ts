@@ -67,7 +67,8 @@ export function movesOf(card: Card, kind: Kind, ways: Ways, now: Known): Move[] 
       card: place.id,
       session: place === card ? null : openIn(place, now),
     };
-    return isOpen ? [...there, next] : [next, ...there];
+    // What Claude asks is answered where it was asked: a new session wouldn't have what led to it.
+    return isOpen || card.asks ? [...there, next] : [next, ...there];
   }
   if (there.length) return there;
   return kind === "epic" || isClosedKind(kind) ? [] : [{ is: "start", card: card.id }];

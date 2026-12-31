@@ -509,6 +509,24 @@ test("the next step starts in a session of its own, on the card of the thread th
   assert.deepEqual(moves("one", "active", {}), [{ is: "next", card: "two", session: null }]);
 });
 
+test("what Claude asks is answered in the session where it was asked, before anything new is started", () => {
+  const asked = parse("## Claude asks\nHow many?\n## Steps\n- [ ] One\n- [ ] Two [[b]]", "a"),
+    split = parse("## Claude asks\nHow many?\n## Steps\n- [ ] Two [[b]]", "a"),
+    session = uuid(1);
+  const moves = (one: Card, main: Record<string, string>): object[] =>
+    movesOf(one, "waiting", waysOf([one, card("b")]), { main, sessions: {} });
+  const resume = { is: "resume", card: "a", session };
+  assert.deepEqual(moves(asked, { a: session }), [
+    resume,
+    { is: "next", card: "a", session: null },
+  ]);
+  assert.deepEqual(moves(split, { a: session }), [
+    resume,
+    { is: "next", card: "b", session: null },
+  ]);
+  assert.deepEqual(moves(asked, {}), [{ is: "next", card: "a", session: null }]); // none can be resumed
+});
+
 test("a thread calls for the person when it starts to wait, not as long as it does", () => {
   const before = new Map<string, Kind>([
       ["still", "waiting"],
