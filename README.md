@@ -114,8 +114,8 @@ What changes in the notebook shows at once.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
   language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model, and
   who ticks a task that looks done.
-  A change counts at once, here as in the file. Those of this browser are how much it shows: “Compact” for more
-  threads at once, “Large” to read from a distance.
+  A change counts at once, here as in the file. That of this browser is the density: “Compact” takes away some of the room
+  around things, for more threads at once, and nothing gets smaller. To read from a distance, zoom in the browser.
 - A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
 - A notebook that has no thread yet says what one is, and how to get one there: note an idea, which

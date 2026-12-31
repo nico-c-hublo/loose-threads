@@ -1,4 +1,5 @@
 // What the web interface works out before drawing: the rows of its tree, its timeline and its address.
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
@@ -919,9 +920,21 @@ test("the page is first in the language of who reads it, when it speaks it", () 
   for (const none of [[], ["de"], ["toString"]]) assert.equal(langOfReader(none), "en");
 });
 
+test("the density changes the room around things, never the size of a letter, of a sign or of the list", () => {
+  const styles = readFileSync(new URL("../web/src/style.css", import.meta.url), "utf8"),
+    blocks = [...styles.matchAll(/^:root\[data-density="(\w+)"\] \{\n(.*?)^\}/gms)];
+  assert.deepEqual(
+    blocks.map(([, density]) => density),
+    DENSITIES.filter((one) => one !== "normal"),
+  );
+  for (const [, , inside = ""] of blocks)
+    for (const line of inside.trim().split("\n"))
+      assert.match(line, /^\s*--(stop|step|side|edge-in|edge-out|above|parts|between|near|rows): /);
+});
+
 test("a density that isn't known is the normal one", () => {
   assert.deepEqual(DENSITIES.map(readDensity), [...DENSITIES]);
-  for (const kept of [null, "", "huge"]) assert.equal(readDensity(kept), "normal");
+  for (const kept of [null, "", "large"]) assert.equal(readDensity(kept), "normal");
 });
 
 test("the window's edge follows the pointer, and it is never too small to read", () => {

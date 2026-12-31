@@ -135,8 +135,9 @@ The list takes 39% of the width, between 26 and 40rem, and scrolls with the page
 it. A row is 3.375rem high, whatever the list, so that a project and its days share theirs. Under 900px, the card
 comes over the bottom of the list, and the days aren't shown.
 
-The person chooses the density. _Compact_ lowers the rows to 2.375rem and the names to 1.125rem. _Large_ makes
-everything 118.75% as big, for a screen that is read from a distance.
+The person chooses the density. It changes the room around things and nothing else: letters, signs, buttons and the width of the
+list are the same in both. _Compact_ lowers the rows to 2.375rem and takes away about half of the margins, so that more threads
+show at once and a card has its two columns on a narrower screen. To read from a distance, the browser has its zoom.
 
 ## Elevation & Depth
 
@@ -315,7 +316,7 @@ are too long for the screen: they fade away over it, which says that there are m
 
 - **Do** say what a color means in words too.
 - **Do** keep a contrast of 4.5 to 1 for text on each blue it can be on.
-- **Do** check a new sign at 1.375rem, the size it has in a compact tree.
+- **Do** check a new sign at 1.25rem, the size it has in the legend.
 - **Do** say what has changed when something moves, and let it be used meanwhile.
 - **Do** try a change with a hundred threads, and with titles of sixty letters.
 
