@@ -9,8 +9,11 @@ import type { Claim } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
+import type { Notebook } from "../src/notebook.ts";
 import { inside, shorten } from "../src/paths.ts";
 import { openServer } from "../src/server.ts";
+import { SERVED, hostOf, loadServed } from "../src/served.ts";
+import type { Served } from "../src/served.ts";
 import { isHeard, isNews } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
 import { openStore, parse } from "../src/store.ts";
@@ -42,6 +45,7 @@ const freePort = (): Promise<number> =>
     });
   });
 
+const servedAs = (notebook: Notebook): Served => ({ home: notebook.home, ok: true, notebook });
 // A notebook with one card and its two sessions, the first of them in the pane "block:a".
 async function served(context: TestContext, refuses = false) {
   const root = folder(HOME, `n${++made}`),
@@ -67,18 +71,10 @@ async function served(context: TestContext, refuses = false) {
 
   const notebook = openNotebook(root, {}),
     port = await freePort(),
-    server = await openServer({ notebook, page, port });
+    server = await openServer({ served: () => [servedAs(notebook)], page, port });
   context.after(server.close);
-  const ours = `127.0.0.1:${port}`;
-  const ask = (path: string, { method = "GET", body = "", ...headers }: Asked = {}) =>
-    new Promise<{ status: number | undefined; text: string }>((resolve, reject) => {
-      const sent = request({ port, path, method, host: "127.0.0.1", headers }, (response) => {
-        let text = "";
-        response.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
-        response.on("end", () => resolve({ status: response.statusCode, text }));
-      });
-      sent.on("error", reject).end(body);
-    });
+  const ours = `${hostOf(notebook)}:${port}`;
+  const ask = askOf(ours, port);
   const show = (what: unknown, origin = `http://${ours}`) =>
     ask("/api/show", { method: "POST", body: JSON.stringify(what), origin });
   const place = (what: unknown, origin = `http://${ours}`) =>
@@ -88,6 +84,48 @@ async function served(context: TestContext, refuses = false) {
   return { notebook, claudeDir, cwd, page, card, ours, asked, closeTab, ask, show, place, post };
 }
 type Asked = { method?: string; body?: string; host?: string; origin?: string };
+// Asks the server at `port`, at the address `ours` unless a header says another.
+const askOf =
+  (ours: string, port: number) =>
+  (path: string, { method = "GET", body = "", ...headers }: Asked = {}) =>
+    new Promise<{ status: number | undefined; text: string }>((resolve, reject) => {
+      const how = { port, path, method, host: "127.0.0.1", headers: { host: ours, ...headers } };
+      const sent = request(how, (response) => {
+        let text = "";
+        response.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
+        response.on("end", () => resolve({ status: response.statusCode, text }));
+      });
+      sent.on("error", reject).end(body);
+    });
+
+// One server for the notebooks of these folders, as the list has them. Each has a card, "own", that has its name.
+async function servedTogether(context: TestContext, ...names: string[]) {
+  const port = await freePort(),
+    list = write(
+      inside(HOME, ".config", "loose-threads", SERVED),
+      names.map((name) => `~/${name}\n`).join(""),
+    );
+  const all = names.map((name) => {
+    const root = folder(HOME, name),
+      config = write(inside(root, ".loose-threads", "config.json"), "{}"),
+      card = write(
+        inside(root, ".loose-threads", "threads", "own.md"),
+        `---\ntitle: ${name}\n---\n`,
+      ),
+      ours = `${name}.localhost:${port}`,
+      ask = askOf(ours, port);
+    const post = (path: string, what: unknown, more: Asked = {}) =>
+      ask(path, { method: "POST", body: JSON.stringify(what), origin: `http://${ours}`, ...more });
+    return { root, config, card, ours, ask, post };
+  });
+  const server = await openServer({ served: loadServed, page: folder(HOME, "page"), port });
+  context.after(() => {
+    server.close();
+    rmSync(list);
+  });
+  return { all, list, port };
+}
+const titlesIn = ({ cards }: Snapshot): string[] => cards.map(({ title }) => title);
 
 // Each thing that the server tells, until the one that is looked for. `then` is done after the first.
 async function news(ours: string, until: (now: News) => boolean, then = (): void => {}) {
@@ -159,7 +197,11 @@ test("the page is given to this computer only, under its own name", within, asyn
   assert.deepEqual(await ask("/"), { status: 200, text: "<p>the page</p>" });
   assert.equal((await ask("/assets/a.js")).status, 200);
   assert.equal((await ask("/", { host: ours.replace("127.0.0.1", "localhost") })).status, 200);
-  for (const host of ["evil.example", "evil.example:80", ours.replace(/\d+$/, "1")])
+  const port = /\d+$/.exec(ours)?.[0] ?? "";
+  const here = ["127.0.0.1", "localhost", "[::1]", "other.localhost"].map(
+    (name) => `${name}:${port}`,
+  );
+  for (const host of ["evil.example", "evil.example:80", ours.replace(/\d+$/, "1"), ...here])
     for (const path of ["/", "/api/events", "/api/news", "/api/notebook"])
       assert.deepEqual(await ask(path, { host }), { status: 403, text: "" }, `${host} ${path}`);
 });
@@ -1143,6 +1185,49 @@ test(
   },
 );
 
+test("the name in the address says which notebook answers", within, async (context) => {
+  const { all, list } = await servedTogether(context, "work", "perso"),
+    [work, perso] = all;
+  assert.ok(work && perso);
+  assert.deepEqual(titlesIn(await told(work.ours, () => true)), ["work"]);
+  assert.deepEqual(titlesIn(await told(perso.ours, () => true)), ["perso"]);
+
+  // One can come and go while the server runs.
+  write(list, "~/work\n");
+  assert.equal((await perso.ask("/api/news")).status, 403);
+  assert.equal((await work.ask("/api/news")).status, 200);
+});
+
+test("a notebook that changes its name tells its page where to go", within, async (context) => {
+  const { all, port } = await servedTogether(context, "before", "other"),
+    [before, other] = all;
+  assert.ok(before && other);
+  assert.equal((await told(before.ours, () => true)).host, "before.localhost");
+  await before.post("/api/settings", { name: "Après" });
+  assert.equal((await told(before.ours, () => true)).host, "apres.localhost");
+  assert.deepEqual(titlesIn(await told(`apres.localhost:${port}`, () => true)), ["before"]);
+
+  // The name that it left can be another's.
+  await other.post("/api/settings", { name: "before" });
+  assert.deepEqual(titlesIn(await told(before.ours, () => true)), ["other"]);
+});
+
+test("a name that comes to the address of another notebook is refused", within, async (context) => {
+  const { all } = await servedTogether(context, "one", "two"),
+    [one, two] = all;
+  assert.ok(one && two);
+  const { ok, said } = fieldsOf(
+    JSON.parse((await two.post("/api/settings", { name: "One!" })).text),
+  );
+  assert.equal(ok, false);
+  assert.match(String(said), /one\.localhost/);
+  assert.equal(readFileSync(two.config, "utf8"), "{}");
+
+  // Written in the file, it doesn't send the page to the other one.
+  write(two.config, '{ "name": "one" }');
+  assert.equal((await told(two.ours, ({ settings }) => settings.name === "one")).host, null);
+});
+
 test("a notebook has its own icon, or else that of the page", within, async (context) => {
   const { ask, notebook, page } = await served(context),
     icon = async () => (await ask("/icon.svg")).text;
@@ -1177,10 +1262,12 @@ test("web opens the page, and the same one when asked again", within, async (con
   utimesSync(inside(page, "index.html"), 1, 1);
   assert.equal(await runWeb(notebook, page), null);
   assert.ok(server);
-  assert.deepEqual(asked(), [`open ${server.address}`, `open ${server.address}`]);
-  assert.equal(said[0], `The notebook is at ${server.address}. Ctrl-C stops it.`);
+  const [address = "", again] = asked().map((line) => line.replace("open ", ""));
+  assert.ok(address.startsWith(`http://${hostOf(notebook)}:`), address);
+  assert.equal(again, address);
+  assert.equal(said[0], `The notebook is at ${address}. Ctrl-C stops it.`);
   assert.match(said[1] ?? "", /^The web interface is older than its sources/);
-  assert.equal(said[2], `The notebook is open already, at ${server.address}.`);
+  assert.equal(said[2], `The notebook is open already, at ${address}.`);
 });
 
 test("web says at once that the page can't reach Rex", within, async (context) => {
