@@ -4,13 +4,14 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
-import { loadServed } from "../src/served.ts";
+import { SERVED, loadServed } from "../src/served.ts";
 import { openServer } from "../src/server.ts";
 import type { Server } from "../src/server.ts";
 import { nodePath, plistOf } from "../src/service.ts";
@@ -122,6 +123,31 @@ esac`,
     assert.equal(existsSync(loaded), false);
   },
 );
+
+test("the service says which notebooks can't be shown", async (context) => {
+  const said: string[] = [],
+    page = folder(HOME, "page"),
+    list = inside(HOME, ".config", "loose-threads", SERVED),
+    config = (name: string, text: string) =>
+      write(inside(HOME, name, ".loose-threads", "config.json"), text);
+  write(inside(page, "index.html"), "");
+  config("first", '{ "name": "Garden" }');
+  config("second", '{ "name": "garden" }');
+  config("broken", "{");
+  write(list, "~/first\n~/second\n~/broken\n");
+  context.after(() => rmSync(list));
+  context.mock.method(console, "error", (text: string) => void said.push(text));
+  const holder = createServer().listen(0, "127.0.0.1"); // for it to end at once
+  context.after(() => void holder.close());
+  await once(holder, "listening");
+  const at = holder.address();
+  assert.ok(at && typeof at === "object");
+  await assert.rejects(serveAll({ page, port: at.port }));
+  const clash = said.filter((text) => text.includes("garden.localhost"));
+  assert.equal(clash.length, 1);
+  assert.match(clash[0] ?? "", /second\/\.loose-threads\/config\.json: /);
+  assert.ok(said.some((text) => text.includes("broken/.loose-threads/config.json: ")));
+});
 
 test("what goes wrong in the service is written with its time", () => {
   const { status, stderr } = spawnSync(

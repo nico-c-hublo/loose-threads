@@ -503,6 +503,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     under: "Threads under it",
     noAnswer: "The notebook's server doesn't answer.",
     lost: "The notebook's server has stopped. If it doesn't come back by itself: loose-threads web",
+    notThisOne:
+      "Another notebook is at this address now, and nothing has changed. Reload the page.",
     notThere: "This session is no longer on the card.",
     noCard: "This card is no longer in the notebook.",
   },

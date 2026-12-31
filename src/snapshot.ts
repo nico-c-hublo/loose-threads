@@ -46,6 +46,10 @@ export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
 // `undo` names what was changed, for the page to ask that it be taken back.
 export type Reply = { ok: boolean; said: string; undo?: string };
 
+// With what the page asks for, the notebook that it shows: its address can have become another's since.
+export const SHOWS = "x-notebook";
+export const shownAs = (home: WrittenPath): string => encodeURIComponent(home); // a header has no accents
+
 export const LONGEST = 200; // letters in the title of an idea that is noted from the page
 
 // Both ends come from this repository: seeing which case it is tells the rest.

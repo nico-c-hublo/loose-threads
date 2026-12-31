@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { createServer as createHttpServer, request } from "node:http";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
-import type { Claim } from "../src/card.ts";
+import type { AbsolutePath, Claim } from "../src/card.ts";
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook } from "../src/notebook.ts";
@@ -15,7 +15,7 @@ import { inside, shorten } from "../src/paths.ts";
 import { openServer } from "../src/server.ts";
 import { SERVED, addServed, hostOf, loadServed } from "../src/served.ts";
 import type { Served } from "../src/served.ts";
-import { isHeard, isNews } from "../src/snapshot.ts";
+import { SHOWS, isHeard, isNews, shownAs } from "../src/snapshot.ts";
 import type { News, Snapshot } from "../src/snapshot.ts";
 import { openStore, parse } from "../src/store.ts";
 import { stringsFor } from "../src/strings/index.ts";
@@ -75,7 +75,7 @@ async function served(context: TestContext, refuses = false) {
     server = await openServer({ served: () => [servedAs(notebook)], page, port });
   context.after(server.close);
   const ours = `${hostOf(notebook)}:${port}`;
-  const ask = askOf(ours, port);
+  const ask = askOf(ours, port, book);
   const show = (what: unknown, origin = `http://${ours}`) =>
     ask("/api/show", { method: "POST", body: JSON.stringify(what), origin });
   const place = (what: unknown, origin = `http://${ours}`) =>
@@ -84,13 +84,25 @@ async function served(context: TestContext, refuses = false) {
     ask(path, { method: "POST", body: JSON.stringify(what), origin });
   return { notebook, claudeDir, cwd, page, card, ours, asked, closeTab, ask, show, place, post };
 }
-type Asked = { method?: string; body?: string; host?: string; origin?: string };
-// Asks the server at `port`, at the address `ours` unless a header says another.
+type Asked = {
+  method?: string;
+  body?: string;
+  host?: string;
+  origin?: string;
+  [SHOWS]?: string;
+};
+// Asks the server at `port` as the page of `book` does, at the address `ours`, unless a header says another.
 const askOf =
-  (ours: string, port: number) =>
+  (ours: string, port: number, book: AbsolutePath) =>
   (path: string, { method = "GET", body = "", ...headers }: Asked = {}) =>
     new Promise<{ status: number | undefined; text: string }>((resolve, reject) => {
-      const how = { port, path, method, host: "127.0.0.1", headers: { host: ours, ...headers } };
+      const how = {
+        port,
+        path,
+        method,
+        host: "127.0.0.1",
+        headers: { host: ours, [SHOWS]: shownAs(shorten(book)), ...headers },
+      };
       const sent = request(how, (response) => {
         let text = "";
         response.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
@@ -114,7 +126,7 @@ async function servedTogether(context: TestContext, ...names: string[]) {
         `---\ntitle: ${name}\n---\n`,
       ),
       ours = `${name}.localhost:${port}`,
-      ask = askOf(ours, port);
+      ask = askOf(ours, port, inside(root, ".loose-threads"));
     const post = (path: string, what: unknown, more: Asked = {}) =>
       ask(path, { method: "POST", body: JSON.stringify(what), origin: `http://${ours}`, ...more });
     return { root, config, card, ours, ask, post };
@@ -1317,6 +1329,23 @@ test("a notebook that changes its name tells its page where to go", within, asyn
   // The name that it left can be another's.
   await other.post("/api/settings", { name: "before" });
   assert.deepEqual(titlesIn(await told(before.ours, () => true)), ["other"]);
+  // A page that still shows the one before, as in a computer that was asleep, changes nothing there.
+  const { status, text } = await before.post("/api/status", { card: "own", status: "done" });
+  assert.equal(status, 409);
+  assert.match(text, /Reload/);
+  assert.doesNotMatch(readFileSync(other.card, "utf8"), /done/);
+});
+
+test("a page stays on its notebook when another one takes its name", within, async (context) => {
+  const { all } = await servedTogether(context, "taker", "rightful"),
+    [taker, rightful] = all;
+  assert.ok(taker && rightful);
+  assert.deepEqual(titlesIn(await told(rightful.ours, () => true)), ["rightful"]);
+  write(taker.config, '{ "name": "rightful" }'); // by hand: the page would refuse it
+  await rightful.post("/api/status", { card: "own", status: "done" });
+  assert.match(readFileSync(rightful.card, "utf8"), /status: done/);
+  assert.doesNotMatch(readFileSync(taker.card, "utf8"), /done/);
+  assert.deepEqual(titlesIn(await told(rightful.ours, () => true)), ["rightful"]);
 });
 
 test("a name that comes to the address of another notebook is refused", within, async (context) => {

@@ -163,7 +163,13 @@ export async function serveAll({ page = PAGE, port = PORT }: How = {}): Promise<
   const all = loadServed(),
     [lang = "en"] = all.flatMap((one) => (one.ok ? one.notebook.lang : []));
   checkBuild(page, stringsFor(lang).web);
-  for (const one of all) if (!one.ok) console.error(one.why);
+  for (const [i, one] of all.entries()) {
+    if (!one.ok) console.error(one.why);
+    else if (sameAddress(one.notebook, all.slice(0, i)))
+      console.error(
+        `${shorten(inside(one.home, CONFIG))}: ${stringsFor(one.notebook.lang).web.addressTaken(hostOf(one.notebook))}`,
+      );
+  }
   const server = await openServer({ served: loadServed, page, port });
   await rebuilt(page).finally(server.close);
 }
