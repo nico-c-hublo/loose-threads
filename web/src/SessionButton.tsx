@@ -1,4 +1,5 @@
 // What can be done with a thread: a yellow button, and what else there is beside it.
+import type { RefObject } from "react";
 import type { Card, Decision, Priority, Session } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import type { Left } from "../../src/steps.ts";
@@ -49,28 +50,17 @@ export function useNote(now: Snapshot): (session: Session) => string {
   };
 }
 
-export function SessionButton({
-  card,
-  now,
-  moves,
-  act,
-  opening,
-  ...rarer
-}: Omit<Going, "show" | "left" | "settle">) {
-  const { web, panel } = useWords(),
-    note = useNote(now),
-    [first, ...others] = moves,
-    [latest] = card.sessions,
-    startsHere = moves.some(
-      (move) => (move.is === "start" || move.is === "next") && move.card === card.id,
-    );
-  const nameOf = (move: Move): string => {
+// A move, as a button that says what it does.
+type Moving = Pick<Going, "card" | "act" | "opening"> & { move: Move; className: string };
+export function MoveButton({ move, className, card, act, opening }: Moving) {
+  const { web, panel } = useWords();
+  const nameOf = (): string => {
     if (move.is !== "end" && opening === askedBy(move)) return panel.opening;
     switch (move.is) {
       case "end":
         return web.end;
       case "start":
-        return latest ? web.newSession : panel.start;
+        return card.sessions.length ? web.newSession : panel.start;
       case "next":
         return web.next;
       case "go":
@@ -79,24 +69,37 @@ export function SessionButton({
         return web.resumeLatest;
     }
   };
-  const button = (move: Move, className: string) => (
+  return (
     <button
-      key={className}
       className={className}
       aria-disabled={move.is !== "end" && opening !== null}
       onClick={() => act(move)}
     >
-      {nameOf(move)}
+      {nameOf()}
     </button>
   );
+}
+
+type Shown = Omit<Going, "show" | "left" | "settle"> & { box: RefObject<HTMLDivElement | null> };
+export function SessionButton({ box, card, now, moves, act, opening, ...rarer }: Shown) {
+  const { web, panel } = useWords(),
+    note = useNote(now),
+    [first, ...others] = moves,
+    [latest] = card.sessions,
+    startsHere = moves.some(
+      (move) => (move.is === "start" || move.is === "next") && move.card === card.id,
+    );
+  const acting = { card, act, opening };
   // Why it starts a new one rather than resume the latest, or that the one it resumes goes away soon.
   const resumed = card.sessions.find((one) => first?.is === "resume" && one.id === first.session),
     said = resumed ? note(resumed) : first?.is === "start" && latest && web.latest(note(latest));
   return (
-    <div className="go">
-      {first && button(first, "main")}
+    <div ref={box} className="go">
+      {first && <MoveButton move={first} className="main" {...acting} />}
       <span className="rest">
-        {others.map((move) => button(move, "link"))}
+        {others.map((move) => (
+          <MoveButton key={move.is} move={move} className="link" {...acting} />
+        ))}
         <Others
           card={card}
           cards={now.cards}

@@ -233,12 +233,20 @@ the pointer or the keyboard. A line of ink says where it will go. What is in no 
 One mark for each day, taller when there were more sessions, on a scale that is the same for every project. The
 scale never starts lower than six sessions, so that a quiet week doesn't look like a busy one.
 
-### The short card
+### The card
 
-What it takes to go back, and the first five tasks. They go beside the rest when the card has 50rem, under it
-otherwise. The other ones, those that are done and those that were set aside are in the window. A task has a box
-with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
-For a thread that was done in another, a line close under the title leads to that one.
+All of it, in one place that scrolls by itself. What it takes to go back comes first, and shows without scrolling on a screen of
+1440 by 900: what the thread is at, what Claude asks, the button and where the person was, then what blocks. When the card has
+50rem, what is to do goes beside that, then the sessions and what is around the thread, and what is only to be read goes under it.
+Otherwise all is in one column: what is to do, what is to be read, what is around. Nothing is cut or folded, and a part that has
+nothing to say isn't there.
+
+Once the button is out of sight, a bar takes the top of the card: the title on one line, and that same button, lower. It isn't there
+before, so that there is only ever one yellow button.
+
+A task has a box with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
+What the thread is at is said close under the title, in words and in soft ink: its sign is in the list. For a thread that was done in
+another, a line there leads to that one.
 
 What Claude asks comes first, after the sign of a question, which tells it from what started the thread: that one has
 no sign. The sign is yellow when the answer is awaited, and soft on a thread that is dormant, paused or closed.
@@ -249,8 +257,8 @@ The way of a thread, on its card: a line that goes down, 4px wide, soft behind t
 step it is at is the largest stop, a white ring, in bold, with what is written under it, then its tasks: their boxes
 have corners, so that they aren't stops. Neither yellow nor blue: a step is nobody's move. Once they are all done, the
 line ends with a yellow flag, the sign of the thread is one too, and the main button marks it as done: that is the
-person's move. The short card shows the last one that is done, that one and those that come next, then two tasks that
-are in no step; under one another, the steps come before where the person was, since they say where to go on from.
+person's move. They all show, with their tasks, then come the tasks that are in no step. Under one another, where the person was
+comes before the steps, which can be long.
 
 The handle of a task is before its box, on the row that has the pointer or the keyboard. A task is dragged by it and by
 nothing else, unlike a thread or a project: its text is there to be read, selected and copied. After the last word come two
@@ -263,7 +271,7 @@ that would take it is raised. A step that is done takes none, and shows it by ha
 
 Under the step or the task, in small letters: two or three words in yellow, since it is the person's to say, then the words of the
 reply in ink, between the quotation marks of the language, and what may be missing. Two links answer. They aren't yellow, as the
-main button is still the likeliest move. A step or a task that has one is shown even where the others are left out. One that was
+main button is still the likeliest move. One that was
 ticked alone has the same note without the yellow: nobody waits.
 
 ### Buttons
@@ -273,7 +281,7 @@ ticked alone has the same note without the yellow: nobody waits.
   is open, start the next step, resume the latest session, or else start one. When Claude asks something, resuming comes before the
   next step: the answer goes where the question was asked.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
-  the settings, for resizing, for the menu of a card and for putting a task or a step elsewhere, with its name for those
+  the settings, for the menu of a card and for putting a task or a step elsewhere, with its name for those
   who don't see it.
 - **Finder**: the window that asks where to put a thread or a task, or in which other it was done. Its title names the thread, a line
   says where it is and how many follow it, or what choosing one will do. A field, then what can be chosen, in
@@ -288,8 +296,7 @@ ticked alone has the same note without the yellow: nobody waits.
   with the sign of an idea.
 - **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
   decides about it, with a line between the two. It offers only what makes sense for that thread, and nothing that the
-  yellow button does already. Raised night over the page, and one shade lighter over a window. What the pointer or the
-  keyboard is on is lighter.
+  yellow button does already. Raised night over the page. What the pointer or the keyboard is on is lighter.
 - A message that says what was changed has a button to undo it, when what was changed is no longer in sight. It leaves
   after six seconds, but not while the pointer or the keyboard is on it.
 - What has the keyboard has a 3px ring of ink around it.
@@ -301,8 +308,8 @@ button that notes an idea. Under it, in soft ink, how sessions get there, by who
 
 ### Windows
 
-The whole card, whose edges can be dragged, and the settings. Escape, the cross or a click beside closes them.
-They fade in for 250ms.
+The settings, what is left over in a thread, and where to put something. Escape, the cross or a click beside closes them.
+They fade in for 250ms. What is only to be read is never in one.
 
 The settings are in two parts, with a line between them: those of the notebook, then those of the browser. A choice counts at
 once, and what it means is under it. Only what is typed has a button, which is yellow once there is something to save. The

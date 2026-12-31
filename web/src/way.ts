@@ -1,23 +1,8 @@
 // What the page shows of the way of a thread.
-import type { Stage, Way } from "../../src/steps.ts";
+import type { Way } from "../../src/steps.ts";
 import { unmarked } from "./blocks.ts";
-import { briefOf } from "./start.ts";
 import { useWords } from "./words.ts";
 
-const SOME = 4;
-// The last step that is done, the one that the thread is at, those that come next, and those that are never left out.
-// `later` counts the others that are to come.
-export function nearby(
-  { steps, at }: Way,
-  isKept: (step: Stage) => boolean = () => false,
-): { shown: Stage[]; later: number } {
-  const from = Math.max(0, at - 1),
-    next = briefOf(steps.slice(from), SOME, isKept);
-  return {
-    shown: [...steps.slice(0, from).filter(isKept), ...next],
-    later: steps.length - from - next.length,
-  };
-}
 // Changes when a step does, or a task in one.
 export const saidOf = (way: Way | null): string =>
   way?.steps

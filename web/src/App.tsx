@@ -19,7 +19,6 @@ import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
 import { isAlone } from "./claims.ts";
 import type { Claims } from "./claims.ts";
-import type { Part } from "./CardView.tsx";
 import {
   editCard,
   fileSession,
@@ -44,12 +43,10 @@ import {
 } from "./connection.ts";
 import { askedIn, nextIn } from "./found.ts";
 import { kindsOf } from "./kind.ts";
-import { LargeCard } from "./LargeCard.tsx";
 import { LeftWindow } from "./LeftWindow.tsx";
 import { noteOwnChange } from "./motion.ts";
 import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
-import { WholeCard } from "./WholeCard.tsx";
 import { besideOf } from "./beside.ts";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
 import { resumeOf, toGoBackTo } from "./resume.ts";
@@ -101,7 +98,6 @@ function Notebook({ now, lang, propose }: Shown) {
     [density, keepDensity] = useDensity(),
     // The first time, that comes first. The window stays the one that it was once the settings are there.
     [setting, set] = useState<"first" | "any" | null>(now.isSetUp ? null : "first"),
-    [whole, see] = useState<Part | null>(null), // the card, in a window of its own
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
     [dragged, drag] = useState<TaskAt | null>(null), // the task of the card on show that is on its way elsewhere
@@ -467,8 +463,8 @@ function Notebook({ now, lang, propose }: Shown) {
             <CardView
               {...at.going}
               kind={at.kind}
-              project={at.spot.project}
-              {...{ select, choose, see }}
+              spot={at.spot}
+              {...{ kinds, select, choose }}
               close={() =>
                 goTo(
                   place.view === "project"
@@ -484,22 +480,7 @@ function Notebook({ now, lang, propose }: Shown) {
       </div>
       {setting === "any" && <SettingsWindow {...ofSettings} density={density} keep={keepDensity} />}
       {setting === "first" && <SetupWindow {...ofSettings} {...{ lang, propose }} />}
-      {whole && at ? (
-        <LargeCard label={at.going.card.title} close={() => see(null)}>
-          <WholeCard
-            {...at.going}
-            {...{ kinds, select, part: whole }}
-            spot={at.spot}
-            choose={(id) => {
-              see(null);
-              choose(id);
-            }}
-          />
-          {!(ended && isEnding) && toast}
-        </LargeCard>
-      ) : (
-        !(ended && isEnding) && toast
-      )}
+      {!(ended && isEnding) && toast}
       {ending && ended && isEnding && (
         <LeftWindow
           card={ended}

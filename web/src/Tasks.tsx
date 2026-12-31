@@ -8,13 +8,12 @@ import { Check, CornerUpRight, GripVertical } from "lucide-react";
 import type { TaskAt, Tasks as All } from "../../src/card.ts";
 import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
-import { claimOf, isClaimed } from "./claims.ts";
+import { claimOf } from "./claims.ts";
 import type { Claims } from "./claims.ts";
 import { beforeWhich, rowsFor } from "./drop.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import type { Sort } from "./sort.ts";
-import { briefOf } from "./start.ts";
 import { TickBox } from "./TickBox.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { useWords } from "./words.ts";
@@ -25,13 +24,12 @@ const still: NonNullable<GridListItemProps["render"]> = (row) => <div {...row} d
 
 // `of` is what their step goes by, null when in none.
 type Acting = { of: string | null; tick: Tick; claims: Claims; sort: Sort };
-type ToDo = Acting & { todo: string[]; label: string; few: number };
-function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
+type ToDo = Acting & { todo: string[]; label: string };
+function OpenTasks({ todo, label, of, tick, claims, sort }: ToDo) {
   const { web } = useWords(),
     list = useRef<HTMLDivElement>(null),
-    all = rowsFor(todo),
-    rows = briefOf(all, few, ({ said }) => isClaimed(claims, { task: said, of })),
-    taskOf = (id: string): TaskAt => ({ task: all.find((one) => one.id === id)?.said ?? "", of });
+    rows = rowsFor(todo),
+    taskOf = (id: string): TaskAt => ({ task: rows.find((one) => one.id === id)?.said ?? "", of });
   useGlide(list, ".task", { opens: 400, closes: 400 });
   // One that is ticked or dropped elsewhere with the keyboard leaves its place: the keyboard goes on from the one that
   // takes it.
@@ -59,10 +57,9 @@ function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
     event.preventDefault();
     finish(id);
   }
-  // It goes before the next one in the whole list: after the last that shows, others may be left out.
   function land(target: DropTarget, moved = ""): void {
     if (target.type !== "item" || !sort.dragged) return;
-    const ids = all.map(({ id }) => id),
+    const ids = rows.map(({ id }) => id),
       before = beforeWhich(ids, moved, String(target.key), target.dropPosition === "after");
     if (before === undefined) return;
     sort.put(sort.dragged, { of, before: before === null ? null : taskOf(before).task });
@@ -130,14 +127,14 @@ function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
   );
 }
 
-// `label` names the list for those who don't see where it is, and `few` is how many of those to do are shown.
-type Shown = Pick<All, "todo"> & Partial<All> & Acting & { label: string; few?: number };
-export function Tasks({ todo, done = [], aside = [], label, few = todo.length, ...acting }: Shown) {
+// `label` names the list for those who don't see where it is.
+type Shown = Pick<All, "todo"> & Partial<All> & Acting & { label: string };
+export function Tasks({ todo, done = [], aside = [], label, ...acting }: Shown) {
   const { web } = useWords(),
     { of, tick, claims } = acting;
   return (
     <>
-      {todo.length > 0 && <OpenTasks {...{ todo, label, few }} {...acting} />}
+      {todo.length > 0 && <OpenTasks {...{ todo, label }} {...acting} />}
       {done.length + aside.length > 0 && (
         <ul className="tasks">
           {rowsFor(done).map(({ id, said }) => (

@@ -30,11 +30,10 @@ import type { Kind } from "../web/src/kind.ts";
 import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
-import { FIRST, LEAST, readSize, sizeAt, writeSize } from "../web/src/size.ts";
 import { resumeOf, toGoBackTo } from "../web/src/resume.ts";
 import type { Group, Placed } from "../web/src/resume.ts";
 import { briefOf, startOf } from "../web/src/start.ts";
-import { nearby, saidOf } from "../web/src/way.ts";
+import { saidOf } from "../web/src/way.ts";
 import { langOfReader } from "../web/src/words.ts";
 import { uuid } from "./helpers.ts";
 
@@ -812,28 +811,7 @@ test("a long list is cut, unless only one would be left out", () => {
   assert.deepEqual(startOf([], 2), []);
 });
 
-test("the steps around the one that a thread is at are shown, and the others are counted", () => {
-  const near = (done: number, count: number) => {
-    const boxes = Array.from({ length: count }, (_, n) => `- [${n < done ? "x" : " "}] ${n}`),
-      plan = parse(["## Steps", ...boxes].join("\n"), "plan"),
-      way = wayOf(plan, [plan]);
-    assert.ok(way);
-    const { shown, later } = nearby(way);
-    return [shown.map(({ name }) => name).join(""), later];
-  };
-  assert.deepEqual(near(0, 9), ["0123", 5]);
-  assert.deepEqual(near(4, 9), ["3456", 2]);
-  assert.deepEqual(near(5, 9), ["45678", 0]); // the last one takes no more room than its count
-  assert.deepEqual(near(9, 9), ["8", 0]);
-});
-
-test("a step or a task that a model says something of stays in sight, wherever it is", () => {
-  const steps = Array.from({ length: 9 }, (_, n) => `- [${n < 4 ? "x" : " "}] ${n}`),
-    plan = parse(["## Steps", ...steps].join("\n"), "plan"),
-    way = wayOf(plan, [plan]);
-  assert.ok(way);
-  const { shown, later } = nearby(way, ({ name }) => ["1", "8"].includes(name));
-  assert.deepEqual([shown.map(({ name }) => name).join(""), later], ["134568", 1]);
+test("one that is never left out of a list stays in sight, wherever it is", () => {
   assert.deepEqual(
     briefOf([1, 2, 3, 4, 5], 2, (one) => one === 4),
     [1, 2, 4],
@@ -935,18 +913,6 @@ test("the density changes the room around things, never the size of a letter, of
 test("a density that isn't known is the normal one", () => {
   assert.deepEqual(DENSITIES.map(readDensity), [...DENSITIES]);
   for (const kept of [null, "", "large"]) assert.equal(readDensity(kept), "normal");
-});
-
-test("the window's edge follows the pointer, and it is never too small to read", () => {
-  const page = { width: 1600, height: 1000 },
-    size = { width: 900, height: 700 };
-  assert.deepEqual(sizeAt({ x: 1300, y: 40 }, page, "x", size), { width: 1000, height: 700 });
-  assert.deepEqual(sizeAt({ x: 300, y: 900 }, page, "xy", size), { width: 1000, height: 800 }); // either side
-  assert.deepEqual(sizeAt({ x: 800, y: 500 }, page, "xy", size), LEAST);
-  assert.deepEqual(readSize(writeSize(size)), size);
-  assert.deepEqual(readSize("10x99999"), { width: LEAST.width, height: 99999 }); // the styles hold it in the page
-  for (const kept of [null, "", "900", "900x", "-900x700", "1e3x700"])
-    assert.deepEqual(readSize(kept), FIRST);
 });
 
 test("the address brings back what was shown, whatever its name", () => {

@@ -47,14 +47,14 @@ What changes in the notebook shows at once.
 - “To review” has the new sessions that wait for you to say where they go: those that the model wasn't sure of, or all of them
   if `filing` is `ask`. Choose one: it says what the session is about, the thread it may go on with, or where a new one would go. Add it to that thread, or to another, make it a thread, or leave it
   out: it is then on no card, and doesn't come back. The next one takes its place.
-- On the right, the thread that is chosen: what Claude asks, after the sign of a question, or else what started the
-  thread, a button, where you were, and the first five things left to do. The button goes to the tab of the session
-  that is open, or resumes the latest, and Rex comes to the front. For an idea, or if no session can be resumed, it
-  starts one on the card, in its folder, with a prompt that is ready and that you send. “See everything” opens the
-  whole card in a window: its edges set its size, which this browser remembers.
-- When the thread has steps, its card shows the last one that is done, the one it is at, with what says when it is
-  done and the first five tasks left in it, and those that come next. The whole card has the tasks of every step. The
-  name of a step that became a thread leads to it. In the tree, a small line under its title says how far it is, and the
+- On the right, all that is on the card of the thread that is chosen. First what it is at, what Claude asks, after the sign of
+  a question, or else what started the thread, a button, where you were and what blocks. Then the steps and the tasks, those
+  that are done too, what is known, the sessions, each with a link to go back to it, the threads around it and its folder. It
+  scrolls by itself, and the title and the button stay at the top.
+- The button goes to the tab of the session that is open, or resumes the latest, and Rex comes to the front. For an idea, or
+  if no session can be resumed, it starts one on the card, in its folder, with a prompt that is ready and that you send.
+- When the thread has steps, its card shows them all, with what says when each is done and its tasks. The name of a step that
+  became a thread leads to it. In the tree, a small line under its title says how far it is, and the
   name of its step.
 - “Start the next step” starts a new session for the step that the thread is at. Its prompt names the card and the step,
   with what says when it is done and its open tasks: read it, and send it. A step that became a thread is started from the
