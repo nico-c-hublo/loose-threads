@@ -31,7 +31,7 @@ import { excerptOf } from "../web/src/excerpt.ts";
 import { askedIn, nextIn } from "../web/src/found.ts";
 import { KINDS, kindOf, kindsOf, turnOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
-import { canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
+import { askedBy, canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { longestWaitIn, resumeOf, toGoBackTo, yoursIn } from "../web/src/resume.ts";
@@ -530,6 +530,31 @@ test("what Claude asks is answered in the session where it was asked, before any
     { is: "next", card: "b", session: null },
   ]);
   assert.deepEqual(moves(asked, {}), [{ is: "next", card: "a", session: null }]); // none can be resumed
+});
+
+test("what looks done is checked first, with what else there is to do beside it", () => {
+  const plain = card("a"),
+    planned = parse("## Steps\n- [ ] One\n- [ ] Two", "a"),
+    session = uuid(1);
+  const moves = (one: Card, main: Record<string, string>): object[] =>
+    movesOf(one, "claimed", waysOf([one]), { main, sessions: {} });
+  const check = { is: "check", card: "a" },
+    resume = { is: "resume", card: "a", session };
+  assert.deepEqual(moves(plain, { a: session }), [check, resume]);
+  assert.deepEqual(moves(plain, {}), [check, { is: "start", card: "a" }]);
+  assert.deepEqual(moves(planned, { a: session }), [
+    check,
+    { is: "next", card: "a", session: null },
+    resume,
+  ]);
+});
+
+test("only a move that opens a tab is said to be opening", () => {
+  assert.equal(askedBy({ is: "check", card: "a" }), null);
+  assert.equal(askedBy({ is: "end", card: "a" }), null);
+  assert.equal(askedBy({ is: "start", card: "a" }), "a");
+  assert.equal(askedBy({ is: "next", card: "a", session: null }), "a");
+  assert.equal(askedBy({ is: "resume", card: "a", session: uuid(1) }), uuid(1));
 });
 
 test("a notebook without a thread says what one is, except while searching or reviewing", () => {

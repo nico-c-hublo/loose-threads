@@ -8,14 +8,20 @@ import { isEpic, isOnlyAbove } from "../../src/tree.ts";
 import { isClosedKind, isOver } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
-// `end` says that the thread is done, `go` goes to its session that is open, `resume` resumes the latest, `start`
+// `check` goes to what looks done, for the person to say, `end` says that the thread is done, `go` goes to its session that is open, `resume` resumes the latest, `start`
 // starts one, and `next` starts one for the step that the thread is at. `card` is the one that it is done to: a step
 // that became a thread is started from the card of that thread, where `session` is open already, if there is one.
 export type Move = { card: string } & (
-  | { is: "end" | "start" }
+  | { is: "check" | "end" | "start" }
   | { is: "go" | "resume"; session: string }
   | { is: "next"; session: string | null }
 );
+
+// What is said to be opening once a move is asked for: a session, or the card that one starts from. null when it opens none.
+export function askedBy(move: Move): string | null {
+  if (move.is === "check" || move.is === "end") return null;
+  return ("session" in move && move.session) || move.card;
+}
 
 // What the person can say of a thread from the menu: only what makes sense from where it is, and that the yellow button
 // doesn't say already. An epic goes on as long as those under it do: pausing it would change nothing that shows.
@@ -53,6 +59,11 @@ function cardOfStep(card: Card, ways: Ways): Card | null {
 }
 
 export function movesOf(card: Card, kind: Kind, ways: Ways, now: Known): Move[] {
+  const moves = sessionMovesOf(card, kind, ways, now);
+  // The thread is yellow for that alone: its yellow button leads there, and not away from the page.
+  return kind === "claimed" ? [{ is: "check", card: card.id }, ...moves] : moves;
+}
+function sessionMovesOf(card: Card, kind: Kind, ways: Ways, now: Known): Move[] {
   const session = now.main[card.id],
     isOpen = openIn(card, now) !== null,
     there: Move[] =

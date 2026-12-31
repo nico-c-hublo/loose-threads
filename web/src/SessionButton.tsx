@@ -5,6 +5,7 @@ import type { Snapshot } from "../../src/snapshot.ts";
 import { stepAt } from "../../src/steps.ts";
 import type { Left, Way } from "../../src/steps.ts";
 import { unmarked } from "./blocks.ts";
+import { askedBy } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { Others } from "./Others.tsx";
 import type { Asking } from "./Others.tsx";
@@ -30,9 +31,6 @@ export type Going = {
   opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };
 
-// What is said to be opening once it is asked for.
-export const askedBy = (move: Move): string => ("session" in move && move.session) || move.card;
-
 // What there is to say of a session: that it is open, that it goes away soon, or why it can't be resumed.
 export function useNote(now: Snapshot): (session: Session) => string {
   const { web, panel } = useWords(),
@@ -55,10 +53,13 @@ export function useNote(now: Snapshot): (session: Session) => string {
 // A move, as a button that says what it does.
 type Moving = Pick<Going, "card" | "act" | "opening"> & { move: Move; className: string };
 export function MoveButton({ move, className, card, act, opening }: Moving) {
-  const { web, panel } = useWords();
+  const { web, panel } = useWords(),
+    opens = askedBy(move);
   const nameOf = (): string => {
-    if (move.is !== "end" && opening === askedBy(move)) return panel.opening;
+    if (opens !== null && opens === opening) return panel.opening;
     switch (move.is) {
+      case "check":
+        return web.check;
       case "end":
         return web.end;
       case "start":
@@ -74,7 +75,7 @@ export function MoveButton({ move, className, card, act, opening }: Moving) {
   return (
     <button
       className={className}
-      aria-disabled={move.is !== "end" && opening !== null}
+      aria-disabled={opens !== null && opening !== null}
       onClick={() => act(move)}
     >
       {nameOf()}

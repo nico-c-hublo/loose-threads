@@ -1750,6 +1750,11 @@ button:is(.box, .tick):hover {
 .claim .link {
   color: var(--ink);
 }
+/* The yellow button leads to the first answer: the ring says which, for the pointer too. */
+.claim.done .link:focus {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
 :lang(fr) .claim > q {
   quotes: "«\a0" "\a0»";
 }

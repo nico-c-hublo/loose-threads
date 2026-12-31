@@ -311,7 +311,7 @@ before, so that there is only ever one yellow button.
 
 A task has a box with corners: it isn't a stop. Only the box takes the click, on 0.6rem around it too, since the text has links.
 What the thread is at is said close under the title, in words and in soft ink: its sign is in the list. When something looks done, a
-link there says how many, and goes to the first one, which can be far down. For a thread that was done in
+few words there say how many. They are a link to the first one, which can be far down, unless the yellow button leads there. For a thread that was done in
 another, a line there leads to that one.
 
 What Claude asks comes first, after the sign of a question, which tells it from what started the thread: that one has
@@ -340,14 +340,14 @@ that would take it is raised. A step that is done takes none, and shows it by ha
 ### What looks done
 
 Under the step or the task, in small letters: two or three words in yellow, since it is the person's to say, then the words of the
-reply in ink, between the quotation marks of the language, and what may be missing. Two links answer. They aren't yellow, as the
-main button is still the likeliest move. One that was
+reply in ink, between the quotation marks of the language, and what may be missing. Two links answer. They aren't yellow: the
+main button is, and leads to the first of them, with a ring around it for the pointer too. It says “check”, since it confirms nothing by itself. One that was
 ticked alone has the same note without the yellow: nobody waits.
 
 ### Buttons
 
 - **Main**: yellow, 3.375rem high, one on the page and one in a window. Lighter under the pointer, darker when
-  pressed, at 60% while a session opens. It is the likeliest move: say that the thread is done, go to the session that
+  pressed, at 60% while a session opens. It is the likeliest move: check what looks done when the thread is yellow for that, say that the thread is done, go to the session that
   is open, start one for the step that the thread is at, resume the latest session, or else start one. When Claude asks something, resuming comes before the
   next step: the answer goes where the question was asked. A thread that is done or set aside has none: resuming it is underlined text,
   as nothing is left to do.

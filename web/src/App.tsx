@@ -21,7 +21,6 @@ import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
 import type { Lang } from "../../src/strings/index.ts";
-import { askedBy } from "./SessionButton.tsx";
 import { goTo, usePlace } from "./address.ts";
 import { Calls, useCallsOf } from "./calls.ts";
 import { CardView } from "./CardView.tsx";
@@ -254,6 +253,13 @@ function Notebook({ now, lang, propose }: Shown) {
     button?.focus();
     return button === document.activeElement;
   }
+  // The first answer to what looks done takes the keyboard, which brings it into sight. A task is a row of a list, which gives
+  // its first row the keyboard when it comes from elsewhere, unless it comes to a row.
+  function reachClaim(): void {
+    const answer = beside.current?.querySelector<HTMLElement>(".claim.done button");
+    answer?.closest<HTMLElement>("[role=row]")?.focus();
+    answer?.focus();
+  }
   useEffect(() => {
     if (!isOnItsWay.current) return;
     isOnItsWay.current = false;
@@ -340,10 +346,11 @@ function Notebook({ now, lang, propose }: Shown) {
           trees.find((one) => one.project?.id === to.project)?.project?.title ?? to.project,
         );
   function act(move: Move): void {
+    if (move.is === "check") return reachClaim();
     if (move.is === "end") return decide(move.card, "done");
     if (move.is === "go" || move.is === "resume") return show(move.card, move.session);
     const there = move.is === "next" ? move.session : null;
-    void open(askedBy(move), () => startSession(move.card, there));
+    void open(there ?? move.card, () => startSession(move.card, there));
   }
   function moveInFound(by: number): void {
     const next = found && nextIn(found, card, by);

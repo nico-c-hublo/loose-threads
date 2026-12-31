@@ -95,7 +95,7 @@ type Shown = Going & {
 export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     nameOf = useKindName(),
-    { card, now, select, tick, claims, sort, putBack, moves } = going,
+    { card, now, select, tick, claims, sort, putBack, moves, act } = going,
     rest = useRest(going),
     box = useRef<HTMLElement>(null),
     go = useRef<HTMLDivElement>(null),
@@ -113,10 +113,8 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
     of = { card },
     links = { kinds, select },
     stepsAside = asideOf(card, now.cards),
-    looksDone = claims.all.filter(isToConfirm);
-  // Its first answer takes the keyboard, which brings it into sight.
-  const goToClaim = (): void =>
-    box.current?.querySelector<HTMLElement>(".claim.done button")?.focus();
+    looksDone = claims.all.filter(isToConfirm),
+    toCheck = web.lookDone(...countClaims(looksDone));
   return (
     <article ref={box} className="card">
       <CardBar {...{ box, go }} title={card.title}>
@@ -146,9 +144,14 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
             {looksDone.length > 0 && (
               <>
                 {" · "}
-                <button className="link" onClick={goToClaim}>
-                  {web.lookDone(...countClaims(looksDone))}
-                </button>
+                {/* The yellow button leads there, unless there is more pressing. */}
+                {first?.is === "check" ? (
+                  toCheck
+                ) : (
+                  <button className="link" onClick={() => act({ is: "check", card: card.id })}>
+                    {toCheck}
+                  </button>
+                )}
               </>
             )}
           </p>

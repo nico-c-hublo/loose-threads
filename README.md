@@ -101,8 +101,8 @@ colors.
   card since, says so. They are behind a link at the end of “Pick up”.
 - What looks done after a reply says so, under the step or the task, with the words of Claude that show it, and what may be
   missing. “Done” ticks it. “Not yet” leaves it to do. A task that may no longer matter asks whether to set it aside. Until
-  you answer, nothing changes on the card, and the thread is “to confirm”: the top of the card says how many there are, and leads to
-  the first one.
+  you answer, nothing changes on the card, and the thread is “to confirm”: the top of the card says how many there are, and
+  the button leads to the first one. When something else comes first, as a question from Claude, that count is the link that leads there.
 - “Undo” takes back a change of status, of priority or of place, an idea, a step that became a thread, or what you said
   of a session to review or of what looks done, for a few seconds, and for as long as the pointer or the keyboard is on
   the message, unless the lines at the top of the card have changed since, or, for a session, a task or a step, anything
