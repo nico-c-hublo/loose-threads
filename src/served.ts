@@ -5,7 +5,7 @@ import { basename } from "node:path";
 import type { AbsolutePath } from "./card.ts";
 import { isMissing, messageOf } from "./errors.ts";
 import { isFolder, replaceFile } from "./files.ts";
-import { homeOf, openNotebook, usualHome } from "./notebook.ts";
+import { homeOf, openNotebook, ownerOf, usualHome } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { slugOf } from "./settings.ts";
@@ -67,10 +67,16 @@ export function sameAddress(
   return found?.ok ? found.notebook : null;
 }
 
+// The folder that stands for a notebook. The default one has none of its own: that of the terminal may be gone one day, as
+// a worktree, and the home folder won't.
+function folderOf({ root, cwd }: Notebook): AbsolutePath {
+  const usual = expand("~");
+  return root ?? (ownerOf(usual) === null ? usual : cwd);
+}
 // Has the server show a notebook too. What the person wrote in the file stays.
-export function addServed({ home, root, cwd }: Notebook, env = process.env): void {
-  if (loadServed(env).some((one) => one.home === home)) return;
+export function addServed(notebook: Notebook, env = process.env): void {
+  if (loadServed(env).some(({ home }) => home === notebook.home)) return;
   const dir = usualHome(env);
   mkdirSync(dir, { recursive: true });
-  replaceFile(dir, SERVED, `${[...foldersIn(env), shorten(root ?? cwd)].join("\n")}\n`);
+  replaceFile(dir, SERVED, `${[...foldersIn(env), shorten(folderOf(notebook))].join("\n")}\n`);
 }

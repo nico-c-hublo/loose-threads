@@ -48,7 +48,8 @@ crash, and starts on the new code after a `pnpm build`. What goes wrong is in `~
 There is one server for all your notebooks, on port 4390, and the address says which one you see: a notebook that is named
 “Work” is at `http://work.localhost:4390`. Without a name, the address has that of its folder, or `loose-threads` for the
 default notebook. `loose-threads web`, with or without `--install`, adds the notebook of the folder you are in; to take one
-away, remove its line from `~/.config/loose-threads/notebooks`.
+away, remove its line from `~/.config/loose-threads/notebooks`. That line is a folder of the notebook, `~` for the default one:
+a session starts there when nothing on its card says where, so write another folder if it suits you better.
 
 - The name of the notebook, if it has one, is at the top of the page and in the title of the tab, with its icon: put an `icon.svg`
   beside its `config.json`. Change the name in the settings, and the page goes to its new address by itself.
