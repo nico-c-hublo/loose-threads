@@ -109,6 +109,7 @@ export type Card = {
   asks: string;
   blocked: string;
   steps: Step[];
+  stepsAside: Step[]; // those that no longer matter, which are in no plan any more
   known: string[];
   sessions: Session[]; // latest first
   notes: Note[]; // the sections that aren't any of the above
@@ -120,9 +121,10 @@ export const isBare = (card: Card): boolean =>
   !card.where &&
   !card.asks &&
   !card.blocked &&
-  [card.steps, card.todo, card.done, card.aside, card.known, card.sessions, card.notes].every(
-    (all) => !all.length,
-  );
+  [
+    ...[card.steps, card.stepsAside, card.todo, card.done, card.aside],
+    ...[card.known, card.sessions, card.notes],
+  ].every((all) => !all.length);
 
 // When a card's folder is no longer on the card's branch. `now` is the branch it is on, "" when on none, and
 // `at` the worktree that holds the card's, if this notebook owns one.

@@ -6,7 +6,7 @@ import type { Project } from "../../src/card.ts";
 import { unmarked } from "./blocks.ts";
 import { excerptOf } from "./excerpt.ts";
 import type { Kinds } from "./kind.ts";
-import { Knot } from "./Knot.tsx";
+import { Knot, NamedKnot } from "./Knot.tsx";
 import { Marked } from "./Marked.tsx";
 import { useDay, useWords } from "./words.ts";
 
@@ -44,7 +44,7 @@ export function SearchView(shown: Shown) {
           return (
             <li key={card.id}>
               <button aria-pressed={card.id === selected} onClick={() => select(card.id)}>
-                <Knot kind={kinds.get(card.id) ?? card.status} card={card} />
+                <NamedKnot kind={kinds.get(card.id) ?? card.status} card={card} />
                 <span className="text">
                   <b>
                     <Marked parts={markedIn(card.title, words)} />

@@ -39,6 +39,7 @@
   --title: 2.5rem;
   --knot: 1.625rem; /* the sign of a thread */
   --dates: 2.5rem; /* the line of the dates, over the days */
+  --told: 0rem; /* the height of a notice at the top, when there is one */
 
   /* what the density changes: the room around things, never their size */
   --stop: 3.375rem; /* the height of a thread in a list */
@@ -74,6 +75,7 @@
 }
 body {
   margin: 0;
+  overflow-wrap: break-word; /* a title can be one long word, such as the name of a file */
   background: var(--bg);
   color: var(--ink);
   font:
@@ -97,8 +99,19 @@ h1 {
   line-height: 1.1;
 }
 
+/* It stays in sight: a page that no longer changes would pass for a quiet one. What sticks to the top is under it. */
+:root:has(.notice) {
+  --told: 2.9375rem;
+}
+/* What the signs say may no longer be so. */
+.lost ~ .page .knot {
+  filter: grayscale(1) brightness(0.65);
+}
 .notice {
-  padding: 10px 24px;
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding: 0.625rem 1.5rem;
   background: var(--raised);
   color: var(--bad);
 }
@@ -163,7 +176,7 @@ small,
 }
 .tabs {
   position: sticky;
-  top: 0;
+  top: var(--told);
   z-index: 3;
   display: flex;
   gap: 1.75rem;
@@ -195,10 +208,10 @@ small,
 }
 main {
   position: sticky;
-  top: 0;
+  top: var(--told);
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100vh - var(--told));
 }
 .tools {
   display: flex;
@@ -271,7 +284,7 @@ main {
   border-radius: 8px;
   background: none;
   text-align: left;
-  scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
+  scroll-margin: calc(6rem + var(--told)) 0 1.25rem; /* the tabs stay over the top of the page */
 }
 /* What is at its end goes under the title when it would take too much of its room, as the name of a project can. */
 .stop b {
@@ -597,7 +610,7 @@ main {
   align-items: start;
   min-height: var(--stop);
   padding: calc(var(--half) - 0.6 * var(--name)) 0 0.25rem calc(var(--x) + 2.125rem);
-  scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
+  scroll-margin: calc(6rem + var(--told)) 0 1.25rem; /* the tabs stay over the top of the page */
 }
 .says {
   display: grid;
@@ -984,7 +997,7 @@ main {
 .offered [role="option"][data-focused] {
   background: #ffffff14;
 }
-.offered [role="option"] > span:not(.knot) {
+.offered [role="option"] > span:not(.knot, .unseen) {
   flex: 1;
 }
 .offered .knot {
@@ -1018,6 +1031,10 @@ main {
 }
 .settings [role="alert"] {
   color: var(--ink);
+}
+/* Under what it is about, and over what that means. */
+.settings :is(fieldset, .named) [role="alert"] {
+  margin-bottom: 0.5rem;
 }
 .settings > p {
   margin-bottom: 0.75rem;
@@ -1141,7 +1158,7 @@ main {
   border-radius: 8px;
   background: none;
   text-align: left;
-  scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
+  scroll-margin: calc(6rem + var(--told)) 0 1.25rem; /* the tabs stay over the top of the page */
 }
 .results button:hover,
 .results button[aria-pressed="true"] {
@@ -1577,6 +1594,27 @@ button:is(.box, .tick):hover {
 .tasks .aside .box {
   border-color: var(--edge);
 }
+/* The steps that were set aside are under the line of the plan, as stops that it no longer goes through. */
+.out {
+  margin-top: var(--rows);
+  padding-top: 0.25rem;
+}
+.out > li {
+  padding-left: 2.125rem;
+}
+.out > li > .box {
+  border-radius: 50%;
+}
+.out > li > .link {
+  text-decoration-line: underline line-through;
+}
+.out ul {
+  font-size: 1rem;
+}
+.out ul li {
+  margin-top: 0.125rem;
+  padding-left: 0;
+}
 .tasks .aside {
   text-decoration: line-through;
   text-decoration-color: var(--edge);
@@ -1641,7 +1679,7 @@ button:is(.box, .tick):hover {
 .beyond:hover {
   color: var(--ink);
 }
-:is(.task, .steps > li > div):hover > .beyond,
+:is(.task, .aside, .steps > li > div):hover > .beyond,
 .task:is([data-focus-visible], [data-focus-visible-within]) .beyond,
 .beyond:focus-visible {
   opacity: 1;
@@ -1996,7 +2034,7 @@ h3 > span {
   }
   .tools {
     position: fixed;
-    top: 0;
+    top: var(--told);
     right: 0;
     z-index: 4;
     left: 13rem;

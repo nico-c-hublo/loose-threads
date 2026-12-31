@@ -17,6 +17,7 @@ const fields = (card: Card): string[] =>
     card.blocked,
     ...card.steps.flatMap(({ tasks }) => [...tasks.done, ...tasks.aside]),
     ...card.done,
+    ...card.stepsAside.flatMap(({ name, tasks }) => [name, ...tasks.todo]),
     ...card.aside,
     ...card.notes.flatMap((note) => [note.title, ...note.lines]),
     ...card.sessions.map((session) => session.title),

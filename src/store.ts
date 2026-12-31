@@ -163,9 +163,14 @@ const stepIn = ({ text, detail, tasks }: WrittenStep): Step => ({
 // Puts a line in one of its three states: to do, done or set aside.
 const boxed = (line: string, sign: " " | "x" | "-"): string =>
   line.replace(
-    /^(\s*[-*] +)?(\[[ x]\]\s*)?/i,
+    /^(\s*[-*] +)?(\[[ x-]\]\s*)?/i,
     (_, dash: string | undefined) => `${dash ?? "- "}[${sign}] `,
   );
+function withBox(text: string, { first }: Item, sign: " " | "x" | "-"): string {
+  const lines = text.split(/\r?\n/);
+  lines[first] = boxed(lines[first] ?? "", sign);
+  return lines.join(eolOf(text));
+}
 // "2026-12-26 · Mac · Title · `uuid` · ~/projects/thing"
 function sessionsIn(lines: string[]): Session[] {
   const isPath = (part: string): boolean => /^[~/]/.test(part);
@@ -203,6 +208,7 @@ export function parse(text: string, id: string): Card {
     asks: "",
     blocked: "",
     steps: [],
+    stepsAside: [],
     todo: [],
     done: [],
     aside: [],
@@ -222,12 +228,7 @@ export function parse(text: string, id: string): Card {
       case "steps": {
         const written = stepsAt(lines);
         card.steps = written.filter((step) => !isAside(step.text)).map(stepIn);
-        card.aside.push(
-          ...written
-            .map((step) => step.text)
-            .filter(isAside)
-            .map(unboxed),
-        );
+        card.stepsAside = written.filter((step) => isAside(step.text)).map(stepIn);
         break;
       }
       case "todo": {
@@ -361,9 +362,7 @@ function withTick(text: string, what: Tickable, done: boolean): string {
   const item = named.find((one) => isDone(one.text) !== done);
   if (!item) return text;
   if (done && "tasks" in item) mustBeClear(name, item.tasks.filter(isOpen).map(nameOf));
-  const lines = text.split(/\r?\n/);
-  lines[item.first] = boxed(lines[item.first] ?? "", done ? "x" : " ");
-  return lines.join(eolOf(text));
+  return withBox(text, item, done ? "x" : " ");
 }
 
 // A task is told by its name and by its step: the first one that is to do.
@@ -459,9 +458,19 @@ function withAside(text: string, what: Tickable): string {
           return keyOf(step) === what.step && (step.thread !== null || !step.done);
         });
   if (!item) throw new Error(`no longer a step to do on the card: ${"step" in what && what.step}`);
-  const lines = text.split(/\r?\n/);
-  lines[item.first] = boxed(lines[item.first] ?? "", "-");
-  return lines.join(eolOf(text));
+  return withBox(text, item, "-");
+}
+// It matters after all: it is to do again, where it was. A step comes back with all that is in it.
+function withBack(text: string, what: Tickable): string {
+  const item =
+    "task" in what
+      ? tasksIn(text).find(
+          (one) => one.of === what.of && isAside(one.text) && nameOf(one) === what.task,
+        )
+      : stepsIn(text).find((one) => isAside(one.text) && keyOf(stepIn(one)) === what.step);
+  if (!item)
+    throw new Error(`no longer set aside on the card: ${"step" in what ? what.step : what.task}`);
+  return withBox(text, item, " ");
 }
 
 // The step that becomes a thread, by its name. One that is done has nothing left for a thread to do.
@@ -928,6 +937,18 @@ export function openStore(notebook: Notebook) {
       if (before) change(id, (text) => withTick(text, what, true));
     };
   }
+  // The person says that it matters after all, whatever a model said of it.
+  function putBack(id: string, what: Tickable): Written[] {
+    const written = [rewrite(id, (text) => withBack(text, what))];
+    claims.change(id, (kept) =>
+      kept.map((one) =>
+        one.is === "aside" && one.ruling === null && isSame(one.what, what)
+          ? { ...one, ruling: { is: "wrong", at: now() } }
+          : one,
+      ),
+    );
+    return written;
+  }
   function moveTask(id: string, what: TaskAt, to: TaskDestination): Written[] {
     if (!("card" in to)) return [rewrite(id, (text) => withTaskMoved(text, what, to))];
     const cards = load(),
@@ -1039,6 +1060,7 @@ export function openStore(notebook: Notebook) {
     setAside: (id: string, what: Tickable): Written[] => [
       rewrite(id, (text) => withAside(text, what)),
     ],
+    putBack,
     moveTask,
     makeThread,
     // The branch the work is on, and the worktree that holds it.

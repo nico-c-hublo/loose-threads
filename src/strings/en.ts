@@ -4,9 +4,12 @@ import type { Standing, Type } from "../card.ts";
 import { uncapped } from "../plain.ts";
 import type { WhoFiles } from "../settings.ts";
 
-// After what became of a thread, for those under it.
+// After what became of a step, for the tasks that it has to do.
+const withIts = (tasks: number): string =>
+  tasks === 0 ? "" : `, with its ${tasks === 1 ? "task" : `${tasks} tasks`}`;
 const several = (count: number, one: string): string =>
   count === 1 ? `1 ${one}` : `${count} ${one}s`;
+// After what became of a thread, for those under it.
 const goingOn = (left: number): string =>
   left ? `, ${left === 1 ? "1 thread goes" : `${left} threads go`} on under it` : "";
 
@@ -229,10 +232,13 @@ Notebook: ${home}. It depends on the folder you are in.`,
     machine: "Name of this machine",
     aboutMachine:
       "It is written on the sessions started here. Those that are on a card already keep the one they have.",
+    needsName: "This machine needs a name.",
     save: "Save",
     claudeCommand: "Command that starts Claude Code",
     aboutClaudeCommand:
       "The name of a program, or of a function or an alias of your shell, without arguments. Empty: claude.",
+    noArguments:
+      "A name only, without arguments: make an alias of it, or write the command in config.json.",
     filing: "Filing of new sessions",
     whoFiles: { off: "Off", ask: "Claude proposes", auto: "Automatic" },
     aboutFiling: {
@@ -392,7 +398,10 @@ Notebook: ${home}. It depends on the folder you are in.`,
     endStep: "Mark the step as done",
     putAside: "Set aside",
     outOfPlan: "Take out of the plan",
-    isAside: (name: string) => `“${name}” is set aside.`,
+    // `count` is how many tasks a step has to do, which go with it.
+    isAside: (name: string, count: number) => `“${name}” is set aside${withIts(count)}.`,
+    putBack: "To do again",
+    isBack: (name: string) => `“${name}” is to do again.`,
     isApart: (step: string) => `“${step}” is no longer in the plan. Its thread goes on.`,
     doneButLeft: (left: string) => `Done, but there is something left: ${left}.`,
     settleLeft: "Settle",
@@ -416,7 +425,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     // `count` is how many tasks it has to do.
     // `isApart` when the plan no longer waits for it.
     stepIsThread: (step: string, count: number, isApart: boolean) =>
-      `“${step}” is a thread ${isApart ? "of its own " : ""}now${count === 0 ? "" : `, with its ${count === 1 ? "task" : `${count} tasks`}`}.`,
+      `“${step}” is a thread ${isApart ? "of its own " : ""}now${withIts(count)}.`,
     fewer: "Fewer",
     projects: "Projects",
     results: (count: number) => (count === 1 ? "1 thread" : `${count} threads`),

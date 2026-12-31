@@ -19,7 +19,7 @@ const card = (id: string, status: string, plan = "") =>
   parse(`---\ntitle: The ${id}\nstatus: ${status}\n---\n## Steps\n${plan}`, id);
 
 test("each dash is a step, and what is further in says more about it", () => {
-  const { steps, aside, todo, notes } = card("web", "active", PLAN);
+  const { steps, stepsAside, todo, notes } = card("web", "active", PLAN);
   assert.deepEqual(steps, [
     { name: "Draw the tree", detail: "", tasks: NONE, done: true, thread: null },
     {
@@ -33,7 +33,7 @@ test("each dash is a step, and what is further in says more about it", () => {
     { name: "", detail: "", tasks: NONE, done: false, thread: "filing" },
     { name: "Drop the panel", detail: "", tasks: NONE, done: false, thread: null },
   ]);
-  assert.deepEqual([aside, todo, notes], [["Split the view"], [], []]);
+  assert.deepEqual([stepsAside.map(({ name }) => name), todo, notes], [["Split the view"], [], []]);
 });
 
 test("a box under a step is a task of that step, and the rest says more about it", () => {

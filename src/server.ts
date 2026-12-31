@@ -38,7 +38,7 @@ import type { Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
-import { stepOf, wayOf } from "./steps.ts";
+import { asideOf, stepOf, wayOf } from "./steps.ts";
 import { allUnder, prioritiesOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
@@ -95,6 +95,7 @@ function taskDestinationIn({
   return other === undefined && isIn && isBefore ? { of: step, before } : null;
 }
 
+const nameIn = (what: Tickable): string => ("step" in what ? what.step : what.task);
 const replyOf = (shown: Shown): Reply =>
   shown.ok
     ? { ok: shown.trouble === null, said: shown.trouble ?? shown.said }
@@ -231,7 +232,7 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
       const takeBack = store.refuse(id, what);
       return {
         ok: true,
-        said: strings.web.isRefused("step" in what ? what.step : what.task),
+        said: strings.web.isRefused(nameIn(what)),
         undo: keep(takeBack),
       };
     } catch (error) {
@@ -259,10 +260,21 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
   const setAside = (id: string, what: Tickable): Reply =>
     change(id, (card, cards) => {
       const written = store.setAside(id, what);
-      if ("task" in what) return { written, said: strings.web.isAside(what.task) };
+      if ("task" in what) return { written, said: strings.web.isAside(what.task, 0) };
       const step = stepOf(wayOf(card, cards), what.step),
-        said = step?.card ? strings.web.isApart : strings.web.isAside;
-      return { written, said: said(step?.name ?? what.step) };
+        name = step?.name ?? what.step;
+      return {
+        written,
+        said: step?.card
+          ? strings.web.isApart(name)
+          : strings.web.isAside(name, step?.tasks.todo.length ?? 0),
+      };
+    });
+  const putBack = (id: string, what: Tickable): Reply =>
+    change(id, (card, cards) => {
+      const written = store.putBack(id, what),
+        step = "step" in what && asideOf(card, cards).find((one) => keyOf(one) === what.step);
+      return { written, said: strings.web.isBack(step ? step.name : nameIn(what)) };
     });
   // How many threads go on under one that no longer does.
   const leftUnder = (cards: Card[], id: string): number =>
@@ -429,6 +441,12 @@ export async function openServer({ notebook: opened, page, port }: Served): Prom
           what = tickableIn(named);
         if (!isText(card) || !what) return answer(response, 400);
         return answer(response, 200, setAside(card, what));
+      }
+      case "POST /api/back": {
+        const { card, ...named } = fieldsOf(await bodyOf(request)),
+          what = tickableIn(named);
+        if (!isText(card) || !what) return answer(response, 400);
+        return answer(response, 200, putBack(card, what));
       }
       case "POST /api/task": {
         const { card, task, of, ...where } = fieldsOf(await bodyOf(request)),

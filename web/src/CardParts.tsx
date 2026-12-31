@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Card } from "../../src/card.ts";
 import { isDay } from "../../src/dates.ts";
 import type { Kinds } from "./kind.ts";
-import { Knot } from "./Knot.tsx";
+import { NamedKnot } from "./Knot.tsx";
 import { useLight } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import { useNote } from "./SessionButton.tsx";
@@ -90,7 +90,7 @@ export const Links = ({ title, cards, kinds, select }: Linked) =>
       <ul className="links">
         {cards.map((card) => (
           <li key={card.id}>
-            <Knot kind={kinds.get(card.id) ?? card.status} card={card} />
+            <NamedKnot kind={kinds.get(card.id) ?? card.status} card={card} />
             <button className="link" onClick={() => select(card.id)}>
               {card.title}
             </button>

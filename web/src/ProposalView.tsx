@@ -1,19 +1,11 @@
 // A session that waits for the person to say where it goes: what it is about, where a model would put it, and what the person can make
 // of it.
 import { useLayoutEffect, useRef } from "react";
-import type { MouseEvent } from "react";
 import { X } from "lucide-react";
 import type { Card, Proposal } from "../../src/card.ts";
 import { useComeIn } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import { useDay, useWords } from "./words.ts";
-
-// The next session comes in the place of the one that is settled: a double click would settle it too.
-const once =
-  (act: () => void) =>
-  ({ detail }: MouseEvent): void => {
-    if (detail < 2) act();
-  };
 
 type Shown = {
   proposal: Proposal;
@@ -61,19 +53,19 @@ export function ProposalView(shown: Shown) {
           </p>
         )}
         <div className="go">
-          <button className="main" onClick={once(() => file(card?.id ?? null))}>
+          <button className="main" onClick={() => file(card?.id ?? null)}>
             {card ? web.joinThis : web.makeThread}
           </button>
           <span className="rest">
             {card && (
-              <button className="link" onClick={once(() => file(null))}>
+              <button className="link" onClick={() => file(null)}>
                 {web.makeThread}
               </button>
             )}
             <button className="link" aria-haspopup="dialog" onClick={askThread}>
               {web.joinOne(card !== null)}
             </button>
-            <button className="link" onClick={once(leaveOut)}>
+            <button className="link" onClick={leaveOut}>
               {web.leaveOut}
             </button>
           </span>

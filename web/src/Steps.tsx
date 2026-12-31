@@ -13,7 +13,8 @@ import type { Claims } from "./claims.ts";
 import { useGlide } from "./motion.ts";
 import { Said } from "./Said.tsx";
 import type { Sort } from "./sort.ts";
-import { Tasks } from "./Tasks.tsx";
+import { BackButton, Tasks } from "./Tasks.tsx";
+import type { PutBack } from "./Tasks.tsx";
 import { TickBox } from "./TickBox.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { useWords } from "./words.ts";
@@ -50,8 +51,9 @@ type Shown = {
   tick: Tick;
   claims: Claims;
   sort: Sort;
+  putBack: PutBack;
 };
-export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) {
+export function Steps({ way, isOver, rest, select, tick, claims, sort, putBack }: Shown) {
   const { web, panel } = useWords(),
     list = useRef<HTMLOListElement>(null),
     [opened, open] = useState<ReadonlySet<string>>(new Set()); // the steps that are done whose tasks show
@@ -127,7 +129,7 @@ export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) 
             )}
             <ClaimNote claim={claimOf(claims, { step: name })} {...claims} />
             {isOpen && [tasks.todo, tasks.done, tasks.aside].some((all) => all.length > 0) && (
-              <Tasks {...tasks} label={name} {...{ of, tick, claims, sort }} />
+              <Tasks {...tasks} label={name} {...{ of, tick, claims, sort, putBack }} />
             )}
           </li>
         );
@@ -148,5 +150,40 @@ export function Steps({ way, isOver, rest, select, tick, claims, sort }: Shown) 
         </li>
       )}
     </ol>
+  );
+}
+
+// Those that were set aside are after the plan, which no longer has them, each with what it had to do.
+type Aside = { steps: Stage[]; putBack: PutBack; select: (card: string) => void };
+export function StepsAside({ steps, putBack, select }: Aside) {
+  const { web } = useWords();
+  return (
+    steps.length > 0 && (
+      <ul className="tasks out">
+        {steps.map(({ name, card, tasks, ...step }, n) => (
+          <li key={n} className="aside">
+            <i className="box" />
+            <span className="unseen">{web.aside}, </span>
+            {card ? (
+              <button className="link" onClick={() => select(card.id)}>
+                {name}
+              </button>
+            ) : (
+              <Said text={name} />
+            )}
+            <BackButton name={name} back={() => putBack({ step: step.thread ?? name })} />
+            {tasks.todo.length > 0 && (
+              <ul>
+                {tasks.todo.map((task, at) => (
+                  <li key={at}>
+                    <Said text={task} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
   );
 }

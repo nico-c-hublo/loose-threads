@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
 import type { DropTarget, GridListItemProps } from "react-aria-components";
-import { Check, CornerUpRight, GripVertical } from "lucide-react";
-import type { TaskAt, Tasks as All } from "../../src/card.ts";
+import { Check, CornerUpRight, GripVertical, Undo2 } from "lucide-react";
+import type { TaskAt, Tasks as All, Tickable } from "../../src/card.ts";
 import { unmarked } from "./blocks.ts";
 import { ClaimNote } from "./ClaimNote.tsx";
 import { claimOf } from "./claims.ts";
@@ -127,9 +127,25 @@ function OpenTasks({ todo, label, of, tick, claims, sort }: ToDo) {
   );
 }
 
+// Puts back a step or a task that was set aside.
+export type PutBack = (what: Tickable) => void;
+export function BackButton({ name, back }: { name: string; back: () => void }) {
+  const { web } = useWords();
+  return (
+    <button
+      className="beyond"
+      aria-label={`${web.putBack}, ${unmarked(name)}`}
+      title={web.putBack}
+      onClick={back}
+    >
+      <Undo2 aria-hidden="true" />
+    </button>
+  );
+}
+
 // `label` names the list for those who don't see where it is.
-type Shown = Pick<All, "todo"> & Partial<All> & Acting & { label: string };
-export function Tasks({ todo, done = [], aside = [], label, ...acting }: Shown) {
+type Shown = Pick<All, "todo"> & Partial<All> & Acting & { label: string; putBack: PutBack };
+export function Tasks({ todo, done = [], aside = [], label, putBack, ...acting }: Shown) {
   const { web } = useWords(),
     { of, tick, claims } = acting;
   return (
@@ -151,6 +167,7 @@ export function Tasks({ todo, done = [], aside = [], label, ...acting }: Shown) 
               <i className="box" />
               <span className="unseen">{web.aside}, </span>
               <Said text={said} />
+              <BackButton name={said} back={() => putBack({ task: said, of })} />
             </li>
           ))}
         </ul>

@@ -96,19 +96,20 @@ test("every screen is exactly as large as the terminal, whatever its size", () =
 
 test("the tasks of a step are under it, and only what was left in one that is done", () => {
   const plan = parse(
-    "---\ntitle: Plan\n---\n## Steps\n- [x] One\n  - [ ] Left\n  - [x] Past\n- [ ] Two\n  - [ ] Next\n  - [x] Drawn\n  - [-] Dropped\n",
+    "---\ntitle: Plan\n---\n## Steps\n- [x] One\n  - [ ] Left\n  - [x] Past\n- [ ] Two\n  - [ ] Next\n  - [x] Drawn\n  - [-] Dropped\n- [-] Three\n  - [ ] Gone with it\n",
     "plan",
   );
   const { screen } = draw({ selected: "plan", opened: true }, { cards: [plan], cols: 60 }),
     said = screen.map((line) => line.plain.trimEnd()),
     from = said.findIndex((line) => line.includes("Steps"));
-  assert.deepEqual(said.slice(from + 1, from + 8), [
+  assert.deepEqual(said.slice(from + 1, from + 9), [
     "  ✓ One",
     "    □ Left",
     "  □ Two",
     "    □ Next",
     "    ✓ Drawn",
     "    – Dropped",
+    "  – Three",
     "",
   ]);
 });

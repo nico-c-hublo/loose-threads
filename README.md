@@ -34,7 +34,8 @@ Text you paste goes into the field you're typing in, on one line. With no field 
     loose-threads web
 
 It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
-What changes in the notebook shows at once.
+What changes in the notebook shows at once. When the server has stopped, the page says so at the top, and its signs lose their
+colors.
 
 - It opens on “Projects”: a line for each, over the last six weeks at most, with a mark for each day, the taller the
   more sessions there were, and how many threads are yours to move. Drag a project to put it where it matters to
@@ -85,6 +86,8 @@ What changes in the notebook shows at once.
   step that is done nor a thread that is done or set aside takes one.
 - The branch after the name of a step makes it a thread, under the one of its plan. Its tasks go with it, on the new card,
   and what says when it is done stays in the plan. It is an idea until you start a session from it.
+- What you set aside stays on the card, struck through: a task with the others, a step under the plan, with what it had to do. The
+  arrow after its name puts it back to do, where it was.
 - Nothing is done with something left over. When you mark as done a thread that has steps or tasks to do, or tick a step
   that has tasks, a window lists them: tick each one, set it aside, or put it elsewhere, then finish. There, a step can
   also become a thread that the plan no longer waits for, and one that is a thread already can leave the plan. The threads
@@ -115,7 +118,7 @@ What changes in the notebook shows at once.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
   language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model, and
   who ticks a task that looks done.
-  A change counts at once, here as in the file. That of this browser is the density: “Compact” takes away some of the room
+  A change counts at once, here as in the file, and one that can't be kept says why, under it. That of this browser is the density: “Compact” takes away some of the room
   around things, for more threads at once, and nothing gets smaller. To read from a distance, zoom in the browser.
 - A notebook that has no `config.json` yet asks for its settings first, in the language of your browser. Nothing is
   written until you choose “Start”: close the window, and it asks again the next time.
@@ -138,7 +141,7 @@ program, a function or an alias, 40 letters long at most: letters, digits, `.`, 
 argument, nor anything else that a shell would read. The page also names steps and tasks: such a name only says which
 one of the card is meant, and does nothing when the card has none.
 
-What the page changes in the notebook is the order of the projects, what you tick or set aside, what you say of what looks done, the status of a thread, in
+What the page changes in the notebook is the order of the projects, what you tick, set aside or put back, what you say of what looks done, the status of a thread, in
 which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
 steps that become threads, the ideas that you note, the card of a session to review, and the settings. The only card it
 can delete is one that it has just made, when you undo it and nothing was written on it since.

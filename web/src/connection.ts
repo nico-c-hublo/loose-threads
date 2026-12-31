@@ -52,14 +52,20 @@ const subscribe = (listener: () => void): (() => void) => {
 };
 export const useConnection = (): Connection => useSyncExternalStore(subscribe, () => connection);
 
-// null when the server doesn't answer.
+// null when the server doesn't answer: it has stopped, or it is held and might never. Opening a tab takes a few seconds,
+// and Rex has 15 for each thing that it is asked.
+const LONGEST_WAIT = 60_000; // ms
 async function ask(path: string, what: object): Promise<Reply | null> {
   try {
-    const answer = await fetch(path, { method: "POST", body: JSON.stringify(what) }),
+    const answer = await fetch(path, {
+        method: "POST",
+        body: JSON.stringify(what),
+        signal: AbortSignal.timeout(LONGEST_WAIT),
+      }),
       reply: unknown = await answer.json();
     return isReply(reply) ? reply : null;
   } catch {
-    return null; // the server has stopped
+    return null; // no server, or too late
   }
 }
 // Goes to a session in Rex, or opens it there.
@@ -90,6 +96,9 @@ export const makeThread = (card: string, step: string, apart: boolean): Promise<
 // Says that a step or a task no longer matters.
 export const setAside = (card: string, what: Tickable): Promise<Reply | null> =>
   ask("/api/aside", { card, ...what });
+// Says that one that was set aside matters after all.
+export const putBack = (card: string, what: Tickable): Promise<Reply | null> =>
+  ask("/api/back", { card, ...what });
 // Says that a thread is done, paused or in progress.
 export const setStatus = (card: string, status: Decision): Promise<Reply | null> =>
   ask("/api/status", { card, status });

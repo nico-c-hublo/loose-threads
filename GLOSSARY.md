@@ -193,7 +193,7 @@ _Avoid_: permission, which is Claude Code's; ruling, which is about a claim
 
 **Set aside**:
 Said of a thread that the person gave up on, or of a task or a step that no longer matters: it is kept, and is no
-longer shown among the others. It isn't done.
+longer shown among the others. It isn't done, and can be put back.
 _Avoid_: deleted, cancelled, dropped, archived
 
 **Dormant**:

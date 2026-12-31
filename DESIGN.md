@@ -260,11 +260,13 @@ line ends with a yellow flag, the sign of the thread is one too, and the main bu
 person's move. They all show, with their tasks, then come the tasks that are in no step. Those of a step that is
 done are behind their count, after its name, for the one that the thread is at to come sooner. They show when one is left to do, or
 was ticked without the person. Under one another, where the person was
-comes before the steps, which can be long.
+comes before the steps, which can be long. Those that were set aside are under the end of the line, which doesn't go through them:
+a ring, the name struck through, and the tasks that went with it.
 
 The handle of a task is before its box, on the row that has the pointer or the keyboard. A task is dragged by it and by
 nothing else, unlike a thread or a project: its text is there to be read, selected and copied. After the last word come two
-icons, seen at the same time only: an arrow puts a task elsewhere, a branch makes a step a thread. They take no room, so
+icons, seen at the same time only: an arrow puts a task elsewhere, a branch makes a step a thread. On one that was set aside, an
+arrow that turns back puts it back to do. They take no room, so
 the text never moves for them. While a task is dragged, a line of ink says where it will go in a list, and the names of
 the steps that can take it have an edge, as the name of a project has for a thread. In the list on the left, the thread
 that would take it is raised. A step that is done takes none, and shows it by having no edge.
@@ -285,6 +287,8 @@ ticked alone has the same note without the yellow: nobody waits.
 - **Others**: underlined text, beside the yellow one for the second likeliest move. An icon alone is for closing, for
   the settings, for the menu of a card and for putting a task or a step elsewhere, with its name for those
   who don't see it.
+- A double click counts as one, and so does a key that is held down: what is done often puts another button, or the next line, in
+  the same place.
 - **Finder**: the window that asks where to put a thread or a task, or in which other it was done. Its title names the thread, a line
   says where it is and how many follow it, or what choosing one will do. A field, then what can be chosen, in
   rows as those of a menu, under a name for each group. The first one that matches is ready for `⏎`. Its height doesn't
@@ -308,6 +312,11 @@ ticked alone has the same note without the yellow: nobody waits.
 As long as it has no thread, what one is takes the place of the card, and of the days: a title, two sentences, and the yellow
 button that notes an idea. Under it, in soft ink, how sessions get there, by who files them.
 
+### The server that has stopped
+
+A line over the page, which stays in sight as the list scrolls, and the signs without their colors, dimmer: what they say may no
+longer be so, and seen from afar, a page that no longer changes would pass for a quiet one.
+
 ### Windows
 
 The settings, what is left over in a thread, and where to put something. Escape, the cross or a click beside closes them.
@@ -327,7 +336,8 @@ are too long for the screen: they fade away over it, which says that there are m
 - **Do** keep a contrast of 4.5 to 1 for text on each blue it can be on.
 - **Do** check a new sign at 1.25rem, the size it has in the legend.
 - **Do** say what has changed when something moves, and let it be used meanwhile.
-- **Do** try a change with a hundred threads, and with titles of sixty letters.
+- **Do** try a change with a hundred threads, and with titles of sixty letters, or of a hundred without a space.
+- **Do** say why something failed where it was asked for: a window can be longer than the screen.
 
 ### Don't:
 

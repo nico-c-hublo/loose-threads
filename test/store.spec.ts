@@ -378,6 +378,22 @@ test("a task is ticked in its step only, and one that is in a step is told apart
     assert.throws(() => after(gone), /no longer on the card/);
 });
 
+test("what was set aside can be put back where it was, and only that", () => {
+  put("back", MOVES);
+  store.setAside("back", { step: "2. Draw" });
+  const written = store.putBack("back", { step: "2. Draw" });
+  assert.equal(get("back"), MOVES);
+  store.undo(written);
+  assert.equal(get("back"), MOVES.replace("- [ ] 2. Draw", "- [-] 2. Draw"));
+  store.putBack("back", { step: "2. Draw" });
+  assert.throws(() => store.putBack("back", { step: "2. Draw" }), /no longer set aside/);
+  assert.throws(() => store.putBack("back", { task: "Gone", of: null }), /no longer set aside/);
+  // Of two tasks that have the same name, the one that was set aside, in its own step.
+  put("same", "## Steps\n\n- [ ] One\n  - [-] A\n\n## To do\n\n- [ ] A\n- [-] A\n");
+  store.putBack("same", { task: "A", of: "One" });
+  assert.equal(get("same"), "## Steps\n\n- [ ] One\n  - [ ] A\n\n## To do\n\n- [ ] A\n- [-] A\n");
+});
+
 test("a task that is in a step already isn't noted, and a new step goes after one that is set aside", () => {
   put("in", IN_STEPS);
   store.update("in", { add: ["test it on the phone", "Paint it"] });

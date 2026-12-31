@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Card } from "../../src/card.ts";
 import { useCalls } from "./calls.ts";
-import { isBuild } from "./kind.ts";
+import { isBuild, useKindName } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
 const ICONS = {
@@ -44,15 +44,27 @@ export function AskSign({ kind }: { kind: Kind }) {
     </span>
   );
 }
-export function Knot({ kind, card }: { kind: Kind; card?: Pick<Card, "id" | "type"> }) {
+type Signed = { kind: Kind; card?: Pick<Card, "id" | "type">; title?: string };
+export function Knot({ kind, card, title }: Signed) {
   const Icon = ICONS[kind];
   return (
     <span
       className={`knot ${kind}${card && isBuild(kind, card) ? " build" : ""}`}
       aria-hidden="true"
+      title={title}
     >
       <Icon strokeWidth={2.5} />
       {card && <Ring card={card.id} />}
     </span>
+  );
+}
+// Where there is no legend, the sign says what it means under the pointer, and to those who listen to the page.
+export function NamedKnot({ kind, card }: Required<Omit<Signed, "title">>) {
+  const name = useKindName()(kind, card);
+  return (
+    <>
+      <Knot {...{ kind, card }} title={name} />
+      <span className="unseen">{name}, </span>
+    </>
   );
 }

@@ -111,6 +111,16 @@ test("what the person says isn't so is no longer shown, until another reply says
   assert.deepEqual(shown("no"), [["Test", "done", "This time.", null]]);
 });
 
+test("what the person puts back matters, whatever was said of it", () => {
+  put("back");
+  store.claim("back", "s1", [done(own("Sell"), { is: "aside", quote: "" })]);
+  assert.equal(shown("back").length, 1);
+  store.setAside("back", own("Sell"));
+  store.putBack("back", own("Sell"));
+  assert.equal(get("back"), TEXT);
+  assert.deepEqual(shown("back"), []);
+});
+
 test("where the notebook lets it, a task that the model is sure of is ticked, and stays in sight", () => {
   put("alone");
   const before = tally();

@@ -17,6 +17,7 @@ type Shown = {
   ways: Ways;
   today: string;
   selected: string | null;
+  isAsked: boolean;
   select: (card: string) => void;
   folds: Folds;
   fold: (folds: Folds) => void;

@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { markedIn } from "../../src/search.ts";
 import type { Offered } from "./destinations.ts";
 import type { Kinds } from "./kind.ts";
-import { Knot } from "./Knot.tsx";
+import { NamedKnot } from "./Knot.tsx";
 import { Marked } from "./Marked.tsx";
 import { Window } from "./Window.tsx";
 import { useWords } from "./words.ts";
@@ -52,7 +52,7 @@ export function ThreadOption({ card, project, kinds, words, choose }: Option) {
       textValue={`${card.title}, ${name}`}
       onAction={() => choose(card.id)}
     >
-      <Knot kind={kinds.get(card.id) ?? card.status} card={card} />
+      <NamedKnot kind={kinds.get(card.id) ?? card.status} card={card} />
       <span>
         <Marked parts={markedIn(card.title, words)} />
       </span>

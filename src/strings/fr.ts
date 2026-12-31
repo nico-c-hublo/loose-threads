@@ -2,6 +2,8 @@
 import { uncapped } from "../plain.ts";
 import type { Strings } from "./en.ts";
 
+const withIts = (tasks: number): string =>
+  tasks === 0 ? "" : `, avec ${tasks === 1 ? "sa tâche" : `ses ${tasks} tâches`}`;
 const several = (count: number, one: string): string => `${count} ${one}${count > 1 ? "s" : ""}`;
 const goingOn = (left: number): string =>
   left ? `, ${left > 1 ? `${left} fils continuent` : "1 fil continue"} dessous` : "";
@@ -215,10 +217,13 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     machine: "Nom de cette machine",
     aboutMachine:
       "Il est écrit sur les sessions lancées ici. Celles qui sont déjà sur une fiche gardent le leur.",
+    needsName: "Cette machine a besoin d'un nom.",
     save: "Enregistrer",
     claudeCommand: "Commande qui lance Claude Code",
     aboutClaudeCommand:
       "Le nom d'un programme, ou d'une fonction ou d'un alias de ton shell, sans arguments. Vide : claude.",
+    noArguments:
+      "Un nom seul, sans arguments : crée un alias, ou écris la commande dans config.json.",
     filing: "Classement des nouvelles sessions",
     whoFiles: { off: "Éteint", ask: "Claude propose", auto: "Automatique" },
     aboutFiling: {
@@ -363,7 +368,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     noStepNorThread: "Aucune étape ni fil de ce nom.",
     intoStep: (step) => `Dans l'étape « ${step} »`,
     stepIsThread: (step, count, isApart) =>
-      `« ${step} » est maintenant un fil${isApart ? " à part" : ""}${count === 0 ? "" : `, avec ${count === 1 ? "sa tâche" : `ses ${count} tâches`}`}.`,
+      `« ${step} » est maintenant un fil${isApart ? " à part" : ""}${withIts(count)}.`,
     ticked: (task) => `Coché : ${task}`,
     looksDone: (isSure) => (isSure ? "Semble fait" : "Peut-être fait"),
     looksAside: "Semble ne plus compter",
@@ -382,7 +387,9 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     endStep: "Terminer cette étape",
     putAside: "Écarter",
     outOfPlan: "Sortir du plan",
-    isAside: (name) => `« ${name} » est écartée.`,
+    isAside: (name, count) => `« ${name} » est écartée${withIts(count)}.`,
+    putBack: "Remettre à faire",
+    isBack: (name) => `« ${name} » est de nouveau à faire.`,
     isApart: (step) => `« ${step} » n'est plus dans le plan. Son fil continue.`,
     doneButLeft: (left) => `Terminé, mais il reste ${left}.`,
     settleLeft: "Régler",

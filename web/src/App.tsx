@@ -8,7 +8,14 @@ import { leftIn, stepOf, waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
 import { keyOf } from "../../src/card.ts";
-import type { Decision, Destination, Priority, Proposal, TaskAt } from "../../src/card.ts";
+import type {
+  Decision,
+  Destination,
+  Priority,
+  Proposal,
+  TaskAt,
+  Tickable,
+} from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { stringsFor } from "../../src/strings/index.ts";
@@ -28,6 +35,7 @@ import {
   moveThread,
   noteIdea,
   placeProject,
+  putBack,
   putTask,
   refuse,
   saveSettings,
@@ -337,6 +345,7 @@ function Notebook({ now, lang, propose }: Shown) {
         noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
+        putBack: (what: Tickable) => void change(putBack(shown.id, what)),
         claims: claimsOn(shown.id),
         sort: sortOn(shown.id),
       },
@@ -360,6 +369,7 @@ function Notebook({ now, lang, propose }: Shown) {
     <ProjectView
       key={project}
       selected={card}
+      isAsked={asked !== null}
       {...{ tree, kinds, ways, select, folds, fold, move }}
       isGiving={dragged !== null}
       give={(to) => {
@@ -569,7 +579,7 @@ function Frame({ now, lost }: { now: Snapshot; lost: boolean }) {
     <I18nProvider locale={words.panel.locale}>
       <Words value={words}>
         {lost && (
-          <p className="notice" role="alert">
+          <p className="notice lost" role="alert">
             {words.web.lost}
           </p>
         )}

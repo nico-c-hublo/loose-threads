@@ -13,6 +13,7 @@ import { isEpic, treeOf } from "../src/tree.ts";
 import { besideOf } from "../web/src/beside.ts";
 import { blocksOf, spansOf, unmarked } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
+import { isAgain } from "../web/src/once.ts";
 import { canFold } from "../web/src/claims.ts";
 import type { Claims } from "../web/src/claims.ts";
 import {
@@ -811,6 +812,17 @@ test("a long list is cut, unless only one would be left out", () => {
   assert.deepEqual(startOf([1, 2, 3, 4], 2), [1, 2]);
   assert.deepEqual(startOf([1, 2, 3], 2), [1, 2, 3]);
   assert.deepEqual(startOf([], 2), []);
+});
+
+test("a double click and a key that is held down act once", () => {
+  assert.deepEqual(
+    [1, 2, 3].map((detail) => isAgain({ detail })),
+    [false, true, true],
+  );
+  assert.equal(isAgain({ detail: 0 }), false); // made by a key
+  const isHeld = (key: string): boolean => isAgain({ key, repeat: true });
+  assert.deepEqual([" ", "Enter", "ArrowDown"].map(isHeld), [true, true, false]); // the arrows go on
+  assert.equal(isAgain({ key: "Enter", repeat: false }), false);
 });
 
 test("the tasks of a step that is done fold, unless something there is for the person to see", () => {

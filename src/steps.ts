@@ -8,12 +8,22 @@ export type Stage = Step & { card: Card | null };
 // `at` is the first step that isn't done, and as many as there are once they all are.
 export type Way = { steps: Stage[]; at: number };
 
+// The thread that a step became, unless it names the card that it is on.
+const threadOf = ({ thread }: Step, id: string, cards: Card[]): Card | null =>
+  cards.find((one) => one.id === thread && one.id !== id) ?? null;
+// The steps that were set aside, which the plan no longer has.
+export const asideOf = ({ id, stepsAside }: Card, cards: Card[]): Stage[] =>
+  stepsAside.map((step) => {
+    const card = threadOf(step, id, cards);
+    return { ...step, card, name: step.name || (card?.title ?? keyOf(step)) };
+  });
+
 // null for a thread without steps. A step that became a thread is done when that thread is, whatever its box says:
 // written in two places, one of them would end up wrong. One whose thread was set aside is no longer in the plan, as a
 // step that is set aside on the card.
 export function wayOf({ id, steps: written }: Card, cards: Card[]): Way | null {
   const steps = written.flatMap((step): Stage[] => {
-    const card = cards.find((one) => one.id === step.thread && one.id !== id) ?? null;
+    const card = threadOf(step, id, cards);
     if (!card) return [{ ...step, card, name: step.name || (step.thread ?? "") }];
     const { status, title } = card;
     return status === "aside"

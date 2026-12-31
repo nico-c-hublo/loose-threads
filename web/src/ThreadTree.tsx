@@ -52,10 +52,11 @@ type ThreadShown = {
   kind: Kind;
   way: Way | null;
   isChosen: boolean;
+  isAsked: boolean;
   isOpen: boolean; // whether those under it show
   under: { count: number; yours: string[]; said: string };
 };
-function Thread({ row, kind, way, isChosen, isOpen, under }: ThreadShown) {
+function Thread({ row, kind, way, isChosen, isAsked, isOpen, under }: ThreadShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     calls = useCalls(),
@@ -63,11 +64,12 @@ function Thread({ row, kind, way, isChosen, isOpen, under }: ThreadShown) {
     { card, goesOn } = row,
     isCalling = under.yours.some((id) => calls.has(id)),
     yours = isCalling ? "yours calls" : under.yours.length ? "yours" : "";
-  // The one that is chosen may be out of sight, also when the page opens. React Aria draws the rows after the
-  // tree, so it is for each row to say that it is there.
+  // The one that the person chose may be out of sight, also when the page opens. React Aria draws the rows after the
+  // tree, so it is for each row to say that it is there. One that shows by itself moves nothing: the name of the project
+  // would leave, and the page would move alone when another one comes first.
   useLayoutEffect(() => {
-    if (isChosen) box.current?.scrollIntoView({ block: "nearest" });
-  }, [isChosen]);
+    if (isChosen && isAsked) box.current?.scrollIntoView({ block: "nearest" });
+  }, [isChosen, isAsked]);
   return (
     <div ref={box} className="thread" style={{ "--n": goesOn.length - 1 }}>
       <Button slot="drag" className="grip">
@@ -95,8 +97,8 @@ function Thread({ row, kind, way, isChosen, isOpen, under }: ThreadShown) {
   );
 }
 
-type RowShown = { row: Row; kinds: Kinds; ways: Ways; moved: Set<string> };
-function ThreadRow({ row, moved, kinds, ways }: RowShown) {
+type RowShown = { row: Row; kinds: Kinds; ways: Ways; moved: Set<string>; isAsked: boolean };
+function ThreadRow({ row, moved, kinds, ways, isAsked }: RowShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     wayName = useWayName(),
@@ -117,11 +119,15 @@ function ThreadRow({ row, moved, kinds, ways }: RowShown) {
     >
       <TreeItemContent>
         {({ isExpanded, isSelected }) => (
-          <Thread {...{ row, kind, way, under }} isChosen={isSelected} isOpen={isExpanded} />
+          <Thread
+            {...{ row, kind, way, under, isAsked }}
+            isChosen={isSelected}
+            isOpen={isExpanded}
+          />
         )}
       </TreeItemContent>
       <Collection items={row.under}>
-        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways }} />}
+        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways, isAsked }} />}
       </Collection>
     </TreeItem>
   );
@@ -183,6 +189,7 @@ type Shown = {
   ways: Ways;
   today: string;
   selected: string | null;
+  isAsked: boolean; // the person chose it, rather than it shows because it comes first
   select: (card: string) => void;
   folds: Folds;
   fold: (folds: Folds) => void;
@@ -194,7 +201,7 @@ type Shown = {
   children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
-  const { label, roots, kinds, ways, today, selected, select } = shown,
+  const { label, roots, kinds, ways, today, selected, isAsked, select } = shown,
     { folds, fold, dragged, drag, move, isGiving, give } = shown,
     { web } = useWords(),
     list = useRef<HTMLDivElement>(null);
@@ -256,7 +263,7 @@ export function ThreadTree({ children, ...shown }: Shown) {
         aria-label={label}
         className="tree"
         items={rows}
-        dependencies={[moved, kinds, ways]}
+        dependencies={[moved, kinds, ways, isAsked]}
         dragAndDropHooks={dragAndDropHooks}
         selectionMode="single"
         selectionBehavior="replace"
@@ -272,7 +279,7 @@ export function ThreadTree({ children, ...shown }: Shown) {
           fold(new Map([...folds, ...changed.map((id) => [id, !keys.has(id)] as const)]));
         }}
       >
-        {(row) => <ThreadRow {...{ row, moved, kinds, ways }} />}
+        {(row) => <ThreadRow {...{ row, moved, kinds, ways, isAsked }} />}
       </Tree>
       <div className="after">
         {hidden.done + hidden.aside > 0 && (

@@ -51,10 +51,12 @@ type Among<T extends string> = {
   names: Record<T, string>;
   chosen: T;
   choose: (one: T) => void;
+  trouble?: string; // why it stays as it was
   children?: ReactNode; // what the one that is chosen means
 };
-function Choice<T extends string>({ name, label, all, names, chosen, choose, children }: Among<T>) {
-  const about = useId();
+function Choice<T extends string>(shown: Among<T>) {
+  const { name, label, all, names, chosen, choose, trouble, children } = shown,
+    about = useId();
   return (
     <fieldset aria-describedby={children ? about : undefined}>
       <legend>{label}</legend>
@@ -66,13 +68,20 @@ function Choice<T extends string>({ name, label, all, names, chosen, choose, chi
           </label>
         ))}
       </div>
+      {trouble && <p role="alert">{trouble}</p>}
       {children && <p id={about}>{children}</p>}
     </fieldset>
   );
 }
 
-type Chosen = { settings: Settings; change: (changes: Partial<Settings>) => void };
-const LangChoice = ({ settings, change }: Chosen) => (
+// `troubleWith` says why a setting stays as it was, "" when it doesn't: where it is, as the window can be longer than the
+// screen.
+type Chosen = {
+  settings: Settings;
+  change: (changes: Partial<Settings>) => void;
+  troubleWith: (setting: keyof Settings) => string;
+};
+const LangChoice = ({ settings, change, troubleWith }: Chosen) => (
   <Choice
     name="lang"
     label={useWords().web.language}
@@ -80,9 +89,10 @@ const LangChoice = ({ settings, change }: Chosen) => (
     names={LANGS}
     chosen={settings.lang}
     choose={(lang) => change({ lang })}
+    trouble={troubleWith("lang")}
   />
 );
-function FilingChoice({ settings, change }: Chosen) {
+function FilingChoice({ settings, change, troubleWith }: Chosen) {
   const { web } = useWords(),
     { filing: who, filingModel: model } = settings,
     about = web.aboutFiling[who];
@@ -95,6 +105,7 @@ function FilingChoice({ settings, change }: Chosen) {
         names={web.whoFiles}
         chosen={who}
         choose={(filing) => change({ filing })}
+        trouble={troubleWith("filing")}
       >
         {typeof about === "string" ? about : about(MODEL_NAMES[model])}
       </Choice>
@@ -106,6 +117,7 @@ function FilingChoice({ settings, change }: Chosen) {
           names={MODEL_NAMES}
           chosen={model}
           choose={(filingModel) => change({ filingModel })}
+          trouble={troubleWith("filingModel")}
         >
           {web.aboutModels[model]}
         </Choice>
@@ -113,7 +125,8 @@ function FilingChoice({ settings, change }: Chosen) {
     </>
   );
 }
-function TickingChoice({ settings, change, tally }: Chosen & Pick<Snapshot, "tally">) {
+type Counted = Chosen & Pick<Snapshot, "tally">;
+function TickingChoice({ settings, change, troubleWith, tally }: Counted) {
   const { web } = useWords(),
     { ticking } = settings,
     { right, wrong, inARow } = tally;
@@ -125,15 +138,22 @@ function TickingChoice({ settings, change, tally }: Chosen & Pick<Snapshot, "tal
       names={web.whoTicks}
       chosen={ticking}
       choose={(ticking) => change({ ticking })}
+      trouble={troubleWith("ticking")}
     >
       {web.aboutTicking[ticking]} {web.tally(right, wrong, inARow)}
     </Choice>
   );
 }
-type Typed = { value: string; type: (value: string) => void; children?: ReactNode };
+type Typed = {
+  value: string;
+  type: (value: string) => void;
+  trouble: string; // why it can't be kept as it is typed, or why it wasn't
+  children?: ReactNode;
+};
 type Field = Typed & { label: string; about: string; longest: number; placeholder?: string };
-function TextField({ label, about, longest, placeholder, value, type, children }: Field) {
-  const id = useId();
+function TextField(shown: Field) {
+  const { label, about, longest, placeholder, value, type, trouble, children } = shown,
+    id = useId();
   return (
     <div className="named">
       <label htmlFor={id}>{label}</label>
@@ -150,6 +170,7 @@ function TextField({ label, about, longest, placeholder, value, type, children }
         />
         {children}
       </div>
+      {trouble && <p role="alert">{trouble}</p>}
       <p id={`${id}-about`}>{about}</p>
     </div>
   );
@@ -173,6 +194,18 @@ function CommandField(typed: Typed) {
   );
 }
 
+// What is typed says why it can't be kept, rather than leave its button dim without a word. A command that the file has
+// already can have arguments.
+type Refusals = Record<"ofMachine" | "ofCommand", (typed: string) => string>;
+function useRefusals(settings: Settings): Refusals {
+  const { web } = useWords();
+  return {
+    ofMachine: (typed) => (machineIn(typed) ? "" : web.needsName),
+    ofCommand: (typed) =>
+      commandIn(typed) === undefined && typed !== settings.claudeCommand ? web.noArguments : "",
+  };
+}
+
 type Shown = {
   now: Snapshot;
   save: (changes: Partial<Settings>) => Promise<Reply>;
@@ -191,21 +224,27 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
     { settings } = now,
     [machine, type] = useState(settings.machine),
     [command, typeCommand] = useState(settings.claudeCommand ?? ""),
-    [trouble, tell] = useState("");
+    [trouble, tell] = useState<{ of: string | undefined; said: string } | null>(null),
+    refusal = useRefusals(settings);
   const named = machineIn(machine),
     isSame = !named || named === settings.machine,
     started = commandIn(command),
     isKept = started === undefined || started === settings.claudeCommand;
   async function change(changes: Partial<Settings>): Promise<void> {
     const { ok, said } = await save(changes);
-    tell(ok ? "" : said);
+    tell(ok ? null : { of: Object.keys(changes)[0], said });
   }
+  const chosen: Chosen = {
+    settings,
+    change: (changes) => void change(changes),
+    troubleWith: (setting) => (trouble?.of === setting ? trouble.said : ""),
+  };
   return (
     <Window name="settings" label={web.settings} close={close}>
       <Title>{web.settings}</Title>
       <h3>{web.thisNotebook}</h3>
       <Whose now={now} />
-      <LangChoice settings={settings} change={(one) => void change(one)} />
+      <LangChoice {...chosen} />
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -214,7 +253,11 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
           void change({ machine: named });
         }}
       >
-        <MachineField value={machine} type={type}>
+        <MachineField
+          value={machine}
+          type={type}
+          trouble={refusal.ofMachine(machine) || chosen.troubleWith("machine")}
+        >
           <button className="main" aria-disabled={isSame}>
             {web.save}
           </button>
@@ -228,15 +271,18 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
           void change({ claudeCommand: started });
         }}
       >
-        <CommandField value={command} type={typeCommand}>
+        <CommandField
+          value={command}
+          type={typeCommand}
+          trouble={refusal.ofCommand(command) || chosen.troubleWith("claudeCommand")}
+        >
           <button className="main" aria-disabled={isKept}>
             {web.save}
           </button>
         </CommandField>
       </form>
-      <FilingChoice settings={settings} change={(one) => void change(one)} />
-      <TickingChoice {...{ settings }} tally={now.tally} change={(one) => void change(one)} />
-      {trouble && <p role="alert">{trouble}</p>}
+      <FilingChoice {...chosen} />
+      <TickingChoice {...chosen} tally={now.tally} />
       <h3>{web.thisBrowser}</h3>
       <Choice
         name="density"
@@ -261,11 +307,13 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
     [command, typeCommand] = useState(now.settings.claudeCommand ?? ""),
     started = commandIn(command),
     isStuck = isSaving || !machineIn(draft.machine) || started === undefined,
-    settings = { ...draft, lang };
+    settings = { ...draft, lang },
+    refusal = useRefusals(now.settings);
   function change({ lang: other, ...changes }: Partial<Settings>): void {
     if (other) propose(other);
     edit({ ...draft, ...changes });
   }
+  const chosen: Chosen = { settings, change, troubleWith: () => "" }; // nothing is written yet
   async function start(): Promise<void> {
     if (isStuck || started === undefined) return;
     wait(true);
@@ -285,10 +333,14 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
           void start();
         }}
       >
-        <LangChoice {...{ settings, change }} />
-        <MachineField value={draft.machine} type={(machine) => change({ machine })} />
-        <CommandField value={command} type={typeCommand} />
-        <FilingChoice {...{ settings, change }} />
+        <LangChoice {...chosen} />
+        <MachineField
+          value={draft.machine}
+          type={(machine) => change({ machine })}
+          trouble={refusal.ofMachine(draft.machine)}
+        />
+        <CommandField value={command} type={typeCommand} trouble={refusal.ofCommand(command)} />
+        <FilingChoice {...chosen} />
         <div className="ending">
           {trouble && <p role="alert">{trouble}</p>}
           <button className="main" aria-disabled={isStuck}>

@@ -6,7 +6,7 @@ import type { Snapshot } from "../../src/snapshot.ts";
 import { driftText } from "../../src/strings/index.ts";
 import { isClosed } from "../../src/card.ts";
 import { daysBetween } from "../../src/dates.ts";
-import { countLeft } from "../../src/steps.ts";
+import { asideOf, countLeft } from "../../src/steps.ts";
 import type { Way } from "../../src/steps.ts";
 import type { Spot } from "../../src/tree.ts";
 import { CardBar } from "./CardBar.tsx";
@@ -18,11 +18,12 @@ import type { Kind, Kinds } from "./kind.ts";
 import { AskSign } from "./Knot.tsx";
 import { useComeIn, useLight } from "./motion.ts";
 import { Tasks } from "./Tasks.tsx";
+import type { PutBack } from "./Tasks.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { MoveButton, SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
 import type { Sort } from "./sort.ts";
-import { DropInto, StepCount, Steps } from "./Steps.tsx";
+import { DropInto, StepCount, Steps, StepsAside } from "./Steps.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { saidOf } from "./way.ts";
 import { useWords } from "./words.ts";
@@ -87,13 +88,14 @@ type Shown = Going & {
   tick: Tick;
   claims: Claims;
   sort: Sort;
+  putBack: PutBack;
   choose: (project: string | null) => void;
   close: () => void; // on a narrow screen, where the card is over the list
 };
 export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     nameOf = useKindName(),
-    { card, now, select, tick, claims, sort, moves } = going,
+    { card, now, select, tick, claims, sort, putBack, moves } = going,
     rest = useRest(going),
     box = useRef<HTMLElement>(null),
     go = useRef<HTMLDivElement>(null),
@@ -108,7 +110,8 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
     asked = useLight<HTMLParagraphElement>(card.id, lead),
     doneIn = now.cards.find(({ id }) => id === card.doneIn),
     of = { card },
-    links = { kinds, select };
+    links = { kinds, select },
+    stepsAside = asideOf(card, now.cards);
   return (
     <article ref={box} className="card">
       <CardBar {...{ box, go }} title={card.title}>
@@ -173,21 +176,24 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
           {card.asks && <Kept {...of} name="origin" title={panel.question} said={card.question} />}
         </div>
         <div className="side">
-          {way && (
-            <Kept
-              {...of}
-              name="plan"
-              title={panel.steps}
-              count={<StepCount way={way} />}
-              said={`${saidOf(way)}\n${saidBy(claims, true)}`}
-            >
+          <Kept
+            {...of}
+            name="plan"
+            title={panel.steps}
+            count={way && <StepCount way={way} />}
+            said={[saidOf(way), ...stepsAside.map(({ name }) => name), saidBy(claims, true)]
+              .join("\n")
+              .trim()}
+          >
+            {way && (
               <Steps
                 key={card.id}
                 isOver={first?.is === "end"}
-                {...{ way, rest, select, tick, claims, sort }}
+                {...{ way, rest, select, tick, claims, sort, putBack }}
               />
-            </Kept>
-          )}
+            )}
+            <StepsAside steps={stepsAside} {...{ putBack, select }} />
+          </Kept>
           {card.todo.length === 0 && <NoStep sort={sort} />}
           <Kept
             {...of}
@@ -202,7 +208,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
               {...{ todo: card.todo, done: card.done, aside: card.aside }}
               label={panel.todo}
               of={null}
-              {...{ tick, claims, sort }}
+              {...{ tick, claims, sort, putBack }}
             />
           </Kept>
           <Sessions {...going} />

@@ -458,8 +458,15 @@ test(
     await ask("/api/undo", { change: task["undo"] });
     assert.equal(read(), text);
     await ask("/api/aside", { task: "Two" });
-    // What is in a step goes with it.
-    assert.equal((await ask("/api/aside", { step: "One" }))["said"], "“One” is set aside.");
+    // What is in a step goes with it, and comes back with it.
+    const step = await ask("/api/aside", { step: "One" }),
+      without = read();
+    assert.equal(step["said"], "“One” is set aside, with its task.");
+    const back = await ask("/api/back", { step: "One" });
+    assert.equal(back["said"], "“One” is to do again.");
+    assert.equal(read(), without.replace("- [-] One", "- [ ] One"));
+    await ask("/api/undo", { change: back["undo"] });
+    assert.equal(read(), without);
     const said = "“Three” is no longer in the plan. Its thread goes on.";
     assert.equal((await ask("/api/aside", { step: "other" }))["said"], said);
     const made = await ask("/api/thread", { step: "Four", apart: true });
@@ -468,12 +475,18 @@ test(
       read(),
       /- \[-\] One\n {2}- \[ \] Two\n- \[-\] Three \[\[other\]\]\n- \[-\] Four \[\[four\]\]\n/,
     );
+    // One that became a thread goes by it, and has the title of that thread when it has no name of its own.
+    const four = await ask("/api/back", { step: "four" });
+    assert.equal(four["said"], "“Four” is to do again.");
+    await ask("/api/undo", { change: four["undo"] });
     assert.equal((await ask("/api/status", { status: "done" }))["ok"], true);
     assert.match(read(), /^status: done$/m);
 
     const status = async (path: string, what: object, origin?: string) =>
       (await post(path, { card: "ci", ...what }, origin)).status;
     assert.equal(await status("/api/aside", {}), 400);
+    assert.equal(await status("/api/back", {}), 400);
+    assert.equal(await status("/api/back", { step: "One" }, "http://evil.example"), 403);
     assert.equal(await status("/api/thread", { step: "Four", apart: "yes" }), 400);
     assert.equal(await status("/api/aside", { step: "Four" }, "http://evil.example"), 403);
   },
