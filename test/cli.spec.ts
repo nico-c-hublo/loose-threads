@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, symlinkSync } from "node:fs";
+import { delimiter, dirname } from "node:path";
 import type { AbsolutePath } from "../src/card.ts";
 import { fieldsOf, listOf } from "../src/json.ts";
 import { inside, shorten } from "../src/paths.ts";
@@ -244,4 +245,21 @@ test("the commands speak the notebook's language, and see its cards only", () =>
   assert.match(out, /ouvrir le panneau/);
   assert.deepEqual(run(book, "tree").out.split("\n").slice(3), ["Hors projet", "  ▶ Seule  seule"]);
   assert.equal(run(book, "show", "ci").error, "Ça n'a pas marché : rien ici ne s'appelle « ci »");
+});
+
+// Claude Code puts the folder bin/ of a mod on the PATH of its Bash. For their own terminal, the person makes a link.
+test("the command runs by its name, from the folder of the program or through a link", () => {
+  const { root } = sample(),
+    linked = folder(HOME, "linked");
+  symlinkSync(program("loose-threads"), inside(linked, "loose-threads"));
+  for (const bin of [dirname(program("loose-threads")), linked]) {
+    const PATH = [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter),
+      done = spawnSync("loose-threads", ["tree", "app"], {
+        cwd: root,
+        env: { PATH, HOME },
+        encoding: "utf8",
+        timeout: 5000,
+      });
+    assert.match(done.stdout, /Slow CI/, `${bin}: ${done.stderr}`);
+  }
 });
