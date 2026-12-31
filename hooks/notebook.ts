@@ -1,9 +1,16 @@
 // The notebook, through src/bridge.ts: a hooks module has no Node, and the panel's own code decides
 // which notebook a session belongs to and how a card is written.
 import type { EngineInterface } from "claude-code";
-import type { Change, Claim, Start } from "../src/card.ts";
-import { readAnswer, readPast } from "../src/protocol.ts";
-import type { RunningSession, Verdict, Wanted } from "../src/protocol.ts";
+import type { Change, Claim, Closing, Start } from "../src/card.ts";
+import {
+  readAdded,
+  readAnswer,
+  readLooked,
+  readPast,
+  readPrepared,
+  readTouched,
+} from "../src/protocol.ts";
+import type { ToolRequest, Naming, RunningSession, Verdict, Wanted } from "../src/protocol.ts";
 
 export type $ = EngineInterface;
 
@@ -31,7 +38,11 @@ async function nodeTooOld($: $): Promise<string> {
     : "";
 }
 
-async function request($: $, session: RunningSession, wanted: Wanted): Promise<unknown> {
+async function request(
+  $: $,
+  session: RunningSession,
+  wanted: Wanted | ToolRequest,
+): Promise<unknown> {
   const run = await $.process.run(["node", `${$.plugin.root}/src/bridge.ts`], {
     cwd: $.plugin.root,
     stdin: JSON.stringify({ ...session, ...wanted }),
@@ -81,4 +92,26 @@ export async function createCard(
   asked?: string,
 ) {
   return readAnswer(await request($, session, { do: "keep", title, what, asked }));
+}
+
+// What Claude does with a tool. `card` is the name that it gives, null for the card that the session is on.
+type Name = string | null;
+export async function readCard($: $, session: RunningSession, card: Name) {
+  return readLooked(await request($, session, { do: "look", card }));
+}
+type Addition = { tasks: string[]; step: string | null; facts: string[] };
+export async function addToCard($: $, session: RunningSession, card: Name, what: Addition) {
+  return readAdded(await request($, session, { do: "add", card, ...what }));
+}
+type Correction = { from: string; to: string };
+export async function correctCard($: $, session: RunningSession, card: Name, what: Correction) {
+  return readTouched(await request($, session, { do: "correct", card, ...what }));
+}
+// Nothing changes yet: this says what the person is to agree to, or fails when it can't be.
+export async function prepareToClose($: $, session: RunningSession, card: Name, closing: Naming) {
+  return readPrepared(await request($, session, { do: "prepare", card, closing }));
+}
+// They agreed.
+export async function closeOnCard($: $, session: RunningSession, card: string, closing: Closing) {
+  return readTouched(await request($, session, { do: "close", card, closing }));
 }

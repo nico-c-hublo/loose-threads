@@ -7,6 +7,7 @@ import type {
   Card,
   Change,
   Claim,
+  Closing,
   Destination,
   KeptClaim,
   NewSession,
@@ -284,33 +285,44 @@ function setSection(text: string, section: Section, body: string[]): string {
   return lines.join(eolOf(text));
 }
 
-// The steps of a card that aren't set aside, then its tasks, each with its lines in the whole text.
-const planIn = (text: string): WrittenStep[] =>
-  splitSections(text)
-    .flatMap(({ title, at, lines }) => (sectionOf(title) === "steps" ? stepsAt(lines, at + 1) : []))
-    .filter((step) => !isAside(step.text));
+// The steps of a card, then those that aren't set aside, then its tasks, each with its lines in the whole text.
+const stepsIn = (text: string): WrittenStep[] =>
+  splitSections(text).flatMap(({ title, at, lines }) =>
+    sectionOf(title) === "steps" ? stepsAt(lines, at + 1) : [],
+  );
+const planIn = (text: string): WrittenStep[] => stepsIn(text).filter((step) => !isAside(step.text));
+const ownTasksIn = (text: string): Item[] =>
+  splitSections(text).flatMap(({ title, at, lines }) =>
+    sectionOf(title) === "todo" ? itemsAt(lines, at + 1) : [],
+  );
 type WrittenTask = Item & { of: string | null };
 const tasksIn = (text: string): WrittenTask[] => [
   ...planIn(text).flatMap((step) =>
     step.tasks.map((task) => ({ ...task, of: keyOf(stepIn(step)) })),
   ),
-  ...splitSections(text).flatMap(({ title, at, lines }) =>
-    sectionOf(title) === "todo"
-      ? itemsAt(lines, at + 1).map((task) => ({ ...task, of: null }))
-      : [],
-  ),
+  ...ownTasksIn(text).map((task) => ({ ...task, of: null })),
 ];
+
+// Those that say something else than what is written already, and than one another.
+function newOf(names: string[], written: string[]): string[] {
+  const known = new Set(written.map(plain));
+  return names.filter((name) => !known.has(plain(name)) && known.add(plain(name)));
+}
+// Puts new lines after the last one of a section, or starts it.
+function withItems(text: string, section: Section, added: string[]): string {
+  if (!added.length) return text;
+  const part = splitSections(text).find(({ title }) => sectionOf(title) === section),
+    last = itemsAt(part?.lines ?? []).at(-1);
+  if (!part || !last) return setSection(text, section, added);
+  const lines = text.split(/\r?\n/);
+  lines.splice(part.at + 1 + last.last + 1, 0, ...added);
+  return lines.join(eolOf(text));
+}
 
 // Adds the tasks that aren't on the card yet, in no step.
 function withTasks(text: string, add: string[]): string {
   const written = tasksIn(text),
-    known = new Set(written.map((task) => plain(unboxed(task.text)))),
-    added: string[] = [];
-  for (const name of add)
-    if (!known.has(plain(name))) {
-      known.add(plain(name));
-      added.push(`- [ ] ${name}`);
-    }
+    added = newOf(add, written.map(nameOf)).map((name) => `- [ ] ${name}`);
   if (!added.length) return text;
   const last = written.findLast(({ of }) => of === null);
   if (!last) return setSection(text, "todo", added);
@@ -321,21 +333,12 @@ function withTasks(text: string, add: string[]): string {
 
 // Puts new steps after the others.
 function withPlan(text: string, plan: string[]): string {
-  const part = splitSections(text).find(({ title }) => sectionOf(title) === "steps"),
-    written = stepsAt(part?.lines ?? []),
-    last = written.at(-1),
-    known = new Set(written.map((step) => plain(stepNamed(step.text)))),
-    added: string[] = [];
-  for (const name of plan)
-    if (!known.has(plain(name))) {
-      known.add(plain(name));
-      added.push(`- [ ] ${name}`);
-    }
-  if (!added.length) return text;
-  if (!part || !last) return setSection(text, "steps", added);
-  const lines = text.split(/\r?\n/);
-  lines.splice(part.at + 1 + last.last + 1, 0, ...added);
-  return lines.join(eolOf(text));
+  const written = stepsIn(text).map((step) => stepNamed(step.text));
+  return withItems(
+    text,
+    "steps",
+    newOf(plan, written).map((name) => `- [ ] ${name}`),
+  );
 }
 
 // Nothing is done with something left over: each is done, set aside or put elsewhere first.
@@ -480,6 +483,72 @@ function withThread(text: string, name: string, thread: string, isApart: boolean
   return without(lines.join(eolOf(text)), step.tasks);
 }
 
+// Adds the tasks that aren't on the card yet, at the end of what is to do in a step.
+function withTasksOf(text: string, of: string, add: string[]): string {
+  if (planIn(text).some((step) => keyOf(stepIn(step)) === of && isDone(step.text)))
+    throw new Error(`this step is done: ${of}`);
+  return newOf(add, tasksIn(text).map(nameOf)).reduce(
+    (now, name) => withTask(now, { of, before: null }, (indent) => [`${indent}- [ ] ${name}`]),
+    text,
+  );
+}
+const withFacts = (text: string, add: string[]): string =>
+  withItems(
+    text,
+    "known",
+    newOf(add, parse(text, "").known).map((fact) => `- ${fact}`),
+  );
+
+// What a correction leaves as it is, as it isn't a text: the state of each step and task, in their order, the threads
+// that steps became, and the sessions. A box without a name says nothing: it counts for none.
+const signOf = ({ text }: Item): string => (isDone(text) ? "x" : isAside(text) ? "-" : " ");
+function decidedIn(text: string): { boxes: string[]; others: string } {
+  const steps = stepsIn(text).map((step) => ({ step, thread: stepIn(step).thread })),
+    boxOf = (kind: string, item: Item): string[] => (nameOf(item) ? [kind + signOf(item)] : []);
+  return {
+    boxes: [
+      ...steps.flatMap(({ step }) => [
+        ...boxOf("step", step),
+        ...step.tasks.flatMap((task) => boxOf("task", task)),
+      ]),
+      ...ownTasksIn(text).flatMap((task) => boxOf("task", task)),
+    ],
+    others: JSON.stringify([steps.flatMap(({ thread }) => thread ?? []), parse(text, "").sessions]),
+  };
+}
+// Whether all that was there still is, with nothing more than steps and tasks to do.
+function isKept(before: string[], after: string[]): boolean {
+  let at = 0;
+  for (const box of after)
+    if (box === before[at]) at++;
+    else if (!box.endsWith(" ")) return false;
+  return at === before.length;
+}
+// Replaces a passage that is on the card once.
+function withPassage(text: string, from: string, to: string): string {
+  const written = (passage: string): string => passage.replace(/\r?\n/g, eolOf(text)),
+    old = written(from),
+    front = frontOf(text),
+    parts = old ? text.slice(front.length).split(old) : [];
+  if (parts.length < 2)
+    throw new Error(
+      old && front.includes(old)
+        ? "the lines at the top of a card aren't a text to correct"
+        : "this passage isn't on the card, to the letter",
+    );
+  if (parts.length > 2)
+    throw new Error(`this passage is on the card ${parts.length - 1} times: give more of it`);
+  const after = front + parts.join(written(to)),
+    [was, is] = [decidedIn(text), decidedIn(after)];
+  if (frontOf(after) !== front || is.others !== was.others)
+    throw new Error(
+      "a correction can't change the lines at the top, a session or a link to a card",
+    );
+  if (!isKept(was.boxes, is.boxes))
+    throw new Error("a correction can't tick, untick, set aside, move or remove a step or a task");
+  return after;
+}
+
 function withChange(
   text: string,
   { where = "", asks, blocked, plan = [], add = [] }: Change,
@@ -566,12 +635,55 @@ type NewCard = Start & {
   session: NewSession;
 };
 
+// `of` is what the step of these tasks goes by, null for those that are in none.
+type Addition = { tasks: string[]; of: string | null; facts: string[] };
+
 // What a change wrote at the top of a card, to take it back. `before` is null for a card that it made.
 export type Written = { id: string; before: string | null; after: string };
 
 // Where a thread was done goes with its status: once it is no longer done, that says nothing.
 const withStatus = (text: string, status: Status, doneIn: string | null = null): string =>
   setFront(setFront(text, "status", status), "done-in", doneIn);
+// `cards` are all those there are, as a step that became a thread is done when that thread is.
+function withDecision(
+  text: string,
+  { id, status, doneIn = null }: { id: string; status: Status; doneIn?: string | null },
+  cards: Card[],
+): string {
+  if (status === "done") {
+    const card = parse(text, id),
+      left = leftIn(card, wayOf(card, cards));
+    mustBeClear(
+      id,
+      left.flatMap(({ step, tasks }) => [...(step?.done === false ? [step.name] : []), ...tasks]),
+    );
+  }
+  return withStatus(text, status, doneIn);
+}
+// The tasks first, as a step can only be done without any left, then the thread.
+function withClosed(
+  text: string,
+  id: string,
+  { as, what, thread }: Closing,
+  cards: Card[],
+): string {
+  const inOrder = [...what.filter((one) => "task" in one), ...what.filter((one) => "step" in one)],
+    closed = inOrder.reduce(
+      (now, one) => (as === "done" ? withTick(now, one, true) : withAside(now, one)),
+      text,
+    );
+  return thread ? withDecision(closed, { id, status: as }, cards) : closed;
+}
+
+// What is written on a card, as it is given: cut short, it could say something else.
+export const LONGEST = { task: 200, fact: 1000 } as const;
+function whole(text: string, longest: number): string {
+  const line = oneLine(text, Infinity);
+  if (!line) throw new Error("nothing is said of a task or of a fact");
+  if (line.length > longest)
+    throw new Error(`too long, ${longest} characters at most: "${line.slice(0, 60)}…"`);
+  return line;
+}
 
 export type Store = ReturnType<typeof openStore>;
 export function openStore(notebook: Notebook) {
@@ -771,6 +883,9 @@ export function openStore(notebook: Notebook) {
   // the person, it says that it isn't.
   function tick(id: string, what: Tickable, done: boolean): void {
     change(id, (text) => withTick(text, what, done));
+    ruleTick(id, what, done);
+  }
+  function ruleTick(id: string, what: Tickable, done: boolean): void {
     claims.change(id, (kept) =>
       withRuling(kept, what, (ruling) => {
         if (done) return ruling ?? { is: "right", at: now() };
@@ -778,6 +893,14 @@ export function openStore(notebook: Notebook) {
         return ruling?.is === "right" ? null : ruling;
       }),
     );
+  }
+  // What the card would be once all this is closed. It fails when something would be left over: all of it is, or nothing.
+  const closed = (id: string, closing: Closing): Card =>
+    parse(withClosed(read(id) ?? "", id, closing, load()), id);
+  function close(id: string, closing: Closing): void {
+    const cards = load();
+    change(id, (text) => withClosed(text, id, closing, cards));
+    if (closing.as === "done") for (const one of closing.what) ruleTick(id, one, true);
   }
   // The person says that it isn't so. A task that was ticked without them is then to do again. Gives what takes it back.
   function refuse(id: string, what: Tickable): () => void {
@@ -853,22 +976,7 @@ export function openStore(notebook: Notebook) {
   }
   function setStatus(id: string, status: Status, doneIn: string | null = null): Written[] {
     const cards = load();
-    return [
-      rewrite(id, (text) => {
-        if (status === "done") {
-          const card = parse(text, id),
-            left = leftIn(card, wayOf(card, cards));
-          mustBeClear(
-            id,
-            left.flatMap(({ step, tasks }) => [
-              ...(step?.done === false ? [step.name] : []),
-              ...tasks,
-            ]),
-          );
-        }
-        return withStatus(text, status, doneIn);
-      }),
-    ];
+    return [rewrite(id, (text) => withDecision(text, { id, status, doneIn }, cards))];
   }
   // A thread is done, and the work was done in another.
   function finishIn(id: string, other: string): Written[] {
@@ -939,6 +1047,18 @@ export function openStore(notebook: Notebook) {
     join,
     takeOff,
     update: (id: string, what: Change): void => change(id, (text) => withChange(text, what)),
+    // Tasks, in a step or in none, and facts. What the card says already isn't written again.
+    add(id: string, { tasks, of, facts }: Addition): void {
+      const named = tasks.map((task) => whole(task, LONGEST.task)),
+        known = facts.map((fact) => whole(fact, LONGEST.fact));
+      change(id, (text) =>
+        withFacts(of === null ? withTasks(text, named) : withTasksOf(text, of, named), known),
+      );
+    },
+    correct: (id: string, from: string, to: string): void =>
+      change(id, (text) => withPassage(text, from, to)),
+    closed,
+    close,
     addIdea: (title: string): string => newCard(title, "idea"),
     noteIdea,
     addCard,

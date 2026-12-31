@@ -142,7 +142,8 @@ What I was waiting for.
 - A card that is there already keeps its text. Change its place with `NOTEBOOK move CARD --under CARD` or
   `--project PROJECT`, and its type with `NOTEBOOK type CARD epic`. When a session goes on with it, add its line under
   `Sessions`, and if it is the latest, its date, `Where I was` and `Claude asks`: it may have settled what the card
-  still asks. Nothing else.
+  still asks. Nothing else. The mod refuses `Edit` on a card, as its tools leave the sessions and the date alone: here, and
+  only here, use a script, which replaces these lines and no other.
 - Only what the sessions say. They may be out of date: don't present something as true today unless you
   checked, and read-only checks only.
 - **No secrets and no personal data**: no password, token, key, customer or user information, even if a

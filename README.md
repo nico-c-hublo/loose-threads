@@ -140,8 +140,8 @@ can delete is one that it has just made, when you undo it and nothing was writte
 
 ## From a terminal
 
-Given a command, the same program answers it instead of opening the panel. Claude can use it too: it saves
-it from editing cards by hand, and refuses what makes no sense.
+Given a command, the same program answers it instead of opening the panel. Claude can use it too, to put a card in its
+place: it refuses what makes no sense. For what a card says, the mod gives Claude tools, as below.
 
     ln -s /path/to/loose-threads/bin/loose-threads.js ~/.local/bin/loose-threads
 
@@ -332,6 +332,27 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 - It takes two or three seconds, twice that for a plan, then about three more for what looks done. Leave Claude sooner than that after a reply, and that reply isn't on the card.
 - The notebooks stay separate: a session that runs in one's folder with the other's Claude is on neither.
 
+### What Claude can do on a card
+
+Ask for it in your own words: “note on the card that…”, “tick this”. Claude has four tools, for the card of the session or
+for another one that you name.
+
+| Tool            |                                                                             |                              |
+| --------------- | --------------------------------------------------------------------------- | ---------------------------- |
+| `read_card`     | Read it                                                                     | At once                      |
+| `add_to_card`   | Add tasks, in a step or in none, and facts under “What we know”             | At once                      |
+| `correct_card`  | Replace a passage: a fact that is no longer true, a name, a section, a step | At once                      |
+| `close_on_card` | Tick or set aside steps and tasks, mark the thread as done or set it aside  | Only if you agree, each time |
+
+- You are asked in the session, with what is to be closed, what shows it, and what else goes with it. “No”, `Esc` or an
+  answer of your own changes nothing, and Claude is told what you answered. With `claude -p`, nobody can agree: nothing is closed.
+- Nothing is done with something left over, here either: Claude is told what is left, and you aren't asked.
+- A correction can't tick, untick, set aside, move or remove a step or a task, nor touch the lines at the top or the sessions.
+- What you agree to tick counts as an answer to what Opus had said of it.
+- The mod refuses `Edit`, and `Write` on a card that exists: it sends Claude to these tools. This is against an oversight, not
+  against a script, which can still write there. Your own editor isn't concerned.
+- What Claude writes with them has its keys and passwords masked, as the updates do.
+
 ## Filling it from past sessions
 
 `bin/loose-threads-sessions.js` lists the Claude Code sessions of the current folder's notebook, and shows
@@ -358,7 +379,8 @@ and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and 
 reads JSON written elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error.
 `hooks/` is the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`;
 `src/worktree.ts` tells which branch a session works on. `src/filing.ts` puts a session on a card, and
-`src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it. `src/tui/` comes from `rex-pr-radar`.
+`src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it.
+`src/tools.ts` does what Claude asks with a tool, and `src/named.ts` finds what a name stands for. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then
 runs the tests (`test/` for the notebook and its interfaces, `tests/` for the mod). `pnpm format` does the

@@ -5,6 +5,7 @@ import type { Register } from "claude-code";
 import { isSame } from "../src/card.ts";
 import type { Claim } from "../src/card.ts";
 import { messageOf } from "../src/errors.ts";
+import { fieldsOf, isText } from "../src/json.ts";
 import type { CardForMod, Past, RunningSession, Unfiled } from "../src/protocol.ts";
 import { stringsFor } from "../src/strings/index.ts";
 import type { Lang } from "../src/strings/index.ts";
@@ -25,6 +26,7 @@ import { claimsIn } from "./claims.ts";
 import { whereToFile } from "./filing.ts";
 import { afterExchange, fromConversation } from "./summary.ts";
 import type { Exchange, Opening } from "./summary.ts";
+import { CARD_FILE, NOT_A_FILE, OURS, TOOLS, runTool } from "./tools.ts";
 
 const onCard = atom({ plugin: "loose-threads", key: "onCard" } as const, null);
 
@@ -208,12 +210,13 @@ const goOn = <E, R>(_: unknown, event: E, next: (event: E) => R): R => next(even
 
 export const register: Register = (on) => {
   on("session.start", async ($, event, next) => {
+    isAttended = event.isInteractive;
     await $.command.register({
       name: "thread",
       description: "Put this session on a card of your Loose threads notebook",
       argumentHint: "[title]",
     });
-    isAttended = event.isInteractive;
+    for (const tool of TOOLS) await $.tool.register(tool);
     const session = await thisSession($, carried);
     replied = await $.clock.now();
     showSoon($, session);
@@ -234,6 +237,31 @@ export const register: Register = (on) => {
       return { text: failed(error) };
     }
   });
+
+  on("tool.run", { tool: OURS }, async ($, event) => {
+    try {
+      return await runTool($, await thisSession($, carried), { ...event, isAttended });
+    } catch (error) {
+      return { deny: messageOf(error) };
+    }
+  });
+  // They write on a card and nowhere else, and the one that closes something asks by itself: a second question would say
+  // nothing more. What the person has denied stays so.
+  on("tool.check", { tool: OURS }, async (_, event, next) => {
+    const verdict = await next(event);
+    return verdict.decision === "deny" ? verdict : { decision: "allow" };
+  }).catch(goOn);
+  // A forgetful edit would tick, or lose, what the notebook refuses to. A script still can.
+  on("tool.check", { tool: "Edit", input: { file_path: CARD_FILE } }, () => ({
+    decision: "deny",
+    reason: NOT_A_FILE,
+  })).catch(goOn);
+  on("tool.check", { tool: "Write", input: { file_path: CARD_FILE } }, async ($, event, next) => {
+    const { file_path: path } = fieldsOf(event.input);
+    return isText(path) && (await $.fs.exists(path))
+      ? { decision: "deny", reason: NOT_A_FILE }
+      : next(event);
+  }).catch(goOn);
 
   on("ui.render", { component: "PromptHint" }, async ($, event, next) => {
     const shown = await read($, onCard);

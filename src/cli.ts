@@ -10,7 +10,7 @@ import { messageOf } from "./errors.ts";
 import { openNotebook } from "./notebook.ts";
 import { inOrder } from "./order.ts";
 import { shorten } from "./paths.ts";
-import { plain } from "./plain.ts";
+import { namedIn } from "./named.ts";
 import { search } from "./search.ts";
 import { openStore } from "./store.ts";
 import type { Store } from "./store.ts";
@@ -55,12 +55,7 @@ function pick<Named extends { id: string; title: string }>(
   words: CliStrings,
   unknown = words.unknown(name),
 ): Named {
-  const wanted = plain(basename(name, ".md")),
-    exact = all.find(({ id }) => plain(id) === wanted);
-  if (exact) return exact;
-  const [found, ...others] = wanted
-    ? all.filter((one) => [one.id, one.title].some((text) => plain(text).includes(wanted)))
-    : [];
+  const [found, ...others] = namedIn(all, basename(name, ".md"), ({ id, title }) => [id, title]);
   if (!found) throw new Error(unknown);
   if (others.length)
     throw new Error(

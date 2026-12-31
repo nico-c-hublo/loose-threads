@@ -7,3 +7,4 @@ const isObject = (json: unknown): json is Record<string, unknown> =>
 // The fields of an object and the items of a list, each still to be checked. None when it is something else.
 export const fieldsOf = (json: unknown): Record<string, unknown> => (isObject(json) ? json : {});
 export const listOf = (json: unknown): unknown[] => (Array.isArray(json) ? json : []);
+export const textsIn = (json: unknown): string[] => listOf(json).filter(isText);

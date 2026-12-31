@@ -4,7 +4,15 @@ import type { On } from "claude-code";
 import { isWritten } from "../src/card.ts";
 import type { WrittenPath } from "../src/card.ts";
 import { readRequest } from "../src/protocol.ts";
-import type { Answer, CardForMod, Past, Request, Unfiled } from "../src/protocol.ts";
+import type {
+  Answer,
+  CardForMod,
+  Past,
+  Prepared,
+  Request,
+  ToolAnswer,
+  Unfiled,
+} from "../src/protocol.ts";
 
 // The mod against a notebook, a Haiku and an Opus of the test's own: what it asks of each, and what it shows.
 // How a card is really written is tested with the notebook, in test/.
@@ -108,6 +116,11 @@ type World = {
   status: (string | undefined)[];
   tail: string | undefined;
   options: string[][]; // what the person could pick, each time
+  asked: string[]; // the questions they were asked
+  prepared: Omit<Prepared, "on">; // what the notebook says is to be closed
+  already: string[]; // what it says the card had
+  tools: string[]; // those that Claude is given
+  files: string[]; // those that exist
 };
 
 function setUp(on: On, given: Partial<World> = {}): World {
@@ -132,6 +145,14 @@ function setUp(on: On, given: Partial<World> = {}): World {
     status: [],
     tail: undefined,
     options: [],
+    asked: [],
+    prepared: {
+      closing: { as: "done", what: [{ task: "Try a part", of: "Draw a part" }], thread: false },
+      left: { steps: 0, tasks: 0 },
+    },
+    already: [],
+    tools: [],
+    files: [],
     ...given,
   };
   const ran = (stdout: string, failure: string | null = null) => ({
@@ -143,9 +164,14 @@ function setUp(on: On, given: Partial<World> = {}): World {
       isStderrTruncated: false,
     },
   });
-  function answerTo(request: Request): Answer {
+  function answerTo(request: Request): Answer | (Pick<Answer, "lang" | "today"> & ToolAnswer) {
     const context = { lang: "en", today: "Monday 2026-12-28" } as const;
     if (world.mismatched) return { ...context, mismatched: true, card: null };
+    const on = { id: CARD.id, title: CARD.title, path: CARD.path };
+    if (request.do === "look") return { ...context, on, text: "## Question\n" };
+    if (request.do === "add") return { ...context, on, already: world.already };
+    if (request.do === "prepare") return { ...context, on, ...world.prepared };
+    if (request.do === "correct" || request.do === "close") return { ...context, on };
     if (request.do === "find") return { ...context, card: world.card, last: world.last };
     if (request.do === "replied" && !world.card)
       return { ...context, card: null, unfiled: world.unfiled };
@@ -210,11 +236,17 @@ function setUp(on: On, given: Partial<World> = {}): World {
   on("tool.call", { tool: "AskUserQuestion" }, (_, event) => {
     const [question] = event.questions;
     world.options.push(question!.options.map((option) => option.label));
+    world.asked.push(question!.question);
     return {
       result: { questions: event.questions, answers: { [question!.question]: world.choice } },
     };
   });
   on("command.register", (_, event) => ({ value: { command: event.name } }));
+  on("tool.register", (_, event) => {
+    world.tools.push(event.name);
+    return { value: { tool: `mcp__loose-threads__${event.name}` } };
+  });
+  on("fs.exists", (_, event) => ({ value: world.files.includes(event.path) }));
   on("session.start", (_, event) => ({ cwd: event.cwd }));
   on("session.end", (_, event) => ({ sessionId: event.sessionId }));
   on("session.load", (_, event) => {
@@ -824,4 +856,127 @@ test("a notebook that fails under an old Node says which one it needs", async ($
   expect((await $.command.run(thread())).text).toBe(
     "Loose threads: the notebook did not answer. Node 20.20.2 is too old: it needs 26 or later",
   );
+});
+
+// What Claude does with a tool of the mod, and what it is told. The session starts with someone at the prompt.
+type Tool = "read_card" | "add_to_card" | "correct_card" | "close_on_card";
+async function use($: Engine, name: Tool, input: Record<string, unknown>, isAttended = true) {
+  await $.session.start({ ...START, isInteractive: isAttended });
+  const { result, text } = await $.tool.call({ tool: `mcp__loose-threads__${name}`, ...input });
+  return text ?? result; // a refusal is the error of the tool, which has a text
+}
+
+test("Claude is given four tools, and reads the card that the session is on", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on);
+  expect(await use($, "read_card", {})).toBe(`${CARD.path}\n\n## Question\n`);
+  expect(world.tools).toEqual(["read_card", "add_to_card", "correct_card", "close_on_card"]);
+  expect(last(world, "look")).toMatchObject({ session: "s1", card: null });
+});
+
+test("adding and correcting ask nothing, and write no key", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on, { already: ["Ask Paul"] });
+  const tasks = ["Ask Paul", "Hide sk-secret"];
+  expect(await use($, "add_to_card", { tasks, step: "Draw", card: "other" })).toBe(
+    "Added to the card “CAD”. On the card “CAD” already: Ask Paul.",
+  );
+  expect(last(world, "add")).toMatchObject({
+    ...{ card: "other", tasks: ["Ask Paul", "Hide [REDACTED]"], step: "Draw", facts: [] },
+  });
+  expect(await use($, "add_to_card", { tasks: ["Ask Paul"] })).toBe(
+    "On the card “CAD” already: Ask Paul.",
+  );
+  expect(await use($, "correct_card", { from: "It can.", to: "It can, with sk-secret." })).toBe(
+    "The card “CAD” is corrected.",
+  );
+  expect(last(world, "correct")).toMatchObject({ from: "It can.", to: "It can, with [REDACTED]." });
+  expect(world.asked).toEqual([]);
+});
+
+test("ticking waits for the person, who reads what it is about and what shows it", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on, { choice: "Yes" });
+  const why = "The part opens in the slicer.";
+  expect(await use($, "close_on_card", { as: "done", tasks: ["Try"], why })).toBe(
+    "The person agreed: it is written on the card “CAD”.",
+  );
+  expect(world.asked).toEqual([
+    `${why}\n\n- Task: Try a part (Draw a part)\n\nTick this on the card “CAD”?`,
+  ]);
+  expect(world.options).toEqual([["Yes", "No"]]);
+  expect(last(world, "prepare")).toMatchObject({
+    closing: { as: "done", tasks: ["Try"], steps: [], thread: false },
+  });
+  expect(last(world, "close")).toMatchObject({ card: "cad", closing: world.prepared.closing });
+});
+
+test("nothing is ticked when the person says no, or something else", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on, { choice: "No" });
+  const given = { as: "done", tasks: ["Try"], why: "It is there." };
+  expect(await use($, "close_on_card", given)).toContain("The person didn't agree");
+  world.choice = "Only once it is printed";
+  expect(await use($, "close_on_card", given)).toContain("“Only once it is printed”");
+  expect(last(world, "close")).toBe(undefined);
+});
+
+test("setting a thread aside says what goes with it", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on, {
+    choice: "No",
+    prepared: {
+      closing: { as: "aside", what: [], thread: true },
+      left: { steps: 2, tasks: 1 },
+    },
+  });
+  await use($, "close_on_card", { as: "aside", thread: true, why: "No printer." });
+  expect(world.asked).toEqual([
+    "No printer.\n\nSet aside with it, though still to do: 2 steps and 1 task.\n\nSet the thread “CAD” aside?",
+  ]);
+});
+
+test("nobody is asked in a program, and what the notebook refuses isn't asked about", async ($, on) => {
+  mock.clock(on);
+  const world = setUp(on, { choice: "Yes" });
+  const given = { as: "done", thread: true, why: "" };
+  expect(await use($, "close_on_card", given, false)).toContain("nobody is at the prompt");
+  world.failure = 'Error: "cad" has something left over: Ask Paul';
+  expect(await use($, "close_on_card", given)).toContain("something left over: Ask Paul");
+  expect(world.asked).toEqual([]);
+  expect(last(world, "close")).toBe(undefined);
+});
+
+test("a mismatched session changes no card", async ($, on) => {
+  mock.clock(on);
+  setUp(on, { mismatched: true });
+  expect(await use($, "add_to_card", { tasks: ["Try"] })).toContain("stays off both");
+});
+
+test("a card that exists isn't edited as a file, and any other file is", async ($, on) => {
+  const card = "/home/u/perso/.loose-threads/threads/cad.md",
+    shared = "/home/u/.config/loose-threads/threads/cad.md";
+  mock.clock(on);
+  setUp(on, { files: [card, "/work/cad.md"] });
+  on("tool.check", () => ({ decision: "ask" }));
+  const check = async (tool: string, file_path: string) =>
+    (await $.tool.check({ tool, input: { file_path } })).decision;
+  expect(await check("Edit", card)).toBe("deny");
+  expect(await check("Edit", shared)).toBe("deny");
+  expect(await check("Edit", "/work/cad.md")).toBe("ask");
+  expect(await check("Write", card)).toBe("deny");
+  expect(await check("Write", shared)).toBe("ask"); // a new one
+  expect(await check("Write", "/work/cad.md")).toBe("ask");
+});
+
+test("the tools don't ask for a permission, unless the person denied one", async ($, on) => {
+  let decision: "ask" | "deny" = "ask";
+  mock.clock(on);
+  setUp(on);
+  on("tool.check", () => ({ decision }));
+  const check = async () =>
+    (await $.tool.check({ tool: "mcp__loose-threads__add_to_card", input: {} })).decision;
+  expect(await check()).toBe("allow");
+  decision = "deny";
+  expect(await check()).toBe("deny");
 });

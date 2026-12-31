@@ -5,6 +5,7 @@ import type {
   Card,
   Change,
   Claim,
+  Closing,
   Destination,
   Filing,
   Project,
@@ -13,7 +14,7 @@ import type {
   Tasks,
   WrittenPath,
 } from "./card.ts";
-import { fieldsOf, isText, listOf } from "./json.ts";
+import { fieldsOf, isText, listOf, textsIn } from "./json.ts";
 import { modelIn } from "./settings.ts";
 import type { Model } from "./settings.ts";
 import { langOf } from "./strings/index.ts";
@@ -41,7 +42,18 @@ export type Wanted =
   | { do: "file"; verdict: Verdict | null }; // where the model would put it, null for nowhere
 // What the session asked last, as the card it was on until now has it. Not given when that isn't known.
 type Asked = { asked?: string | undefined };
-export type Request = RunningSession & Wanted;
+
+// What Claude does on a card with a tool. `card` is the name that it gives, null for the card that the session is on.
+export type ToolRequest = { card: string | null } & (
+  | { do: "look" }
+  | { do: "add"; tasks: string[]; step: string | null; facts: string[] } // the tasks go in that step, or in none
+  | { do: "correct"; from: string; to: string }
+  | { do: "prepare"; closing: Naming } // nothing changes: what is the person to agree to?
+  | { do: "close"; closing: Closing } // they did
+);
+// What is to be closed, by the names that Claude gives.
+export type Naming = Pick<Closing, "as" | "thread"> & { tasks: string[]; steps: string[] };
+export type Request = RunningSession & (Wanted | ToolRequest);
 
 export type CardForMod = Pick<
   Card,
@@ -85,6 +97,18 @@ export type Answer<T extends Found = Found> = { lang: Lang; today: string } & (
   | { mismatched: true; card: null }
 );
 
+// What a tool gets back. `on` is the card that it was used on.
+export type Touched = { id: string; title: string; path: WrittenPath };
+export type Looked = { on: Touched; text: string };
+export type Added = { on: Touched; already: string[] }; // what the card said before
+// `left` counts what is set aside with the rest, unsaid.
+export type Prepared = {
+  on: Touched;
+  closing: Closing;
+  left: { steps: number; tasks: number };
+};
+export type ToolAnswer = { on: Touched } | Looked | Added | Prepared;
+
 // The two sides are installed together: one that doesn't get what it needs is a mistake, or a session that
 // still runs the mod of before an update.
 const missing = (name: string): Error =>
@@ -102,8 +126,8 @@ function changeIn(json: unknown): Change {
     where: given(where),
     asks: given(asks),
     blocked: given(blocked),
-    plan: listOf(plan).filter(isText),
-    add: listOf(add).filter(isText),
+    plan: textsIn(plan),
+    add: textsIn(add),
   };
 }
 function claimIn(json: unknown): Claim {
@@ -137,6 +161,49 @@ function verdictIn(json: unknown): Verdict | null {
       to: destinationIn(to),
     },
   };
+}
+
+function closingIn(json: unknown): Closing {
+  const { as, what, thread } = fieldsOf(json);
+  return {
+    as: as === "aside" ? as : "done",
+    what: listOf(what).map((one) => {
+      const named = tickableIn(one);
+      if (!named) throw missing("what");
+      return named;
+    }),
+    thread: thread === true,
+  };
+}
+function namingIn(json: unknown): Naming {
+  const { as, tasks, steps, thread } = fieldsOf(json);
+  return {
+    as: as === "aside" ? as : "done",
+    tasks: textsIn(tasks),
+    steps: textsIn(steps),
+    thread: thread === true,
+  };
+}
+function toolRequestIn(json: unknown): ToolRequest | null {
+  const { do: wanted, card: name, tasks, step, facts, closing } = fieldsOf(json),
+    card = named(name);
+  switch (wanted) {
+    case "look":
+      return { do: wanted, card };
+    case "add":
+      return {
+        ...{ do: wanted, card, step: named(step) },
+        ...{ tasks: textsIn(tasks), facts: textsIn(facts) },
+      };
+    case "correct":
+      return { do: wanted, card, from: textIn(json, "from"), to: textIn(json, "to") };
+    case "prepare":
+      return { do: wanted, card, closing: namingIn(closing) };
+    case "close":
+      return { do: wanted, card, closing: closingIn(closing) };
+    default:
+      return null;
+  }
 }
 
 export function readRequest(json: unknown): Request {
@@ -178,17 +245,20 @@ export function readRequest(json: unknown): Request {
     case "file":
       if (verdict === undefined) throw missing("verdict");
       return { ...session, do: wanted, verdict: verdictIn(verdict) };
-    default:
-      throw new Error(`unknown request: ${JSON.stringify(wanted)}`);
+    default: {
+      const used = toolRequestIn(json);
+      if (!used) throw new Error(`unknown request: ${JSON.stringify(wanted)}`);
+      return { ...session, ...used };
+    }
   }
 }
 
 function tasksIn(json: unknown): Tasks {
   const { todo, done, aside } = fieldsOf(json);
   return {
-    todo: listOf(todo).filter(isText),
-    done: listOf(done).filter(isText),
-    aside: listOf(aside).filter(isText),
+    todo: textsIn(todo),
+    done: textsIn(done),
+    aside: textsIn(aside),
   };
 }
 function stepIn(json: unknown): Step {
@@ -215,7 +285,7 @@ function cardIn(json: unknown): CardForMod {
     asks: textIn(json, "asks"),
     blocked: textIn(json, "blocked"),
     steps: listOf(steps).map(stepIn),
-    todo: listOf(todo).filter(isText),
+    todo: textsIn(todo),
   };
 }
 
@@ -265,9 +335,34 @@ export function readPast(json: unknown): Answer<Found & Past> {
   return {
     ...answer,
     title: textIn(json, "title"),
-    prompts: listOf(prompts).filter(isText),
+    prompts: textsIn(prompts),
     reply: textIn(json, "reply"),
     cards: listOf(cards).map(cardIn),
     named: named ? cardIn(named) : null,
   };
 }
+
+// What a tool gets back, null for a mismatched session: it has no card.
+type Told<What> = { lang: Lang; done: What | null };
+function told<What>(json: unknown, read: (on: Touched) => What): Told<What> {
+  const { lang, mismatched, on } = fieldsOf(json);
+  if (mismatched === true) return { lang: langOf(lang), done: null };
+  const { path } = fieldsOf(on);
+  if (!isWritten(path)) throw missing("path");
+  return {
+    lang: langOf(lang),
+    done: read({ id: textIn(on, "id"), title: textIn(on, "title"), path }),
+  };
+}
+export const readTouched = (json: unknown) => told(json, (on) => ({ on }));
+export const readLooked = (json: unknown) =>
+  told(json, (on): Looked => ({ on, text: textIn(json, "text") }));
+export const readAdded = (json: unknown) =>
+  told(json, (on): Added => ({ on, already: textsIn(fieldsOf(json)["already"]) }));
+export const readPrepared = (json: unknown) =>
+  told(json, (on): Prepared => {
+    const { closing, left } = fieldsOf(json),
+      { steps, tasks } = fieldsOf(left);
+    if (typeof steps !== "number" || typeof tasks !== "number") throw missing("left");
+    return { on, closing: closingIn(closing), left: { steps, tasks } };
+  });

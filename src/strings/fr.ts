@@ -6,6 +6,9 @@ const several = (count: number, one: string): string => `${count} ${one}${count 
 const goingOn = (left: number): string =>
   left ? `, ${left > 1 ? `${left} fils continuent` : "1 fil continue"} dessous` : "";
 
+const leftOver = (steps: number, tasks: number): string =>
+  [steps && several(steps, "étape"), tasks && several(tasks, "tâche")].filter(Boolean).join(" et ");
+
 export const fr: Strings = {
   panel: {
     locale: "fr-FR",
@@ -78,10 +81,7 @@ export const fr: Strings = {
     ideaField: "Idée",
     replyField: "Réponse",
     noted: "Idée notée.",
-    left: (steps, tasks) =>
-      [steps && several(steps, "étape"), tasks && several(tasks, "tâche")]
-        .filter(Boolean)
-        .join(" et "),
+    left: leftOver,
     notDone: (left, now) => `Pas terminé, il reste ${left}. ${now}`,
     noRex: "Hors de Rex, je ne peux pas ouvrir d'onglet.",
     notResumed: (why) => `${why} : session non rouverte.`,
@@ -421,5 +421,35 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     mismatched:
       "Cette session tourne dans le dossier d'un carnet avec le Claude de l'autre : elle ne va dans aucun des deux.",
     nothing: "Rien à garder pour l'instant. Donne un titre : /thread <titre>",
+    added: (title) => `Ajouté à la fiche « ${title} ».`,
+    already: (title, those) => `Déjà sur la fiche « ${title} » : ${those.join(" ; ")}.`,
+    corrected: (title) => `La fiche « ${title} » est corrigée.`,
+    agree: {
+      header: "Fiche",
+      step: (name) => `Étape : ${name}`,
+      task: (name, step) => (step === null ? `Tâche : ${name}` : `Tâche : ${name} (${step})`),
+      left: (steps, tasks) => `Écarté avec, bien que pas fait : ${leftOver(steps, tasks)}.`,
+      question(title, as, count, thread) {
+        const them = count === 1 ? "ceci" : `ces ${count} éléments`;
+        if (!count)
+          return as === "done"
+            ? `Marquer le fil « ${title} » comme terminé ?`
+            : `Écarter le fil « ${title} » ?`;
+        if (thread)
+          return as === "done"
+            ? `Cocher ${them}, puis marquer le fil « ${title} » comme terminé ?`
+            : `Écarter ${them}, et le fil « ${title} » avec ?`;
+        return as === "done"
+          ? `Cocher ${them} sur la fiche « ${title} » ?`
+          : `Écarter ${them} sur la fiche « ${title} » ?`;
+      },
+      yes: "Oui",
+      no: "Non",
+      agreed: (title) => `Accord donné : c'est écrit sur la fiche « ${title} ».`,
+      refused: (title) => `Pas d'accord donné : rien n'a changé sur la fiche « ${title} ».`,
+      instead: (words) => `Rien n'a changé sur la fiche. Réponse donnée : « ${words} »`,
+      nobody:
+        "Il faut l'accord de la personne, et personne n'est devant la session : rien n'a changé.",
+    },
   },
 };

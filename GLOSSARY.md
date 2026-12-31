@@ -162,9 +162,10 @@ step became one of them.
 _Avoid_: remainder; open, which is for a session
 
 **Done**:
-Said of a thread, a step or a task when the person has said so, and nothing is left over. A step that became a thread is
-done when that thread is. A model can only claim it, and the program can only refuse, with one exception that the person
-chooses in the settings: a task of which the model is sure is ticked alone, and they see it again before the thread is done.
+Said of a thread, a step or a task when the person has said so, on the page or by agreeing in the session, and nothing is
+left over. A step that became a thread is done when that thread is. A model can only claim it, Claude can only ask for it,
+and the program can only refuse, with one exception that the person chooses in the settings: a task of which the model is
+sure is ticked alone, and they see it again before the thread is done.
 _Avoid_: complete, finished, closed
 
 **Claim**:
@@ -185,6 +186,10 @@ _Avoid_: answer, verdict, feedback
 **Alone**:
 Said of a task that a model ticked without the person. It stays in sight with the words that show it.
 _Avoid_: automatic, auto-ticked
+
+**Agreement**:
+What the person gives in the session before Claude closes something on a card: they are shown what, and what shows it.
+_Avoid_: permission, which is Claude Code's; ruling, which is about a claim
 
 **Set aside**:
 Said of a thread that the person gave up on, or of a task or a step that no longer matters: it is kept, and is no
@@ -262,3 +267,12 @@ _Avoid_: plugin, hooks
 **Request**:
 What the mod asks of the notebook, through the bridge.
 _Avoid_: ask
+
+**Tool**:
+What the mod gives Claude to read a card, add to it, correct it, or close something on it.
+_Avoid_: command, which is the CLI's
+
+**Correction**:
+What Claude changes in the words of a card. The state of a step or a task, the sessions and the lines at the top aren't
+words.
+_Avoid_: edit, update, which is what the mod does after a reply

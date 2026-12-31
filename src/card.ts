@@ -147,6 +147,9 @@ export type TaskDestination = { of: string | null; before: string | null } | { c
 // What can be ticked on a card.
 export type Tickable = { step: string } | TaskAt;
 
+// What the person agrees to close on a card: steps and tasks, all done or all set aside, and the thread with them or not.
+export type Closing = { as: "done" | "aside"; what: Tickable[]; thread: boolean };
+
 // As the page, the mod or a file names it.
 export function tickableIn(json: unknown): Tickable | null {
   const { step, task, of } = fieldsOf(json);

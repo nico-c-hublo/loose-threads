@@ -10,9 +10,10 @@ import { openNotebook } from "./notebook.ts";
 import { expand, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { readRequest } from "./protocol.ts";
-import type { Answer, CardForMod, Found, Past, Unfiled, Verdict } from "./protocol.ts";
+import type { Answer, CardForMod, ToolAnswer, Found, Past, Unfiled, Verdict } from "./protocol.ts";
 import { openStore } from "./store.ts";
 import type { Store, Written } from "./store.ts";
+import { useTool } from "./tools.ts";
 import { readTranscript } from "./transcripts.ts";
 import type { Transcript } from "./transcripts.ts";
 
@@ -50,7 +51,7 @@ const thisSession = (title: string, cwd: AbsolutePath): NewSession => ({
 const REPLIES = 2;
 const at = expand(request.cwd);
 
-function handle(store: Store): Found | (Found & Past) {
+function handle(store: Store): Found | (Found & Past) | ToolAnswer {
   const filer = createFiler(notebook, store),
     cards = store.load(),
     linked = cards.find((card) => card.sessions.some((session) => session.id === request.session));
@@ -177,11 +178,17 @@ function handle(store: Store): Found | (Found & Past) {
     }
     case "file":
       return file(request.verdict);
+    case "look":
+    case "add":
+    case "correct":
+    case "prepare":
+    case "close":
+      return useTool(store, cards, { current, request });
   }
 }
 
 const weekday = new Date().toLocaleDateString("en-GB", { weekday: "long" });
-const answer: Answer = {
+const answer: Answer | (Pick<Answer, "lang" | "today"> & ToolAnswer) = {
   lang: notebook.lang,
   today: `${weekday} ${today()}`,
   ...(notebook.keeps(expand(request.transcript))

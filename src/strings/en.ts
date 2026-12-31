@@ -9,6 +9,9 @@ const several = (count: number, one: string): string =>
 const goingOn = (left: number): string =>
   left ? `, ${left === 1 ? "1 thread goes" : `${left} threads go`} on under it` : "";
 
+const leftOver = (steps: number, tasks: number): string =>
+  [steps && several(steps, "step"), tasks && several(tasks, "task")].filter(Boolean).join(" and ");
+
 export const en = {
   // What the panel says.
   panel: {
@@ -85,10 +88,7 @@ export const en = {
     replyField: "Reply",
     noted: "Idea noted.",
     // What is left over in a thread, and that it isn't done for that.
-    left: (steps: number, tasks: number): string =>
-      [steps && several(steps, "step"), tasks && several(tasks, "task")]
-        .filter(Boolean)
-        .join(" and "),
+    left: leftOver,
     notDone: (left: string, now: string) => `Not done, as there is something left: ${left}. ${now}`,
     noRex: "Not in Rex: I can't open a tab.",
     notResumed: (why: string) => `${why}: session not resumed.`,
@@ -449,6 +449,43 @@ Notebook: ${home}. It depends on the folder you are in.`,
     mismatched:
       "This session runs in one notebook's folder with the other's Claude: it stays off both.",
     nothing: "Nothing to keep yet. Give a title: /thread <title>",
+    // What the tools answer to Claude, which the person sees too.
+    added: (title: string) => `Added to the card “${title}”.`,
+    already: (title: string, those: string[]) =>
+      `On the card “${title}” already: ${those.join("; ")}.`,
+    corrected: (title: string) => `The card “${title}” is corrected.`,
+    // What the person is asked before something is ticked, set aside or finished, and what becomes of it.
+    agree: {
+      header: "Card",
+      step: (name: string) => `Step: ${name}`,
+      task: (name: string, step: string | null) =>
+        step === null ? `Task: ${name}` : `Task: ${name} (${step})`,
+      left: (steps: number, tasks: number) =>
+        `Set aside with it, though still to do: ${leftOver(steps, tasks)}.`,
+      question(title: string, as: "done" | "aside", count: number, thread: boolean): string {
+        const them = count === 1 ? "this" : `these ${count}`;
+        if (!count)
+          return as === "done"
+            ? `Mark the thread “${title}” as done?`
+            : `Set the thread “${title}” aside?`;
+        if (thread)
+          return as === "done"
+            ? `Tick ${them}, then mark the thread “${title}” as done?`
+            : `Set ${them} aside, and the thread “${title}” with it?`;
+        return as === "done"
+          ? `Tick ${them} on the card “${title}”?`
+          : `Set ${them} aside on the card “${title}”?`;
+      },
+      yes: "Yes",
+      no: "No",
+      agreed: (title: string) => `The person agreed: it is written on the card “${title}”.`,
+      refused: (title: string) =>
+        `The person didn't agree: nothing has changed on the card “${title}”.`,
+      instead: (words: string) =>
+        `Nothing has changed on the card. The person answered: “${words}”`,
+      nobody:
+        "Only the person can agree to this, and nobody is at the prompt: nothing has changed.",
+    },
   },
 };
 export type Strings = typeof en;
