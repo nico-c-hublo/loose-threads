@@ -247,7 +247,8 @@ line ends with a yellow flag, the sign of the thread is one too, and the main bu
 person's move. The short card shows the last one that is done, that one and those that come next, then two tasks that
 are in no step; under one another, the steps come before where the person was, since they say where to go on from.
 
-The handle of a task is before its box, on the row that has the pointer or the keyboard. After the last word come two
+The handle of a task is before its box, on the row that has the pointer or the keyboard. A task is dragged by it and by
+nothing else, unlike a thread or a project: its text is there to be read, selected and copied. After the last word come two
 icons, seen at the same time only: an arrow puts a task elsewhere, a branch makes a step a thread. They take no room, so
 the text never moves for them. While a task is dragged, a line of ink says where it will go in a list, and the names of
 the steps that can take it have an edge, as the name of a project has for a thread. In the list on the left, the thread

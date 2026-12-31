@@ -76,11 +76,11 @@ What changes in the notebook shows at once.
 - Note an idea where it belongs: under a thread from its three dots, or at the root of a project from the link under its
   tree. It only takes a title, and the page stays on the thread you were on. From the search, when nothing fits, `⏎`
   notes what you typed, in the project you are in.
-- Drag a task to put it before another, in its step or in another one, on the name of a step, or on a thread of the list
-  to give it to that one. With the keyboard, the space bar ticks the task that you are on: go to its handle with `→`, then
-  `⏎`, the arrows or `Tab`, and `⏎` again. The arrow after its text asks where to put it: in another step, in none, or in
-  a thread that you find by a part of its title. Neither a step that is done nor a thread that is done or set aside takes
-  one.
+- Drag a task by its handle, on its left, to put it before another, in its step or in another one, on the name of a step,
+  or on a thread of the list to give it to that one. Its text can be selected and copied. With the keyboard, the space bar
+  ticks the task that you are on: go to its handle with `→`, then `⏎`, the arrows or `Tab`, and `⏎` again. The arrow after
+  its text asks where to put it: in another step, in none, or in a thread that you find by a part of its title. Neither a
+  step that is done nor a thread that is done or set aside takes one.
 - The branch after the name of a step makes it a thread, under the one of its plan. Its tasks go with it, on the new card,
   and what says when it is done stays in the plan. It is an idea until you start a session from it.
 - Nothing is done with something left over. When you mark as done a thread that has steps or tasks to do, or tick a step

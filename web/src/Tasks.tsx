@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { Button, GridList, GridListItem, useDragAndDrop } from "react-aria-components";
-import type { DropTarget } from "react-aria-components";
+import type { DropTarget, GridListItemProps } from "react-aria-components";
 import { Check, CornerUpRight, GripVertical } from "lucide-react";
 import type { TaskAt, Tasks as All } from "../../src/card.ts";
 import { unmarked } from "./blocks.ts";
@@ -18,6 +18,10 @@ import { briefOf } from "./start.ts";
 import { TickBox } from "./TickBox.tsx";
 import type { Tick } from "./TickBox.tsx";
 import { useWords } from "./words.ts";
+
+// The row, which react-aria makes the one to drag. Nobody can select the text of what can be dragged: only the handle can
+// be, and the row hears it from there.
+const still: NonNullable<GridListItemProps["render"]> = (row) => <div {...row} draggable={false} />;
 
 // `of` is what their step goes by, null when in none.
 type Acting = { of: string | null; tick: Tick; claims: Claims; sort: Sort };
@@ -91,10 +95,13 @@ function OpenTasks({ todo, label, few, of, tick, claims, sort }: ToDo) {
         dragAndDropHooks={dragAndDropHooks}
       >
         {({ id, said }) => (
-          <GridListItem id={id} textValue={unmarked(said)} className="task">
-            <Button slot="drag" className="grip">
-              <GripVertical aria-hidden="true" />
-            </Button>
+          <GridListItem id={id} textValue={unmarked(said)} className="task" render={still}>
+            {/* The button is for the keyboard: react-aria lets the pointer go through it. */}
+            <span className="handle" draggable>
+              <Button slot="drag" className="grip">
+                <GripVertical aria-hidden="true" />
+              </Button>
+            </span>
             <TickBox
               className="box"
               what={{ task: said, of }}

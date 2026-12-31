@@ -360,10 +360,16 @@ main {
   opacity: 0;
   cursor: grab;
 }
-/* Beside its box: under a step, the line of the steps is close. */
-.task .grip {
+/* That of a task is beside its box: under a step, the line of the steps is close. It takes the pointer, as nothing else in
+   the row starts a drag. */
+.handle {
+  position: absolute;
   top: calc(0.75em - 1.375rem);
   left: -1.375rem;
+  cursor: grab;
+}
+.handle .grip {
+  position: static;
   width: 1.375rem;
 }
 .thread > .grip {
@@ -1653,7 +1659,8 @@ button:is(.box, .tick):hover {
   opacity: 1;
 }
 @media (hover: none) {
-  .beyond {
+  .beyond,
+  .handle .grip {
     opacity: 1;
   }
 }
