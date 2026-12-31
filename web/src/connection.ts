@@ -36,9 +36,11 @@ function hear(next: Connection, news: News): void {
 // sixth could ask for nothing more and the seventh would never load. So a page listens only while it is in sight, and
 // asks from time to time while it isn't.
 const EVERY = 15_000; // ms. A browser may make it a minute for a page that has been out of sight for long
+const AGAIN = 5_000; // ms, for a page in sight that was refused
 export function connect(): void {
   let events: EventSource | null = null,
     asking: AbortController | null = null,
+    again: ReturnType<typeof setTimeout> | undefined,
     server: string | null = null;
   // Another server may be a newer one, with a page of its own.
   function isAnother(id: string): boolean {
@@ -47,13 +49,17 @@ export function connect(): void {
     return known !== null && known !== id;
   }
   function listen(): void {
-    events = new EventSource("/api/events"); // it tries again by itself
+    const source = (events = new EventSource("/api/events")); // it tries again by itself when nothing answers
     events.addEventListener("message", ({ data, lastEventId }) => {
       if (isAnother(lastEventId)) return location.reload();
       const news: unknown = JSON.parse(String(data));
       if (isNews(news)) hear({ news, unseen: null, lost: false }, news);
     });
-    events.addEventListener("error", () => change({ ...connection, lost: true }));
+    events.addEventListener("error", () => {
+      change({ ...connection, lost: true });
+      // Once refused, it doesn't: the settings of a notebook that can't be read as the server starts may be mended later.
+      if (source.readyState === EventSource.CLOSED) again = setTimeout(follow, AGAIN);
+    });
   }
   function askAgain(): void {
     const { signal } = (asking = new AbortController());
@@ -79,6 +85,7 @@ export function connect(): void {
     void look();
   }
   function follow(): void {
+    clearTimeout(again);
     events?.close();
     events = null;
     asking?.abort();
