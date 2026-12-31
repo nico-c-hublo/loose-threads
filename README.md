@@ -33,10 +33,25 @@ Text you paste goes into the field you're typing in, on one line. With no field 
 
     loose-threads web
 
-It starts a server for the notebook and opens its page; Ctrl-C stops it. Run again, it only opens the page.
-Start it in a tab of Rex: another terminal may not find the `rex` command, and the page can't open a session without it.
+It opens the page of the notebook of the folder you are in, and starts the server before that if it isn't running; Ctrl-C
+stops it. Start it in a tab of Rex: another terminal may not find the `rex` command, and the page can't open a session without it.
 What changes in the notebook shows at once. When the server has stopped, the page says so at the top, and its signs lose their
 colors.
+
+    loose-threads web --install
+
+The server then starts by itself each time you log in, on macOS, and no terminal has to stay open. Run it once, in a tab of
+Rex, whose `PATH` and `EDITOR` it keeps: run it again if they change, or if this repository moves. It comes back after a
+crash, and starts on the new code after a `pnpm build`. What goes wrong is in `~/Library/Logs/loose-threads.log`.
+`loose-threads web --uninstall` stops it, for all the notebooks.
+
+There is one server for all your notebooks, on port 4390, and the address says which one you see: a notebook that is named
+“Work” is at `http://work.localhost:4390`. Without a name, the address has that of its folder, or `loose-threads` for the
+default notebook. `loose-threads web`, with or without `--install`, adds the notebook of the folder you are in; to take one
+away, remove its line from `~/.config/loose-threads/notebooks`.
+
+- The name of the notebook, if it has one, is at the top of the page and in the title of the tab, with its icon: put an `icon.svg`
+  beside its `config.json`. Change the name in the settings, and the page goes to its new address by itself.
 
 - It opens on “Projects”: a line for each, with whether Claude is working there and how many threads are yours to move, then a
   mark for each day of the last six weeks at most, the taller the more sessions there were, and at the end the thread to go back
@@ -127,7 +142,8 @@ colors.
   another one, come first. `↓` and `↑` go through the others, `⏎` goes to the button of the one that shows, and `Esc` leaves the search
   with that one still on show.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
-  language, the name of the machine, what starts Claude Code, who puts a new session on a card, and with which model, and
+  name of the notebook, the language, the name of the machine, what starts Claude Code, who puts a new session on a card, and
+  with which model, and
   who ticks a task that looks done.
   A change counts at once, here as in the file, and one that can't be kept says why, under it. That of this browser is the density: “Compact” takes away some of the room
   around things, for more threads at once, and nothing gets smaller. To read from a distance, zoom in the browser.
@@ -139,13 +155,13 @@ colors.
 The page is built from `web/`, once and after each update: `pnpm install`, then `pnpm build`. The command says
 when it wasn't.
 
-The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only, from port 4390 on,
-one port for each notebook; it refuses any other host name, and any request to open or change something that
-another site makes.
+The server can open sessions, so it is careful about who asks. It listens on 127.0.0.1 only; it refuses any host name
+but those of your notebooks, so `localhost` and `127.0.0.1` too, and any request to open or change something that
+another site makes. A page only reaches its own notebook: for the server, that of another one is another site.
 
-It takes the ids of cards, of a session and of a project, the settings, and three texts: the name of the machine, the
-title of an idea and the command that starts Claude Code. The name is 40 letters long at most, and only written in
-`config.json` and on the sessions started here. The server puts the title on one line, without control characters and
+It takes the ids of cards, of a session and of a project, the settings, and four texts: the name of the notebook, that of the
+machine, the title of an idea and the command that starts Claude Code. Each name is 40 letters long at most, and only written in
+`config.json` and, for that of the machine, on the sessions started here. The server puts the title on one line, without control characters and
 200 letters long at most, and only writes it on a card. It reaches Claude as any title does: in a prompt that you send
 yourself, and among the titles of your cards that Haiku reads when you type `/thread`. The command is the name of a
 program, a function or an alias, 40 letters long at most: letters, digits, `.`, `_` and `-`. It never takes a path, an
@@ -174,6 +190,7 @@ it. For your own terminal, run this once, in the folder of this repository:
 | Command                                                       |                                                       |
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | `loose-threads web`                                           | Open the notebook in the browser, as above            |
+| `loose-threads web --install` or `--uninstall`                | Have its server start by itself, or no longer         |
 | `loose-threads tree [PROJECT]`                                | Every thread, under its parent                        |
 | `loose-threads search WORDS`                                  | The cards that have these words                       |
 | `loose-threads show CARD`                                     | A card, and what is around it in the tree             |
@@ -210,6 +227,7 @@ that belongs to another notebook is never shown as resumable, opened or used.
 `config.json`, beside the cards' `threads/` directory, is optional. The page writes all of it but `claudeConfigDir`:
 
     {
+      "name": "Personal",
       "claudeConfigDir": "~/personal/.claude",
       "claudeCommand": "myclaude",
       "lang": "en",
@@ -219,8 +237,11 @@ that belongs to another notebook is never shown as resumable, opened or used.
       "ticking": "ask"
     }
 
+- `name`: what tells this notebook from your others, on its page and in its address. It needs a letter or a digit, and two
+  notebooks can't have the same address.
 - `claudeConfigDir`: the Claude Code configuration this notebook reads and opens sessions with. By
-  default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`.
+  default `CLAUDE_CONFIG_DIR` if it belongs to this notebook, otherwise `~/.claude`. The web interface doesn't read
+  `CLAUDE_CONFIG_DIR`, as its server is the same for all the notebooks: it says so when it has to be written here.
 - `claudeCommand`: what a tab runs to start or resume a session, `claude` by default. It can be a function or an
   alias of your shell, zsh or bash, and must hand over the arguments that it is given to `claude`. The page only takes
   a name: write a command that has arguments of its own in the file.
@@ -400,7 +421,8 @@ puts the projects in order, `src/timeline.ts` counts their sessions by day, `src
 `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for those that are open and `src/rex.ts`
 to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
 `src/field.ts` edits the text fields, `src/cli.ts` answers the commands, `src/web.ts` starts the web interface:
-`src/server.ts` is its server, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, and `web/` is the
+`src/server.ts` is its server, `src/served.ts` says which notebooks it has and at which address, `src/service.ts` has macOS
+start it, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, and `web/` is the
 page. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
 `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts`
 compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path

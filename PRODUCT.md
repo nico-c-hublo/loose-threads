@@ -45,7 +45,9 @@ and without having to remember what was in progress.
 - The page is always on show, on a second screen, while the work goes on in Rex and Claude Code. It is looked at
   far more often than it is clicked, often from a distance, and it changes by itself as the cards do.
 - An action there is short: choose a thread, go to its session, and leave the page.
-- It is served on 127.0.0.1 for one notebook at a time. The others are never shown, nor hinted at.
+- One server, on 127.0.0.1, has all the notebooks, and can start by itself at login. A page is of one notebook, which its
+  address, its name and its icon say. The others are never shown there, nor hinted at, except when a name is refused because
+  one of them has it.
 - Notebooks can be large: the trial one holds 145 cards.
 
 ## Capabilities and Constraints
@@ -71,7 +73,8 @@ Undecided:
 
 ## Brand Commitments
 
-- The name is Loose threads.
+- The name is Loose threads. A notebook can have a name and an icon of its own, which take its place on the page and in the
+  tab. A logo that belongs to someone else stays beside the settings, never in this repository.
 - The voice is plain: short sentences, no jargon, no selling. It says what happened, and what to do next.
 
 ## Evidence on Hand
