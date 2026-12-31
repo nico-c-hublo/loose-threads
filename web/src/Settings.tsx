@@ -1,6 +1,6 @@
 // What is chosen once and then left alone, in a window of its own: the settings of the notebook, which its server
 // writes, and how much the page shows at once, which this browser keeps. The first time, only those of the notebook.
-import { useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   LONGEST_COMMAND,
@@ -29,6 +29,17 @@ export function useDensity(): [density: Density, keep: (density: Density) => voi
     document.documentElement.setAttribute("data-density", density);
   }, [density]);
   return [density, keep];
+}
+
+// It has the keyboard first. The first choice would: an arrow or the space bar would then make another one by surprise.
+function Title({ children }: { children: string }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  return (
+    <h2 ref={title} tabIndex={-1}>
+      {children}
+    </h2>
+  );
 }
 
 const LANG_CODES = Object.keys(LANGS).filter(isLang);
@@ -191,7 +202,7 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
   }
   return (
     <Window name="settings" label={web.settings} close={close}>
-      <h2>{web.settings}</h2>
+      <Title>{web.settings}</Title>
       <h3>{web.thisNotebook}</h3>
       <Whose now={now} />
       <LangChoice settings={settings} change={(one) => void change(one)} />
@@ -265,7 +276,7 @@ export function SetupWindow({ now, save, close, lang, propose }: Proposed) {
   }
   return (
     <Window name="settings" label={web.welcome} close={close}>
-      <h2>{web.welcome}</h2>
+      <Title>{web.welcome}</Title>
       <p>{web.notSetUp}</p>
       <Whose now={now} />
       <form

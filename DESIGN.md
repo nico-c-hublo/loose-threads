@@ -106,7 +106,8 @@ Four blues of the same night, and two colors that mean something.
   window. **Pale night** (#1b2a5c): a field, and what the pointer is on.
 - **Ink** (#f1f4ff): text. **Soft ink** (#aab6e0): what can be read second.
 - **Track** (#5a6aac): the lines of a tree, where no thread is ahead of another. It has 3 to 1 on deep night and no
-  more: brighter, there is so much of it that it hides the yellow.
+  more: brighter, there is so much of it that it hides the yellow. In a window, whose blue is lighter, it is #6374b6, for
+  the same 3 to 1.
 - **Alarm** (#ff9d8a): a card's folder that is on another branch, a session that didn't open.
 
 ### Named Rules
@@ -181,7 +182,8 @@ gradually, and what has changed still lights up.
 What to pick up: one line for each project, under its name, and one for the three places. Its stops carry no icon:
 the line already says what they are, yellow where it is the person's to move, blue where Claude is working, with a stop filled in blue. A thread
 keeps its place when it goes from one to the other. Three are shown for each project, the latest first, with their
-age: it is what says how they are sorted.
+age: it is what says how they are sorted. What is at the end of a stop goes under its title when the list is too narrow
+for both.
 
 ### To review
 
@@ -290,7 +292,8 @@ The whole card, whose edges can be dragged, and the settings. Escape, the cross 
 They fade in for 250ms.
 
 The settings are in two parts, with a line between them: those of the notebook, then those of the browser. A choice counts at
-once, and what it means is under it. Only a name that is typed has a button. The first time, the same choices are under a
+once, and what it means is under it. Only what is typed has a button, which is yellow once there is something to save. The
+title has the keyboard first: on a choice, an arrow would make another one by surprise. The first time, the same choices are under a
 word of welcome, without those of the browser, and one yellow button starts.
 
 ## Do's and Don'ts
