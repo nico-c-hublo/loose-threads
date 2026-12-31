@@ -1,6 +1,6 @@
 // What to go back to, as the stops of a line for each project: yellow where it is the person's to move, blue
 // where Claude is working.
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { daysBetween } from "../../src/dates.ts";
 import { Ring } from "./Knot.tsx";
@@ -177,6 +177,10 @@ export function ResumeView({
   const { web, panel, cli } = useWords(),
     list = useRef<HTMLDivElement>(null);
   useGlide(list, "h2, li, .asleep > .link", { opens: 400, closes: 400 });
+  // Only when it opens: the thread that comes first changes by itself, and the page must not move for it.
+  useLayoutEffect(() => {
+    list.current?.querySelector(".stop[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
     <div ref={list} className="resume">
       {first.length > 0 && (

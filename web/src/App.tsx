@@ -1,5 +1,5 @@
 // The page: a list of threads on the left, the one that is chosen on the right. Or why there is nothing to show.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { I18nProvider } from "react-aria-components";
 import { SlidersHorizontal } from "lucide-react";
 import { inOrder, putBefore } from "../../src/order.ts";
@@ -74,6 +74,17 @@ import { Words, langOfReader, useWords } from "./words.ts";
 // A thread that the person wants to be done, or the step of it that `step` names. `doneIn` is the other thread in which it
 // was, if it was.
 type Ending = { card: string; step: string | null; doneIn: string | null; back?: () => void };
+
+// Another list is read from its start, wherever the page was in the one before. It goes before the list: a tree then brings
+// the thread that is chosen in it into sight.
+function FromTheTop({ list }: { list: string }) {
+  const last = useRef(list);
+  useLayoutEffect(() => {
+    if (last.current !== list) scrollTo(0, 0);
+    last.current = list;
+  }, [list]);
+  return null;
+}
 
 type Shown = { now: Snapshot; lang: Lang; propose: (lang: Lang) => void };
 function Notebook({ now, lang, propose }: Shown) {
@@ -384,6 +395,9 @@ function Notebook({ now, lang, propose }: Shown) {
             {tab({ view: "projects" }, web.projects)}
             {tab({ view: "resume", card: null }, web.resume)}
           </nav>
+          <FromTheTop
+            list={found ? `search ${query}` : tree ? `project ${project ?? ""}` : place.view}
+          />
           {found ? (
             <SearchView
               selected={card}

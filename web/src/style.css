@@ -248,6 +248,7 @@ main {
   border-radius: 8px;
   background: none;
   text-align: left;
+  scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
 }
 .stop b {
   font-size: var(--name);
@@ -1053,6 +1054,7 @@ main {
   border-radius: 9px;
   background: none;
   text-align: left;
+  scroll-margin: 6rem 0 1.25rem; /* the tabs stay over the top of the page */
 }
 .results button:hover,
 .results button[aria-pressed="true"] {
@@ -1967,7 +1969,7 @@ h3 > span {
   .page:has(main:not(.unasked)) .threads {
     padding-bottom: calc(60vh + 1.25rem);
   }
-  .page:has(main:not(.unasked)) .thread {
+  .page:has(main:not(.unasked)) :is(.thread, .stop, .results button) {
     scroll-margin-bottom: calc(60vh + 1.25rem);
   }
   /* There is no room beside the menu: it goes over it. */

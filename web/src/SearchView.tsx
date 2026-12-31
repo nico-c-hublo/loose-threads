@@ -1,7 +1,9 @@
 // The threads that a search finds, in place of the list.
+import { useLayoutEffect, useRef } from "react";
 import { markedIn } from "../../src/search.ts";
 import type { Found } from "../../src/search.ts";
 import type { Project } from "../../src/card.ts";
+import { unmarked } from "./blocks.ts";
 import { excerptOf } from "./excerpt.ts";
 import type { Kinds } from "./kind.ts";
 import { Knot } from "./Knot.tsx";
@@ -21,11 +23,22 @@ type Shown = {
 export function SearchView(shown: Shown) {
   const { found, kinds, selected, select, projectOf, query, note, place } = shown,
     { web, panel, cli } = useWords(),
-    day = useDay();
+    day = useDay(),
+    list = useRef<HTMLUListElement>(null),
+    last = useRef<string | null>(null); // what was searched for
+  // The arrows go through what is found from the field, which stays in sight. What is typed shows the first ones.
+  useLayoutEffect(() => {
+    const isSame = last.current === query;
+    last.current = query;
+    if (isSame)
+      list.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
+  }, [query, selected]);
   return (
-    <section aria-live="polite">
-      <h2>{found.length ? web.results(found.length) : panel.noMatch}</h2>
-      <ul className="results">
+    <section className="found">
+      <div role="status">
+        <h2>{found.length ? web.results(found.length) : panel.noMatch}</h2>
+      </div>
+      <ul ref={list} className="results">
         {found.map(({ card, words, excerpt }) => {
           const project = projectOf(card.id);
           return (
@@ -40,7 +53,7 @@ export function SearchView(shown: Shown) {
                     {project?.title ?? cli.noProject}, {day(card.date)}
                   </small>
                   <small>
-                    <Marked parts={excerptOf(excerpt, words)} />
+                    <Marked parts={excerptOf(unmarked(excerpt), words)} />
                   </small>
                 </span>
               </button>
