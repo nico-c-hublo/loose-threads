@@ -268,7 +268,7 @@ Said of a notebook that the server has, since `loose-threads web` was run in it.
 _Avoid_: registered, open, which is for a session
 
 **Service**:
-The server as macOS starts it when the person logs in, without a terminal.
+The server as the system starts it when the person logs in, without a terminal: launchd on macOS, systemd on Linux.
 _Avoid_: daemon, agent
 
 **Timeline**:

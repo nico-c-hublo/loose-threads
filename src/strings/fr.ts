@@ -187,9 +187,11 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       `Le carnet est à l'adresse ${address}. Son serveur se lance maintenant tout seul à chaque ouverture de session. Ce qui ne va pas est écrit dans ${log}.`,
     uninstalled: "Le serveur des carnets est arrêté, et ne se lance plus tout seul.",
     notStarted: (log) =>
-      `macOS a lancé le serveur, mais il ne répond pas. La fin de ${log} dit peut-être pourquoi`,
+      `le serveur a été lancé, mais il ne répond pas. La fin de ${log} dit peut-être pourquoi`,
     silent: (log) =>
-      `le serveur que macOS fait tourner ne répond pas. La fin de ${log} dit peut-être pourquoi. Pour le réinstaller, avec le PATH et l'EDITOR de ce terminal : loose-threads web --install`,
+      `le serveur qui se lance tout seul ne répond pas. La fin de ${log} dit peut-être pourquoi. Pour le réinstaller, avec le PATH et l'EDITOR de ce terminal : loose-threads web --install`,
+    endsWithSession:
+      "Sur cette machine, il s'arrête quand tu fermes ta session. Pour qu'il continue : loginctl enable-linger",
     noBrowser: (why) => `Le navigateur ne s'est pas ouvert : ${why}`,
     sessions: (count) => (count > 1 ? `${count} sessions` : `${count} session`),
     marks: "Un trait par jour. Plus il est haut, plus il y a eu de sessions.",

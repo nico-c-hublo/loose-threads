@@ -40,9 +40,10 @@ colors.
 
     loose-threads web --install
 
-The server then starts by itself each time you log in, on macOS, and no terminal has to stay open. Run it once, in a tab of
+The server then starts by itself each time you log in, on macOS and on a Linux that has systemd, and no terminal has to stay open. Run it once, in a tab of
 Rex, whose `PATH` and `EDITOR` it keeps: run it again if they change, or if this repository moves. It comes back after a
-crash, and starts on the new code after a `pnpm build`. What goes wrong is in `~/Library/Logs/loose-threads.log`:
+crash, and starts on the new code after a `pnpm build`. What goes wrong is in `~/Library/Logs/loose-threads.log` or,
+on Linux, in `journalctl --user -u loose-threads.service`:
 `loose-threads web` says so when it doesn't answer, and leaves it as it is.
 `loose-threads web --uninstall` stops it, for all the notebooks.
 
@@ -290,7 +291,7 @@ Then choose “Synchronize with your other machines” in the settings of each, 
   even if what it changed last is something else, and the other is in the history: `git log -p threads/<name>.md`. What one
   removed comes back if the other changed it meanwhile.
 - git has to reach the repository without asking you anything: nobody is there to type a password or to unlock a key. Over ssh,
-  name the key in `~/.ssh/config`: the server that macOS starts knows nothing of what your shell sets, as `SSH_AUTH_SOCK`. These
+  name the key in `~/.ssh/config`: the server that starts by itself knows nothing of what your shell sets, as `SSH_AUTH_SOCK`. These
   commits aren't signed, and no commit hook runs.
 - All the machines are on the same branch, and one that isn't says so. What you stage yourself isn't sent, a merge that you start
   there is left to you, and a card that `.gitignore` names stays on its machine. Cards that git keeps through a filter, as

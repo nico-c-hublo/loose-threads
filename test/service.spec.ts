@@ -1,5 +1,5 @@
-// The service that keeps the server running. launchctl and the browser are simulated, and what is said to launchd is
-// read back by macOS itself.
+// The service that keeps the server running. launchctl, systemctl and the browser are simulated, and what is said to launchd
+// is read back by macOS itself.
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ import { inside } from "../src/paths.ts";
 import { SERVED, loadServed } from "../src/served.ts";
 import { openServer } from "../src/server.ts";
 import type { Server } from "../src/server.ts";
-import { nodePath, plistOf } from "../src/service.ts";
+import { launchd, nodePath, plistOf, systemd, unitOf } from "../src/service.ts";
 import { installWeb, runWeb, serveAll, uninstallWeb } from "../src/web.ts";
 import { stringsFor } from "../src/strings/index.ts";
 import { fakeRex, folder, freePort, program, script, tempHome, write } from "./helpers.ts";
@@ -65,6 +65,7 @@ test(
       loaded = inside(HOME, "loaded"),
       port = await freePort(),
       usualPath = process.env["PATH"],
+      service = launchd,
       said: string[] = [];
     write(inside(root, ".loose-threads", "config.json"), "{}");
     write(inside(page, "index.html"), "");
@@ -92,7 +93,7 @@ esac`,
       return server;
     }
 
-    const [server] = await Promise.all([started(1), installWeb(notebook, { page, port })]);
+    const [server] = await Promise.all([started(1), installWeb(notebook, { page, port, service })]);
     assert.match(
       readFileSync(PLIST, "utf8"),
       /bin\/loose-threads\.js<\/string><string>web<\/string>/,
@@ -101,24 +102,93 @@ esac`,
       said.at(-1) ?? "",
       /^The notebook is at http:\/\/perso\.localhost:\d+\. Its server now .*~\/Library\/Logs\/loose-threads\.log\.$/,
     );
-    assert.equal(asked().at(-1), `open http://perso.localhost:${port}`);
+    if (isMac) assert.equal(asked().at(-1), `open http://perso.localhost:${port}`);
 
     // It should be there, and isn't.
     server.close();
     const before = readFileSync(PLIST, "utf8");
-    await assert.rejects(runWeb(notebook, { page, port }), /web --install$/);
+    await assert.rejects(runWeb(notebook, { page, port, service }), /web --install$/);
     assert.equal(readFileSync(PLIST, "utf8"), before);
     assert.equal(times("launchctl bootstrap"), 1);
-    const [again] = await Promise.all([started(2), installWeb(notebook, { page, port })]);
+    const [again] = await Promise.all([started(2), installWeb(notebook, { page, port, service })]);
     assert.equal(times("launchctl bootout"), 1);
 
     // As long as the page is open from elsewhere, there is no room for the service.
-    await assert.rejects(installWeb(notebook, { page, port }), /port \d+ is taken/);
+    await assert.rejects(installWeb(notebook, { page, port, service }), /port \d+ is taken/);
     again.close();
 
-    await uninstallWeb(notebook);
+    await uninstallWeb(notebook, service);
     assert.equal(existsSync(PLIST), false);
     assert.equal(existsSync(loaded), false);
+  },
+);
+
+test("systemd is told what the page needs, whatever is in it", () => {
+  const unit = unitOf(["/opt/a b/node", '/x/100%/$me/"q"/\\.js', "web"], {
+    PATH: "/a b:/bin:/bin",
+    EDITOR: 'nvim "x" 50%',
+    SECRET: "no",
+  });
+  assert.match(
+    unit,
+    /^ExecStart="\/opt\/a b\/node" "\/x\/100%%\/\$\$me\/\\"q\\"\/\\\\\.js" "web"$/m,
+  );
+  assert.deepEqual(unit.match(/^Environment=.*$/gm), [
+    'Environment="PATH=/a b:/bin"',
+    'Environment="EDITOR=nvim \\"x\\" 50%%"',
+  ]);
+  assert.match(unit, /^Restart=always$/m);
+});
+
+test(
+  "on Linux too, the service is installed, installed again only when asked, and removed",
+  { timeout: 10_000 },
+  async (context) => {
+    const root = folder(HOME, "linux"),
+      page = folder(HOME, "page"),
+      bin = folder(HOME, "linux", "bin"),
+      unit = inside(HOME, ".config", "systemd", "user", "loose-threads.service"),
+      port = await freePort(),
+      usualPath = process.env["PATH"],
+      service = systemd,
+      said: string[] = [];
+    write(inside(root, ".loose-threads", "config.json"), "{}");
+    write(inside(page, "index.html"), "");
+    const { asked } = fakeRex(bin);
+    script(inside(bin, "systemctl"), `echo "systemctl $*" >> "${bin}/asked.log"`);
+    script(inside(bin, "loginctl"), "echo no");
+    process.env["PATH"] = `${bin}:/usr/bin:/bin`;
+    context.after(() => void (process.env["PATH"] = usualPath));
+    context.mock.method(console, "log", (text: string) => void said.push(text));
+    context.mock.method(console, "error", (text: string) => void said.push(text));
+    const notebook = openNotebook(root, {});
+    const told = (): string[] => asked().filter((line) => line.startsWith("systemctl"));
+    async function started(): Promise<Server> {
+      while (!told().at(-1)?.includes("enable --now")) await soon(context);
+      const server = await openServer({ served: loadServed, page, port });
+      context.after(server.close);
+      return server;
+    }
+    const [server] = await Promise.all([started(), installWeb(notebook, { page, port, service })]);
+    assert.match(readFileSync(unit, "utf8"), /loose-threads\.js" "web" "--serve"$/m);
+    assert.deepEqual(told(), [
+      "systemctl --user daemon-reload",
+      "systemctl --user enable --now loose-threads.service",
+    ]);
+    assert.ok(said.some((text) => text.includes("journalctl --user -u loose-threads.service")));
+    assert.ok(said.some((text) => text.includes("loginctl enable-linger")));
+
+    server.close();
+    await assert.rejects(runWeb(notebook, { page, port, service }), /web --install$/);
+
+    await uninstallWeb(notebook, service);
+    assert.equal(existsSync(unit), false);
+    assert.deepEqual(told().slice(-2), [
+      "systemctl --user disable --now loose-threads.service",
+      "systemctl --user daemon-reload",
+    ]);
+    await uninstallWeb(notebook, service); // there is nothing left to stop
+    assert.equal(told().length, 4);
   },
 );
 
@@ -147,36 +217,40 @@ test("the service says which notebooks can't be shown", async (context) => {
   assert.ok(said.some((text) => text.includes("broken/.loose-threads/config.json: ")));
 });
 
-test("the service is said to be gone only once macOS has stopped it", { timeout: 15_000 }, () => {
-  const root = folder(HOME, "asked"),
-    bin = folder(HOME, "asked", "bin"),
-    loaded = write(inside(root, "loaded"), ""),
-    launchctl = (bootout: string): void =>
-      script(
-        inside(bin, "launchctl"),
-        `case "$1" in\nprint) [ -e "${loaded}" ];;\nbootout) ${bootout};;\nesac`,
-      );
-  write(inside(root, ".loose-threads", "config.json"), "{}");
-  write(PLIST, "");
-  const web = (...options: string[]) =>
-    spawnSync(process.execPath, [program("loose-threads.js"), "web", ...options], {
-      cwd: root,
-      encoding: "utf8",
-      env: { HOME, PATH: `${bin}:/usr/bin:/bin` },
-      timeout: 10_000,
-    });
-  launchctl('echo "Boot-out failed: 5" >&2; exit 5');
-  const kept = web("--uninstall");
-  assert.equal(kept.status, 1);
-  assert.match(kept.stderr, /^That didn't work: launchctl: Boot-out failed: 5/);
-  assert.equal(existsSync(PLIST), true);
+test(
+  "the service is said to be gone only once macOS has stopped it",
+  { timeout: 15_000, skip: !isMac },
+  () => {
+    const root = folder(HOME, "asked"),
+      bin = folder(HOME, "asked", "bin"),
+      loaded = write(inside(root, "loaded"), ""),
+      launchctl = (bootout: string): void =>
+        script(
+          inside(bin, "launchctl"),
+          `case "$1" in\nprint) [ -e "${loaded}" ];;\nbootout) ${bootout};;\nesac`,
+        );
+    write(inside(root, ".loose-threads", "config.json"), "{}");
+    write(PLIST, "");
+    const web = (...options: string[]) =>
+      spawnSync(process.execPath, [program("loose-threads.js"), "web", ...options], {
+        cwd: root,
+        encoding: "utf8",
+        env: { HOME, PATH: `${bin}:/usr/bin:/bin` },
+        timeout: 10_000,
+      });
+    launchctl('echo "Boot-out failed: 5" >&2; exit 5');
+    const kept = web("--uninstall");
+    assert.equal(kept.status, 1);
+    assert.match(kept.stderr, /^That didn't work: launchctl: Boot-out failed: 5/);
+    assert.equal(existsSync(PLIST), true);
 
-  launchctl(`rm "${loaded}"`);
-  const gone = web("--uninstall");
-  assert.deepEqual([gone.status, gone.stderr], [0, ""]);
-  assert.match(gone.stdout, /has stopped/);
-  assert.equal(existsSync(PLIST), false);
-});
+    launchctl(`rm "${loaded}"`);
+    const gone = web("--uninstall");
+    assert.deepEqual([gone.status, gone.stderr], [0, ""]);
+    assert.match(gone.stdout, /has stopped/);
+    assert.equal(existsSync(PLIST), false);
+  },
+);
 
 test("the service is asked for by one option, in a terminal that has Rex", () => {
   const web = (...options: string[]) => {

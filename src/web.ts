@@ -14,14 +14,8 @@ import { run } from "./run.ts";
 import { addressOf, openServer } from "./server.ts";
 import { addServed, hostOf, loadServed, openServed, sameAddress } from "./served.ts";
 import type { Server, ServerOptions } from "./server.ts";
-import {
-  isInstalled,
-  logPath,
-  nodePath,
-  removeService,
-  startService,
-  stopService,
-} from "./service.ts";
+import { nodePath, serviceHere } from "./service.ts";
+import type { Service } from "./service.ts";
 import { stringsFor } from "./strings/index.ts";
 import type { Strings, WebStrings } from "./strings/index.ts";
 
@@ -88,15 +82,19 @@ function checkBuild(page: AbsolutePath, strings: WebStrings): void {
   if (built < sourcesChangedAt()) console.error(strings.oldBuild(shorten(REPOSITORY)));
 }
 async function openPage(address: string, strings: WebStrings): Promise<void> {
-  const browser = await run("open", [address]);
+  const { DISPLAY, WAYLAND_DISPLAY } = process.env,
+    isMac = process.platform === "darwin";
+  if (!isMac && !DISPLAY && !WAYLAND_DISPLAY) return; // no screen to open it on, as on a server
+  const browser = await run(isMac ? "open" : "xdg-open", [address]);
   if (!browser.ok) console.error(strings.noBrowser(browser.err));
 }
 
 // The server, null when it was there already: it is the same one for all the notebooks.
 type PageAndPort = Partial<Pick<ServerOptions, "page" | "port">>;
+type Installed = PageAndPort & { service?: Service };
 export async function runWeb(
   notebook: Notebook,
-  { page = PAGE, port = PORT }: PageAndPort = {},
+  { page = PAGE, port = PORT, service = serviceHere() }: Installed = {},
 ): Promise<Server | null> {
   const { web: strings, panel } = stringsFor(notebook.lang);
   checkBuild(page, strings);
@@ -104,7 +102,7 @@ export async function runWeb(
     there = await whatIsAt(address, notebook);
   if (there === "other") throw new Error(strings.portTaken(port));
   // It isn't installed again unasked: this terminal may lack what the one that it comes from had, as the editor.
-  if (there === "nothing" && isInstalled()) throw new Error(strings.silent(shorten(logPath())));
+  if (there === "nothing" && service.isInstalled()) throw new Error(strings.silent(service.log()));
   const server =
     there === "ours"
       ? null
@@ -117,27 +115,28 @@ export async function runWeb(
   return server;
 }
 
-// Has macOS keep the server running, without a terminal, for this notebook and those that were served already.
+// Has the system keep the server running, without a terminal, for this notebook and those that were served already.
 export async function installWeb(
   notebook: Notebook,
-  { page = PAGE, port = PORT }: PageAndPort = {},
+  { page = PAGE, port = PORT, service = serviceHere() }: Installed = {},
 ): Promise<void> {
   const { web: strings, panel } = stringsFor(notebook.lang);
   if (!isRexFound()) throw new Error(panel.rexNotFound); // the service has the PATH of this terminal
   checkBuild(page, strings);
   const address = addressOf(makeServed(notebook), port);
-  await stopService();
+  await service.stop();
   if ((await whatIsAt(address, notebook)) !== "nothing") throw new Error(strings.portTaken(port));
-  await startService([nodePath(), COMMAND, ...SERVE]);
+  await service.start([nodePath(), COMMAND, ...SERVE]);
   for (let i = 0; (await whatIsAt(address, notebook)) !== "ours"; i++) {
-    if (i === 50) throw new Error(strings.notStarted(shorten(logPath())));
+    if (i === 50) throw new Error(strings.notStarted(service.log()));
     await wait(200);
   }
-  console.log(strings.installed(address, shorten(logPath())));
+  console.log(strings.installed(address, service.log()));
+  if (await service.endsWithSession()) console.error(strings.endsWithSession);
   await openPage(address, strings);
 }
-export async function uninstallWeb({ lang }: Notebook): Promise<void> {
-  await removeService();
+export async function uninstallWeb({ lang }: Notebook, service = serviceHere()): Promise<void> {
+  await service.remove();
   console.log(stringsFor(lang).web.uninstalled);
 }
 
@@ -165,7 +164,7 @@ export function serviceStrings(): Strings {
     return stringsFor("en"); // the list can't be read: that is what there is to say
   }
 }
-// What the service runs, until the page is built again: macOS then starts it on the code of now. It has no folder, so no
+// What the service runs, until the page is built again: the system then starts it on the code of now. It has no folder, so no
 // notebook of its own, and nobody to open a page for.
 export async function serveAll({ page = PAGE, port = PORT }: PageAndPort = {}): Promise<void> {
   const all = loadServed(),

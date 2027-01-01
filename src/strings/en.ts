@@ -195,9 +195,12 @@ Notebook: ${home}. It depends on the folder you are in.`,
       `The notebook is at ${address}. Its server now starts by itself each time you log in. What goes wrong is in ${log}.`,
     uninstalled: "The server of the notebooks has stopped, and no longer starts by itself.",
     notStarted: (log: string) =>
-      `macOS has started the server, but it doesn't answer. The end of ${log} may say why`,
+      `the server was started, but it doesn't answer. The end of ${log} may say why`,
     silent: (log: string) =>
-      `the server that macOS keeps running doesn't answer. The end of ${log} may say why. To install it again, with the PATH and the EDITOR of this terminal: loose-threads web --install`,
+      `the server that starts by itself doesn't answer. The end of ${log} may say why. To install it again, with the PATH and the EDITOR of this terminal: loose-threads web --install`,
+    // On Linux, unless the person has asked for more.
+    endsWithSession:
+      "On this machine, it stops once you have logged out. For it to go on: loginctl enable-linger",
     noBrowser: (why: string) => `The browser didn't open: ${why}`,
     sessions: (count: number) => (count === 1 ? "1 session" : `${count} sessions`),
     marks: "One mark for each day. The taller it is, the more sessions there were.",
