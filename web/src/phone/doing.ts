@@ -2,14 +2,15 @@
 // by then.
 import type { Card, Decision, Destination, KeptClaim, Tickable } from "../../../src/card.ts";
 import { countLeft, leftIn } from "../../../src/steps.ts";
+import type { Noted } from "../../../src/noted.ts";
 import type { Way } from "../../../src/steps.ts";
 import type { Prepared } from "../../../src/snapshot.ts";
 import type { Strings } from "../../../src/strings/index.ts";
-import { act, note, prepare, reachNow, sendPrompt } from "./link.ts";
+import { act, changeUnsent, note, prepare, putBackUnsent, reachNow, sendPrompt } from "./link.ts";
 import { goTo } from "./going.ts";
 import { say } from "./toast.ts";
 import type { Said } from "./toast.ts";
-import type { Draft } from "./unsent.ts";
+import type { Draft, Unsent } from "./unsent.ts";
 
 export function doingIn({ phone, panel, web }: Strings) {
   // Whether somebody answers. If not, it says so.
@@ -48,13 +49,13 @@ export function doingIn({ phone, panel, web }: Strings) {
       return isDone;
     });
   const noAnswer = (): string => (reachNow() === "expired" ? phone.expired : phone.notSent);
+  const unreached = (): string => (reachNow() === "expired" ? phone.expired : phone.offline);
   return {
     isReached,
     tick,
     // What goes wrong is said in the window that asked, which is over the rest.
     async prepare(card: string): Promise<Prepared> {
-      const said = (): string => (reachNow() === "expired" ? phone.expired : phone.offline);
-      return (await prepare(card)) ?? { ok: false, said: said() };
+      return (await prepare(card)) ?? { ok: false, said: unreached() };
     },
     // What went wrong, for that window to say: null once it has gone.
     async send(card: string, prompt: string): Promise<string | null> {
@@ -88,6 +89,31 @@ export function doingIn({ phone, panel, web }: Strings) {
       void ask("attach", { card: card.id, to }, { sign: "card", text: name }).then(
         (isDone) => isDone && goTo({ at: "card", card: to }, true),
       );
+    },
+    // A note that is written again, or taken away with null. Both give what went wrong, as above.
+    async changeNote(card: string, was: Noted, text: string | null): Promise<string | null> {
+      const reply = await act("rewrite", { card, was, text });
+      if (!reply?.ok) return reply?.said ?? unreached();
+      const { undo } = reply;
+      say({
+        sign: "done",
+        text: text === null ? phone.removed : phone.changed,
+        ...(undo !== undefined && { undo: () => takeBack(undo) }),
+      });
+      return null;
+    },
+    async changeUnsent(was: Unsent, text: string | null): Promise<string | null> {
+      if (!(await changeUnsent(was.at, text))) return phone.hasGone;
+      const goBack = async (): Promise<void> => {
+        if (text === null) await putBackUnsent(was);
+        else if (!(await changeUnsent(was.at, was.text))) say({ sign: "bad", text: phone.hasGone });
+      };
+      say({
+        sign: "done",
+        text: text === null ? phone.removed : phone.changed,
+        undo: () => void goBack(),
+      });
+      return null;
     },
     async note({ text, to }: Draft): Promise<void> {
       const { isSent, said, takeBack: undo } = await note(text, to);

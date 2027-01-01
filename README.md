@@ -174,7 +174,7 @@ one of the card is meant, and does nothing when the card has none.
 
 What the page changes in the notebook is the order of the projects, what you tick, set aside or put back, what you say of what looks done, the status of a thread, in
 which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
-steps that become threads, the ideas and the notes that you write, the card of a session to review, and the settings. The only card it
+steps that become threads, the ideas and the notes that you write, change or remove, the card of a session to review, and the settings. The only card it
 can delete is one that it has just made, when you undo it and nothing was written on it since, or an idea that is only a note,
 once it is on another card.
 
@@ -187,9 +187,13 @@ opens on what to pick up, or on the projects if that is where you last were, and
   “Notes” with its day, or is an idea, in a project or in none. Written from a card or a project, it goes there unless you choose
   otherwise. The ideas that are in no project wait at the top of “Pick up”, for you to put each one in its place: in a
   project, or on the card of a thread if it is only a note, and its own card then goes.
+- Press a note to change it, or to remove it: on its card, or wherever it shows as long as it waits for the network. It keeps its
+  day. An idea that is only a note is changed whole, its first line being its title: “Change” is on its card. It isn't removed but
+  set aside. When the note has changed meanwhile, the page says so and changes nothing. What was written under “Notes” by hand can
+  be changed there if it is a list.
 - Without a network, the page opens all the same and, once it is on your home screen, with what it last knew. What you note is
-  kept on the phone, and goes once the network is back and the page is open. The rest waits for the network: a card may have
-  changed by then.
+  kept on the phone, and goes once the network is back and the page is open: until then, you can still change it. The rest waits
+  for the network: a card may have changed by then.
 - On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.
 - “Open in Claude”, on the card of a thread, goes to its session that is open, in the app of Claude. The session needs

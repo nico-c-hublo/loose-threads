@@ -346,6 +346,39 @@ test("a note says something, and goes to one place", within, async (context) => 
   assert.deepEqual(cards(), ["ci.md"]);
 });
 
+test(
+  "a note is changed or taken away from a phone, as the person saw it",
+  within,
+  async (context) => {
+    const { post, card } = await served(context),
+      { noteChanged, noCard } = stringsFor("en").web;
+    const reply = async (what: object): Promise<Record<string, unknown>> =>
+      fieldsOf(JSON.parse((await post("/api/rewrite", what)).text));
+    const long = "🌱".repeat(5000); // twice in the request
+    await post("/api/note", { text: long, date: "2026-12-30", card: "ci" });
+    const was = { date: "2026-12-30", text: long },
+      noted = card("ci");
+    const { ok, undo } = await reply({ card: "ci", was, text: `${"🌳".repeat(4990)}\n  a ` });
+    assert.equal(ok, true);
+    assert.match(card("ci"), /- 2026-12-30 · (🌳)+\n {2}a\n/u);
+    const late = await reply({ card: "ci", was, text: null });
+    assert.deepEqual([late["ok"], late["said"]], [false, noteChanged]);
+    assert.equal((await post("/api/undo", { change: undo })).status, 200);
+    assert.equal(card("ci"), noted);
+    assert.equal((await reply({ card: "ci", was, text: null }))["ok"], true);
+    assert.doesNotMatch(card("ci"), /Notes/);
+    assert.equal((await reply({ card: "gone", was, text: "a" }))["said"], noCard);
+    for (const wrong of [
+      { card: "ci", was, text: " \n " },
+      { card: "ci", was },
+      { card: "ci", was: { ...was, date: "soon" }, text: "a" },
+      { card: "ci", text: "a" },
+      { was, text: "a" },
+    ])
+      assert.equal((await post("/api/rewrite", wrong)).status, 400);
+  },
+);
+
 test("another site can't write in the notebook through the phone", within, async (context) => {
   const { post, other, cards } = await served(context),
     note = { text: "a", project: null };

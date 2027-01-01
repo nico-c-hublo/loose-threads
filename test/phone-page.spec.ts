@@ -14,7 +14,13 @@ import { answeredBy } from "../web/src/phone/reach.ts";
 import { readPlace, writePlace } from "../web/src/phone/place.ts";
 import type { Place } from "../web/src/phone/place.ts";
 import { openOf, startOf } from "../web/src/phone/sessions.ts";
-import { NO_DRAFT, readDraft, readPrompts, readUnsent } from "../web/src/phone/unsent.ts";
+import {
+  NO_DRAFT,
+  readDraft,
+  readPrompts,
+  readRewritten,
+  readUnsent,
+} from "../web/src/phone/unsent.ts";
 
 const TODAY = "2026-12-29";
 const card = (id: string, front: string[] = [], body = ""): Card =>
@@ -60,6 +66,18 @@ test("the notes that wait are read back, and what isn't one is left out", () => 
   assert.deepEqual(readDraft(JSON.stringify(draft)), draft);
   assert.deepEqual(readDraft('{ "text": "a" }'), { text: "a", to: { project: null } });
   assert.deepEqual(readDraft("{"), NO_DRAFT);
+});
+
+test("what a note was becoming is read back for that note only", () => {
+  const kept = JSON.stringify({ note: "one", text: "" });
+  assert.equal(readRewritten(kept, "one"), "");
+  for (const [other, note] of [
+    [kept, "two"],
+    [null, "one"],
+    ["{", "one"],
+    ['{ "note": "one" }', "one"],
+  ] as const)
+    assert.equal(readRewritten(other, note), null);
 });
 
 test("what was written for Claude is read back, for each card", () => {

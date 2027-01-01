@@ -24,7 +24,7 @@ export const isLetIn = (headers: IncomingHttpHeaders, secret: string, { user }: 
 const ASKED = new Set([
   "GET /",
   "GET /phone",
-  ...["note", "attach", "tick", "refuse", "aside", "status", "move", "undo"].map(
+  ...["note", "rewrite", "attach", "tick", "refuse", "aside", "status", "move", "undo"].map(
     (what) => `POST /api/${what}`,
   ),
 ]);

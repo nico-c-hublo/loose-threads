@@ -40,6 +40,7 @@ import type { Word } from "./machines.ts";
 import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { noteIn } from "./noted.ts";
+import type { Noted } from "./noted.ts";
 import { inside, shorten } from "./paths.ts";
 import { STARTS, forPhone, isForPhone, isLetIn, phoneSecretOf } from "./phone.ts";
 import { promptIn } from "./prompt.ts";
@@ -102,12 +103,12 @@ function sendFile(response: ServerResponse, ...files: AbsolutePath[]): void {
 }
 
 // What a request brings, null when it is more than we take or isn't JSON.
-async function bodyOf(request: IncomingMessage): Promise<unknown> {
+async function bodyOf(request: IncomingMessage, largest = LARGEST): Promise<unknown> {
   let text = "";
   for await (const chunk of request.setEncoding("utf8")) {
     // a letter can be in two parts of a long note
     text += String(chunk);
-    if (text.length > LARGEST) return null;
+    if (text.length > largest) return null;
   }
   try {
     return JSON.parse(text);
@@ -138,6 +139,12 @@ function taskDestinationIn({
 function noteDestinationIn({ card, project }: Record<string, unknown>): NoteDestination | null {
   if (isText(card)) return project === undefined ? { card } : null;
   return card === undefined && (project === null || isText(project)) ? { project } : null;
+}
+
+// A note as the page had it, to the letter.
+function notedFrom(json: unknown): Noted | null {
+  const { date, text } = fieldsOf(json);
+  return isText(date) && (date === "" || isDay(date)) && isText(text) ? { date, text } : null;
 }
 
 // Something went wrong that has no answer of its own.
@@ -519,6 +526,20 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       return { ok: false, said: strings.web.notNoted(messageOf(error)) };
     }
   }
+  function changeNote(id: string, was: Noted, now: string | null): Reply {
+    try {
+      if (!store.load().some((card) => card.id === id))
+        return { ok: false, said: strings.web.noCard };
+      const written = store.changeNote(id, was, now);
+      if (!written) return { ok: false, said: strings.web.noteChanged };
+      return {
+        ...{ ok: true, said: "" },
+        ...(written.length > 0 && { undo: keep(() => store.undo(written)) }),
+      };
+    } catch (error) {
+      return { ok: false, said: strings.web.notChanged(messageOf(error)) };
+    }
+  }
   const attach = (id: string, other: string): Reply =>
     change(id, () => ({ written: store.attach(id, other), said: "" }));
 
@@ -740,6 +761,14 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
           to = noteDestinationIn(where);
         if (!text || !to) return answer(response, 400);
         return answer(response, 200, told(note(text, date, to)));
+      }
+      case "POST /api/rewrite": {
+        // the note is there twice: as it was, and as it is to be
+        const { card, was: seen, text } = fieldsOf(await bodyOf(request, 2 * LARGEST)),
+          was = notedFrom(seen),
+          now = isText(text) ? noteIn(text) : null;
+        if (!isText(card) || !was || !(text === null || now)) return answer(response, 400);
+        return answer(response, 200, told(changeNote(card, was, now)));
       }
       case "POST /api/attach": {
         const { card, to } = fieldsOf(await bodyOf(request));

@@ -49,11 +49,12 @@ export const linesOf = ({ date, text }: Noted): string[] =>
   text
     .split("\n")
     .map((line, n) => (n ? `  ${line}` : `- ${[date, line].filter(Boolean).join(" · ")}`));
+const ITEM = /^[-*] +(.*)$/;
 // The notes of a section, null when it isn't a list: it was written otherwise, by hand.
 export function notedIn(lines: string[]): Noted[] | null {
   const found: Noted[] = [];
   for (const line of lines.filter((one) => one.trim())) {
-    const item = /^[-*] +(.*)$/.exec(line)?.[1],
+    const item = ITEM.exec(line)?.[1],
       last = found.at(-1);
     if (item !== undefined) {
       const [, date = "", text = ""] = /^(\d{4}-\d\d-\d\d) · (.*)$/.exec(item) ?? [];
@@ -64,6 +65,21 @@ export function notedIn(lines: string[]): Noted[] | null {
   }
   return found;
 }
+// The lines that a note has in its section, null when it isn't there, to the letter. What was written by hand can have empty
+// ones in it.
+export function spanOf(lines: string[], note: Noted): { first: number; end: number } | null {
+  const n = notedIn(lines)?.findIndex((one) => isSameNote(one, note)) ?? -1,
+    starts = lines.flatMap((line, at) => (ITEM.test(line) ? [at] : [])),
+    first = starts[n];
+  if (first === undefined) return null;
+  const upTo = lines.slice(0, starts[n + 1]);
+  return { first, end: upTo.findLastIndex((line) => line.trim()) + 1 };
+}
+export const isSameNote = (one: Noted, other: Noted): boolean =>
+  one.date === other.date && one.text === other.text;
+// Whether it can be written again from the page: a longer one, written by hand, would lose its end there.
+export const canChange = ({ text }: Noted): boolean =>
+  text !== "" && Array.from(text).length <= LONGEST_NOTE;
 export const isNotes = (title: string): boolean => plain(title) === plain(NOTES);
 
 // Whether an idea says nothing but what was noted: it can then go on the card of another thread, and leave its own.
@@ -81,3 +97,6 @@ export function notesOf({ title, date, notes }: Card): Noted[] {
   const isCut = title.endsWith("…") && first.text.startsWith(title.slice(0, -1));
   return [...all.slice(0, -1), isCut ? first : { ...first, text: `${title}\n${first.text}` }];
 }
+// The note that made such an idea, whole: its title is the first line. null for a card that says more.
+export const origin = (card: Card): Noted | null =>
+  isJustNoted(card) ? (notesOf(card).at(-1) ?? null) : null;

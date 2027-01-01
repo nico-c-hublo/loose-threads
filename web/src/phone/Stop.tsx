@@ -62,17 +62,18 @@ export function Waiting() {
     </span>
   );
 }
-// There is no card to open yet.
-export const UnsentStop = ({ note: { text, to } }: { note: Unsent }) => (
+// There is no card to open yet: it can be changed.
+type Waits = { note: Unsent; change: (note: Unsent) => void };
+export const UnsentStop = ({ note, change }: Waits) => (
   <li>
-    <div className="stop">
-      {"card" in to ? <NoteSign /> : <Knot kind="idea" />}
+    <button className="stop" aria-haspopup="dialog" onClick={() => change(note)}>
+      {"card" in note.to ? <NoteSign /> : <Knot kind="idea" />}
       <span>
-        <b>{text.split("\n")[0]}</b>
+        <b>{note.text.split("\n")[0]}</b>
         <small>
           <Waiting />
         </small>
       </span>
-    </div>
+    </button>
   </li>
 );

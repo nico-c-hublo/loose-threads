@@ -9,7 +9,7 @@ import { SHOWS, isHeard, isPrepared, isReply, shownAs } from "../../../src/snaps
 import type { News, PhoneSnapshot, Prepared, Reply } from "../../../src/snapshot.ts";
 import { answeredBy } from "./reach.ts";
 import type { Reach } from "./reach.ts";
-import { NO_DRAFT, readDraft, readPrompts, readUnsent } from "./unsent.ts";
+import { NO_DRAFT, readDraft, readPrompts, readRewritten, readUnsent } from "./unsent.ts";
 import type { Draft, Prompts, Unsent } from "./unsent.ts";
 
 // `news` is the last that was told, null before the first.
@@ -22,7 +22,8 @@ type Link = {
 };
 const UNSENT = "loose-threads-phone-unsent",
   DRAFT = "loose-threads-phone-draft",
-  PROMPTS = "loose-threads-phone-prompts";
+  PROMPTS = "loose-threads-phone-prompts",
+  REWRITTEN = "loose-threads-phone-rewritten";
 let link: Link = { news: null, reach: "online", unsent: [], draft: NO_DRAFT, prompts: {} };
 const listeners = new Set<() => void>();
 function change(next: Partial<Link>): void {
@@ -55,6 +56,15 @@ export function keepPrompt(card: string, text: string | null): void {
   keepPrompts(text === null ? others : { ...others, [card]: { text, at: last?.at ?? null } });
 }
 
+// What a note is becoming, as long as the window where it is written again is open: the phone may close the page under it.
+// `note` says which one it is. null once the window is closed.
+export function keepRewritten(note: string, text: string | null): void {
+  if (text === null) localStorage.removeItem(REWRITTEN);
+  else localStorage.setItem(REWRITTEN, JSON.stringify({ note, text }));
+}
+export const rewrittenFor = (note: string): string | null =>
+  readRewritten(localStorage.getItem(REWRITTEN), note);
+
 // The news, where the browser keeps files: they are too large for the place where the notes are. In a tab, they would stay
 // on a computer where the page was opened once, for the next one who sits there.
 const NEWS = "loose-threads-phone-news",
@@ -81,10 +91,11 @@ async function newsKept(): Promise<{ text: string; etag: string | null } | null>
 
 let etag: string | null = null; // of the last that was told
 // It is somebody else who is there: they aren't shown what the last one was. Notes that wait stay, as nobody else has them.
-// What was written for Claude goes: it was proposed from the cards.
+// What was written for Claude goes, as it was proposed from the cards, and so does a note of theirs that was being changed.
 async function forgetNews(): Promise<void> {
   etag = null;
   keepPrompts({});
+  localStorage.removeItem(REWRITTEN);
   change({ news: null });
   try {
     await caches.delete(NEWS);
@@ -176,9 +187,11 @@ export async function act(path: string, what: object): Promise<Reply | null> {
 
 // The notes go in the order in which they were written. One that is refused stays, and the next ones go on.
 const changes = new Map<number, string | undefined>(); // what takes back each note that has gone, since the page opened
+let held: number | null = null; // the one that the person is changing: it waits for them
 async function sendAll(): Promise<Reply[]> {
   const replies: Reply[] = [];
   for (const note of link.unsent) {
+    if (note.at === held) continue;
     const { text, date, to, at } = note,
       reply = await ask("note", { text, date, ...to });
     if (reply) replies.push(reply);
@@ -190,8 +203,36 @@ async function sendAll(): Promise<Reply[]> {
   if (replies.some(({ ok }) => ok)) await look();
   return replies;
 }
-let sending: Promise<Reply[]> = Promise.resolve([]);
-const send = (): Promise<Reply[]> => (sending = sending.then(sendAll));
+// One thing at a time with them: a note that is on its way can't be changed here.
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<T>(act: () => T | Promise<T>): Promise<T> {
+  const done = last.then(act);
+  last = done.catch(() => {}); // who asked for it hears of that
+  return done;
+}
+const send = (): Promise<Reply[]> => inTurn(sendAll);
+
+// Keeps a note from leaving while it is being changed. Gives what lets it go.
+export function hold(at: number): () => void {
+  held = at;
+  return () => {
+    held = null;
+  };
+}
+// Changes a note that waits, or takes it away with null. false when it has gone meanwhile.
+export const changeUnsent = (at: number, text: string | null): Promise<boolean> =>
+  inTurn(() => {
+    if (!link.unsent.some((one) => one.at === at)) return false;
+    keepUnsent(
+      text === null
+        ? link.unsent.filter((one) => one.at !== at)
+        : link.unsent.map((one) => (one.at === at ? { ...one, text: noteIn(text) } : one)),
+    );
+    return true;
+  });
+// One that was taken away waits again, in its place.
+export const putBackUnsent = (note: Unsent): Promise<void> =>
+  inTurn(() => keepUnsent([...link.unsent, note].toSorted((a, b) => a.at - b.at)));
 
 // Writes a note, and sends it if it can go. `takeBack` undoes it, wherever it is by then.
 type Noted = { isSent: boolean; said: string; takeBack: () => Promise<Reply | null> };
@@ -204,11 +245,7 @@ export async function note(text: string, to: NoteDestination): Promise<Noted> {
     isSent: changes.has(at),
     said: replies.at(-1)?.said ?? "",
     async takeBack() {
-      await sending;
-      if (link.unsent.some((one) => one.at === at)) {
-        keepUnsent(link.unsent.filter((one) => one.at !== at));
-        return { ok: true, said: "" };
-      }
+      if (await changeUnsent(at, null)) return { ok: true, said: "" };
       const undo = changes.get(at);
       return undo === undefined ? null : act("undo", { change: undo });
     },

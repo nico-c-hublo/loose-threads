@@ -32,7 +32,17 @@ import { openFolder } from "./files.ts";
 import { eolOf, frontOf, listed, readFront, setFront, valuesIn } from "./front.ts";
 import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
-import { ideaOf, isJustNoted, linesOf as noteLines, notedIn, notesOf } from "./noted.ts";
+import {
+  ideaOf,
+  isJustNoted,
+  isNotes,
+  isSameNote,
+  linesOf as noteLines,
+  notedIn,
+  notesOf,
+  origin,
+  spanOf,
+} from "./noted.ts";
 import type { Noted } from "./noted.ts";
 import { inOrder, putBefore } from "./order.ts";
 import { expand, inside, shorten } from "./paths.ts";
@@ -508,10 +518,38 @@ function withNote(text: string, note: Noted): string {
     written = noteLines(note);
   if (!part || first < 0) return withDate(setSection(text, "notes", written), note.date);
   const all = notedIn(part.lines);
-  if (all?.some(({ date, text: said }) => date === note.date && said === note.text)) return text;
+  if (all?.some((one) => isSameNote(one, note))) return text;
   const lines = text.split(/\r?\n/);
   lines.splice(part.at + 1 + first, 0, ...written, ...(all ? [] : [""]));
   return withDate(lines.join(eolOf(text)), note.date);
+}
+// Writes a note again, where it is, or takes it away with null. The day stays that of the note, and so does that of the card:
+// a word that is put right isn't something new. Gives null when the note is no longer there as it was.
+function withNoteChanged(text: string, was: Noted, now: string | null): string | null {
+  for (const part of splitSections(text).filter(({ title }) => isNotes(title))) {
+    const span = spanOf(part.lines, was);
+    if (!span) continue;
+    const lines = text.split(/\r?\n/),
+      from = part.at + 1,
+      isAlone = notedIn(part.lines)?.length === 1;
+    if (now === null && isAlone) lines.splice(part.at, part.lines.length + 1);
+    else
+      lines.splice(
+        from + span.first,
+        span.end - span.first,
+        ...(now === null ? [] : noteLines({ ...was, text: now })),
+      );
+    return lines.join(eolOf(text));
+  }
+  return null;
+}
+// The same for the note that made an idea: its first line is the title of the card.
+function withIdeaChanged(text: string, card: Card, now: string): string | null {
+  const { title, more } = ideaOf(now),
+    titled = title === card.title ? text : setFront(text, "title", JSON.stringify(title)),
+    rest = card.notes.flatMap(({ lines }) => notedIn(lines) ?? []).at(-1);
+  if (rest) return withNoteChanged(titled, rest, more || null);
+  return more ? setSection(titled, "notes", noteLines({ date: card.date, text: more })) : titled;
 }
 
 function withSession(text: string, { id, date, machine, title, cwd }: NewSession): string {
@@ -713,6 +751,25 @@ export function openStore(notebook: Notebook) {
       return more ? withNote(placed, { ...said, text: more }) : placed;
     });
     return [made(id)];
+  }
+  // The person writes one of their notes again, or takes it away with null. `was` is what they had in front of them: null
+  // when it has changed since. When the answer is lost on the way, it is asked again: nothing is written the second time.
+  function changeNote(id: string, was: Noted, now: string | null): Written[] | null {
+    const card = load().find((one) => one.id === id);
+    if (!card) throw new Error(`no such card: ${id}`);
+    const first = origin(card),
+      isOrigin = first !== null && isSameNote(first, was);
+    if (isOrigin && now === null) throw new Error(`"${id}" is an idea: it is set aside`);
+    const edit = (text: string): string | null =>
+      isOrigin && now !== null
+        ? withIdeaChanged(text, parse(text, id), now)
+        : withNoteChanged(text, was, now);
+    if (edit(read(id) ?? "") === null) {
+      const all = first ? notesOf(card) : card.notes.flatMap(({ lines }) => notedIn(lines) ?? []);
+      return now !== null && all.some((one) => isSameNote(one, { ...was, text: now })) ? [] : null;
+    }
+    const written = rewrite(id, (text) => edit(text) ?? text);
+    return written.before === written.after ? [] : [written];
   }
   // An idea that is nothing but a note goes on the card of another thread, and its own is removed. On the other one first:
   // were this to stop halfway, it would be on both rather than on none.
@@ -1054,6 +1111,7 @@ export function openStore(notebook: Notebook) {
     addIdea: (title: string): string => newCard(title, "idea"),
     noteIdea,
     note,
+    changeNote,
     attach,
     addCard,
     loadProposals,

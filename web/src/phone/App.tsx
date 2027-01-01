@@ -31,6 +31,8 @@ import { seenIn } from "./lists.ts";
 import type { Seen } from "./lists.ts";
 import { keepDraft, useLink } from "./link.ts";
 import type { Reach } from "./reach.ts";
+import { NoteSheet } from "./NoteSheet.tsx";
+import type { Changing } from "./NoteSheet.tsx";
 import { NoteView } from "./NoteView.tsx";
 import { goBack, goTo, keepTop, topHere, usePlace } from "./going.ts";
 import { writePlace } from "./place.ts";
@@ -42,7 +44,7 @@ import { StartSheet } from "./StartSheet.tsx";
 import { say, useSaid } from "./toast.ts";
 import type { Sign } from "./toast.ts";
 import { NOWHERE } from "./unsent.ts";
-import type { Draft } from "./unsent.ts";
+import type { Draft, Unsent } from "./unsent.ts";
 
 // An icon and a word. Going to that address has whoever is in front of the server ask who is there.
 const SIGN_IN = "/phone/sign-in";
@@ -282,7 +284,7 @@ export function App() {
     strings = stringsFor(lang),
     doing = useMemo(() => doingIn(strings), [strings]),
     seen = useMemo(() => (news?.ok ? seenIn(news.snapshot) : null), [news]),
-    [sheet, openSheet] = useState<"more" | "move" | "start" | null>(null),
+    [sheet, openSheet] = useState<"more" | "move" | "start" | Changing | null>(null),
     view = useRef<HTMLElement>(null),
     field = useRef<HTMLTextAreaElement>(null),
     at = writePlace(place);
@@ -310,26 +312,38 @@ export function App() {
   }
   const close = (): void => openSheet(null);
   const begin = (): void => openSheet(doing.isReached() ? "start" : null);
+  // One that is on a card can only be changed there: without the network, there is no use in writing it again.
+  const change = (changing: Changing): void =>
+    openSheet(changing.is === "unsent" || doing.isReached() ? changing : null);
+  const changeUnsent = (was: Unsent): void => change({ is: "unsent", was });
   function shown(): ReactNode {
-    if (place.at === "note") return <NoteView {...{ seen, draft, unsent, doing, field }} />;
+    if (place.at === "note")
+      return <NoteView {...{ seen, draft, unsent, doing, field }} change={changeUnsent} />;
     if (!seen) {
       if (news && !news.ok) return <p className="hint">{news.why}</p>;
       return reach === "online" ? null : <p className="hint">{strings.phone.nothingYet}</p>;
     }
     switch (place.at) {
       case "resume":
-        return <ResumeList seen={seen} unsent={unsent} />;
+        return <ResumeList {...{ seen, unsent }} change={changeUnsent} />;
       case "projects":
         return <ProjectList seen={seen} />;
       case "project":
-        return <ThreadList key={at} {...{ seen, unsent }} project={place.project} />;
+        return (
+          <ThreadList
+            key={at}
+            {...{ seen, unsent }}
+            project={place.project}
+            change={changeUnsent}
+          />
+        );
       case "search":
         return <SearchList seen={seen} />;
       case "card":
         return card ? (
           <CardPage
             key={at}
-            {...{ card, seen, unsent, doing, start, begin }}
+            {...{ card, seen, unsent, doing, start, begin, change }}
             move={() => openSheet("move")}
           />
         ) : (
@@ -362,6 +376,7 @@ export function App() {
           }}
         />
       )}
+      {typeof sheet === "object" && sheet && <NoteSheet changing={sheet} {...{ doing, close }} />}
       {seen && card && sheet === "move" && (
         <PlaceSheet
           {...{ seen, close }}

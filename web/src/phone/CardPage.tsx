@@ -2,11 +2,11 @@
 // it. What is only to be read is folded.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, PenLine } from "lucide-react";
 import { isClosed, keyOf } from "../../../src/card.ts";
 import type { Card, Tickable } from "../../../src/card.ts";
 import { isDay } from "../../../src/dates.ts";
-import { isNotes, notedIn } from "../../../src/noted.ts";
+import { canChange, isNotes, notedIn, origin } from "../../../src/noted.ts";
 import { countLeft } from "../../../src/steps.ts";
 import type { Stage } from "../../../src/steps.ts";
 import { spotOf } from "../../../src/tree.ts";
@@ -23,6 +23,7 @@ import type { OpenOne, Start } from "./sessions.ts";
 import type { Doing } from "./doing.ts";
 import type { Seen } from "./lists.ts";
 import { goTo } from "./going.ts";
+import type { Changing } from "./NoteSheet.tsx";
 import { Waiting } from "./Stop.tsx";
 import { say } from "./toast.ts";
 import type { Unsent } from "./unsent.ts";
@@ -137,36 +138,60 @@ const Part = ({ title, said }: { title: string; said: string }) =>
     </section>
   );
 
+// The whole note is pressed to change it, but for the links in it.
+function ChangeNote({ change }: { change: () => void }) {
+  const { phone } = useWords();
+  return (
+    <button aria-label={phone.changeNote} aria-haspopup="dialog" onClick={change}>
+      <PenLine aria-hidden="true" />
+    </button>
+  );
+}
 // What was noted, each with its day. A section that was written otherwise, by hand, is shown as it is.
-function Notes({ card, unsent }: { card: Card; unsent: Unsent[] }) {
+type Noting = { card: Card; unsent: Unsent[]; change: (changing: Changing) => void };
+function Notes({ card, unsent, change }: Noting) {
   const { phone } = useWords(),
     day = useDay(),
     waiting = unsent.filter(({ to }) => "card" in to && to.card === card.id).toReversed(),
     written = card.notes.filter(({ title }) => isNotes(title)).flatMap(({ lines }) => lines),
-    noted = notedIn(written);
+    noted = notedIn(written),
+    first = origin(card);
   if (!waiting.length && !written.length) return null;
   return (
     <section>
       <h2>{phone.notes}</h2>
       <ul className="noted">
-        {waiting.map(({ at, text }) => (
-          <li key={at}>
-            <p className="said">
-              <Said text={text} />
-            </p>
-            <small>
-              <Waiting />
-            </small>
+        {waiting.map((was) => (
+          <li key={was.at}>
+            <div>
+              <p className="said">
+                <Said text={was.text} />
+              </p>
+              <small>
+                <Waiting />
+              </small>
+            </div>
+            <ChangeNote change={() => change({ is: "unsent", was })} />
           </li>
         ))}
-        {noted?.map(({ date, text }, n) => (
-          <li key={n}>
-            <p className="said">
-              <Said text={text} />
-            </p>
-            {date && <small>{day(date)}</small>}
-          </li>
-        ))}
+        {noted?.map((note, n) => {
+          // The oldest note of an idea goes with its title, which was the first line.
+          const isIdea = first !== null && n === noted.length - 1,
+            was = isIdea ? first : note;
+          return (
+            <li key={n}>
+              <div>
+                <p className="said">
+                  <Said text={note.text} />
+                </p>
+                {note.date && <small>{day(note.date)}</small>}
+              </div>
+              {canChange(was) && (
+                <ChangeNote change={() => change({ is: "written", card: card.id, was, isIdea })} />
+              )}
+            </li>
+          );
+        })}
       </ul>
       {!noted && <Lines lines={written} />}
     </section>
@@ -218,8 +243,9 @@ type Shown = {
   move: () => void;
   start: Start | null;
   begin: () => void; // opens the window where a session is prepared
+  change: (changing: Changing) => void; // and the one where a note is written again
 };
-export function CardPage({ card, seen, unsent, doing, move, start, begin }: Shown) {
+export function CardPage({ card, seen, unsent, doing, move, start, begin, change }: Shown) {
   const { phone, web, panel, cli } = useWords(),
     standOf = useStand(),
     day = useDay(),
@@ -230,6 +256,7 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin }: Show
     project = spot?.project ?? null,
     isLoose = !project && !spot?.above.length && kind === "idea",
     open = openOf(card, now.sessions),
+    idea = origin(card),
     latest = card.sessions[0];
   const claims: Claims = {
     all: now.claims[card.id] ?? [],
@@ -279,9 +306,18 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin }: Show
           {phone.sort}
         </button>
       )}
+      {idea && canChange(idea) && (
+        <button
+          className="link"
+          aria-haspopup="dialog"
+          onClick={() => change({ is: "written", card: card.id, was: idea, isIdea: true })}
+        >
+          {phone.change}
+        </button>
+      )}
       <Part title={panel.where} said={card.where} />
       <Part title={panel.blocked} said={card.blocked} />
-      <Notes card={card} unsent={unsent} />
+      <Notes {...{ card, unsent, change }} />
       {way && (
         <section>
           <h2>{panel.steps}</h2>

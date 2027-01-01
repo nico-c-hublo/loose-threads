@@ -46,6 +46,11 @@ export const readPrompts = (kept: string | null): Prompts =>
       return isText(text) ? [[id, { text, at: typeof at === "number" ? at : null }]] : [];
     }),
   );
+// What a note was becoming when the page was closed, if it is that one.
+export function readRewritten(kept: string | null, note: string): string | null {
+  const { note: last, text } = fieldsOf(parsed(kept));
+  return last === note && isText(text) ? text : null;
+}
 export function readDraft(kept: string | null): Draft {
   const { text, to } = fieldsOf(parsed(kept));
   return isText(text) ? { text, to: destinationIn(to) ?? NOWHERE } : NO_DRAFT;

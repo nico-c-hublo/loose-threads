@@ -429,6 +429,8 @@ on the note.
   pointer that rests, or on a drag.
 - **The note**: the field has the keyboard at once. Where the note goes is under it, underlined, beside the one yellow button:
   a tap changes it. Once noted, the field is empty again, and a message can undo it.
+- **A note written again**: the whole note is pressed, with a pen at its right that says so. Its window has the field, “Remove”
+  underlined on the left and the yellow “Save” on the right. Nothing is asked first: the message that follows can undo it.
 - **The reach**: one line at the top, when there is something to say and only then: an icon and a single word, then a clock with how many
   notes wait. Signed out, it is a link, in ink. It explains nothing: what was noted isn't lost, and the count says it.
 - **Sheets**: what chooses a place comes from the top, over the keyboard; the menu of a card comes from the bottom, near the thumb.

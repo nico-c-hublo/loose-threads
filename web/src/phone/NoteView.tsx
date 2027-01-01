@@ -17,9 +17,10 @@ type Shown = {
   draft: Draft;
   unsent: Unsent[];
   doing: Doing;
+  change: (note: Unsent) => void;
   field: RefObject<HTMLTextAreaElement | null>;
 };
-export function NoteView({ seen, draft, unsent, doing, field }: Shown) {
+export function NoteView({ seen, draft, unsent, doing, change, field }: Shown) {
   const { phone, cli } = useWords(),
     [isChoosing, choose] = useState(false),
     latest = seen ? latestNotes(seen.now.cards) : [],
@@ -56,7 +57,7 @@ export function NoteView({ seen, draft, unsent, doing, field }: Shown) {
       {unsent.length + latest.length > 0 && <h2>{phone.latest}</h2>}
       <Stops isLoose>
         {unsent.toReversed().map((note) => (
-          <UnsentStop key={note.at} note={note} />
+          <UnsentStop key={note.at} {...{ note, change }} />
         ))}
         {latest.map(({ card, text, isIdea }, n) => {
           const project = seen?.rows.find(({ open }) => open.some((one) => one.card === card));

@@ -383,6 +383,9 @@ textarea {
 .write .link {
   justify-self: start;
 }
+article > .link + .link {
+  margin-left: 1.5rem;
+}
 
 /* a card */
 article {
@@ -406,8 +409,33 @@ article > h1 + .hint {
 .said {
   white-space: pre-line; /* the person's own lines */
 }
+.noted li {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  min-height: 2.75rem;
+}
 .noted li + li {
   margin-top: 0.75rem;
+}
+.noted li > div {
+  flex: 1;
+  min-width: 0;
+}
+.noted button {
+  flex: none;
+  padding-top: 0.25rem;
+  color: var(--soft);
+}
+.noted button::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.noted a {
+  position: relative;
+  z-index: 1;
 }
 .facts {
   padding-left: 1.125rem;

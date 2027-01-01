@@ -4,7 +4,16 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { merge } from "../src/merge.ts";
 import { openNotebook } from "../src/notebook.ts";
-import { LONGEST_NOTE, ideaOf, isJustNoted, noteIn, notedIn, notesOf } from "../src/noted.ts";
+import {
+  LONGEST_NOTE,
+  canChange,
+  ideaOf,
+  isJustNoted,
+  noteIn,
+  notedIn,
+  notesOf,
+  origin,
+} from "../src/noted.ts";
 import { inside } from "../src/paths.ts";
 import { openStore, parse } from "../src/store.ts";
 import { tempHome, write } from "./helpers.ts";
@@ -194,4 +203,115 @@ test("the notes that two machines added to a card are both kept, whole", () => {
   const [[, all] = []] = notes("apart");
   assert.ok(Array.isArray(all));
   assert.deepEqual(all.map(({ text }) => text).toSorted(), ["Here\n- one\n- two", "There\nthree"]);
+});
+
+test("a note is written again where it is, with its day, and the rest stays to the letter", () => {
+  const notesAt = "\n## Notes\n\n- 2026-12-28 · New\n\n* 2026-12-27 · Two\n  lines\n\n- by hand\n",
+    links = "\n## Links\n\n- a\n";
+  for (const eol of ["\n", "\r\n"]) {
+    const before = (CARD + notesAt + links).replaceAll("\n", eol);
+    put("again", before);
+    const was = { date: "2026-12-27", text: "Two\nlines" };
+    const written = store.changeNote("again", was, "Three\nnew\nlines");
+    assert.equal(
+      get("again"),
+      before.replace(`* 2026-12-27 · Two${eol}  lines`, () =>
+        ["- 2026-12-27 · Three", "  new", "  lines"].join(eol),
+      ),
+    );
+    // the answer was lost on the way: it is asked again
+    assert.deepEqual(store.changeNote("again", was, "Three\nnew\nlines"), []);
+    store.undo(written ?? []);
+    assert.equal(get("again"), before);
+    store.changeNote("again", { date: "", text: "by hand" }, "by me");
+    assert.ok(get("again").includes(`${eol}- by me${eol}`));
+  }
+});
+
+test("a note is taken away, with its section when it is the last one, and comes back", () => {
+  put("away", CARD);
+  const [one, two] = ["One\nand more", "Two"].map((text) => ({ date: DAY, text }));
+  assert.ok(one && two);
+  store.note(one, { card: "away" });
+  const withOne = get("away");
+  store.note(two, { card: "away" });
+  store.changeNote("away", two, null);
+  assert.equal(get("away"), withOne);
+  const written = store.changeNote("away", one, null);
+  assert.equal(get("away").trimEnd(), CARD.replace("2026-12-20", DAY).trimEnd());
+  store.undo(written ?? []);
+  assert.equal(get("away"), withOne);
+  put("away", `${withOne}\n## Links\n\n- a\n`);
+  store.changeNote("away", one, null);
+  assert.match(get("away"), /- \[ \] Ask Paul\n\n## Links\n\n- a\n$/);
+});
+
+test("a note that has changed since is left as it is", () => {
+  const was = { date: DAY, text: "As it was" };
+  put("since", `${CARD}\n## Notes\n\n- ${DAY} · As it is\n`);
+  const text = get("since");
+  for (const now of ["As I want it", null]) assert.equal(store.changeNote("since", was, now), null);
+  put("words", `${CARD}\n## Notes\n\n- ${DAY} · As it was\n\nIn words.\n`);
+  assert.equal(store.changeNote("words", was, "a"), null);
+  assert.equal(get("since"), text);
+  assert.throws(() => store.changeNote("nowhere", was, "a"), /no such card/);
+});
+
+test("an idea is written again whole: its first line is the title", () => {
+  const id = store.note({ date: DAY, text: "Sow a lawn" }, { project: null })[0]?.id ?? "",
+    before = get(id);
+  const whole = () => origin(parse(get(id), id)) ?? { date: "", text: "" };
+  const long = `${"word ".repeat(40)}end\nand more`;
+  const all = ['Sow a "wild" lawn\nWhere?', "Or none", long, "Sow a lawn"];
+  for (const text of all) {
+    const was = whole(),
+      written = store.changeNote(id, was, text) ?? [];
+    assert.deepEqual(whole(), { date: DAY, text });
+    assert.equal(parse(get(id), id).title, ideaOf(text).title);
+    assert.deepEqual(store.changeNote(id, was, text), []); // asked again
+    const after = get(id);
+    store.undo(written);
+    assert.deepEqual(whole(), was);
+    put(id, after);
+  }
+  assert.equal(get(id).trimEnd(), before.trimEnd());
+  assert.throws(() => store.changeNote(id, whole(), null), /is set aside/);
+
+  // What was noted on it since is a note as any other.
+  store.note({ date: "2026-12-29", text: "Ask Ana" }, { card: id });
+  store.changeNote(id, { date: "2026-12-29", text: "Ask Ana" }, "Ask Paul");
+  store.changeNote(id, { date: DAY, text: "Sow a lawn\nAsk Paul" }, "no such note");
+  assert.match(get(id), /2026-12-29 · Ask Paul\n/);
+  store.changeNote(id, { date: "2026-12-29", text: "Ask Paul" }, null);
+  assert.equal(parse(get(id), id).notes.length, 0);
+});
+
+test("only what would be kept whole can be written again", () => {
+  const can = (text: string): boolean => canChange({ date: DAY, text });
+  assert.deepEqual(["", "a", "🌱".repeat(LONGEST_NOTE), "a".repeat(LONGEST_NOTE + 1)].map(can), [
+    false,
+    true,
+    true,
+    false,
+  ]);
+});
+
+test("a note that one machine writes again is there once, beside what another one added", () => {
+  const start = `${CARD}\n## Notes\n\n- ${DAY} · As it was\n`;
+  const after = (act: () => void): string => {
+    put("both", start);
+    act();
+    return get("both");
+  };
+  const versions = {
+    base: start,
+    ours: after(() => store.changeNote("both", { date: DAY, text: "As it was" }, "As it is")),
+    theirs: after(() => store.note({ date: DAY, text: "Another" }, { card: "both" })),
+  };
+  for (const latest of ["ours", "theirs"] as const) {
+    put("both", merge("threads/both.md", { ...versions, latest }) ?? "");
+    const [[, all] = []] = notes("both");
+    assert.ok(Array.isArray(all));
+    assert.deepEqual(all.map(({ text }) => text).toSorted(), ["Another", "As it is"]);
+  }
 });

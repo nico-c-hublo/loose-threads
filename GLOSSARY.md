@@ -143,7 +143,8 @@ A thread that was noted and isn't started yet. It is a status, whatever the type
 _Avoid_: draft, suggestion; idea for a type of thread
 
 **Note**:
-Some words that the person wrote from their phone, with their day. It is on a card, or is an idea of its own.
+Some words that the person wrote from their phone, with their day. It is on a card, or is an idea of its own. They can change it
+or remove it later, and its day stays.
 _Avoid_: memo, comment; message, which is what the page says
 
 **To sort**:

@@ -14,8 +14,8 @@ import type { Unsent } from "./unsent.ts";
 const ideasIn = (unsent: Unsent[], project: string | null): Unsent[] =>
   unsent.filter(({ to }) => "project" in to && to.project === project);
 
-type Shown = { seen: Seen; unsent: Unsent[] };
-export function ResumeList({ seen, unsent }: Shown) {
+type Shown = { seen: Seen; unsent: Unsent[]; change: (note: Unsent) => void };
+export function ResumeList({ seen, unsent, change }: Shown) {
   const { phone, web, panel, cli } = useWords(),
     standOf = useStand(),
     { resume, toSort, now } = seen,
@@ -30,7 +30,7 @@ export function ResumeList({ seen, unsent }: Shown) {
           <h2>{phone.toSort}</h2>
           <Stops isLoose>
             {ideas.map((note) => (
-              <UnsentStop key={note.at} note={note} />
+              <UnsentStop key={note.at} {...{ note, change }} />
             ))}
             {toSort.map((thread) => (
               <Stop key={thread.card.id} {...{ thread, today }} />
@@ -87,7 +87,7 @@ export function ProjectList({ seen: { rows } }: Pick<Shown, "seen">) {
   );
 }
 
-export function ThreadList({ seen, unsent, project }: Shown & { project: string | null }) {
+export function ThreadList({ seen, unsent, change, project }: Shown & { project: string | null }) {
   const { web } = useWords(),
     row = seen.rows.find((one) => (one.project?.id ?? null) === project),
     ideas = ideasIn(unsent, project),
@@ -98,7 +98,7 @@ export function ThreadList({ seen, unsent, project }: Shown & { project: string 
     <>
       <Stops isLoose={ideas.length > 0}>
         {ideas.map((note) => (
-          <UnsentStop key={note.at} note={note} />
+          <UnsentStop key={note.at} {...{ note, change }} />
         ))}
         {open.map((thread) => (
           <Stop key={thread.card.id} {...{ thread, today }} />
