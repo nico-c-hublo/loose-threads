@@ -39,9 +39,35 @@ const ask = (port: number, path: string, { method = "GET", body, headers = {} }:
     sent.on("error", reject).end(body === undefined ? "" : JSON.stringify(body));
   });
 
+// What is said on a connection that stays open, as it comes.
+async function listenTo(
+  context: TestContext,
+  port: number,
+  path: string,
+  headers: Record<string, string>,
+) {
+  const heard: string[] = [];
+  const sent = request({ port, path, host: "127.0.0.1", headers });
+  context.after(() => void sent.destroy());
+  const type = await new Promise<string | undefined>((resolve, reject) => {
+    sent.on("error", reject).on("response", (response) => {
+      response.setEncoding("utf8").on("data", (chunk: string) => {
+        for (const event of chunk.split("\n\n").filter(Boolean))
+          heard.push(event.replace("data: ", ""));
+      });
+      resolve(response.headers["content-type"]);
+    });
+    sent.end();
+  });
+  const until = async (isSo: () => boolean): Promise<void> => {
+    while (!isSo()) await wait(20); // the test has a limit of its own
+  };
+  return { heard, type, until };
+}
+
 // Two notebooks, and only the first has an address for a phone.
 let made = 0;
-async function served(context: TestContext) {
+async function served(context: TestContext, beat?: number) {
   const root = folder(HOME, `n${++made}`),
     page = folder(root, "page"),
     door = await freePort(),
@@ -64,7 +90,7 @@ async function served(context: TestContext) {
   const all: Served[] = [book, other].map((notebook) => ({
     ...{ home: notebook.home, ok: true, notebook },
   }));
-  const server = await openServer({ served: () => all, page, port });
+  const server = await openServer({ served: () => all, page, port, ...(beat && { beat }) });
   context.after(server.close);
   const letIn = { host: HOST, [SECRET]: secretOf(), [USER]: "ana" },
     shows = { [SHOWS]: shownAs(shorten(book.home)) };
@@ -146,6 +172,33 @@ test("a phone is led to its own page, and only gets its files", within, async (c
   // The address outside leads nowhere on the port of this computer, nor the other way round.
   assert.equal((await ask(port, "/", { headers: { host: HOST } })).status, 403);
   assert.equal((await ask(door, "/", here)).status, 403);
+});
+
+test(
+  "a phone is told that something is new as it happens, and nothing of what it is",
+  within,
+  async (context) => {
+    const { book, door, letIn, get } = await served(context),
+      { heard, type, until } = await listenTo(context, door, "/phone/events", letIn);
+    assert.equal(type, "text/event-stream");
+    await until(() => heard.length === 1);
+    const etag = heard[0] ?? "";
+    assert.equal((await get("/phone/news", { ...letIn, "if-none-match": etag })).status, 304);
+    write(inside(book.dir, "new.md"), "---\ntitle: Something new\n---\n");
+    await until(() => heard.length > 1);
+    assert.match(heard.at(-1) ?? "", /^"[\w-]+ \d+"$/);
+    assert.notEqual(heard.at(-1), etag);
+    const { status, text } = await get("/phone/news", { ...letIn, "if-none-match": etag });
+    assert.equal(status, 200);
+    assert.match(text, /Something new/);
+  },
+);
+
+test("a phone hears from the server even when nothing is new", within, async (context) => {
+  const { door, letIn } = await served(context, 30),
+    { heard, until } = await listenTo(context, door, "/phone/events", letIn);
+  await until(() => heard.length > 3);
+  assert.equal(new Set(heard).size, 1);
 });
 
 test("a phone is told nothing of the computer", within, async (context) => {

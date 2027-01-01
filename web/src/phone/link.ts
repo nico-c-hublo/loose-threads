@@ -178,8 +178,32 @@ export async function note(text: string, to: NoteDestination): Promise<Noted> {
   };
 }
 
-// Looks while the page is in sight, and sends what waits once there is somebody. `onSent` says how many have gone that had
-// waited, `onNewer` that the server has changed, and maybe the page with it.
+// While the page is in sight, the server says when there is something new. It does so again from time to time even when there
+// isn't: a connection that was cut on the way says nothing of it.
+const SILENCE = 75_000; // ms
+let events: EventSource | null = null,
+  heardAt = 0;
+// It tries again by itself once cut, and not once refused.
+const isFollowing = (): boolean =>
+  events !== null && events.readyState !== EventSource.CLOSED && Date.now() - heardAt < SILENCE;
+const isTold = (): boolean => isFollowing() && events?.readyState === EventSource.OPEN;
+function unfollow(): void {
+  events?.close();
+  events = null;
+}
+function follow(): void {
+  unfollow();
+  heardAt = Date.now();
+  events = new EventSource("/phone/events");
+  events.addEventListener("message", ({ data }) => {
+    heardAt = Date.now();
+    const isKnown = data === etag?.replace(/^W\//, ""); // what compresses the news says so in theirs
+    if (!isKnown || link.reach !== "online") void look();
+  });
+}
+
+// Looks when nothing tells it of what is new, and sends what waits once there is somebody. `onSent` says how many have gone
+// that had waited, `onNewer` that the server has changed, and maybe the page with it.
 const EVERY = 10_000; // ms
 type Heeded = { onSent: (count: number) => void; onNewer: () => void };
 export async function connect({ onSent, onNewer }: Heeded): Promise<void> {
@@ -189,9 +213,11 @@ export async function connect({ onSent, onNewer }: Heeded): Promise<void> {
     draft: readDraft(localStorage.getItem(DRAFT)),
     ...(navigator.onLine ? {} : { reach: "offline" }),
   });
+  const isInSight = (): boolean => document.visibilityState === "visible";
   async function goOn(): Promise<void> {
-    if (document.visibilityState !== "visible") return;
-    await look();
+    if (!isInSight()) return unfollow();
+    if (!isTold() || link.reach !== "online") await look();
+    if (link.reach === "online" && !isFollowing() && isInSight()) follow();
     if (link.reach !== "online" || !link.unsent.length) return;
     const count = (await send()).filter(({ ok }) => ok).length;
     if (count) onSent(count);

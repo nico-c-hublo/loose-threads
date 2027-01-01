@@ -56,6 +56,7 @@ import { allUnder, prioritiesOf, treeOf } from "./tree.ts";
 
 export const ADDRESS = "127.0.0.1";
 const LARGEST = 16_384; // of a request: a note, or an id, a step and two tasks, whose names can be long, are less
+const BEAT = 30_000; // ms: what goes between cuts a connection that says nothing for about two minutes
 const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -151,7 +152,12 @@ type Serving = {
   close: () => void;
 };
 // `served` tells which notebooks there are now: the person can add one, or take one away, at any time.
-export type ServerOptions = { served: () => Served[]; page: AbsolutePath; port: number };
+export type ServerOptions = {
+  served: () => Served[];
+  page: AbsolutePath;
+  port: number;
+  beat?: number;
+};
 export type Server = { close: () => void };
 
 // What depends on the settings: the words, and what writes the name of the machine.
@@ -162,7 +168,8 @@ function furnish(notebook: Notebook, opening: Opening) {
   return { notebook, strings, store, filer: createFiler(notebook, store), tabs };
 }
 
-function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">): Serving {
+type Serves = Required<Omit<ServerOptions, "port">>;
+function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
   const opening = nothingOpening();
   let { notebook, strings, store, filer, tabs } = furnish(opened, opening);
   // The page changes the settings, and so may the person, in the file.
@@ -175,12 +182,25 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
   }
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
+    phones = new Set<ServerResponse>(),
     showing = new Map<string, Promise<Reply>>(); // by the id of the session
   let changes = 0; // how many times something new was told
+  const etagNow = (): string => `"${started} ${changes}"`;
+  const tellPhones = (): void => {
+    for (const open of phones) open.write(`data: ${etagNow()}\n\n`);
+  };
   const live = follow(current, (news) => {
     changes += 1;
     for (const open of pages) open.write(`data: ${news}\n\n`);
+    tellPhones();
   });
+  const beating = setInterval(tellPhones, beat);
+  function keepOpen(response: ServerResponse, among: Set<ServerResponse>, first: string): void {
+    response.writeHead(200, { ...HEADERS, "content-type": "text/event-stream" });
+    response.write(`${first}\n\n`);
+    among.add(response);
+    response.on("close", () => among.delete(response));
+  }
 
   async function show(cardId: unknown, sessionId: unknown): Promise<Reply> {
     const card = store.load().find(({ id }) => id === cardId),
@@ -484,16 +504,16 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
       case "GET /api/notebook":
         return answer(response, 200, { home: notebook.home });
       case "GET /api/events":
-        response.writeHead(200, { ...HEADERS, "content-type": "text/event-stream" });
-        response.write(`id: ${started}\ndata: ${live.now()}\n\n`);
-        pages.add(response);
-        response.on("close", () => pages.delete(response));
-        return;
+        return keepOpen(response, pages, `id: ${started}\ndata: ${live.now()}`);
+      // The page of the phone is only told that there is something new, and asks for it below: the program in front then sees
+      // who asks, each time. It is told again when nothing is new, to know that the connection still holds.
+      case "GET /phone/events":
+        return keepOpen(response, phones, `data: ${etagNow()}`);
       // For a page that is out of sight, which holds no connection: it asks from time to time, and says what it has already.
       // The page of the phone asks the same, and is told less.
       case "GET /api/news":
       case "GET /phone/news": {
-        const etag = `"${started} ${changes}"`,
+        const etag = etagNow(),
           isKnown = request.headers["if-none-match"]?.replace(/^W\//, "") === etag; // what compresses it says so
         response.writeHead(isKnown ? 304 : 200, {
           ...HEADERS,
@@ -626,7 +646,10 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
   return {
     handle: (request, response, from) =>
       handle(request, response, from).catch((error) => fail(response, error, strings)),
-    close: live.stop,
+    close() {
+      clearInterval(beating);
+      live.stop();
+    },
   };
 }
 
@@ -637,12 +660,13 @@ const listening = (server: HttpServer, port: number, host: string): Promise<void
   });
 
 // Rejects when the port is taken, with the code EADDRINUSE.
-export async function openServer({ served, page, port }: ServerOptions): Promise<Server> {
+export async function openServer(options: ServerOptions): Promise<Server> {
+  const { served, page, port, beat = BEAT } = options;
   const open = new Map<AbsolutePath, Serving>(), // by the folder of the notebook, from the first time that it is asked for
     ledTo = new Map<string, AbsolutePath>(); // the notebook that each name led to
   function servingOf(found: Served): Serving | null {
     const serving =
-      open.get(found.home) ?? (found.ok ? serve(found.notebook, { served, page }) : null);
+      open.get(found.home) ?? (found.ok ? serve(found.notebook, { served, page, beat }) : null);
     if (serving) open.set(found.home, serving);
     return serving;
   }
