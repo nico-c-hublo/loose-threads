@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -32,36 +33,59 @@ export function changedAt(path: AbsolutePath): number | null {
   return found?.isFile() ? Math.round(found.mtimeMs) : null;
 }
 
+const draftOf = (dir: AbsolutePath, name: string): AbsolutePath =>
+  inside(dir, `.${name}.${process.pid}.tmp`);
 // In one step: a reader never sees half a file.
 export function replaceFile(dir: AbsolutePath, name: string, text: string): void {
-  const draft = inside(dir, `.${name}.${process.pid}.tmp`);
+  const draft = draftOf(dir, name);
   writeFileSync(draft, text);
   renameSync(draft, inside(dir, name));
+}
+function readIfThere(file: AbsolutePath): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+// What `edit` makes of a file, null when there is none. The page, a session and an editor can all write the same one: if it
+// changed meanwhile, `edit` starts again from what it says now, or that would be lost.
+export function rewrite(
+  dir: AbsolutePath,
+  name: string,
+  edit: (now: string | null) => string | null,
+): void {
+  const file = inside(dir, name),
+    draft = draftOf(dir, name);
+  for (;;) {
+    const before = readIfThere(file),
+      after = edit(before);
+    if (after === before) return;
+    if (after !== null) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(draft, after);
+    }
+    if (readIfThere(file) === before)
+      return after === null ? rmSync(file, { force: true }) : renameSync(draft, file);
+    rmSync(draft, { force: true });
+  }
 }
 
 export function openFolder(dir: AbsolutePath, ending = ".md") {
   const pathOf = (id: string): AbsolutePath => inside(dir, `${id}${ending}`);
-  function read(id: string): string | null {
-    try {
-      return readFileSync(pathOf(id), "utf8");
-    } catch (error) {
-      if (isMissing(error)) return null;
-      throw error;
-    } // went away since the folder was listed
-  }
+  const read = (id: string): string | null => readIfThere(pathOf(id));
   const readAll = (): { id: string; text: string }[] =>
     readdirSync(dir)
       .filter((name) => name.endsWith(ending) && !name.startsWith("."))
       .flatMap((name) => {
         const id = name.slice(0, -ending.length),
           text = read(id);
-        return text === null ? [] : [{ id, text }];
+        return text === null ? [] : [{ id, text }]; // it went away since the folder was listed
       });
-  function change(id: string, edit: (text: string) => string): void {
-    const before = readFileSync(pathOf(id), "utf8"),
-      after = edit(before);
-    if (after !== before) replaceFile(dir, `${id}${ending}`, after);
-  }
+  // One that is gone is an error, which reading it gives.
+  const change = (id: string, edit: (text: string) => string): void =>
+    rewrite(dir, `${id}${ending}`, (now) => edit(now ?? readFileSync(pathOf(id), "utf8")));
   // The file is named after its title, or `fallback` when nothing of it can go in a name.
   function create(title: string, fallback: string, text: string): string {
     const base = slugOf(title).slice(0, 50).replace(/-$/, "") || fallback;

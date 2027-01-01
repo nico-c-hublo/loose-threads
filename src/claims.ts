@@ -1,10 +1,9 @@
 // What a model says of the steps and of the tasks that are to do, and what the person said of it: one file for each card,
 // in the folder beside the cards'. What is settled stays: it tells how far the model can be trusted.
-import { mkdirSync } from "node:fs";
 import { isSame, keyOf, tickableIn } from "./card.ts";
 import type { AbsolutePath, Card, KeptClaim, Ruling, Tickable } from "./card.ts";
 import { isMissing, messageOf } from "./errors.ts";
-import { openFolder, replaceFile } from "./files.ts";
+import { openFolder, rewrite } from "./files.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
 import type { Tally } from "./snapshot.ts";
 
@@ -35,7 +34,7 @@ function claimsIn(text: string): KeptClaim[] {
 }
 
 export function openClaims(dir: AbsolutePath) {
-  const { readAll, read } = openFolder(dir, ".json");
+  const { readAll } = openFolder(dir, ".json");
   function parse(card: string, text: string): KeptClaim[] {
     try {
       return claimsIn(text);
@@ -52,13 +51,11 @@ export function openClaims(dir: AbsolutePath) {
       throw error;
     } // nothing was ever said
   }
-  function change(card: string, edit: (kept: KeptClaim[]) => KeptClaim[]): void {
-    const before = read(card),
-      after = `${JSON.stringify(edit(before === null ? [] : parse(card, before)), null, 2)}\n`;
-    if (after === (before ?? "[]\n")) return;
-    mkdirSync(dir, { recursive: true });
-    replaceFile(dir, `${card}.json`, after);
-  }
+  const change = (card: string, edit: (kept: KeptClaim[]) => KeptClaim[]): void =>
+    rewrite(dir, `${card}.json`, (now) => {
+      const kept = edit(now === null ? [] : parse(card, now));
+      return now === null && !kept.length ? null : `${JSON.stringify(kept, null, 2)}\n`;
+    });
   return { load, change };
 }
 
