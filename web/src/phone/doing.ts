@@ -1,0 +1,91 @@
+// What the person does with a thread from the phone. Nothing but a note can wait for the network: the card may have changed
+// by then.
+import type { Card, Decision, Destination, KeptClaim, Tickable } from "../../../src/card.ts";
+import { countLeft, leftIn } from "../../../src/steps.ts";
+import type { Way } from "../../../src/steps.ts";
+import type { Strings } from "../../../src/strings/index.ts";
+import { act, note, reachNow } from "./link.ts";
+import { goTo } from "./going.ts";
+import { say } from "./toast.ts";
+import type { Said } from "./toast.ts";
+import type { Draft } from "./unsent.ts";
+
+export function doingIn({ phone, panel, web }: Strings) {
+  // Whether somebody answers. If not, it says so.
+  function isReached(): boolean {
+    const reach = reachNow();
+    if (reach === "online") return true;
+    say({ sign: reach, text: reach === "offline" ? phone.offline : phone.expired });
+    return false;
+  }
+  // `done` is what is said once it is, null when it shows by itself.
+  async function ask(
+    path: string,
+    what: object,
+    done: Omit<Said, "undo"> | null,
+  ): Promise<boolean> {
+    if (!isReached()) return false;
+    const reply = await act(path, what);
+    if (!reply) isReached();
+    else if (!reply.ok) say({ sign: "bad", text: reply.said });
+    else {
+      const { undo } = reply;
+      say(done && { ...done, ...(undo !== undefined && { undo: () => takeBack(undo) }) });
+    }
+    return reply?.ok === true;
+  }
+  const takeBack = (change: string): void => void ask("undo", { change }, null);
+
+  const tick = (card: Card, what: Tickable, done: boolean): Promise<boolean> =>
+    ask("tick", { card: card.id, ...what, done }, null).then((isDone) => {
+      if (isDone && done)
+        say({
+          sign: "done",
+          text: phone.ticked,
+          undo: () => void ask("tick", { card: card.id, ...what, done: false }, null),
+        });
+      return isDone;
+    });
+  return {
+    tick,
+    accept: (card: Card, { what, is }: KeptClaim): void =>
+      void (is === "done"
+        ? tick(card, what, true)
+        : ask("aside", { card: card.id, ...what }, { sign: "done", text: panel.standing.aside })),
+    refuse: (card: Card, { what }: KeptClaim): void =>
+      void ask("refuse", { card: card.id, ...what }, null),
+    // Nothing is done with something left over: what to make of it takes a larger screen.
+    decide(card: Card, status: Decision, way: Way | null): void {
+      const left = leftIn(card, way);
+      if (status === "done" && left.length)
+        return say({ sign: "bad", text: web.stillLeft(panel.left(...countLeft(left))) });
+      const sign = status === "paused" ? "paused" : "done";
+      void ask("status", { card: card.id, status }, { sign, text: panel.standing[status] });
+    },
+    move: (card: Card, to: Destination, name: string): void =>
+      void ask(
+        "move",
+        { card: card.id, ...to },
+        { sign: "parent" in to ? "card" : "folder", text: name },
+      ),
+    // It leaves its own card: the page goes to the other one.
+    attach(card: Card, to: string, name: string): void {
+      void ask("attach", { card: card.id, to }, { sign: "card", text: name }).then(
+        (isDone) => isDone && goTo({ at: "card", card: to }, true),
+      );
+    },
+    async note({ text, to }: Draft): Promise<void> {
+      const { isSent, said, takeBack: undo } = await note(text, to);
+      say({
+        sign: isSent ? "done" : "unsent",
+        text: said || (isSent ? phone.noted : phone.unsent),
+        undo: () =>
+          void undo().then((reply) => {
+            if (!reply) isReached();
+            else say(reply.ok ? null : { sign: "bad", text: reply.said });
+          }),
+      });
+    },
+  };
+}
+export type Doing = ReturnType<typeof doingIn>;

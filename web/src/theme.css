@@ -1,0 +1,216 @@
+/* What the page and that of the phone have in common: the colors, the corners, the signs, and the arc around the sign of what
+   Claude works on. */
+/* The color of a stop and of its line, which goes from the person's to Claude's: named so that it can fade. */
+@property --c {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f1f4ff;
+}
+/* Where the arc is that goes around the sign of what Claude works on. */
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+:root {
+  color-scheme: dark;
+  scrollbar-color: #5a6aac transparent;
+  --bg: #111d45;
+  --deep: #0c1535; /* under the list of threads */
+  --raised: #1a2859; /* a window over the page */
+  --ink: #f1f4ff;
+  --soft: #aab6e0;
+  --line: #2c3a70; /* between two parts */
+  --edge: #7d8cc4; /* around what can be pressed: 3 to 1 at least on each background */
+  --pale: #1b2a5c; /* a field, and what the pointer is on */
+  --track: #5a6aac; /* the lines that join the threads: 3 to 1, quieter than their names */
+  --yours: #ffb938; /* what waits for the person, and what they can do about it */
+  --claude: #6ea0ff; /* what Claude works on */
+  /* what the arc around its sign goes over */
+  --lap: color-mix(in oklab, var(--claude) 32%, var(--deep));
+  --idea: #6fe3c4; /* what is only an idea yet */
+  --on: #17122b; /* what is written on yellow or on blue */
+  --bad: #ff9d8a;
+  --lit: #2c3a70; /* behind what has just changed on a card, and a field under the pointer */
+  --closed: #34437d; /* the sign of what is done */
+  --light: #ffffff14; /* over any of them: what the pointer or the keyboard is on, and code */
+  --faint: #ffffff0a; /* the same, beside one that is chosen */
+  --lift: 0 24px 70px #03071880; /* under what is over the page */
+
+  /* the corners: those of what is small, of what can be pressed or typed in, and of what is over the page. The ends of a
+     line are round */
+  --box: 4px;
+  --corner: 8px;
+  --pane: 14px;
+  --ends: 999px;
+  --knot: 1.625rem; /* the sign of a thread */
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+::selection {
+  background: var(--track);
+  color: var(--ink);
+}
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+a {
+  color: inherit;
+}
+/* The letters of code are as tall as those around them, whatever the font that the system has for it: Cabin's are 0.49 of
+   their size, and Menlo's more. */
+code,
+pre {
+  font:
+    1em/1.45 ui-monospace,
+    Menlo,
+    monospace;
+  font-size-adjust: 0.49;
+  overflow-wrap: anywhere;
+}
+code {
+  padding: 1px 4px;
+  line-height: 1; /* a line that has some is no higher than the others */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone; /* on two lines, it has its corners on both */
+  border-radius: var(--box);
+  background: var(--light);
+}
+pre {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.knot {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--knot);
+  height: var(--knot);
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--deep);
+  color: var(--ink);
+  transition:
+    color 600ms,
+    background-color 600ms,
+    border-color 600ms;
+}
+.knot svg {
+  width: 66%;
+  height: 66%;
+}
+.knot:is(.waiting, .complete, .claimed) {
+  border-color: var(--yours);
+  background: var(--yours);
+  color: var(--on);
+}
+.knot.busy {
+  border-color: var(--claude);
+  background: var(--claude);
+  color: var(--on);
+}
+.knot.epic {
+  background: var(--ink);
+  color: var(--deep);
+}
+.knot.idea {
+  border-color: var(--idea);
+  border-style: dashed;
+  color: var(--idea);
+}
+.knot:is(.dormant, .paused, .aside, .asked) {
+  border-color: var(--edge);
+  color: var(--soft);
+}
+.knot.done {
+  border-color: var(--closed);
+  background: var(--closed);
+  color: var(--soft);
+}
+.knot.build {
+  border-radius: var(--box);
+}
+.knot.shape {
+  border-color: var(--soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* An arc goes around the sign of what Claude works on, for as long as it does. The sign is hollow then: moving and
+     full, it would be stronger than those of the person. Once the server has stopped, nobody knows: it is full and rests. */
+  :root:not(:has(.notice.lost)) {
+    & :is(.knot.busy, :is(.route li, .strand, .next-stop).busy .dot) {
+      border-width: var(--rim);
+      border-color: var(--lap);
+      transition:
+        color 600ms,
+        background-color 600ms,
+        border-color 600ms;
+    }
+    & .knot.busy {
+      --rim: 3px;
+      background: var(--deep);
+      color: var(--claude);
+    }
+    & :is(.route li, .strand, .next-stop).busy .stop {
+      & .dot {
+        --rim: 4px;
+      }
+      &:not([aria-current]) .dot {
+        background: var(--deep);
+      }
+      &[aria-current] .dot {
+        --rim: 7px;
+      }
+    }
+    /* It goes by small steps, 30 a second: smooth enough for a pixel at a time, for half the work of the computer on a
+       page that stays open all day. */
+    & :is(.knot.busy, :is(.route li, .strand, .next-stop).busy .dot)::after {
+      position: absolute;
+      inset: calc(-1 * var(--rim));
+      padding: var(--rim);
+      border-radius: inherit;
+      background: conic-gradient(
+        from var(--turn),
+        transparent 35%,
+        var(--claude) 70% 97%,
+        transparent
+      );
+      mask:
+        linear-gradient(black, black) content-box exclude,
+        linear-gradient(black, black);
+      content: "";
+      pointer-events: none;
+      transition: opacity 600ms;
+      animation: lap 2400ms steps(72) infinite;
+    }
+  }
+  @starting-style {
+    :is(.knot, .dot)::after {
+      opacity: 0;
+    }
+  }
+  @keyframes lap {
+    to {
+      --turn: 360deg;
+    }
+  }
+}

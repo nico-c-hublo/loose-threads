@@ -115,6 +115,15 @@ _Avoid_: state
 A thread that was noted and isn't started yet. It is a status, whatever the type of the thread.
 _Avoid_: draft, suggestion; idea for a type of thread
 
+**Note**:
+Some words that the person wrote from their phone, with their day. It is on a card, or is an idea of its own.
+_Avoid_: memo, comment; message, which is what the page says
+
+**To sort**:
+Said of an idea that is in no project and under no thread. The person puts it in a project, or on the card of a thread when it is
+only a note.
+_Avoid_: unsorted, inbox; to review, which is for a session
+
 **Closed**:
 Said of a thread that is done or set aside: nothing is left to do about it.
 _Avoid_: over, finished, archived
@@ -270,6 +279,27 @@ _Avoid_: registered, open, which is for a session
 **Service**:
 The server as the system starts it when the person logs in, without a terminal: launchd on macOS, systemd on Linux.
 _Avoid_: daemon, agent
+
+**Phone page**:
+The part of the web interface that is made for a phone, where it can be installed. It works without a network for what was last known,
+and for notes.
+_Avoid_: mobile app, PWA; application for the page
+
+**Phone address**:
+Where the phone page of a notebook is, outside this computer. Few notebooks have one.
+_Avoid_: public address, domain
+
+**Front**:
+The program that answers at the phone address, in https, and lets in only the person. The server answers nobody else there.
+_Avoid_: proxy, gateway
+
+**Reach**:
+Whether the phone page has an answer from the server: it is online, offline, or signed out when the front asks who is there.
+_Avoid_: status, connection
+
+**Unsent**:
+Said of a note that the phone keeps until the server has it.
+_Avoid_: waiting, which is for a thread; pending, queued
 
 **Timeline**:
 On the page, the sessions of the last weeks: one line for each project, one mark for each day.

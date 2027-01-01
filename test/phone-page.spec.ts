@@ -1,0 +1,170 @@
+// What the page of the phone works out before drawing: its address, the notes that it keeps, and what it lists.
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Card } from "../src/card.ts";
+import { fieldsOf, isText, listOf } from "../src/json.ts";
+import { expand, shorten } from "../src/paths.ts";
+import type { Snapshot } from "../src/snapshot.ts";
+import { parse } from "../src/store.ts";
+import { latestNotes, nameOf, placesFor, seenIn } from "../web/src/phone/lists.ts";
+import { readPlace, writePlace } from "../web/src/phone/place.ts";
+import type { Place } from "../web/src/phone/place.ts";
+import { NO_DRAFT, readDraft, readUnsent } from "../web/src/phone/unsent.ts";
+
+const TODAY = "2026-12-29";
+const card = (id: string, front: string[] = [], body = ""): Card =>
+  parse(["---", `title: ${id}`, "date: 2026-12-28", ...front, "---", body].join("\n"), id);
+const nowWith = (cards: Card[], projects: string[] = []): Snapshot => ({
+  ...{ home: shorten(expand("~/x")), host: null, icon: null, claudeDir: shorten(expand("~/y")) },
+  settings: {
+    ...{ name: null, lang: "en", machine: "Mac", claudeCommand: null },
+    ...{ filing: "off", filingModel: "opus", ticking: "ask", sync: "off" },
+  },
+  ...{ isSetUp: true, today: TODAY, cards, proposals: [], claims: {} },
+  projects: projects.map((id) => ({ id, title: id, dirs: [], description: "" })),
+  ...{ tally: { right: 0, wrong: 0, inARow: 0 }, order: projects, sessions: {}, folders: {} },
+  ...{ main: {}, drifts: {}, trouble: null },
+});
+const ids = (cards: Card[]): string[] => cards.map(({ id }) => id);
+
+test("the address of the phone's page brings back what was shown, or the list that was used last", () => {
+  const places: Place[] = [
+    { at: "resume" },
+    { at: "note" },
+    { at: "projects" },
+    { at: "search" },
+    { at: "project", project: "a b&c=d" },
+    { at: "project", project: null },
+    { at: "card", card: "é & 100%#" },
+  ];
+  for (const place of places) assert.deepEqual(readPlace(writePlace(place), "resume"), place);
+  for (const hash of ["", "#", "#other", "#card", "#card=", "#card=%", "#notes"])
+    assert.deepEqual(readPlace(hash, "projects"), { at: "projects" }, hash);
+});
+
+test("the notes that wait are read back, and what isn't one is left out", () => {
+  const notes = [
+    { at: 1, date: TODAY, text: "On a card", to: { card: "ci" } },
+    { at: 2, date: TODAY, text: "An idea", to: { project: null } },
+  ];
+  assert.deepEqual(readUnsent(JSON.stringify(notes)), notes);
+  const odd = [
+    null,
+    { ...notes[0], at: "1" },
+    { ...notes[0], date: "soon" },
+    { ...notes[0], text: "" },
+    { ...notes[0], to: {} },
+  ];
+  assert.deepEqual(readUnsent(JSON.stringify([...odd, notes[1]])), [notes[1]]);
+  for (const kept of [null, "", "{", "3"]) assert.deepEqual(readUnsent(kept), [], String(kept));
+  const draft = { text: "Half a ", to: { card: "ci" } };
+  assert.deepEqual(readDraft(JSON.stringify(draft)), draft);
+  assert.deepEqual(readDraft('{ "text": "a" }'), { text: "a", to: { project: null } });
+  assert.deepEqual(readDraft("{"), NO_DRAFT);
+});
+
+test("the last notes are those of the cards and the ideas together, the latest first", () => {
+  const cards = [
+    card("ci", [], "## Notes\n\n- 2026-12-29 · New\n  lines\n- 2026-12-20 · Old\n- no day"),
+    card("idea", ["status: idea"], "## Notes\n\n- 2026-12-28 · its own"),
+    card("words", [], "## Notes\n\nIn words."),
+    card("mine", [], "## Mine\n\n- 2026-12-29 · not a note"),
+  ];
+  assert.deepEqual(
+    latestNotes(cards).map(({ text, isIdea }) => [text, isIdea]),
+    [
+      ["New\nlines", false],
+      ["idea", true],
+      ["Old", false],
+    ],
+  );
+});
+
+test("the ideas that are in no project are to be sorted, unless they are under a thread", () => {
+  const seen = seenIn(
+    nowWith(
+      [
+        card("loose", ["status: idea"]),
+        card("sorted", ["status: idea", "project: garden"]),
+        card("parent"),
+        card("under", ["status: idea", "parent: parent"]),
+      ],
+      ["garden"],
+    ),
+  );
+  assert.deepEqual(ids(seen.toSort.map((one) => one.card)), ["loose"]);
+});
+
+test("the threads of a project are the person's to move first, then Claude's, and the closed ones apart", () => {
+  const open = "3b5452ce-1e8d-42d8-bc86-000000000001",
+    run = `## Sessions\n- 2026-12-27 · Mac · S · \`${open}\` · ~/x`;
+  const seen = seenIn({
+    ...nowWith([
+      card("calm", ["date: 2026-12-29"]),
+      card("busy", [], run),
+      card("asks", ["date: 2026-12-27"], "## Claude asks\n\nWhich?"),
+      card("done", ["status: done"]),
+      card("aside", ["status: aside"]),
+    ]),
+    sessions: { [open]: { is: "open", busy: true } },
+  });
+  const [row] = seen.rows;
+  assert.ok(row);
+  assert.deepEqual(ids(row.open.map((one) => one.card)), ["asks", "busy", "calm"]);
+  assert.deepEqual(ids(row.closed.map((one) => one.card)).toSorted(), ["aside", "done"]);
+  assert.equal(seen.yours, 1);
+});
+
+test("a note goes on a card that isn't closed, or in a project, and a thread never under itself", () => {
+  const cards = [
+      card("garden-fence"),
+      card("fence-paint", ["parent: garden-fence"]),
+      card("shed", ["status: done"]),
+      card("roof", ["status: idea"]),
+      card("fuller", ["status: idea"], "## To do\n\n- [ ] One"),
+    ],
+    seen = seenIn(nowWith(cards, ["garden", "house"]));
+  const places = (query: string, moved: string | null = null) => {
+    const found = cards.find(({ id }) => id === moved) ?? null,
+      { cards: on, projects } = placesFor(seen, query, "In no project", found);
+    return [ids(on).toSorted(), projects.map((project) => project?.id ?? null)];
+  };
+  assert.deepEqual(places(""), [
+    ["fence-paint", "garden-fence"],
+    ["garden", "house", null],
+  ]);
+  assert.deepEqual(places("gard"), [["garden-fence"], ["garden"]]);
+  assert.deepEqual(places("no proj"), [[], [null]]);
+  assert.deepEqual(places("", "roof")[0], ["fence-paint", "garden-fence"]); // a note, which goes on a card
+  assert.deepEqual(places("fence", "garden-fence")[0], []); // itself, and the one that is under it
+  assert.deepEqual(places("fence", "fence-paint")[0], []); // it is there already
+  assert.deepEqual(places("fence", "fuller")[0], ["fence-paint", "garden-fence"]);
+});
+
+test("a place that is gone still has a name", () => {
+  const seen = seenIn(nowWith([card("ci")], ["garden"]));
+  assert.deepEqual(
+    [
+      { card: "ci" },
+      { card: "gone" },
+      { project: "garden" },
+      { project: "gone" },
+      { project: null },
+    ].map((to) => nameOf(seen, to, "none")),
+    ["ci", "none", "garden", "gone", "none"],
+  );
+});
+
+test("the phone can install the page: what the manifest names is there, and stays under its address", () => {
+  const at = new URL("../web/phone/public/", import.meta.url),
+    manifest = fieldsOf(JSON.parse(readFileSync(new URL("manifest.webmanifest", at), "utf8"))),
+    files = readdirSync(at);
+  for (const name of ["start_url", "scope", "id"]) assert.equal(manifest[name], "/phone/", name);
+  assert.equal(manifest["display"], "standalone");
+  const icons = listOf(manifest["icons"]).map((icon) => fieldsOf(icon)["src"]);
+  assert.ok(icons.length);
+  const page = readFileSync(new URL("../web/phone/index.html", import.meta.url), "utf8");
+  for (const icon of [...icons, /apple-touch-icon" href="([^"]+)/.exec(page)?.[1]])
+    assert.ok(isText(icon) && files.includes(icon), String(icon));
+});

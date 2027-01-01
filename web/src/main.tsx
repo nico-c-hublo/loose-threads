@@ -6,6 +6,7 @@ import { connect } from "./connection.ts";
 import { keepLapsTogether } from "./motion.ts";
 import { isAgain } from "./once.ts";
 import "@fontsource-variable/cabin/index.css";
+import "./theme.css";
 import "./style.css";
 
 // Before anything in the page hears of it. In a field, a key that is held down types.

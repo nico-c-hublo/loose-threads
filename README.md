@@ -161,8 +161,8 @@ The server can open sessions, so it is careful about who asks. It listens on 127
 but those of your notebooks, so `localhost` and `127.0.0.1` too, and any request to open or change something that
 another site makes. A page only reaches its own notebook: for the server, that of another one is another site.
 
-It takes the ids of cards, of a session and of a project, the settings, and four texts: the name of the notebook, that of the
-machine, the title of an idea and the command that starts Claude Code. Each name is 40 letters long at most, and only written in
+It takes the ids of cards, of a session and of a project, the settings, and five texts: the name of the notebook, that of the
+machine, the title of an idea, a note, 5000 letters long at most, and the command that starts Claude Code. Each name is 40 letters long at most, and only written in
 `config.json` and, for that of the machine, on the sessions started here. The server puts the title on one line, without control characters and
 200 letters long at most, and only writes it on a card. It reaches Claude as any title does: in a prompt that you send
 yourself, and among the titles of your cards that Haiku reads when you type `/thread`. The command is the name of a
@@ -172,8 +172,50 @@ one of the card is meant, and does nothing when the card has none.
 
 What the page changes in the notebook is the order of the projects, what you tick, set aside or put back, what you say of what looks done, the status of a thread, in
 which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
-steps that become threads, the ideas that you note, the card of a session to review, and the settings. The only card it
-can delete is one that it has just made, when you undo it and nothing was written on it since.
+steps that become threads, the ideas and the notes that you write, the card of a session to review, and the settings. The only card it
+can delete is one that it has just made, when you undo it and nothing was written on it since, or an idea that is only a note,
+once it is on another card.
+
+## On a phone
+
+At `/phone/`, after the address of a notebook, is a page made for a phone: try it at `http://work.localhost:4390/phone/`. It
+opens on what to pick up, or on the projects if that is where you last were, and its menu stays at the bottom.
+
+- “Note” is there for what comes to your mind: a first line, and the details under it if there are any. It goes on a card, under
+  “Notes” with its day, or is an idea, in a project or in none. Written from a card or a project, it goes there unless you choose
+  otherwise. The ideas that are in no project wait at the top of “Pick up”, for you to put each one in its place: in a
+  project, or on the card of a thread if it is only a note, and its own card then goes.
+- Without a network, the page opens all the same, with what it last knew. What you note is kept on the phone, and goes
+  once the network is back and the page is open. The rest waits for the network: a card may have changed by then.
+- On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. Going to a session,
+  what is left over, the sessions to review and the settings are for the other page.
+- At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait.
+
+To have it on a phone, outside this computer, a program in front of the server has to answer at an address in https and ask who
+is there: a reverse proxy, with a service to sign in. Say so in the `config.json` of the notebook, by hand:
+
+    "phone": {
+      "address": "https://threads.example.net",
+      "user": "ana",
+      "listen": "127.0.0.1:4391"
+    }
+
+- `address`: where the phone finds it. Two notebooks can't have the same one, and a notebook without `phone` can't be reached.
+- `user`: the only one who may open it, as that program names them in the header `Remote-User`.
+- `listen`: where the server waits for that program, `127.0.0.1:4391` by default. Write `0.0.0.0:4391` if it runs elsewhere, as
+  in a container.
+
+Start the server again: it makes a secret, in `~/.config/loose-threads/phone-secret`. Without it, or for another user, the
+server answers nothing but a refusal. The program in front has to:
+
+- add two headers to what it lets in, in place of any that came with these names: `Remote-User`, with who signed in, and
+  `X-Loose-Threads-Secret`, with that secret.
+
+Then open the address on the phone and add it to the home screen. What the phone keeps, the cards and the notes that wait, can be read
+on it without signing in: lock it.
+
+At that address, only this page can be opened, and it can ask for nothing that opens a session or an editor, nor changes the
+settings.
 
 ## From a terminal
 
@@ -227,7 +269,8 @@ threads only. Launched anywhere else, you see everything but them.
 A path belongs to the nearest folder above it that holds `.loose-threads`. A session or a card's `dir`
 that belongs to another notebook is never shown as resumable, opened or used.
 
-`config.json`, beside the cards' `threads/` directory, is optional. The page writes all of it but `claudeConfigDir`:
+`config.json`, beside the cards' `threads/` directory, is optional. The page writes all of it but `claudeConfigDir`, and
+`phone`, which is [below the page that it is for](#on-a-phone):
 
     {
       "name": "Personal",
@@ -325,6 +368,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     ## To do                 - [ ] not to forget, - [x] done, - [-] set aside
     ## Blocked by
     ## What we know          established facts, one per line
+    ## Notes                 - date · what you noted from a phone, latest first
     ## Sessions              - date · machine · title · `session id` · folder, latest first
 
 A card is about a thread, not a session: several sessions can share one. Keep the headings in English;
@@ -465,9 +509,10 @@ puts the projects in order, `src/timeline.ts` counts their sessions by day, `src
 `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for those that are open and `src/rex.ts`
 to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
 `src/field.ts` edits the text fields, `src/cli.ts` answers the commands, `src/web.ts` starts the web interface:
-`src/server.ts` is its server, `src/served.ts` says which notebooks it has and at which address, `src/service.ts` has macOS
-start it, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, and `web/` is the
-page. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
+`src/server.ts` is its server, `src/served.ts` says which notebooks it has and at which address, `src/phone.ts` who can reach one
+from a phone, `src/service.ts` has the system start it, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, `web/` is the
+page, `web/src/phone/` that of the phone, and `web/phone/` what it takes to install it there. `src/noted.ts` says how a note is
+written. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
 `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts`
 compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path
 and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts`

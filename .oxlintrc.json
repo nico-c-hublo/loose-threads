@@ -135,7 +135,42 @@
       }
     },
     {
-      "files": ["web/vite.config.ts"],
+      "files": ["web/src/phone/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*"],
+                "message": "The web interface runs in a browser, which has no Node."
+              },
+              {
+                "group": [
+                  "../../../src/*",
+                  "!../../../src/card.ts",
+                  "!../../../src/dates.ts",
+                  "!../../../src/errors.ts",
+                  "!../../../src/json.ts",
+                  "!../../../src/noted.ts",
+                  "!../../../src/order.ts",
+                  "!../../../src/search.ts",
+                  "!../../../src/settings.ts",
+                  "!../../../src/snapshot.ts",
+                  "!../../../src/steps.ts",
+                  "!../../../src/strings",
+                  "!../../../src/timeline.ts",
+                  "!../../../src/tree.ts"
+                ],
+                "message": "The web interface reaches the rest of src through the server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["web/vite.config.ts", "web/phone/vite.config.ts"],
       "rules": {
         "import/no-default-export": "off"
       }
@@ -146,6 +181,7 @@
         "src/dates.ts",
         "src/errors.ts",
         "src/json.ts",
+        "src/noted.ts",
         "src/plain.ts",
         "src/protocol.ts",
         "src/search.ts",

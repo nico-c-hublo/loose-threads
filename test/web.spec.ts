@@ -1039,8 +1039,12 @@ test("the page is first in the language of who reads it, when it speaks it", () 
   for (const none of [[], ["de"], ["toString"]]) assert.equal(langOfReader(none), "en");
 });
 
+const STYLES = ["theme.css", "style.css", "phone/phone.css"];
+const styleOf = (file: string): string =>
+  readFileSync(new URL(`../web/src/${file}`, import.meta.url), "utf8");
+
 test("the density changes the room around things, never the size of a letter, of a sign or of the list", () => {
-  const styles = readFileSync(new URL("../web/src/style.css", import.meta.url), "utf8"),
+  const styles = styleOf("style.css"),
     blocks = [...styles.matchAll(/^:root\[data-density="(\w+)"\] \{\n(.*?)^\}/gms)];
   assert.deepEqual(
     blocks.map(([, density]) => density),
@@ -1052,9 +1056,8 @@ test("the density changes the room around things, never the size of a letter, of
 });
 
 test("DESIGN.md says every color, corner and size of letters that the styles have", () => {
-  const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8"),
-    styles = read("../web/src/style.css"),
-    design = read("../DESIGN.md"),
+  const styles = STYLES.map(styleOf).join("\n"),
+    design = readFileSync(new URL("../DESIGN.md", import.meta.url), "utf8"),
     inStyles = [
       ...styles.matchAll(/#[\da-f]{3,8}\b/gi),
       ...styles.matchAll(/(?<=border-radius: |--(?:box|corner|pane|ends): )[\d.]+(?:px|rem)/g),
@@ -1068,7 +1071,7 @@ test("DESIGN.md says every color, corner and size of letters that the styles hav
 });
 
 test("only the arc around what Claude works on goes on and on, and not for those who asked for less motion", () => {
-  const styles = readFileSync(new URL("../web/src/style.css", import.meta.url), "utf8"),
+  const styles = STYLES.map(styleOf).join("\n"),
     before = styles.slice(0, styles.indexOf("animation: lap")),
     around = [...before.matchAll(/^(\S.*) \{$/gm)].at(-1)?.[1];
   assert.deepEqual(

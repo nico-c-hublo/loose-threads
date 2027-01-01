@@ -11,9 +11,9 @@
   "type": "module",
   "scripts": {
     "start": "node bin/loose-threads.js",
-    "build": "vite build web",
+    "build": "vite build web && vite build web/phone",
     "format": "oxfmt",
-    "types": "TSRS_FAST=0 tsrs -p tsconfig.json && TSRS_FAST=0 tsrs -p hooks/tsconfig.json && TSRS_FAST=0 tsrs -p web/tsconfig.json",
+    "types": "TSRS_FAST=0 tsrs -p tsconfig.json && TSRS_FAST=0 tsrs -p hooks/tsconfig.json && TSRS_FAST=0 tsrs -p web/tsconfig.json && TSRS_FAST=0 tsrs -p web/phone/tsconfig.json",
     "lint": "TSRS_FAST=0 oxlint",
     "test": "oxfmt --check && pnpm types && pnpm lint && node --test test/*.spec.ts && claude plugin test ."
   },

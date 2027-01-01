@@ -89,7 +89,7 @@ components:
 # Design System: Loose threads
 
 What the web interface looks like, and why. What it is for is in `PRODUCT.md`. The values are those of
-`web/src/style.css`, which wins if the two differ.
+`web/src/theme.css`, `web/src/style.css` and `web/src/phone/phone.css`, which win if they differ.
 
 ## Overview
 
@@ -416,6 +416,24 @@ once, and what it means is under it. Only what is typed has a button, which is y
 title has the keyboard first: on a choice, an arrow would make another one by surprise. The first time, the same choices are under a
 word of welcome, which says what the notebook is for, without those of the browser, and one yellow button starts. It stays at the bottom of the window when the choices
 are too long for the screen: they fade away over it, which says that there are more.
+
+### On a phone
+
+A page of its own, for one hand and a few seconds: the same night, signs and words, and one thing at a time. A list or a card fills the
+screen, and the menu stays under the thumb: Pick up, Note, Projects. It opens on the one of the two lists that was used last, never
+on the note.
+
+- **Letters**: the title of a list is 1.75rem and that of a card 1.875rem, a name is 1.25rem, the text 1.0625rem, and nothing is under
+  1rem: a phone zooms in on a smaller field.
+- **Under the thumb**: what can be pressed is 2.75rem high at least, and takes the whole line when it can. Nothing depends on a
+  pointer that rests, or on a drag.
+- **The note**: the field has the keyboard at once. Where the note goes is under it, underlined, beside the one yellow button:
+  a tap changes it. Once noted, the field is empty again, and a message can undo it.
+- **The reach**: one line at the top, when there is something to say and only then: an icon and a single word, then a clock with how many
+  notes wait. Signed out, it is a link, in ink. It explains nothing: what was noted isn't lost, and the count says it.
+- **Sheets**: what chooses a place comes from the top, over the keyboard; the menu of a card comes from the bottom, near the thumb.
+  They fade in for 200ms, and so does a message. Nothing else moves but the lap.
+- There is no button towards a session: none would open there.
 
 ## Do's and Don'ts
 

@@ -1,0 +1,193 @@
+// What the phone knows of the notebook, with or without a network, and what it asks of it. There may be nobody at the other
+// end: no network, or a program in front that wants to know who is there again. The last that was told is kept, and so are
+// the notes that wait to be sent.
+import { useSyncExternalStore } from "react";
+import type { NoteDestination } from "../../../src/card.ts";
+import { today } from "../../../src/dates.ts";
+import { noteIn } from "../../../src/noted.ts";
+import { SHOWS, isHeard, isReply, shownAs } from "../../../src/snapshot.ts";
+import type { News, Reply } from "../../../src/snapshot.ts";
+import { NO_DRAFT, readDraft, readUnsent } from "./unsent.ts";
+import type { Draft, Unsent } from "./unsent.ts";
+
+export type Reach = "online" | "offline" | "expired";
+// `news` is the last that was told, null before the first.
+type Link = { news: News | null; reach: Reach; unsent: Unsent[]; draft: Draft };
+const UNSENT = "loose-threads-phone-unsent",
+  DRAFT = "loose-threads-phone-draft";
+let link: Link = { news: null, reach: "online", unsent: [], draft: NO_DRAFT };
+const listeners = new Set<() => void>();
+function change(next: Partial<Link>): void {
+  link = { ...link, ...next };
+  for (const listener of listeners) listener();
+}
+const subscribe = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+export const useLink = (): Link => useSyncExternalStore(subscribe, () => link);
+export const reachNow = (): Reach => link.reach;
+
+// Written before it is shown: what the page says it keeps, it does.
+function keepUnsent(unsent: Unsent[]): void {
+  localStorage.setItem(UNSENT, JSON.stringify(unsent));
+  change({ unsent });
+}
+export function keepDraft(draft: Draft): void {
+  localStorage.setItem(DRAFT, JSON.stringify(draft));
+  change({ draft });
+}
+
+// The news, where the browser keeps files: they are too large for the place where the notes are.
+const NEWS = "loose-threads-phone-news",
+  NEWS_AT = "/phone/news";
+async function keepNews(text: string, etag: string): Promise<void> {
+  try {
+    const cache = await caches.open(NEWS);
+    await cache.put(NEWS_AT, new Response(text, { headers: { etag } }));
+  } catch {
+    return; // no room, or a browser that keeps nothing: the page does without once it is opened again
+  }
+}
+async function newsKept(): Promise<{ text: string; etag: string | null } | null> {
+  try {
+    const kept = await (await caches.open(NEWS)).match(NEWS_AT);
+    return kept ? { text: await kept.text(), etag: kept.headers.get("etag") } : null;
+  } catch {
+    return null; // the same browser
+  }
+}
+
+// What answers in front of the server, when it doesn't know who is there, leads a page elsewhere, where this can't go.
+const LONGEST_WAIT = 15_000; // ms
+type Asked = { method?: "POST"; headers: Record<string, string>; body?: string };
+async function answerTo(path: string, how: Asked): Promise<Response | null> {
+  try {
+    const answer = await fetch(path, {
+      ...how,
+      headers: { accept: "application/json", ...how.headers },
+      redirect: "manual",
+      signal: AbortSignal.timeout(LONGEST_WAIT),
+    });
+    const { status } = answer,
+      isOut = answer.type === "opaqueredirect" || status === 401,
+      isLost = status >= 500 || status === 403 || status === 404; // it isn't the server that answers, or it has nothing here
+    change({ reach: isOut ? "expired" : isLost ? "offline" : "online" });
+    return isOut || isLost ? null : answer;
+  } catch {
+    change({ reach: "offline" }); // no network, or too late
+    return null;
+  }
+}
+
+let etag: string | null = null, // of the last that was told
+  server: string | null = null,
+  onAnother = (): void => {};
+function hear(text: string): void {
+  const heard: unknown = JSON.parse(text);
+  if (!isHeard(heard)) return;
+  // Another server may be a newer one, with a page of its own.
+  if (server !== null && server !== heard.server) onAnother();
+  server = heard.server;
+  change({ news: heard.news });
+}
+async function askNews(): Promise<void> {
+  const answer = await answerTo("/api/news", { headers: etag ? { "if-none-match": etag } : {} });
+  if (answer?.status !== 200) return; // nothing new, or nobody
+  const text = await answer.text();
+  hear(text);
+  etag = answer.headers.get("etag");
+  if (etag) await keepNews(text, etag);
+}
+// One at a time: one that is under way may have been answered before what the person has just done.
+let looking = Promise.resolve();
+const look = (): Promise<void> =>
+  (looking = looking.then(askNews).catch(() => change({ reach: "offline" }))); // the network left halfway
+
+const ask = async (path: string, what: object): Promise<Reply | null> => {
+  const { news } = link,
+    answer = await answerTo(`/api/${path}`, {
+      method: "POST",
+      headers: news?.ok ? { [SHOWS]: shownAs(news.snapshot.home) } : {},
+      body: JSON.stringify(what),
+    });
+  const reply: unknown = await answer?.json().catch(() => null); // it has nothing to say of a request that it can't read
+  return isReply(reply) ? reply : null;
+};
+// What the person changes is asked, then looked at: null when nobody answered, and nothing has changed then.
+export async function act(path: string, what: object): Promise<Reply | null> {
+  const reply = await ask(path, what);
+  if (reply) await look();
+  return reply;
+}
+
+// The notes go in the order in which they were written. One that is refused stays, and the next ones go on.
+const changes = new Map<number, string | undefined>(); // what takes back each note that has gone, since the page opened
+async function sendAll(): Promise<Reply[]> {
+  const replies: Reply[] = [];
+  for (const note of link.unsent) {
+    const { text, date, to, at } = note,
+      reply = await ask("note", { text, date, ...to });
+    if (reply) replies.push(reply);
+    if (reply?.ok) {
+      changes.set(at, reply.undo);
+      keepUnsent(link.unsent.filter((one) => one.at !== at));
+    } else if (link.reach !== "online") break;
+  }
+  if (replies.some(({ ok }) => ok)) await look();
+  return replies;
+}
+let sending: Promise<Reply[]> = Promise.resolve([]);
+const send = (): Promise<Reply[]> => (sending = sending.then(sendAll));
+
+// Writes a note, and sends it if it can go. `takeBack` undoes it, wherever it is by then.
+type Noted = { isSent: boolean; said: string; takeBack: () => Promise<Reply | null> };
+export async function note(text: string, to: NoteDestination): Promise<Noted> {
+  const at = Date.now();
+  keepUnsent([...link.unsent, { at, date: today(), text: noteIn(text), to }]);
+  keepDraft(NO_DRAFT);
+  const replies = await send();
+  return {
+    isSent: changes.has(at),
+    said: replies.at(-1)?.said ?? "",
+    async takeBack() {
+      await sending;
+      if (link.unsent.some((one) => one.at === at)) {
+        keepUnsent(link.unsent.filter((one) => one.at !== at));
+        return { ok: true, said: "" };
+      }
+      const undo = changes.get(at);
+      return undo === undefined ? null : act("undo", { change: undo });
+    },
+  };
+}
+
+// Looks while the page is in sight, and sends what waits once there is somebody. `onSent` says how many have gone that had
+// waited, `onNewer` that the server has changed, and maybe the page with it.
+const EVERY = 10_000; // ms
+type Heeded = { onSent: (count: number) => void; onNewer: () => void };
+export async function connect({ onSent, onNewer }: Heeded): Promise<void> {
+  onAnother = onNewer;
+  change({
+    unsent: readUnsent(localStorage.getItem(UNSENT)),
+    draft: readDraft(localStorage.getItem(DRAFT)),
+    ...(navigator.onLine ? {} : { reach: "offline" }),
+  });
+  async function goOn(): Promise<void> {
+    if (document.visibilityState !== "visible") return;
+    await look();
+    if (link.reach !== "online" || !link.unsent.length) return;
+    const count = (await send()).filter(({ ok }) => ok).length;
+    if (count) onSent(count);
+  }
+  const kept = await newsKept();
+  if (kept) {
+    hear(kept.text);
+    etag = kept.etag;
+  }
+  for (const back of ["online", "pageshow"]) addEventListener(back, () => void goOn());
+  document.addEventListener("visibilitychange", () => void goOn());
+  addEventListener("offline", () => change({ reach: "offline" }));
+  setInterval(() => void goOn(), EVERY);
+  await goOn();
+}

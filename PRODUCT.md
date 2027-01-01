@@ -45,7 +45,9 @@ and without having to remember what was in progress.
 - The page is always on show, on a second screen, while the work goes on in Rex and Claude Code. It is looked at
   far more often than it is clicked, often from a distance, and it changes by itself as the cards do.
 - An action there is short: choose a thread, go to its session, and leave the page.
-- One server, on 127.0.0.1, has all the notebooks, and can start by itself at login. A page is of one notebook, which its
+- Away from the computer, a page of its own on the phone: look at where things are, and note what comes to mind, in a few
+  seconds, standing up, often without a network.
+- One server has all the notebooks, and can start by itself at login. It answers on 127.0.0.1, and elsewhere for the phone alone. A page is of one notebook, which its
   address, its name and its icon say. The others are never shown there, nor hinted at, except when one of
   them has the name that this one asks for, or had.
 - Notebooks can be large: the trial one holds 145 cards.
@@ -64,8 +66,11 @@ and without having to remember what was in progress.
 - The terms are those of `GLOSSARY.md`, and never the ones it says to avoid.
 - Every text exists in English and in French, from `src/strings/`. English is the reference.
 - React 19, React Aria, Lucide, plain CSS and Vite. Nothing from them runs outside the browser.
-- It needs Rex, and brings it to the front in the macOS way.
-- Out of scope: use from a phone, and sharing a notebook with a team.
+- The large page needs Rex, and brings it to the front in the macOS way. That of the phone needs neither.
+- The page of the phone shows what to pick up, the projects and the cards, takes notes, without a network too, and changes what can
+  be told by a word or a tick. What takes more than that stays on the other page. It doesn't go to sessions yet.
+- A notebook is only reachable from outside when its `config.json` says so, behind a program that asks who is there.
+- Out of scope: sharing a notebook with a team.
 
 Undecided:
 
