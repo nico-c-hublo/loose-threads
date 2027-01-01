@@ -265,7 +265,8 @@ that belongs to another notebook is never shown as resumable, opened or used.
 ## On several machines
 
 A notebook can be the same on several machines, each with its own copy, through a git repository that they all reach: a private
-one, as it has all your cards. On the first machine, in the folder of the notebook:
+one, as it has all your cards. [`docs/sync.html`](docs/sync.html) shows how it works, with diagrams: open it in a browser, as
+GitHub only shows its source. On the first machine, in the folder of the notebook:
 
     cd ~/personal/.loose-threads
     git init -b main
@@ -280,8 +281,8 @@ Then choose “Synchronize with your other machines” in the settings of each, 
 - The cards, the projects and their order, the sessions to review and what looks done go from one machine to the others. The settings
   don't, as each machine has its own, nor do the transcripts: a session is resumed on the machine where it ran, which its
   card names.
-- It is done every minute by the server of the web interface. Where there is none, the mod does it, as a session starts and after
-  each reply. `loose-threads sync` does it now.
+- It is done every minute by the server of the web interface, and by the mod as a session starts and after each reply: where
+  there is no server, that is all. `loose-threads sync` does it now.
 - Without a network, everything goes on, and what you did is sent once it is back. The page says so after ten minutes without
   an exchange, and so does Claude Code under the prompt.
 - When two machines changed the same card, what each did is kept: the sessions of both, the tasks that either one ticked, added or

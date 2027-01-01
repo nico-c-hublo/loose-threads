@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How machines share a notebook</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #111d45;
+        --deep: #0c1535;
+        --raised: #1a2859;
+        --ink: #f1f4ff;
+        --soft: #aab6e0;
+        --rule: #2c3a70;
+        --track: #5a6aac;
+        --one: #6fe3c4;
+        --two: #6ea0ff;
+        --bad: #ff9d8a;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          1.125rem/1.5 "Cabin Variable",
+          Cabin,
+          system-ui,
+          sans-serif;
+        overflow-wrap: break-word;
+      }
+      header,
+      section,
+      footer {
+        padding: clamp(2rem, 5vw, 4rem) max(5vw, 1.25rem);
+      }
+      header,
+      section:nth-of-type(even) {
+        background: var(--deep);
+      }
+      .in {
+        max-width: 68rem;
+        margin-inline: auto;
+        display: grid;
+        gap: 1.5rem clamp(2rem, 6vw, 5rem);
+      }
+      @media (min-width: 56rem) {
+        .in {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+          align-items: center;
+        }
+        .flip figure {
+          order: -1;
+        }
+        .flip {
+          grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+        }
+        .top {
+          align-items: start;
+        }
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      figure,
+      table {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 2.75rem);
+        line-height: 1.12;
+        letter-spacing: -0.012em;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 1.75rem;
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+      h3 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: var(--soft);
+      }
+      .text {
+        display: grid;
+        gap: 1.125rem;
+        max-width: 40rem;
+      }
+      figure {
+        width: 100%;
+        max-width: 27rem;
+        justify-self: center;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        font:
+          15px "Cabin Variable",
+          Cabin,
+          system-ui,
+          sans-serif;
+      }
+      figcaption {
+        margin-top: 0.875rem;
+        color: var(--soft);
+        font-size: 1rem;
+      }
+      code {
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+        background: #ffffff14;
+        font:
+          0.9em ui-monospace,
+          Menlo,
+          monospace;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.75rem;
+      }
+      li {
+        position: relative;
+        padding-left: 1.75rem;
+      }
+      li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.45em;
+        width: 0.75rem;
+        height: 0.75rem;
+        border: 3px solid var(--track);
+        border-radius: 50%;
+      }
+      .goes li::before {
+        border-color: var(--one);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        text-align: left;
+        font-weight: 600;
+        color: var(--soft);
+      }
+      th,
+      td {
+        padding: 0.625rem 1rem 0.625rem 0;
+        vertical-align: top;
+        border-bottom: 1px solid var(--rule);
+        width: 50%;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="in">
+        <div class="text">
+          <h1>How a notebook stays the same on several machines</h1>
+          <p>
+            Each machine works on its own copy of the cards, and never waits for the others. A
+            private git repository is where they meet: each sends what changed there, and brings in
+            what the others did.
+          </p>
+        </div>
+        <figure>
+          <svg
+            viewBox="0 0 400 296"
+            role="img"
+            aria-label="No machine ever talks to another: one can be off while the other works."
+          >
+            <text x="20" y="24" fill="var(--ink)" font-size="19" font-weight="700">Laptop</text>
+            <text x="20" y="46" fill="var(--soft)" font-size="15">page and sessions</text>
+            <text
+              x="380"
+              y="24"
+              fill="var(--ink)"
+              font-size="19"
+              text-anchor="end"
+              font-weight="700"
+            >
+              Server
+            </text>
+            <text x="380" y="46" fill="var(--soft)" font-size="15" text-anchor="end">
+              sessions only
+            </text>
+            <path
+              d="M50 76V166L104 220H200"
+              fill="none"
+              stroke="var(--one)"
+              stroke-width="6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M350 76V166L296 220H200"
+              fill="none"
+              stroke="var(--two)"
+              stroke-width="6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="50" cy="76" r="9" fill="var(--deep)" stroke="var(--one)" stroke-width="5" />
+            <circle
+              cx="350"
+              cy="76"
+              r="9"
+              fill="var(--deep)"
+              stroke="var(--two)"
+              stroke-width="5"
+            />
+            <circle cx="200" cy="220" r="17" fill="var(--ink)" />
+            <path
+              d="M78 100V122"
+              fill="none"
+              stroke="var(--one)"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polygon points="78,130 71,119 85,119" fill="var(--one)" />
+            <text x="92" y="121" fill="var(--ink)" font-size="15">sends</text>
+            <path
+              d="M78 164V142"
+              fill="none"
+              stroke="var(--one)"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polygon points="78,134 71,145 85,145" fill="var(--one)" />
+            <text x="92" y="154" fill="var(--ink)" font-size="15">brings in</text>
+            <path
+              d="M322 100V122"
+              fill="none"
+              stroke="var(--two)"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polygon points="322,130 315,119 329,119" fill="var(--two)" />
+            <text x="308" y="121" fill="var(--ink)" font-size="15" text-anchor="end">sends</text>
+            <path
+              d="M322 164V142"
+              fill="none"
+              stroke="var(--two)"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polygon points="322,134 315,145 329,145" fill="var(--two)" />
+            <text x="308" y="154" fill="var(--ink)" font-size="15" text-anchor="end">
+              brings in
+            </text>
+            <text
+              x="200"
+              y="266"
+              fill="var(--ink)"
+              font-size="19"
+              text-anchor="middle"
+              font-weight="700"
+            >
+              Private git repository
+            </text>
+            <text x="200" y="288" fill="var(--soft)" font-size="15" text-anchor="middle">
+              all the cards, with their history
+            </text>
+          </svg>
+          <figcaption>
+            No machine ever talks to another: one can be off while the other works.
+          </figcaption>
+        </figure>
+      </div>
+    </header>
+    <main>
+      <section>
+        <div class="in flip">
+          <div class="text">
+            <h2>When it happens</h2>
+            <p>
+              On a machine that runs the web interface, its server does it every minute, even with
+              no page open, and each session does it too. Elsewhere, sessions alone do it: as one
+              starts, in case this machine was off for days, then after each reply.
+              <code>loose-threads sync</code> does it now.
+            </p>
+          </div>
+          <figure>
+            <svg
+              viewBox="0 0 400 204"
+              role="img"
+              aria-label="Each stop is an exchange. A machine where nothing runs gets nothing, until a session starts there."
+            >
+              <text x="10" y="28" fill="var(--ink)" font-size="17" font-weight="700">Laptop</text>
+              <path
+                d="M10 62H390"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="26" cy="62" r="6" fill="var(--bg)" stroke="var(--one)" stroke-width="5" />
+              <circle cx="84" cy="62" r="6" fill="var(--bg)" stroke="var(--one)" stroke-width="5" />
+              <circle
+                cx="142"
+                cy="62"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="200"
+                cy="62"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="258"
+                cy="62"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="316"
+                cy="62"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="374"
+                cy="62"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <text x="390" y="28" fill="var(--soft)" font-size="15" text-anchor="end">
+                every minute
+              </text>
+              <text x="10" y="126" fill="var(--ink)" font-size="17" font-weight="700">Server</text>
+              <path
+                d="M10 160H390"
+                fill="none"
+                stroke="var(--two)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle
+                cx="26"
+                cy="160"
+                r="9"
+                fill="var(--bg)"
+                stroke="var(--two)"
+                stroke-width="5"
+              />
+              <circle
+                cx="180"
+                cy="160"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--two)"
+                stroke-width="5"
+              />
+              <circle
+                cx="236"
+                cy="160"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--two)"
+                stroke-width="5"
+              />
+              <circle
+                cx="352"
+                cy="160"
+                r="6"
+                fill="var(--bg)"
+                stroke="var(--two)"
+                stroke-width="5"
+              />
+              <text x="14" y="194" fill="var(--soft)" font-size="15">a session starts</text>
+              <text x="390" y="194" fill="var(--soft)" font-size="15" text-anchor="end">
+                after each reply
+              </text>
+            </svg>
+            <figcaption>
+              Each stop is an exchange. A machine where nothing runs gets nothing, until a session
+              starts there.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <div class="in">
+          <div class="text">
+            <h2>What one exchange does</h2>
+            <p>
+              Five stops, always in this order. With nothing to exchange, it ends at the second one.
+            </p>
+          </div>
+          <figure>
+            <svg
+              viewBox="0 0 400 360"
+              role="img"
+              aria-label="Two machines can send at the same moment: git refuses the second one, which fetches again and retries, three times at most. The next exchange goes on from there."
+            >
+              <path
+                d="M70 30V330"
+                fill="none"
+                stroke="var(--track)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M70 330H46L22 306V129L46 105H52"
+                fill="none"
+                stroke="var(--two)"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <polygon points="60,105 49,98 49,112" fill="var(--two)" />
+              <circle
+                cx="70"
+                cy="30"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--ink)"
+                stroke-width="5"
+              />
+              <text x="96" y="31" fill="var(--ink)" font-size="16" font-weight="700">
+                Commit what changed here
+              </text>
+              <text x="96" y="51" fill="var(--soft)" font-size="14">
+                only the files of the notebook
+              </text>
+              <circle
+                cx="70"
+                cy="105"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--ink)"
+                stroke-width="5"
+              />
+              <text x="96" y="106" fill="var(--ink)" font-size="16" font-weight="700">
+                Fetch what the others sent
+              </text>
+              <text x="96" y="126" fill="var(--soft)" font-size="14">this needs the network</text>
+              <circle
+                cx="70"
+                cy="180"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--ink)"
+                stroke-width="5"
+              />
+              <text x="96" y="181" fill="var(--ink)" font-size="16" font-weight="700">
+                Put the two together
+              </text>
+              <text x="96" y="201" fill="var(--soft)" font-size="14">card by card, in memory</text>
+              <circle
+                cx="70"
+                cy="255"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--ink)"
+                stroke-width="5"
+              />
+              <text x="96" y="256" fill="var(--ink)" font-size="16" font-weight="700">
+                Write the cards, then the history
+              </text>
+              <text x="96" y="276" fill="var(--soft)" font-size="14">
+                a card being written is never lost
+              </text>
+              <circle
+                cx="70"
+                cy="330"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--ink)"
+                stroke-width="5"
+              />
+              <text x="96" y="331" fill="var(--ink)" font-size="16" font-weight="700">Send</text>
+              <text x="96" y="351" fill="var(--soft)" font-size="14">
+                another was first? back to the second stop
+              </text>
+            </svg>
+            <figcaption>
+              Two machines can send at the same moment: git refuses the second one, which fetches
+              again and retries, three times at most. The next exchange goes on from there.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <div class="in flip top">
+          <div class="text">
+            <h2>When both changed the same card</h2>
+            <p>
+              git compares lines, and would ask you to choose each time that two machines add a
+              session. Here the card is taken apart, and each task, each step, each session and each
+              section goes its own way.
+            </p>
+            <table class="wide">
+              <tr>
+                <th>On the card</th>
+                <th>What you get</th>
+              </tr>
+              <tr>
+                <td>Sessions</td>
+                <td>Those of both, latest first</td>
+              </tr>
+              <tr>
+                <td>Date</td>
+                <td>The latest</td>
+              </tr>
+              <tr>
+                <td>Tasks and steps</td>
+                <td>Ticked on one is ticked. Added on one is added. Each goes by its name</td>
+              </tr>
+              <tr>
+                <td>The same sentence, question or status, changed on both</td>
+                <td>
+                  That of the machine that committed this card last. The other stays in the history
+                </td>
+              </tr>
+              <tr>
+                <td>Removed on one, untouched on the other</td>
+                <td>Removed</td>
+              </tr>
+              <tr>
+                <td>Removed on one, changed on the other</td>
+                <td>It stays</td>
+              </tr>
+              <tr>
+                <td>Order of the tasks</td>
+                <td>That of the machine that moved some. This one's, if both did</td>
+              </tr>
+            </table>
+          </div>
+          <figure>
+            <svg
+              viewBox="0 0 400 664"
+              role="img"
+              aria-label="In green, what the laptop did. In blue, what the server did. Only a sentence that both had rewritten would have a winner."
+            >
+              <path
+                d="M180 130V146L156 170H119L95 194V206"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M220 130V146L244 170H281L305 194V206"
+                fill="none"
+                stroke="var(--two)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M95 360V396L119 420H156L180 444V460"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M305 380V396L281 420H244L220 444V460"
+                fill="none"
+                stroke="var(--two)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <rect x="100" y="0" width="200" height="136" rx="14" fill="var(--raised)" />
+              <text x="116" y="27" fill="var(--ink)" font-size="16" font-weight="700">
+                Before, on both
+              </text>
+              <text x="116" y="52" fill="var(--soft)" font-size="15">The cache is cold.</text>
+              <rect
+                x="117"
+                y="65"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--soft)"
+                stroke-width="2"
+              />
+              <text x="138" y="76" fill="var(--soft)" font-size="15">Ask Paul</text>
+              <rect
+                x="117"
+                y="89"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--soft)"
+                stroke-width="2"
+              />
+              <text x="138" y="100" fill="var(--soft)" font-size="15">Look at the bill</text>
+              <circle cx="123" cy="119" r="4.5" fill="none" stroke="var(--soft)" stroke-width="3" />
+              <text x="138" y="124" fill="var(--soft)" font-size="15">Session of 20 Dec</text>
+              <rect x="0" y="200" width="192" height="160" rx="14" fill="var(--raised)" />
+              <text x="16" y="227" fill="var(--one)" font-size="16" font-weight="700">Laptop</text>
+              <text x="16" y="252" fill="var(--soft)" font-size="15">The cache is cold.</text>
+              <rect
+                x="17"
+                y="265"
+                width="12"
+                height="12"
+                rx="3"
+                fill="var(--one)"
+                stroke="var(--one)"
+                stroke-width="2"
+              />
+              <path d="M20 271l2.5 2.5 4.5-5" fill="none" stroke="var(--deep)" stroke-width="2" />
+              <text x="38" y="276" fill="var(--one)" font-size="15">Ask Paul</text>
+              <rect
+                x="17"
+                y="289"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--soft)"
+                stroke-width="2"
+              />
+              <text x="38" y="300" fill="var(--soft)" font-size="15">Look at the bill</text>
+              <circle cx="23" cy="319" r="4.5" fill="none" stroke="var(--one)" stroke-width="3" />
+              <text x="38" y="324" fill="var(--one)" font-size="15">Session of 22 Dec</text>
+              <circle cx="23" cy="343" r="4.5" fill="none" stroke="var(--soft)" stroke-width="3" />
+              <text x="38" y="348" fill="var(--soft)" font-size="15">Session of 20 Dec</text>
+              <rect x="208" y="200" width="192" height="184" rx="14" fill="var(--raised)" />
+              <text x="224" y="227" fill="var(--two)" font-size="16" font-weight="700">Server</text>
+              <text x="224" y="252" fill="var(--two)" font-size="15">The key is wrong.</text>
+              <rect
+                x="225"
+                y="265"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--soft)"
+                stroke-width="2"
+              />
+              <text x="246" y="276" fill="var(--soft)" font-size="15">Ask Paul</text>
+              <rect
+                x="225"
+                y="289"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--soft)"
+                stroke-width="2"
+              />
+              <text x="246" y="300" fill="var(--soft)" font-size="15">Look at the bill</text>
+              <rect
+                x="225"
+                y="313"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--two)"
+                stroke-width="2"
+              />
+              <text x="246" y="324" fill="var(--two)" font-size="15">Clear old keys</text>
+              <circle cx="231" cy="343" r="4.5" fill="none" stroke="var(--two)" stroke-width="3" />
+              <text x="246" y="348" fill="var(--two)" font-size="15">Session of 23 Dec</text>
+              <circle cx="231" cy="367" r="4.5" fill="none" stroke="var(--soft)" stroke-width="3" />
+              <text x="246" y="372" fill="var(--soft)" font-size="15">Session of 20 Dec</text>
+              <rect x="100" y="456" width="200" height="208" rx="14" fill="var(--raised)" />
+              <text x="116" y="483" fill="var(--ink)" font-size="16" font-weight="700">
+                After, on both
+              </text>
+              <text x="116" y="508" fill="var(--two)" font-size="15">The key is wrong.</text>
+              <rect
+                x="117"
+                y="521"
+                width="12"
+                height="12"
+                rx="3"
+                fill="var(--one)"
+                stroke="var(--one)"
+                stroke-width="2"
+              />
+              <path d="M120 527l2.5 2.5 4.5-5" fill="none" stroke="var(--deep)" stroke-width="2" />
+              <text x="138" y="532" fill="var(--one)" font-size="15">Ask Paul</text>
+              <rect
+                x="117"
+                y="545"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--soft)"
+                stroke-width="2"
+              />
+              <text x="138" y="556" fill="var(--soft)" font-size="15">Look at the bill</text>
+              <rect
+                x="117"
+                y="569"
+                width="12"
+                height="12"
+                rx="3"
+                fill="none"
+                stroke="var(--two)"
+                stroke-width="2"
+              />
+              <text x="138" y="580" fill="var(--two)" font-size="15">Clear old keys</text>
+              <circle cx="123" cy="599" r="4.5" fill="none" stroke="var(--two)" stroke-width="3" />
+              <text x="138" y="604" fill="var(--two)" font-size="15">Session of 23 Dec</text>
+              <circle cx="123" cy="623" r="4.5" fill="none" stroke="var(--one)" stroke-width="3" />
+              <text x="138" y="628" fill="var(--one)" font-size="15">Session of 22 Dec</text>
+              <circle cx="123" cy="647" r="4.5" fill="none" stroke="var(--soft)" stroke-width="3" />
+              <text x="138" y="652" fill="var(--soft)" font-size="15">Session of 20 Dec</text>
+            </svg>
+            <figcaption>
+              In green, what the laptop did. In blue, what the server did. Only a sentence that both
+              had rewritten would have a winner.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <div class="in">
+          <div class="text">
+            <h2>Without a network</h2>
+            <p>
+              Nothing stops. What changes is committed on the machine, and goes with the next
+              exchange that works. The page and Claude Code say that it fails after ten minutes, or
+              at once if it never worked.
+            </p>
+          </div>
+          <figure>
+            <svg
+              viewBox="0 0 400 202"
+              role="img"
+              aria-label="Once the network is back, one exchange catches up with everything."
+            >
+              <text x="10" y="22" fill="var(--ink)" font-size="17" font-weight="700">Laptop</text>
+              <text x="208" y="80" fill="var(--soft)" font-size="15" text-anchor="middle">
+                committed here, sent later
+              </text>
+              <text
+                x="208"
+                y="118"
+                fill="var(--bad)"
+                font-size="15"
+                text-anchor="middle"
+                font-weight="700"
+              >
+                no network
+              </text>
+              <path
+                d="M28 48V160"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M74 48V160"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M374 48V160"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M330 48V160"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M10 48H390"
+                fill="none"
+                stroke="var(--one)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M10 160H390"
+                fill="none"
+                stroke="var(--ink)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle
+                cx="28"
+                cy="48"
+                r="6"
+                fill="var(--one)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="74"
+                cy="48"
+                r="6"
+                fill="var(--one)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="120"
+                cy="48"
+                r="6"
+                fill="var(--deep)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="164"
+                cy="48"
+                r="6"
+                fill="var(--deep)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="208"
+                cy="48"
+                r="6"
+                fill="var(--deep)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="252"
+                cy="48"
+                r="6"
+                fill="var(--deep)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="296"
+                cy="48"
+                r="6"
+                fill="var(--deep)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="330"
+                cy="48"
+                r="6"
+                fill="var(--one)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="374"
+                cy="48"
+                r="6"
+                fill="var(--one)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <text x="10" y="192" fill="var(--ink)" font-size="17" font-weight="700">
+                Private git repository
+              </text>
+            </svg>
+            <figcaption>
+              Once the network is back, one exchange catches up with everything.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <div class="in flip top">
+          <div class="text">
+            <h2>What protects your cards</h2>
+            <ul>
+              <li>
+                <b>A card that changes meanwhile</b> is read again just before it is written, and
+                put together with what comes.
+              </li>
+              <li>
+                <b>Only the files of a notebook</b> are written. Whatever else is in the repository
+                never reaches your settings nor git's own folder.
+              </li>
+              <li>
+                <b>One exchange at a time</b> on a machine: the others wait for their turn. git
+                would refuse two at once anyway.
+              </li>
+              <li>
+                <b>A merge that you started by hand</b> is left to you: nothing happens until it is
+                over.
+              </li>
+              <li>
+                <b>No question is ever asked</b>, as nobody may be there. Without access to the
+                repository, it fails and says so.
+              </li>
+            </ul>
+          </div>
+          <figure>
+            <svg
+              viewBox="0 0 400 134"
+              role="img"
+              aria-label="The cards come first. Cut short before the history moves, what came in looks like a change made here: the next exchange commits it, and puts it together again."
+            >
+              <path
+                d="M60 84H340"
+                fill="none"
+                stroke="var(--track)"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M200 84V58L176 34H84L60 58V62"
+                fill="none"
+                stroke="var(--bad)"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <polygon points="60,73 53,62 67,62" fill="var(--bad)" />
+              <text x="206" y="38" fill="var(--soft)" font-size="14">
+                starts again, nothing lost
+              </text>
+              <circle
+                cx="60"
+                cy="84"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--one)"
+                stroke-width="5"
+              />
+              <circle
+                cx="340"
+                cy="84"
+                r="9"
+                fill="var(--deep)"
+                stroke="var(--ink)"
+                stroke-width="5"
+              />
+              <circle cx="200" cy="84" r="13" fill="var(--bg)" />
+              <path
+                d="M193 77l14 14M207 77l-14 14"
+                fill="none"
+                stroke="var(--bad)"
+                stroke-width="5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <text x="60" y="122" fill="var(--ink)" font-size="15" text-anchor="middle">
+                Cards written
+              </text>
+              <text
+                x="200"
+                y="122"
+                fill="var(--bad)"
+                font-size="15"
+                text-anchor="middle"
+                font-weight="700"
+              >
+                Cut short here
+              </text>
+              <text x="324" y="122" fill="var(--ink)" font-size="15" text-anchor="middle">
+                History moves
+              </text>
+            </svg>
+            <figcaption>
+              The cards come first. Cut short before the history moves, what came in looks like a
+              change made here: the next exchange commits it, and puts it together again.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <div class="in top">
+          <div class="text">
+            <h2>What travels, and what stays</h2>
+            <h3>Goes to every machine</h3>
+            <ul class="goes">
+              <li>The cards</li>
+              <li>The projects, and their order</li>
+              <li>The sessions to review</li>
+              <li>What looks done, and your answers</li>
+            </ul>
+            <h3>Stays on each one</h3>
+            <ul>
+              <li>The settings: name of the machine, Claude Code, language</li>
+              <li>The transcripts: a session is resumed where it ran</li>
+              <li>The icon of the notebook</li>
+            </ul>
+          </div>
+          <div class="text">
+            <h2>What to know first</h2>
+            <ul>
+              <li>
+                “Last” goes by the clock of each machine, and by when it committed the card, not by
+                when you typed.
+              </li>
+              <li>
+                A failure is said on the machine where it happens. From the laptop, nothing tells
+                that the server no longer sends.
+              </li>
+              <li>
+                Two cards made apart with the same title, or the same first fifty letters, become
+                one.
+              </li>
+              <li>
+                A task that is ticked on one machine and renamed on the other is there twice: as
+                ticked, and under its new name.
+              </li>
+              <li>Whoever can write in the repository writes on your cards, which Claude reads.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="in">
+        <p class="wide">
+          To turn it on, see “On several machines” in the README. It is off by default, for each
+          notebook.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
