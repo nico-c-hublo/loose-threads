@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import dns from "node:dns";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
@@ -161,6 +162,14 @@ test(
     context.after(() => void (process.env["PATH"] = usualPath));
     context.mock.method(console, "log", (text: string) => void said.push(text));
     context.mock.method(console, "error", (text: string) => void said.push(text));
+    // There, a name that ends in .localhost may be known to the browser only.
+    const { lookup } = dns;
+    context.mock.method(dns, "lookup", (name: string, ...rest: unknown[]) => {
+      const done = rest.at(-1);
+      if (!name.endsWith(".localhost")) Reflect.apply(lookup, dns, [name, ...rest]);
+      else if (typeof done === "function")
+        Reflect.apply(done, null, [new Error(`ENOTFOUND ${name}`)]);
+    });
     const notebook = openNotebook(root, {});
     const told = (): string[] => asked().filter((line) => line.startsWith("systemctl"));
     async function started(): Promise<Server> {

@@ -54,7 +54,7 @@ import { asideOf, stepOf, wayOf } from "./steps.ts";
 import { hasRepository, keepSynced, syncNow } from "./sync.ts";
 import { allUnder, prioritiesOf, treeOf } from "./tree.ts";
 
-const ADDRESS = "127.0.0.1";
+export const ADDRESS = "127.0.0.1";
 const LARGEST = 16_384; // of a request: a note, or an id, a step and two tasks, whose names can be long, are less
 const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
 const TYPES: Record<string, string> = {

@@ -1,7 +1,10 @@
 // `loose-threads web`: opens the page of this notebook in the browser, and starts the server before that when it isn't
 // running. It is the same one for all the notebooks.
 import { readdirSync, statSync, watch } from "node:fs";
+import { get } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { json } from "node:stream/consumers";
 import { setTimeout as wait } from "node:timers/promises";
 import type { AbsolutePath } from "./card.ts";
 import { codeOf, isMissing } from "./errors.ts";
@@ -11,7 +14,7 @@ import type { Notebook } from "./notebook.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { isRexFound } from "./rex.ts";
 import { run } from "./run.ts";
-import { addressOf, openServer } from "./server.ts";
+import { ADDRESS, addressOf, openServer } from "./server.ts";
 import { addServed, hostOf, loadServed, openServed, sameAddress } from "./served.ts";
 import type { Server, ServerOptions } from "./server.ts";
 import { nodePath, serviceHere } from "./service.ts";
@@ -46,17 +49,28 @@ const sourcesChangedAt = (): number =>
     ),
   );
 
+// Browsers know that a name in .localhost is this computer, but not every system does: the server is reached by its number,
+// and told the name, which `fetch` would replace.
+const askWhose = (host: string, port: number): Promise<IncomingMessage> =>
+  new Promise((resolve, reject) => {
+    const headers = { host: `${host}:${port}` },
+      signal = AbortSignal.timeout(1000);
+    get({ host: ADDRESS, port, path: "/api/notebook", headers, signal, agent: false }, resolve).on(
+      "error",
+      reject,
+    );
+  });
 // What answers at the address of a notebook: a server that has it, something else, or nothing.
 type Answering = "ours" | "other" | "nothing";
-async function whatIsAt(address: string, { home }: Notebook): Promise<Answering> {
-  let answer: Response;
+async function whatIsAt(host: string, port: number, { home }: Notebook): Promise<Answering> {
+  let answer: IncomingMessage;
   try {
-    answer = await fetch(`${address}/api/notebook`, { signal: AbortSignal.timeout(1000) });
+    answer = await askWhose(host, port);
   } catch {
     return "nothing"; // nobody there
   }
   try {
-    return fieldsOf(await answer.json())["home"] === home ? "ours" : "other";
+    return fieldsOf(await json(answer))["home"] === home ? "ours" : "other";
   } catch {
     return "other"; // it doesn't speak as ours does
   }
@@ -98,8 +112,9 @@ export async function runWeb(
 ): Promise<Server | null> {
   const { web: strings, panel } = stringsFor(notebook.lang);
   checkBuild(page, strings);
-  const address = addressOf(makeServed(notebook), port),
-    there = await whatIsAt(address, notebook);
+  const host = makeServed(notebook),
+    address = addressOf(host, port),
+    there = await whatIsAt(host, port, notebook);
   if (there === "other") throw new Error(strings.portTaken(port));
   // It isn't installed again unasked: this terminal may lack what the one that it comes from had, as the editor.
   if (there === "nothing" && service.isInstalled()) throw new Error(strings.silent(service.log()));
@@ -123,11 +138,13 @@ export async function installWeb(
   const { web: strings, panel } = stringsFor(notebook.lang);
   if (!isRexFound()) throw new Error(panel.rexNotFound); // the service has the PATH of this terminal
   checkBuild(page, strings);
-  const address = addressOf(makeServed(notebook), port);
+  const host = makeServed(notebook),
+    address = addressOf(host, port);
   await service.stop();
-  if ((await whatIsAt(address, notebook)) !== "nothing") throw new Error(strings.portTaken(port));
+  if ((await whatIsAt(host, port, notebook)) !== "nothing")
+    throw new Error(strings.portTaken(port));
   await service.start([nodePath(), COMMAND, ...SERVE]);
-  for (let i = 0; (await whatIsAt(address, notebook)) !== "ours"; i++) {
+  for (let i = 0; (await whatIsAt(host, port, notebook)) !== "ours"; i++) {
     if (i === 50) throw new Error(strings.notStarted(service.log()));
     await wait(200);
   }
