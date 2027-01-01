@@ -32,9 +32,8 @@ export const CLAIMING: Model = "opus";
 export const SYNCS = ["off", "on"] as const;
 export type Sync = (typeof SYNCS)[number];
 // Why it isn't the same there, and since when.
-export type SyncTrouble =
-  | { is: "without repository" }
-  | { is: "failing"; since: Date; why: string };
+export type Failing = { since: Date; why: string };
+export type SyncTrouble = { is: "without repository" } | ({ is: "failing" } & Failing);
 const syncIn = (json: unknown): Sync | undefined => SYNCS.find((one) => one === json);
 
 export type Settings = {
@@ -58,20 +57,37 @@ export type Config = Omit<Settings, "machine"> & {
   claudeConfigDir: string | null;
   machine: string | null;
   phone: Phone | null;
+  relay: string | null;
 };
 // These are only written by hand: the page neither shows nor changes them.
-export const BY_HAND = ["claudeConfigDir", "phone"];
+export const BY_HAND = ["claudeConfigDir", "phone", "relay"];
+
+// An address outside this computer, null for what can't be one: what goes there is for nobody to read on the way.
+function originIn(address: unknown): string | null {
+  const url = isText(address) && URL.canParse(address) ? new URL(address) : null,
+    isHere = url?.hostname === "localhost" || url?.hostname.endsWith(".localhost") === true, // to try it
+    isSafe = url?.protocol === "https:" || (isHere && url?.protocol === "http:");
+  return url && isSafe && url.pathname === "/" && !url.search && !url.hash && !url.username
+    ? url.origin
+    : null;
+}
 
 // Where the notebook is for a phone, outside this computer: `origin` is its address there, `user` the only one who may open
-// it, and `host` and `port` where the server waits for the program that answers at that address.
-export type Phone = { origin: string; user: string; host: string; port: number };
+// it, and `host` and `port` where the server waits for the program that answers at that address. With `machines`, this one
+// is the relay of the others, which reach it there.
+export type Phone = {
+  origin: string;
+  user: string;
+  host: string;
+  port: number;
+  machines: boolean;
+};
 const LISTEN = "127.0.0.1:4391"; // for a program that runs here
 function phoneIn(json: unknown): Phone | null {
   if (json === undefined || json === null) return null;
-  const { address, user, listen = LISTEN } = fieldsOf(json);
-  const url = isText(address) && URL.canParse(address) ? new URL(address) : null,
-    isSafe = url?.protocol === "https:" || url?.hostname.endsWith(".localhost") === true; // to try it here
-  if (!url || !isSafe || url.pathname !== "/" || url.search || url.hash || url.username)
+  const { address, user, listen = LISTEN, machines = false } = fieldsOf(json),
+    origin = originIn(address);
+  if (origin === null)
     throw new Error('"phone" needs an "address" such as "https://threads.example.com"');
   if (!isText(user) || !user)
     throw new Error(
@@ -80,7 +96,17 @@ function phoneIn(json: unknown): Phone | null {
   const [, host, port] = (isText(listen) && /^\[?([^\s[\]]+)\]?:(\d{1,5})$/.exec(listen)) || [];
   if (!host || !(Number(port) > 0 && Number(port) < 65_536))
     throw new Error(`the "listen" of "phone" must be such as "${LISTEN}"`);
-  return { origin: url.origin, user, host, port: Number(port) };
+  if (typeof machines !== "boolean") throw new Error('"machines" of "phone" must be true or false');
+  return { origin, user, host, port: Number(port), machines };
+}
+// Where the relay of the notebook is, null when this machine tells the others nothing, or is the relay.
+function relayIn(json: unknown, phone: Phone | null): string | null {
+  if (json === undefined || json === null) return null;
+  const origin = originIn(json);
+  if (origin === null)
+    throw new Error('"relay" must be an address such as "https://threads.example.com"');
+  if (phone?.machines) throw new Error('with "machines", this one is the relay: it has no "relay"');
+  return origin;
 }
 export function configIn(json: unknown): Config {
   const fields = fieldsOf(json);
@@ -99,6 +125,7 @@ export function configIn(json: unknown): Config {
   if (!sync) throw new Error('"sync" must be "on" or "off"');
   const name = nameIn(text("name") ?? "");
   if (name === undefined) throw new Error('"name" must have a letter or a digit');
+  const phone = phoneIn(fields["phone"]);
   return {
     name,
     filing,
@@ -109,7 +136,8 @@ export function configIn(json: unknown): Config {
     claudeCommand: text("claudeCommand"),
     lang: langOf(fields["lang"]),
     machine: text("machine"),
-    phone: phoneIn(fields["phone"]),
+    phone,
+    relay: relayIn(fields["relay"], phone),
   };
 }
 

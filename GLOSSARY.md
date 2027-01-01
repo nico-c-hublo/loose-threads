@@ -44,6 +44,14 @@ Said of a notebook whose machines exchange its cards, through a git repository t
 its own copy, with or without the others.
 _Avoid_: shared, replicated, backed up
 
+**Relay**:
+The machine that is always on, and that tells each of the others which sessions are open elsewhere. The cards don't go through it.
+_Avoid_: hub, master; server, which every machine can have
+
+**Word**:
+What a machine tells the relay: its name, its open sessions, and the last commit that it knows of.
+_Avoid_: presence, heartbeat, status
+
 **Session**:
 One conversation with Claude Code, on one card at most.
 _Avoid_: conversation, chat
@@ -52,6 +60,10 @@ _Avoid_: conversation, chat
 Said of a session that Claude Code is running now, in a pane of Rex or in another terminal. It is busy while
 Claude works on a reply.
 _Avoid_: live, running, active
+
+**Away**:
+Said of a session that is open on another machine. It is seen from here, and can't be gone to.
+_Avoid_: remote; elsewhere, which is where a closed session ran
 
 **Carried**:
 Said of the card of a session that `/clear` has emptied. The session that takes its place goes on with that card, and is

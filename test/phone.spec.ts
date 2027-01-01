@@ -10,14 +10,14 @@ import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook, saveSettings } from "../src/notebook.ts";
 import { inside, shorten } from "../src/paths.ts";
-import { SECRET, USER, secretOf, secretPath } from "../src/phone.ts";
+import { SECRET, USER, phoneSecretOf, phoneSecretPath } from "../src/phone.ts";
 import { hostOf } from "../src/served.ts";
 import type { Served } from "../src/served.ts";
 import { openServer } from "../src/server.ts";
 import { configIn } from "../src/settings.ts";
 import { SHOWS, shownAs } from "../src/snapshot.ts";
 import { stringsFor } from "../src/strings/index.ts";
-import { folder, freePort, tempHome, write } from "./helpers.ts";
+import { folder, freePort, listenTo, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
   within = { timeout: 5000 };
@@ -38,32 +38,6 @@ const ask = (port: number, path: string, { method = "GET", body, headers = {} }:
     });
     sent.on("error", reject).end(body === undefined ? "" : JSON.stringify(body));
   });
-
-// What is said on a connection that stays open, as it comes.
-async function listenTo(
-  context: TestContext,
-  port: number,
-  path: string,
-  headers: Record<string, string>,
-) {
-  const heard: string[] = [];
-  const sent = request({ port, path, host: "127.0.0.1", headers });
-  context.after(() => void sent.destroy());
-  const type = await new Promise<string | undefined>((resolve, reject) => {
-    sent.on("error", reject).on("response", (response) => {
-      response.setEncoding("utf8").on("data", (chunk: string) => {
-        for (const event of chunk.split("\n\n").filter(Boolean))
-          heard.push(event.replace("data: ", ""));
-      });
-      resolve(response.headers["content-type"]);
-    });
-    sent.end();
-  });
-  const until = async (isSo: () => boolean): Promise<void> => {
-    while (!isSo()) await wait(20); // the test has a limit of its own
-  };
-  return { heard, type, until };
-}
 
 // Two notebooks, and only the first has an address for a phone.
 let made = 0;
@@ -92,7 +66,7 @@ async function served(context: TestContext, beat?: number) {
   }));
   const server = await openServer({ served: () => all, page, port, ...(beat && { beat }) });
   context.after(server.close);
-  const letIn = { host: HOST, [SECRET]: secretOf(), [USER]: "ana" },
+  const letIn = { host: HOST, [SECRET]: phoneSecretOf(), [USER]: "ana" },
     shows = { [SHOWS]: shownAs(shorten(book.home)) };
   const get = (path: string, headers: Record<string, string> = letIn) =>
     ask(door, path, { headers });
@@ -112,7 +86,7 @@ test("only who the program in front has let in sees the notebook", within, async
   assert.equal((await get("/phone/")).text, "the phone's page");
   for (const wrong of [
     { [SECRET]: "" },
-    { [SECRET]: `${secretOf()}x` },
+    { [SECRET]: `${phoneSecretOf()}x` },
     { [USER]: "" },
     { [USER]: "bob" },
     { [USER]: "ana, bob" },
@@ -179,7 +153,11 @@ test(
   within,
   async (context) => {
     const { book, door, letIn, get } = await served(context),
-      { heard, type, until } = await listenTo(context, door, "/phone/events", letIn);
+      { heard, type, until } = await listenTo(context, {
+        port: door,
+        path: "/phone/events",
+        headers: letIn,
+      });
     assert.equal(type, "text/event-stream");
     await until(() => heard.length === 1);
     const etag = heard[0] ?? "";
@@ -196,7 +174,11 @@ test(
 
 test("a phone hears from the server even when nothing is new", within, async (context) => {
   const { door, letIn } = await served(context, 30),
-    { heard, until } = await listenTo(context, door, "/phone/events", letIn);
+    { heard, until } = await listenTo(context, {
+      port: door,
+      path: "/phone/events",
+      headers: letIn,
+    });
   await until(() => heard.length > 3);
   assert.equal(new Set(heard).size, 1);
 });
@@ -345,10 +327,10 @@ test(
 
 test("the secret is made once, for this person alone", () => {
   const env = { HOME, XDG_CONFIG_HOME: folder(HOME, "elsewhere") },
-    secret = secretOf(env);
+    secret = phoneSecretOf(env);
   assert.match(secret, /^[\w-]{43}$/);
-  assert.equal(secretOf(env), secret);
-  assert.equal(statSync(secretPath(env)).mode & 0o777, 0o600);
+  assert.equal(phoneSecretOf(env), secret);
+  assert.equal(statSync(phoneSecretPath(env)).mode & 0o777, 0o600);
 });
 
 test(
@@ -367,7 +349,7 @@ test(
     const all: Served[] = [{ home: notebook.home, ok: true, notebook }];
     const server = await openServer({ served: () => all, page: root, port: await freePort() });
     context.after(server.close);
-    assert.equal(existsSync(secretPath()), false);
+    assert.equal(existsSync(phoneSecretPath()), false);
   },
 );
 
@@ -397,9 +379,15 @@ test(
 test("the address for a phone is in https, for one person, and written by hand", () => {
   const phone = (more: object): unknown =>
     configIn({ phone: { address: ADDRESS, user: "ana", ...more } }).phone;
-  assert.deepEqual(phone({}), { origin: ADDRESS, user: "ana", host: "127.0.0.1", port: 4391 });
+  assert.deepEqual(phone({}), {
+    origin: ADDRESS,
+    user: "ana",
+    host: "127.0.0.1",
+    port: 4391,
+    machines: false,
+  });
   assert.deepEqual(phone({ address: `${ADDRESS}/`, listen: "[::]:80" }), {
-    ...{ origin: ADDRESS, user: "ana", host: "::", port: 80 },
+    ...{ origin: ADDRESS, user: "ana", host: "::", port: 80, machines: false },
   });
   assert.ok(phone({ address: "http://phone.localhost:4477" }));
   for (const wrong of [

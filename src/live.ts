@@ -12,14 +12,16 @@ import { isMissing, messageOf } from "./errors.ts";
 import { changedAt } from "./files.ts";
 import { CONFIG, ICON } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
+import type { Others } from "./machines.ts";
 import { openSessions } from "./open-sessions.ts";
 import type { OpenSession } from "./open-sessions.ts";
 import { inside, shorten } from "./paths.ts";
 import { ORDER } from "./projects.ts";
 import { settingsOf } from "./settings.ts";
+import type { Failing } from "./settings.ts";
 import type { News, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
-import { syncText } from "./strings/index.ts";
+import { relayText, syncText } from "./strings/index.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { troubleOf } from "./sync.ts";
 
@@ -30,20 +32,25 @@ export type Followed = {
   store: Store;
   tabs: Tabs;
   strings: PanelStrings;
+  others: Pick<Others, "find">;
+  relayTrouble: Failing | null;
 };
 
 // One whose tab has just been opened is open too, although Claude Code doesn't say so yet.
 function stateOf(
   session: Session,
-  { store, tabs }: Pick<Followed, "store" | "tabs">,
+  { store, tabs, others }: Pick<Followed, "store" | "tabs" | "others">,
   open: OpenSession[],
 ): SessionState {
   const found = store.resumable(session),
     running =
       open.find(({ id }) => id === session.id) ??
       (tabs.isStarting(session.id) ? { busy: false } : null);
-  if (!found.ok && (found.why === "outside" || !running)) return { is: "lost", why: found.why };
+  if (!found.ok && found.why === "outside") return { is: "lost", why: found.why };
   if (running) return { is: "open", busy: running.busy };
+  const there = others.find(session.id);
+  if (there) return { is: "away", ...there };
+  if (!found.ok) return { is: "lost", why: found.why };
   return { is: "closed", until: found.ok && found.until ? dayOf(found.until) : null };
 }
 
@@ -57,7 +64,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
 
   function look(): Snapshot {
     const followed = current(),
-      { store, tabs } = followed;
+      { store, tabs, others } = followed;
     strings = followed.strings;
     const cards = store.load().toSorted(latestFirst),
       sessions = cards.flatMap((card) => card.sessions),
@@ -80,7 +87,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       tally,
       order: store.loadOrder(),
       sessions: Object.fromEntries(
-        sessions.map((one) => [one.id, stateOf(one, { store, tabs }, open)]),
+        sessions.map((one) => [one.id, stateOf(one, { store, tabs, others }, open)]),
       ),
       folders: Object.fromEntries(
         [...sessions, ...proposals.map(({ session }) => session)].flatMap(({ id, cwd }) =>
@@ -98,6 +105,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
         [
           store.trouble && strings.settings(store.trouble),
           syncText(strings, troubleOf(followed.notebook), shorten(notebook.home)),
+          relayText(strings, followed.relayTrouble),
         ]
           .filter(Boolean)
           .join(" ") || null,

@@ -6,7 +6,7 @@
 // a program. The other texts are only ever written, on cards and in the settings: never a command nor a path.
 //
 // A notebook can also have an address for a phone, outside this computer: src/phone.ts says who is let in there, and what
-// little can be asked.
+// little can be asked. The other machines of the notebook can reach it there too, for what src/relay.ts says.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
@@ -34,24 +34,28 @@ import { fieldsOf, isText } from "./json.ts";
 import { HEADERS } from "./headers.ts";
 import { follow } from "./live.ts";
 import type { Followed } from "./live.ts";
+import { openHere, openOthers, wordIn } from "./machines.ts";
+import type { Word } from "./machines.ts";
 import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { noteIn } from "./noted.ts";
 import { inside, shorten } from "./paths.ts";
-import { forPhone, isForPhone, isLetIn, secretOf } from "./phone.ts";
+import { forPhone, isForPhone, isLetIn, phoneSecretOf } from "./phone.ts";
+import { MACHINES, isMachine, joinRelay, relaySecretOf } from "./relay.ts";
+import type { Link } from "./relay.ts";
 import { bringForward } from "./rex.ts";
 import { changesIn, oneLineOf } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 import { hostOf, sameAddress } from "./served.ts";
 import type { Served } from "./served.ts";
 import { LONGEST, SHOWS, shownAs } from "./snapshot.ts";
-import type { Reply } from "./snapshot.ts";
+import type { News, Reply } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
 import type { Strings } from "./strings/index.ts";
 import { asideOf, stepOf, wayOf } from "./steps.ts";
-import { hasRepository, keepSynced, syncNow } from "./sync.ts";
+import { hasRepository, keepSynced, lacks, sharedAt, syncNow, watchShared } from "./sync.ts";
 import { allUnder, prioritiesOf, treeOf } from "./tree.ts";
 
 export const ADDRESS = "127.0.0.1";
@@ -149,6 +153,8 @@ const replyOf = (shown: Shown): Reply =>
 type From = "here" | "phone";
 type Serving = {
   handle: (request: IncomingMessage, response: ServerResponse, from: From) => Promise<void>;
+  handleMachine: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
+  isTold: () => boolean; // whether another machine says when it has sent something to the repository
   close: () => void;
 };
 // `served` tells which notebooks there are now: the person can add one, or take one away, at any time.
@@ -168,9 +174,22 @@ function furnish(notebook: Notebook, opening: Opening) {
   return { notebook, strings, store, filer: createFiler(notebook, store), tabs };
 }
 
+// Whether the machines of a notebook tell one another what is open on them.
+const isRelayed = ({ relay, phone }: Notebook): boolean =>
+  relay !== null || phone?.machines === true;
+// What goes to the other machines through the repository.
+function sharedIn(news: News): string | null {
+  if (!news.ok) return null;
+  const { cards, projects, proposals, claims, order } = news.snapshot;
+  return JSON.stringify([cards, projects, proposals, claims, order]);
+}
+const SOON = 1_500; // ms: what the person does next goes along
+
 type Serves = Required<Omit<ServerOptions, "port">>;
 function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
-  const opening = nothingOpening();
+  const opening = nothingOpening(),
+    others = openOthers(() => notebook.machine);
+  let link: Link | null = null; // with the relay, for a machine that has one
   let { notebook, strings, store, filer, tabs } = furnish(opened, opening);
   // The page changes the settings, and so may the person, in the file.
   function current(): Followed {
@@ -178,11 +197,13 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     if (now !== notebook) ({ notebook, strings, store, filer, tabs } = furnish(now, opening));
     // The page goes there, unless it would find another notebook.
     const host = sameAddress(notebook, served()) ? null : hostOf(notebook);
-    return { notebook, host, store, tabs, strings: strings.panel };
+    const relayTrouble = link?.trouble() ?? null;
+    return { notebook, host, store, tabs, strings: strings.panel, others, relayTrouble };
   }
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
     phones = new Set<ServerResponse>(),
+    machines = new Set<ServerResponse>(),
     showing = new Map<string, Promise<Reply>>(); // by the id of the session
   let changes = 0; // how many times something new was told
   const etagNow = (): string => `"${started} ${changes}"`;
@@ -193,8 +214,69 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     changes += 1;
     for (const open of pages) open.write(`data: ${news}\n\n`);
     tellPhones();
+    if (!isRelayed(notebook)) return;
+    tellMachines();
+    const now = sharedIn(live.news());
+    if (now !== null && now !== shared) syncSoon();
+    shared = now ?? shared;
   });
-  const beating = setInterval(tellPhones, beat);
+  let shared = sharedIn(live.news());
+
+  const ourWord = (): Word => ({
+    machine: notebook.machine,
+    at: sharedAt(notebook.home),
+    open: openHere(live.news()),
+  });
+  // The relay hands on what each of the others said, and a machine only says what is its own.
+  const allWords = (): string => JSON.stringify([ourWord(), ...others.words()]);
+  let lastTold = "";
+  function tellMachines(): void {
+    const words = link ? JSON.stringify(ourWord()) : allWords();
+    if (words === lastTold) return;
+    lastTold = words;
+    link?.tell();
+    for (const open of machines) open.write(`data: ${words}\n\n`);
+  }
+  // Another machine has just said this.
+  function hear(words: Word[]): void {
+    if (link) others.hearAll(words);
+    else words.forEach(others.hear);
+    live.refresh();
+    if (!link) tellMachines();
+    if (notebook.sync === "on") void catchUp(words).catch(() => {}); // git isn't there: what synchronizes says so
+  }
+  async function catchUp(words: Word[]): Promise<void> {
+    for (const { at } of words)
+      if (at !== null && (await lacks(notebook.home, at))) return syncSoon();
+  }
+  // The cards have changed, here or there.
+  let toSync: NodeJS.Timeout | undefined;
+  function syncSoon(): void {
+    clearTimeout(toSync);
+    if (notebook.sync === "on" && !isOver) toSync = setTimeout(() => void syncHere(), SOON);
+  }
+  async function syncHere(): Promise<void> {
+    await syncNow(notebook).catch(() => {}); // it is kept, for the pages to say
+    if (isOver) return;
+    live.refresh();
+    tellMachines();
+  }
+  let isOver = false,
+    unwatch = (): void => {};
+  function watchAnew(): void {
+    unwatch();
+    unwatch = watchShared(opened.home, tellMachines);
+  }
+  if (isRelayed(opened)) watchAnew();
+  if (opened.relay !== null) link = joinRelay({ relay: opened.relay, word: ourWord, hear });
+
+  const beating = setInterval(() => {
+    tellPhones();
+    if (!isRelayed(opened)) return;
+    watchAnew();
+    tellMachines();
+    for (const open of machines) open.write(`data: ${allWords()}\n\n`);
+  }, beat);
   function keepOpen(response: ServerResponse, among: Set<ServerResponse>, first: string): void {
     response.writeHead(200, { ...HEADERS, "content-type": "text/event-stream" });
     response.write(`${first}\n\n`);
@@ -646,8 +728,20 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
   return {
     handle: (request, response, from) =>
       handle(request, response, from).catch((error) => fail(response, error, strings)),
+    async handleMachine(request, response) {
+      if (request.method === "GET") return keepOpen(response, machines, `data: ${allWords()}`);
+      const word = request.method === "POST" ? wordIn(await bodyOf(request)) : null;
+      if (!word) return answer(response, 400);
+      hear([word]);
+      answer(response, 200);
+    },
+    isTold: () => link?.isUp() ?? machines.size > 0,
     close() {
+      isOver = true;
       clearInterval(beating);
+      clearTimeout(toSync);
+      unwatch();
+      link?.stop();
       live.stop();
     },
   };
@@ -696,12 +790,19 @@ export async function openServer(options: ServerOptions): Promise<Server> {
   const phones = served().flatMap((one) =>
       one.ok && one.notebook.phone ? [one.notebook.phone] : [],
     ),
-    secret = phones.length ? secretOf() : "";
+    secret = phones.length ? phoneSecretOf() : "",
+    relaySecret = phones.some(({ machines }) => machines) ? relaySecretOf() : null;
   async function handlePhone(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { host, origin } = request.headers;
     for (const one of served()) {
       const phone = one.ok ? one.notebook.phone : null;
       if (!phone || new URL(phone.origin).host !== host) continue;
+      // No browser asks for that, and nobody signs in there: the program in front lets it through as it comes.
+      if (request.url === MACHINES) {
+        if (!phone.machines || relaySecret === null || !isMachine(request.headers, relaySecret))
+          break;
+        return servingOf(one)?.handleMachine(request, response);
+      }
       const isOurs = request.method === "GET" || origin === phone.origin;
       if (!isOurs || !isLetIn(request.headers, secret, phone)) break;
       return servingOf(one)?.handle(request, response, "phone");
@@ -737,10 +838,12 @@ export async function openServer(options: ServerOptions): Promise<Server> {
           });
       }),
     );
+    // What is open here is told to the other machines whether or not a page is open. So is the rest kept the same there.
+    for (const one of served()) if (one.ok && isRelayed(one.notebook)) servingOf(one);
   } catch (error) {
     close();
     throw error;
   }
-  stopSync = keepSynced(served); // whether or not a page is open
+  stopSync = keepSynced(served, { isTold: (home) => open.get(home)?.isTold() ?? false });
   return { close };
 }

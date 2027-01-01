@@ -118,6 +118,8 @@ export const fr: Strings = {
       `Onglet ouvert, mais la fiche « ${title} » n'a pas été mise à jour : ${why}`,
     settings: (why) => `Les réglages de Claude Code sont illisibles : ${why}`,
     notSynced: (since, why) => `Pas synchronisé avec tes autres machines depuis : ${since}. ${why}`,
+    notRelayed: (since, why) =>
+      `Les sessions ouvertes sur tes autres machines ne sont plus connues depuis : ${since}. ${why}`,
     withoutRepository: (home) =>
       `${home} n'est pas un dépôt git : il n'y a rien avec quoi le synchroniser. Le README de Loose threads dit comment en faire un.`,
   },
@@ -473,6 +475,8 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     resumeOne: "Rouvrir",
     isOpen: "Ouverte",
     working: "Claude travaille",
+    isOpenOn: (machine) => `Ouverte sur ${machine}`,
+    workingOn: (machine) => `Sur ${machine}, Claude travaille`,
     waits: (days) =>
       days <= 0
         ? "Attend ta réponse"

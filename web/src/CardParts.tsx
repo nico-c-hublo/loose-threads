@@ -56,15 +56,16 @@ export function Sessions({
             const { id, date, machine, title } = session,
               known = now.sessions[id],
               state = known?.is,
-              isBusy = known?.is === "open" && known.busy,
-              about = [isDay(date) ? day(date) : date, machine, note(session)].filter(Boolean),
+              isBusy = (known?.is === "open" || known?.is === "away") && known.busy,
+              ranOn = known?.is === "away" ? "" : machine, // the note names it
+              about = [isDay(date) ? day(date) : date, ranOn, note(session)].filter(Boolean),
               // The large button may be out of sight: what was asked for is said here.
               does =
                 opening === id ? panel.opening : state === "open" ? web.goToOne : web.resumeOne;
             return (
               <li key={id}>
                 <span>{title}</span>
-                {state !== "lost" && (
+                {state !== "lost" && state !== "away" && (
                   <button
                     className="link"
                     aria-label={`${does}, ${title}`}

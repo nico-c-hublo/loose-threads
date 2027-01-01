@@ -190,6 +190,7 @@ opens on what to pick up, or on the projects if that is where you last were, and
   changed by then.
 - On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. Going to a session,
   what is left over, the sessions to review and the settings are for the other page.
+- While it is in sight, what changes in the notebook shows at once.
 - At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait.
 
 To have it on a phone, outside this computer, a program in front of the server has to answer at an address in https and ask who
@@ -203,6 +204,7 @@ is there: a reverse proxy, with a service to sign in. Say so in the `config.json
 
 - `address`: where the phone finds it. Two notebooks can't have the same one, and a notebook without `phone` can't be reached.
 - `user`: the only one who may open it, as that program names them in the header `Remote-User`.
+- `machines`: `true` for your other machines to come there too, [as below](#which-sessions-are-open-elsewhere). By default, none can.
 - `listen`: where the server waits for that program, `127.0.0.1:4391` by default. Write `0.0.0.0:4391` if it runs in a container
   of this computer. If it runs on another machine, have what goes from one to the other encrypted, by a private tunnel,
   whose address goes here, or by https on this computer too: otherwise the secret and the cards go there in clear, and whoever
@@ -211,7 +213,8 @@ is there: a reverse proxy, with a service to sign in. Say so in the `config.json
 Start the server again: it makes a secret, in `~/.config/loose-threads/phone-secret`. Without it, or for another user, the
 server answers nothing but a refusal. The program in front has to:
 
-- let nothing through without signing in, with no exception, not even for what is under `/phone/`;
+- let nothing through without signing in, not even what is under `/phone/`. The only exception is `/machines`, if you have
+  asked for it;
 - add two headers to what it lets in, in place of any that came with these names: `Remote-User`, with who signed in, and
   `X-Loose-Threads-Secret`, with that secret;
 - keep the cookie of the one who signed in: the server has no use for it. If that cookie goes to all that is under the same
@@ -276,8 +279,9 @@ threads only. Launched anywhere else, you see everything but them.
 A path belongs to the nearest folder above it that holds `.loose-threads`. A session or a card's `dir`
 that belongs to another notebook is never shown as resumable, opened or used.
 
-`config.json`, beside the cards' `threads/` directory, is optional. The page writes all of it but `claudeConfigDir`, and
-`phone`, which is [below the page that it is for](#on-a-phone):
+`config.json`, beside the cards' `threads/` directory, is optional. The page writes all of it but `claudeConfigDir`,
+`phone`, which is [below the page that it is for](#on-a-phone), and `relay`, which is [with the other
+machines](#which-sessions-are-open-elsewhere):
 
     {
       "name": "Personal",
@@ -348,6 +352,38 @@ Then choose “Synchronize with your other machines” in the settings of each, 
   git-crypt or LFS do, can't be synchronized: it says so, and leaves them as they are.
 - Only the files of a notebook are ever written from the repository, but whoever can write there writes on your cards, which Claude
   reads.
+
+### Which sessions are open elsewhere
+
+git says nothing of the sessions that are open. If one of your machines is always on, and has an address [for a phone](#on-a-phone), it
+can be the relay of the others: each page then shows that Claude is working in a thread, whatever the machine, and a card that
+changes on one is on the others within seconds. On that machine, in the `config.json` of the notebook:
+
+    "phone": {
+      "address": "https://threads.example.net",
+      "user": "ana",
+      "machines": true
+    }
+
+On each of the others, and not on that one:
+
+    "relay": "https://threads.example.net"
+
+- Start the server again on the first one: it makes a secret, in `~/.config/loose-threads/relay-secret`. Copy that file to the
+  same place on the others, for you alone to read (`chmod 600`), and start their servers again.
+- The program in front has to let `/machines` through without signing in, that path only, to the letter: nobody is there to sign in. It
+  takes away `Remote-User` and `X-Loose-Threads-Secret`, and leaves `Authorization` as it comes: that is where the secret is.
+- A machine opens that connection itself, so none but the relay has to be reached. It tells the name of the machine, which sessions
+  of its cards are open, in which of them Claude is working, and the last commit that it knows the repository to have. No card goes that
+  way.
+- Whoever gets hold of that secret can read that, say that Claude is working where it isn't, and have the machines
+  look at the repository. They can't read a card, change one, or open a session. To change it, remove the file on the relay, start its server again, and copy
+  the new one.
+- Each machine needs a name of its own, in its settings. One that says nothing for two minutes, as it is asleep or off, no longer has
+  any session open for the others.
+- A session that is open elsewhere is named with its machine, and can't be gone to from here.
+- The cards still go through git. It is asked every five minutes instead of every minute while the relay answers, and as
+  before when it doesn't. The page says so when it isn't let in, or after ten minutes without an answer.
 
 ## A card
 
@@ -528,6 +564,8 @@ reads JSON written elsewhere, `src/run.ts` runs another program, `src/errors.ts`
 `src/worktree.ts` tells which branch a session works on. `src/filing.ts` puts a session on a card, and
 `src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it.
 `src/sync.ts` exchanges the cards with the other machines through git, and `src/merge.ts` puts two versions of one together.
+`src/relay.ts` joins the machine that is always on, `src/machines.ts` says what they tell one another, and `src/secrets.ts` keeps
+what proves who asks.
 `src/tools.ts` does what Claude asks with a tool, and `src/named.ts` finds what a name stands for. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then

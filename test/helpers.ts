@@ -12,9 +12,11 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { AbsolutePath } from "../src/card.ts";
 import { openSessionsOf, transcriptOf } from "../src/claude-files.ts";
@@ -190,6 +192,28 @@ export const freePort = (): Promise<number> =>
       probe.close(() => resolve(at && typeof at === "object" ? at.port : 0));
     });
   });
+
+// What is said on a connection that stays open, as it comes. The test has to have a limit of its own.
+type Listening = { port: number; path: string; headers: Record<string, string> };
+export async function listenTo(context: TestContext, { port, path, headers }: Listening) {
+  const heard: string[] = [];
+  const sent = request({ port, path, host: "127.0.0.1", headers });
+  context.after(() => void sent.destroy());
+  const type = await new Promise<string | undefined>((resolve, reject) => {
+    sent.on("error", reject).on("response", (response) => {
+      response.setEncoding("utf8").on("data", (chunk: string) => {
+        for (const event of chunk.split("\n\n").filter(Boolean))
+          heard.push(event.replace("data: ", ""));
+      });
+      resolve(response.headers["content-type"]);
+    });
+    sent.end();
+  });
+  return { heard, type, until: (isSo: () => boolean) => until(context, isSo) };
+}
+export async function until({ signal }: TestContext, isSo: () => boolean | Promise<boolean>) {
+  while (!(await isSo())) await wait(20, undefined, { signal });
+}
 
 // A process that goes on until the end of the test, started in a pane of Rex or, without one, in another terminal.
 export function goingOn(context: TestContext, pane?: string): number {

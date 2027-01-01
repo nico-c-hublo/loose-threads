@@ -5,7 +5,7 @@
 // The notebook goes on being written meanwhile, by a session or by the page. So the files come before the history: were
 // this to stop anywhere, what was brought in would look written here, and be brought in again. A file that has changed
 // since it was committed is put together with what comes, never written over.
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { AbsolutePath } from "./card.ts";
@@ -20,7 +20,7 @@ import { isAlive } from "./open-sessions.ts";
 import { inside } from "./paths.ts";
 import { ORDER } from "./projects.ts";
 import { run } from "./run.ts";
-import type { SyncTrouble } from "./settings.ts";
+import type { Failing, SyncTrouble } from "./settings.ts";
 
 const REMOTE = "origin";
 // What goes from one machine to the others. The settings don't: each has its own. Neither does what someone else would put
@@ -335,7 +335,6 @@ async function alone(home: AbsolutePath, act: () => Promise<void>): Promise<void
 
 // How it went last, whoever did it: kept beside the history, for the page and for the sessions to say. `since` is when it
 // started to fail, null once it has worked.
-type Failing = Omit<Extract<SyncTrouble, { is: "failing" }>, "is">;
 const STATE = "loose-threads.json";
 type State = { hasWorked: boolean; failing: Failing | null };
 function readState(home: AbsolutePath): State {
@@ -377,16 +376,58 @@ export async function syncNow(place: Place): Promise<void> {
   }
 }
 
-const EVERY = 60_000; // ms
+// Where git keeps what it last knew of the repository.
+const KNOWN = ["refs", "remotes", REMOTE];
+// The last commit that this machine knows it to have, whoever brought it or sent it. It is read again and again, so git isn't
+// asked. null when it can't tell, as before the first exchange, or once git has put it away with others: the next one writes
+// it again, and the others look from time to time in any case.
+export function sharedAt(home: AbsolutePath): string | null {
+  try {
+    const head = readFileSync(inside(repositoryOf(home), "HEAD"), "utf8"),
+      branch = /^ref: refs\/heads\/([\w./-]+)$/m.exec(head)?.[1];
+    return branch
+      ? readFileSync(inside(repositoryOf(home), ...KNOWN, branch), "utf8").trim() || null
+      : null;
+  } catch {
+    return null; // not there, or a folder: another branch can start with the name of this one
+  }
+}
+// Says when that may have changed, until it is told to stop. git can remove that folder and make it again: whoever watches
+// has to look at it anew from time to time.
+export function watchShared(home: AbsolutePath, tell: () => void): () => void {
+  try {
+    const watcher = watch(inside(repositoryOf(home), ...KNOWN), tell);
+    watcher.on("error", () => watcher.close());
+    return () => watcher.close();
+  } catch {
+    return () => {}; // nothing was ever exchanged, or the system watches too much already
+  }
+}
+// Whether another machine knows of a commit that we don't have.
+export const lacks = async (home: AbsolutePath, commit: string): Promise<boolean> =>
+  !(await run("git", [`--git-dir=${repositoryOf(home)}`, "cat-file", "-e", commit])).ok;
+
+// What changed here may still have to be sent, and nobody else knows.
+const fails = (home: AbsolutePath): boolean => readState(home).failing !== null;
+const EVERY = 60_000, // ms
+  RARELY = 5; // times as much, for a notebook that is told when something has changed elsewhere
+type Keeping = { every?: number; isTold?: (home: AbsolutePath) => boolean };
 // Does it again and again for the notebooks that ask for it, until it is told to stop. What goes wrong is kept beside each.
-export function keepSynced(served: () => Served[], every = EVERY): () => void {
+export function keepSynced(
+  served: () => Served[],
+  { every = EVERY, isTold = () => false }: Keeping = {},
+): () => void {
   let isOver = false,
+    rounds = 0,
     soon: NodeJS.Timeout | undefined;
   async function round(): Promise<void> {
     try {
-      const all = served().flatMap((one) =>
-        one.ok && one.notebook.sync === "on" ? [one.notebook] : [],
-      );
+      const isForAll = rounds++ % RARELY === 0,
+        all = served().flatMap((one) =>
+          one.ok && one.notebook.sync === "on" && (isForAll || !isTold(one.home) || fails(one.home))
+            ? [one.notebook]
+            : [],
+        );
       await Promise.allSettled(all.map(syncNow));
     } catch {
       // the list of the notebooks can't be read: whoever opens a page is told

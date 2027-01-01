@@ -124,6 +124,8 @@ export const en = {
     settings: (why: string) => `Claude Code's settings can't be read: ${why}`,
     notSynced: (since: string, why: string) =>
       `Not synchronized with your other machines since ${since}: ${why}`,
+    notRelayed: (since: string, why: string) =>
+      `Which sessions are open on your other machines isn't known since ${since}: ${why}`,
     withoutRepository: (home: string) =>
       `${home} isn't a git repository: there is nothing to synchronize it with. The README of Loose threads says how to make it one.`,
   },
@@ -506,6 +508,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
     resumeOne: "Resume",
     isOpen: "Open",
     working: "Claude is working",
+    isOpenOn: (machine: string) => `Open on ${machine}`,
+    workingOn: (machine: string) => `On ${machine}, Claude is working`,
     waits: (days: number) =>
       days <= 0
         ? "Waiting for your answer"

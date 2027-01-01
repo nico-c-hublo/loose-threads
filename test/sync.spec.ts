@@ -8,6 +8,7 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -18,7 +19,7 @@ import { openNotebook } from "../src/notebook.ts";
 import type { Notebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
 import { openStore, parse } from "../src/store.ts";
-import { keepSynced, syncNow, troubleOf } from "../src/sync.ts";
+import { keepSynced, sharedAt, syncNow, troubleOf } from "../src/sync.ts";
 import { folder, git, script, tempHome, twoMachines as makeTwo, uuid, write } from "./helpers.ts";
 
 const HOME = tempHome();
@@ -412,7 +413,7 @@ test("the notebooks that ask for it are kept up to date, and the others left alo
   let all: Notebook[] = [mac.notebook, off];
   const stop = keepSynced(
     () => all.map((notebook) => ({ home: notebook.home, ok: true, notebook })),
-    20,
+    { every: 20 },
   );
   context.after(stop);
   const until = async (isSo: () => boolean): Promise<void> => {
@@ -427,6 +428,69 @@ test("the notebooks that ask for it are kept up to date, and the others left alo
   assert.equal(far.text(), CARD);
   all = [mac.notebook, far.notebook];
   await until(() => far.text() === mac.text());
+});
+
+test("a notebook that is told of what changes elsewhere asks for it less often", async (context) => {
+  const { mac, far } = twoMachines();
+  const asked = { mac: 0, far: 0 };
+  let rounds = 0;
+  const stop = keepSynced(
+    () => {
+      rounds += 1;
+      return [mac, far].map(({ notebook }) => ({
+        ...{ home: notebook.home, ok: true },
+        // What is read of it only when it is its turn.
+        notebook: Object.defineProperty({ ...notebook }, "machine", {
+          get: () => {
+            asked[notebook === mac.notebook ? "mac" : "far"] += 1;
+            return notebook.machine;
+          },
+        }),
+      }));
+    },
+    { every: 1, isTold: (home) => home === mac.notebook.home },
+  );
+  context.after(stop);
+  while (rounds < 10) await new Promise((resolve) => setTimeout(resolve, 20));
+  stop();
+  assert.ok(asked.mac > 0 && asked.mac * 3 < asked.far, JSON.stringify(asked));
+});
+
+test("a notebook that is told of changes looks as often as the others while it can't send its own", async (context) => {
+  const { mac, shared } = twoMachines();
+  renameSync(shared, `${shared}.away`);
+  await assert.rejects(mac.sync());
+  renameSync(`${shared}.away`, shared);
+  let rounds = 0;
+  const stop = keepSynced(
+    () => {
+      rounds += 1;
+      // The first round is for all, whatever they are told.
+      return rounds > 1 ? [{ home: mac.notebook.home, ok: true, notebook: mac.notebook }] : [];
+    },
+    { every: 1, isTold: () => true },
+  );
+  context.after(stop);
+  while (rounds < 3) await new Promise((resolve) => setTimeout(resolve, 20));
+  stop();
+  assert.equal(ask(shared, "rev-parse", "main"), ask(mac.notebook.home, "rev-parse", "HEAD"));
+  assert.match(
+    readFileSync(inside(mac.notebook.home, ".git", "loose-threads.json"), "utf8"),
+    /true}$/,
+  );
+});
+
+test("the last commit that is known of the repository, when there is one", async () => {
+  const { mac } = twoMachines(),
+    { home } = mac.notebook;
+  await mac.sync();
+  assert.equal(sharedAt(home), ask(home, "rev-parse", "origin/main"));
+  rmSync(inside(home, ".git", "refs", "remotes", "origin", "main"));
+  assert.equal(sharedAt(home), null);
+  // Another branch starts with the name of this one: git makes a folder of it.
+  write(inside(home, ".git", "refs", "remotes", "origin", "main", "cards"), "x");
+  assert.equal(sharedAt(home), null);
+  assert.equal(sharedAt(inside(home, "nowhere")), null);
 });
 
 test("a file that is older than the last commit is sent too", async () => {

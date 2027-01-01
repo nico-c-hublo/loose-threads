@@ -47,7 +47,8 @@ and without having to remember what was in progress.
 - An action there is short: choose a thread, go to its session, and leave the page.
 - Away from the computer, a page of its own on the phone: look at where things are, and note what comes to mind, in a few
   seconds, standing up, often without a network.
-- One server has all the notebooks, and can start by itself at login. It answers on 127.0.0.1, and elsewhere for the phone alone. A page is of one notebook, which its
+- One server has all the notebooks, and can start by itself at login. It answers on 127.0.0.1, and elsewhere for the phone and
+  the person's other machines alone. A page is of one notebook, which its
   address, its name and its icon say. The others are never shown there, nor hinted at, except when one of
   them has the name that this one asks for, or had.
 - Notebooks can be large: the trial one holds 145 cards.

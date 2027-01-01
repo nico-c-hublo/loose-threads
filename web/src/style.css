@@ -1900,7 +1900,7 @@ h3 > span {
 .sessions small {
   grid-column: 1 / 3;
 }
-.sessions small.open {
+.sessions small:is(.open, .away) {
   color: var(--ink);
 }
 .sessions small.busy {

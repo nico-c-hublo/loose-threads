@@ -40,6 +40,8 @@ export function useNote(now: Snapshot): (session: Session) => string {
     switch (state?.is) {
       case "open":
         return state.busy ? web.working : web.isOpen;
+      case "away":
+        return state.busy ? web.workingOn(state.on) : web.isOpenOn(state.on);
       case "closed":
         return state.until ? panel.until(day(state.until)) : "";
       case "lost":

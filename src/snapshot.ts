@@ -8,6 +8,7 @@ import type { Lang } from "./strings/index.ts";
 // Where a session is. `until` is the day its transcript is deleted, if that is soon.
 export type SessionState =
   | { is: "open"; busy: boolean }
+  | { is: "away"; on: string; busy: boolean } // open on another machine, which is named
   | { is: "closed"; until: string | null }
   | { is: "lost"; why: "outside" | "elsewhere" | "deleted" };
 
@@ -46,7 +47,7 @@ export type Heard<Shown = Snapshot> = { server: string; news: News<Shown> };
 export const isBusy = (card: Card, sessions: Snapshot["sessions"]): boolean =>
   card.sessions.some(({ id }) => {
     const state = sessions[id];
-    return state?.is === "open" && state.busy;
+    return (state?.is === "open" || state?.is === "away") && state.busy;
   });
 // What became of a request: to go to a session, or to change something. `said` is empty when it shows by itself, and
 // `undo` names what was changed, for the page to ask that it be taken back.

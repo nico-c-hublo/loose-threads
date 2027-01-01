@@ -32,6 +32,7 @@ export type Notebook = Settings & {
   keeps: (transcript: AbsolutePath) => boolean;
   isSetUp: boolean; // whether the person has chosen its settings
   phone: Phone | null; // where it is for a phone, null when it is for this computer only
+  relay: string | null; // the address of the machine that hands on what each one has open, null when there is none
 };
 
 // The real path of the part that exists: a link must not lead from one notebook to another.
@@ -64,7 +65,9 @@ function configText(home: AbsolutePath): string | null {
   }
 }
 type Chosen = Settings & Pick<Notebook, "isSetUp">;
-function readConfig(home: AbsolutePath): Chosen & Pick<Config, "claudeConfigDir" | "phone"> {
+function readConfig(
+  home: AbsolutePath,
+): Chosen & Pick<Config, "claudeConfigDir" | "phone" | "relay"> {
   try {
     const text = configText(home),
       json: unknown = text === null ? null : JSON.parse(text),
