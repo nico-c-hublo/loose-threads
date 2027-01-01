@@ -57,17 +57,17 @@ export const claudeArgs = (
 // so tools that set the environment per folder (mise, direnv) do their work there too. The Claude
 // configuration is named only when it isn't the usual one: naming ~/.claude isn't the same as
 // leaving it out, Claude Code would look for its login elsewhere.
+// `where` is the session of Rex that it goes in, or a pane of it: null when Rex knows by itself, and "new" when there is none.
 export const tabArgs = (
   { claudeDir, claudeIsUsual }: Notebook,
   title: string,
   cwd: AbsolutePath,
   command: string[],
-  session: string | null = null,
+  where: string | null = null,
 ): string[] => [
-  "window",
-  "new",
-  ...(session === null ? [] : ["-s", session]),
-  label(title),
+  ...(where === "new"
+    ? ["new", label(title), "--window", label(title)]
+    : ["window", "new", ...(where === null ? [] : ["-s", where]), label(title)]),
   "--json",
   "--interactive",
   "-c",
@@ -129,12 +129,14 @@ export async function paneOf(pid: number): Promise<string | null> {
 // Beside which pane, or in which session, a new tab goes. null when Rex knows by itself: in the session of the pane that
 // this runs in. A service runs in none: Rex then refuses to choose between several sessions, and doesn't tell which one
 // its app shows. So the tab goes beside the first of these processes that is in a pane, or else in the first session.
+// "new" when Rex has no session, as on a computer that has just started and that nobody is in front of.
 export async function whereToOpen(
   pids: () => number[],
   { REX_BLOCK, REX_SESSION } = process.env,
 ): Promise<string | null> {
   if (REX_BLOCK || REX_SESSION) return null;
-  const [first = null, ...others] = await sessionIds();
+  const [first, ...others] = await sessionIds();
+  if (first === undefined) return "new";
   if (!others.length) return null; // nothing to choose
   for (const pid of pids()) {
     const pane = await paneOf(pid);

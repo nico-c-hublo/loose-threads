@@ -6,9 +6,10 @@ import { openSessionsOf } from "./claude-files.ts";
 import { codeOf, isMissing } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { inside } from "./paths.ts";
+import { inAppOf } from "./snapshot.ts";
 
-// `busy` while Claude is working on a reply.
-export type OpenSession = { id: string; pid: number; busy: boolean };
+// `busy` while Claude is working on a reply, and `inApp` its id in the app of Claude.
+export type OpenSession = { id: string; pid: number; busy: boolean; inApp: string | null };
 
 export function isAlive(pid: number): boolean {
   try {
@@ -26,9 +27,9 @@ function sessionIn(file: AbsolutePath): OpenSession | null {
     throw error;
   }
   try {
-    const { sessionId, pid, status } = fieldsOf(JSON.parse(text));
+    const { sessionId, pid, status, bridgeSessionId } = fieldsOf(JSON.parse(text));
     return isText(sessionId) && typeof pid === "number" && isAlive(pid)
-      ? { id: sessionId, pid, busy: status === "busy" }
+      ? { id: sessionId, pid, busy: status === "busy", inApp: inAppOf(bridgeSessionId) }
       : null;
   } catch {
     return null; // still being written

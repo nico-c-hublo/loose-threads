@@ -356,6 +356,34 @@ textarea {
   margin-top: 1.125rem;
 }
 
+:is(a, p).main {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+/* where the button that leads to it will be */
+.main.starting {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 400;
+}
+.main.wide + .hint {
+  margin-top: 0.5rem;
+  text-align: center;
+}
+.where {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.write .link {
+  justify-self: start;
+}
+
 /* a card */
 article {
   overflow-wrap: anywhere;
@@ -526,6 +554,14 @@ article > h1 + .hint {
 .sheet .find {
   margin: 0.25rem 0 0.125rem;
   background: var(--bg);
+}
+.sheet .refused {
+  padding: 0.5rem 0 0.75rem;
+}
+.sheet textarea {
+  margin-top: 0.25rem;
+  background: var(--bg);
+  font-size: 1.125rem;
 }
 .sheet .choice {
   min-height: 3.25rem;

@@ -55,7 +55,7 @@ export function Sessions({
           {card.sessions.map((session) => {
             const { id, date, machine, title } = session,
               known = now.sessions[id],
-              state = known?.is,
+              state = known?.is === "starting" ? "open" : known?.is,
               isBusy = (known?.is === "open" || known?.is === "away") && known.busy,
               ranOn = known?.is === "away" ? "" : machine, // the note names it
               about = [isDay(date) ? day(date) : date, ranOn, note(session)].filter(Boolean),

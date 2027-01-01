@@ -111,6 +111,13 @@ export const en = {
       "Rex isn't found from where the server of the notebook was started. If that is a terminal, stop it there with Ctrl-C, then run loose-threads web in a tab of Rex. If it starts by itself, run loose-threads web --install in a tab of Rex. No Rex yet? It is at superlogical.com/rex.",
     typed: "Typed into Claude's tab. Sending it is up to you.",
     notReady: "Claude wasn't ready: nothing was typed.",
+    sent: (machine: string) => `Sent to Claude, on ${machine}.`,
+    notStarted: (machine: string) =>
+      `It didn't start. The log of the server, on ${machine}, says why.`,
+    notOnCard: (machine: string) =>
+      `Sent to Claude, but the card wasn't updated. The log of the server, on ${machine}, says why.`,
+    noFolder: (folder: string, machine: string) =>
+      `The folder of this thread, “${folder}”, isn't on ${machine}.`,
     edited: "Card opened in a tab.",
     card: (title: string) => `Card ${title}`,
     pickUp: (path: string) => `Read the card ${path} and let's pick this up.`,
@@ -559,6 +566,19 @@ Notebook: ${home}. It depends on the folder you are in.`,
     changeThread: "Change this thread",
     menu: "Menu",
     nothingFound: (query: string) => `No thread has “${query}”.`,
+    // A session that starts from the phone, and what Claude is sent.
+    startOn: (machine: string) => `Start on ${machine}`,
+    yourPrompt: "Your message to Claude",
+    preparing: "One moment…",
+    proposed: "Back to the proposed text",
+    send: "Send",
+    sending: "Sending…",
+    notSent: "No answer. Send it again as it is: it won't start twice.",
+    starting: (machine: string) => `Claude is starting on ${machine}…`,
+    maybeAsks: (machine: string) =>
+      `Still nothing? Claude may be asking there whether you trust the folder. Answer it in Rex, on ${machine}.`,
+    openInApp: "Open in Claude",
+    notInApp: (machine: string) => `A session is open on ${machine}, without Remote Control.`,
   },
   // What the mod says, inside Claude Code.
   mod: {

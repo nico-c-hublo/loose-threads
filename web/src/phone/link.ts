@@ -5,18 +5,25 @@ import { useSyncExternalStore } from "react";
 import type { NoteDestination } from "../../../src/card.ts";
 import { today } from "../../../src/dates.ts";
 import { noteIn } from "../../../src/noted.ts";
-import { SHOWS, isHeard, isReply, shownAs } from "../../../src/snapshot.ts";
-import type { News, PhoneSnapshot, Reply } from "../../../src/snapshot.ts";
+import { SHOWS, isHeard, isPrepared, isReply, shownAs } from "../../../src/snapshot.ts";
+import type { News, PhoneSnapshot, Prepared, Reply } from "../../../src/snapshot.ts";
 import { answeredBy } from "./reach.ts";
 import type { Reach } from "./reach.ts";
-import { NO_DRAFT, readDraft, readUnsent } from "./unsent.ts";
-import type { Draft, Unsent } from "./unsent.ts";
+import { NO_DRAFT, readDraft, readPrompts, readUnsent } from "./unsent.ts";
+import type { Draft, Prompts, Unsent } from "./unsent.ts";
 
 // `news` is the last that was told, null before the first.
-type Link = { news: News<PhoneSnapshot> | null; reach: Reach; unsent: Unsent[]; draft: Draft };
+type Link = {
+  news: News<PhoneSnapshot> | null;
+  reach: Reach;
+  unsent: Unsent[];
+  draft: Draft;
+  prompts: Prompts;
+};
 const UNSENT = "loose-threads-phone-unsent",
-  DRAFT = "loose-threads-phone-draft";
-let link: Link = { news: null, reach: "online", unsent: [], draft: NO_DRAFT };
+  DRAFT = "loose-threads-phone-draft",
+  PROMPTS = "loose-threads-phone-prompts";
+let link: Link = { news: null, reach: "online", unsent: [], draft: NO_DRAFT, prompts: {} };
 const listeners = new Set<() => void>();
 function change(next: Partial<Link>): void {
   link = { ...link, ...next };
@@ -37,6 +44,15 @@ function keepUnsent(unsent: Unsent[]): void {
 export function keepDraft(draft: Draft): void {
   localStorage.setItem(DRAFT, JSON.stringify(draft));
   change({ draft });
+}
+function keepPrompts(prompts: Prompts): void {
+  localStorage.setItem(PROMPTS, JSON.stringify(prompts));
+  change({ prompts });
+}
+// null to go back to what the notebook proposes.
+export function keepPrompt(card: string, text: string | null): void {
+  const { [card]: last, ...others } = link.prompts;
+  keepPrompts(text === null ? others : { ...others, [card]: { text, at: last?.at ?? null } });
 }
 
 // The news, where the browser keeps files: they are too large for the place where the notes are. In a tab, they would stay
@@ -65,8 +81,10 @@ async function newsKept(): Promise<{ text: string; etag: string | null } | null>
 
 let etag: string | null = null; // of the last that was told
 // It is somebody else who is there: they aren't shown what the last one was. Notes that wait stay, as nobody else has them.
+// What was written for Claude goes: it was proposed from the cards.
 async function forgetNews(): Promise<void> {
   etag = null;
+  keepPrompts({});
   change({ news: null });
   try {
     await caches.delete(NEWS);
@@ -120,16 +138,35 @@ let looking = Promise.resolve();
 const look = (): Promise<void> =>
   (looking = looking.then(askNews).catch(() => change({ reach: "offline" }))); // the network left halfway
 
-const ask = async (path: string, what: object): Promise<Reply | null> => {
+const answerOf = async (path: string, what: object): Promise<unknown> => {
   const { news } = link,
     answer = await answerTo(`/api/${path}`, {
       method: "POST",
       headers: news?.ok ? { [SHOWS]: shownAs(news.snapshot.home) } : {},
       body: JSON.stringify(what),
     });
-  const reply: unknown = await answer?.json().catch(() => null); // it has nothing to say of a request that it can't read
+  return answer?.json().catch(() => null); // it has nothing to say of a request that it can't read
+};
+const ask = async (path: string, what: object): Promise<Reply | null> => {
+  const reply = await answerOf(path, what);
   return isReply(reply) ? reply : null;
 };
+export async function prepare(card: string): Promise<Prepared | null> {
+  const prepared = await answerOf("prepare", { card });
+  return isPrepared(prepared) ? prepared : null;
+}
+// Sends Claude what the person wrote. Without an answer, it may have arrived: the same text, sent again soon, has the same
+// `at`, by which the server knows that it is the same, even if the window was closed or the page loaded again meanwhile.
+const SOON = 10 * 60_000; // ms
+export async function sendPrompt(card: string, prompt: string): Promise<Reply | null> {
+  const last = link.prompts[card]?.at ?? 0,
+    at = Date.now() - last < SOON ? last : Date.now();
+  keepPrompts({ ...link.prompts, [card]: { text: prompt, at } });
+  const reply = await act("send", { card, prompt, at });
+  // What was written since, in a window opened again, is for another session.
+  if (reply?.ok && link.prompts[card]?.text === prompt) keepPrompt(card, null);
+  return reply;
+}
 // What the person changes is asked, then looked at: null when nobody answered, and nothing has changed then.
 export async function act(path: string, what: object): Promise<Reply | null> {
   const reply = await ask(path, what);
@@ -211,6 +248,7 @@ export async function connect({ onSent, onNewer }: Heeded): Promise<void> {
   change({
     unsent: readUnsent(localStorage.getItem(UNSENT)),
     draft: readDraft(localStorage.getItem(DRAFT)),
+    prompts: readPrompts(localStorage.getItem(PROMPTS)),
     ...(navigator.onLine ? {} : { reach: "offline" }),
   });
   const isInSight = (): boolean => document.visibilityState === "visible";

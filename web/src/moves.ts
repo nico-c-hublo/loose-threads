@@ -42,7 +42,8 @@ export const canBeEpic = (card: Card, under: Card[]): boolean | null =>
 type Known = Pick<Snapshot, "main" | "sessions">;
 function openIn(card: Card, { main, sessions }: Known): string | null {
   const session = main[card.id];
-  return session !== undefined && sessions[session]?.is === "open" ? session : null;
+  const is = session === undefined ? undefined : sessions[session]?.is;
+  return session !== undefined && (is === "open" || is === "starting") ? session : null;
 }
 
 // Where the step that a thread is at is done: on its own card, or on that of the thread that the step became, and so

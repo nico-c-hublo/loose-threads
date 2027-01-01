@@ -433,7 +433,10 @@ on the note.
   notes wait. Signed out, it is a link, in ink. It explains nothing: what was noted isn't lost, and the count says it.
 - **Sheets**: what chooses a place comes from the top, over the keyboard; the menu of a card comes from the bottom, near the thumb.
   They fade in for 200ms, and so does a message. Nothing else moves but the lap.
-- There is no button towards a session: none would open there.
+- **The session**: one yellow button under the title, which opens the session in the app of Claude, or the window that starts one.
+  While Claude starts, a line has the place of that button, without its color, so that nothing jumps.
+- **The window that starts one**: the whole prompt, in a field that grows with it, the name of the folder under it, and “Send”. The
+  keyboard waits for a tap: there is something to read first. When nothing can start, it only says why.
 
 ## Do's and Don'ts
 

@@ -963,7 +963,7 @@ test(
     assert.deepEqual(then, [SHOWN, "open -a Rex"]);
     // It is the one to go to at once, although Claude Code hasn't listed it.
     const now = await told(ours, ({ main }) => main["ci"] === id);
-    assert.deepEqual(now.sessions, { [id]: { is: "open", busy: false } });
+    assert.deepEqual(now.sessions, { [id]: { is: "starting" } });
     assert.deepEqual(await start(), { ok: true, said: "Already open: Slow CI" });
     closeTab();
     await start();
@@ -1056,7 +1056,7 @@ test("a card, a project or a session that changes is told at once", within, asyn
   const { ours, notebook, card, claudeDir } = await served(context);
   const now = await told(ours, () => true);
   assert.deepEqual(now.sessions, {
-    [uuid(1)]: { is: "open", busy: false },
+    [uuid(1)]: { is: "open", busy: false, inApp: null },
     [uuid(2)]: { is: "closed", until: null },
   });
   assert.deepEqual(now.main, { ci: uuid(1) });

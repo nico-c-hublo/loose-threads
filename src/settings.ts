@@ -74,18 +74,20 @@ function originIn(address: unknown): string | null {
 
 // Where the notebook is for a phone, outside this computer: `origin` is its address there, `user` the only one who may open
 // it, and `host` and `port` where the server waits for the program that answers at that address. With `machines`, this one
-// is the relay of the others, which reach it there.
+// is the relay of the others, which reach it there. With `sessions`, they can start one here from that address, and send
+// Claude what it starts with.
 export type Phone = {
   origin: string;
   user: string;
   host: string;
   port: number;
   machines: boolean;
+  sessions: boolean;
 };
 const LISTEN = "127.0.0.1:4391"; // for a program that runs here
 function phoneIn(json: unknown): Phone | null {
   if (json === undefined || json === null) return null;
-  const { address, user, listen = LISTEN, machines = false } = fieldsOf(json),
+  const { address, user, listen = LISTEN, machines = false, sessions = false } = fieldsOf(json),
     origin = originIn(address);
   if (origin === null)
     throw new Error('"phone" needs an "address" such as "https://threads.example.com"');
@@ -97,7 +99,8 @@ function phoneIn(json: unknown): Phone | null {
   if (!host || !(Number(port) > 0 && Number(port) < 65_536))
     throw new Error(`the "listen" of "phone" must be such as "${LISTEN}"`);
   if (typeof machines !== "boolean") throw new Error('"machines" of "phone" must be true or false');
-  return { origin, user, host, port: Number(port), machines };
+  if (typeof sessions !== "boolean") throw new Error('"sessions" of "phone" must be true or false');
+  return { origin, user, host, port: Number(port), machines, sessions };
 }
 // Where the relay of the notebook is, null when this machine tells the others nothing, or is the relay.
 function relayIn(json: unknown, phone: Phone | null): string | null {

@@ -13,7 +13,8 @@ import { latestNotes, nameOf, placesFor, seenIn } from "../web/src/phone/lists.t
 import { answeredBy } from "../web/src/phone/reach.ts";
 import { readPlace, writePlace } from "../web/src/phone/place.ts";
 import type { Place } from "../web/src/phone/place.ts";
-import { NO_DRAFT, readDraft, readUnsent } from "../web/src/phone/unsent.ts";
+import { openOf, startOf } from "../web/src/phone/sessions.ts";
+import { NO_DRAFT, readDraft, readPrompts, readUnsent } from "../web/src/phone/unsent.ts";
 
 const TODAY = "2026-12-29";
 const card = (id: string, front: string[] = [], body = ""): Card =>
@@ -21,7 +22,7 @@ const card = (id: string, front: string[] = [], body = ""): Card =>
 const nowWith = (cards: Card[], projects: string[] = []): PhoneSnapshot => ({
   ...{ home: shorten(expand("~/x")), lang: "en", today: TODAY, cards, claims: {} },
   projects: projects.map((id) => ({ id, title: id, dirs: [], description: "" })),
-  ...{ order: projects, sessions: {} },
+  ...{ order: projects, sessions: {}, startsOn: null },
 });
 const ids = (cards: Card[]): string[] => cards.map(({ id }) => id);
 
@@ -59,6 +60,67 @@ test("the notes that wait are read back, and what isn't one is left out", () => 
   assert.deepEqual(readDraft(JSON.stringify(draft)), draft);
   assert.deepEqual(readDraft('{ "text": "a" }'), { text: "a", to: { project: null } });
   assert.deepEqual(readDraft("{"), NO_DRAFT);
+});
+
+test("what was written for Claude is read back, for each card", () => {
+  const prompts = { ci: { text: "Go on,\nplease", at: 1 }, other: { text: "", at: null } };
+  assert.deepEqual(readPrompts(JSON.stringify(prompts)), prompts);
+  assert.deepEqual(readPrompts('{ "ci": { "text": 3 }, "b": "a", "other": { "text": "a" } }'), {
+    other: { text: "a", at: null },
+  });
+  for (const kept of [null, "", "{", "3"]) assert.deepEqual(readPrompts(kept), {}, String(kept));
+});
+
+const id = (n: number): string => `3b5452ce-1e8d-42d8-bc86-00000000000${n}`;
+const runs = (...ns: number[]): string =>
+  ["## Sessions", ...ns.map((n) => `- 2026-12-27 · Mac · S${n} · \`${id(n)}\` · ~/x`)].join("\n");
+
+test("the session to go to is the latest that the app of Claude can show", () => {
+  const thread = card("ci", [], runs(3, 2, 1)),
+    shown = { is: "open", busy: false, inApp: "session_2" } as const,
+    hidden = { is: "open", busy: true, inApp: null } as const;
+  assert.equal(openOf(thread, {}), null);
+  assert.equal(openOf(thread, { [id(1)]: { is: "closed", until: null } }), null);
+  assert.deepEqual(openOf(thread, { [id(3)]: hidden }), { is: "not in app", on: "Mac" });
+  assert.deepEqual(openOf(thread, { [id(3)]: hidden, [id(2)]: shown }), {
+    ...{ is: "in app", on: "Mac", address: "https://claude.ai/code/session_2" },
+  });
+  // It names the machine where it is open, whatever the card says of it.
+  assert.deepEqual(openOf(thread, { [id(1)]: { ...shown, is: "away", on: "Server" } }), {
+    ...{ is: "in app", on: "Server", address: "https://claude.ai/code/session_2" },
+  });
+  assert.deepEqual(openOf(thread, { [id(3)]: { is: "starting" }, [id(2)]: shown }), {
+    ...{ is: "starting", on: "Mac" },
+  });
+});
+
+test("a session starts from a thread that goes on, or from the one that its step became", () => {
+  const cards = [
+    card("ci", [], runs(1)),
+    card("plan", [], "## Steps\n\n- [x] One\n- [ ] Two [[step]]"),
+    card("step"),
+    card("over", [], "## Steps\n\n- [x] One"),
+    card("done", ["status: done"]),
+    card("epic", ["type: epic"]),
+  ];
+  const now = { ...nowWith(cards), startsOn: "Server" },
+    from = (name: string, one: PhoneSnapshot = now): [string, boolean] | null => {
+      const found = cards.find((thread) => thread.id === name),
+        start = found ? startOf(found, seenIn(one)) : null;
+      return start && [start.card.id, start.isFirst];
+    };
+  assert.deepEqual(from("ci"), ["ci", true]);
+  assert.deepEqual(from("plan"), ["step", true]);
+  assert.deepEqual(from("over"), ["over", false]); // there is first to say that it is done
+  assert.deepEqual([from("done"), from("epic")], [null, null]);
+  assert.equal(from("ci", { ...now, startsOn: null }), null);
+  // One that is open comes first, if it can be gone to.
+  const open = (inApp: string | null) => ({
+    ...now,
+    sessions: { [id(1)]: { is: "open", busy: false, inApp } as const },
+  });
+  assert.deepEqual(from("ci", open("session_1")), ["ci", false]);
+  assert.deepEqual(from("ci", open(null)), ["ci", true]);
 });
 
 test("the last notes are those of the cards and the ideas together, the latest first", () => {
@@ -104,7 +166,7 @@ test("the threads of a project are the person's to move first, then Claude's, an
       card("done", ["status: done"]),
       card("aside", ["status: aside"]),
     ]),
-    sessions: { [open]: { is: "open", busy: true } },
+    sessions: { [open]: { is: "open", busy: true, inApp: null } },
   });
   const [row] = seen.rows;
   assert.ok(row);

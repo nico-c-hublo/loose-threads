@@ -35,7 +35,10 @@ import { NoteView } from "./NoteView.tsx";
 import { goBack, goTo, keepTop, topHere, usePlace } from "./going.ts";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
+import { startOf } from "./sessions.ts";
+import type { Start } from "./sessions.ts";
 import { PlaceSheet, Sheet } from "./Sheet.tsx";
+import { StartSheet } from "./StartSheet.tsx";
 import { say, useSaid } from "./toast.ts";
 import type { Sign } from "./toast.ts";
 import { NOWHERE } from "./unsent.ts";
@@ -207,10 +210,19 @@ function openSearch(): void {
   document.querySelector<HTMLInputElement>(".view .find")?.focus();
 }
 
-// What the person can decide of a thread, and where else it can go.
-type Chosen = { card: Card; seen: Seen; doing: Doing; move: () => void; close: () => void };
-function MoreSheet({ card, seen, doing, move, close }: Chosen) {
-  const { web } = useWords(),
+// What the person can decide of a thread, and where else it can go. A session starts from here when the card has something
+// else to offer first.
+type Chosen = {
+  card: Card;
+  seen: Seen;
+  doing: Doing;
+  start: Start | null;
+  begin: () => void;
+  move: () => void;
+  close: () => void;
+};
+function MoreSheet({ card, seen, doing, start, begin, move, close }: Chosen) {
+  const { web, phone } = useWords(),
     { kinds, ways, trees, now } = seen,
     kind = kinds.get(card.id) ?? card.status,
     under = spotOf(trees, card.id)?.under ?? [],
@@ -226,6 +238,13 @@ function MoreSheet({ card, seen, doing, move, close }: Chosen) {
   return (
     <Sheet title={unmarked(card.title)} from="below" close={close}>
       <ul>
+        {start && !start.isFirst && (
+          <li>
+            <button className="choice" aria-haspopup="dialog" onClick={begin}>
+              <span>{phone.startOn(start.on)}</span>
+            </button>
+          </li>
+        )}
         {decisions.map((status) => (
           <li key={status}>
             <button
@@ -263,12 +282,13 @@ export function App() {
     strings = stringsFor(lang),
     doing = useMemo(() => doingIn(strings), [strings]),
     seen = useMemo(() => (news?.ok ? seenIn(news.snapshot) : null), [news]),
-    [sheet, openSheet] = useState<"more" | "move" | null>(null),
+    [sheet, openSheet] = useState<"more" | "move" | "start" | null>(null),
     view = useRef<HTMLElement>(null),
     field = useRef<HTMLTextAreaElement>(null),
     at = writePlace(place);
   const card =
-    place.at === "card" ? seen?.now.cards.find(({ id }) => id === place.card) : undefined;
+      place.at === "card" ? seen?.now.cards.find(({ id }) => id === place.card) : undefined,
+    start = card && seen ? startOf(card, seen) : null;
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -289,6 +309,7 @@ export function App() {
     field.current?.focus();
   }
   const close = (): void => openSheet(null);
+  const begin = (): void => openSheet(doing.isReached() ? "start" : null);
   function shown(): ReactNode {
     if (place.at === "note") return <NoteView {...{ seen, draft, unsent, doing, field }} />;
     if (!seen) {
@@ -306,7 +327,11 @@ export function App() {
         return <SearchList seen={seen} />;
       case "card":
         return card ? (
-          <CardPage key={at} {...{ card, seen, unsent, doing }} move={() => openSheet("move")} />
+          <CardPage
+            key={at}
+            {...{ card, seen, unsent, doing, start, begin }}
+            move={() => openSheet("move")}
+          />
         ) : (
           <p className="hint">{strings.web.noCard}</p>
         );
@@ -326,7 +351,16 @@ export function App() {
       <Toast />
       <Menu place={place} yours={seen?.yours ?? 0} open={open} />
       {seen && card && sheet === "more" && (
-        <MoreSheet {...{ card, seen, doing, close }} move={() => openSheet("move")} />
+        <MoreSheet {...{ card, seen, doing, start, begin, close }} move={() => openSheet("move")} />
+      )}
+      {start && sheet === "start" && (
+        <StartSheet
+          {...{ start, doing, close }}
+          done={() => {
+            close();
+            goTo({ at: "card", card: start.card.id });
+          }}
+        />
       )}
       {seen && card && sheet === "move" && (
         <PlaceSheet

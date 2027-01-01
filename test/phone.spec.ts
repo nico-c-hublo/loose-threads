@@ -4,9 +4,12 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
+import { basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { openSessionsOf } from "../src/claude-files.ts";
 import { today } from "../src/dates.ts";
+import { messageOf } from "../src/errors.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openNotebook, saveSettings } from "../src/notebook.ts";
 import { inside, shorten } from "../src/paths.ts";
@@ -15,9 +18,21 @@ import { hostOf } from "../src/served.ts";
 import type { Served } from "../src/served.ts";
 import { openServer } from "../src/server.ts";
 import { configIn } from "../src/settings.ts";
-import { SHOWS, shownAs } from "../src/snapshot.ts";
+import { SHOWS, isHeard, shownAs } from "../src/snapshot.ts";
 import { stringsFor } from "../src/strings/index.ts";
-import { folder, freePort, listenTo, tempHome, write } from "./helpers.ts";
+import type { Snapshot } from "../src/snapshot.ts";
+import {
+  NEW_PANE,
+  fakeRex,
+  folder,
+  freePort,
+  listenTo,
+  script,
+  tempHome,
+  until,
+  write,
+  writeOpen,
+} from "./helpers.ts";
 
 const HOME = tempHome(),
   within = { timeout: 5000 };
@@ -25,36 +40,48 @@ const ADDRESS = "https://threads.example.net",
   HOST = "threads.example.net";
 
 type Sent = { method?: string; body?: unknown; headers?: Record<string, string> };
-type Got = { status: number | undefined; text: string; location: string | undefined };
+type Got = Record<"location" | "etag", string | undefined> & {
+  status: number | undefined;
+  text: string;
+};
 const ask = (port: number, path: string, { method = "GET", body, headers = {} }: Sent = {}) =>
   new Promise<Got>((resolve, reject) => {
-    const how = { port, path, method, host: "127.0.0.1", headers };
+    const how = { port, path, method, host: "127.0.0.1", headers, agent: false }; // the server may start again
     const sent = request(how, (response) => {
       let text = "";
       response.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
       response.on("end", () =>
-        resolve({ status: response.statusCode, text, location: response.headers.location }),
+        resolve({
+          ...{ status: response.statusCode, text },
+          ...{ location: response.headers.location, etag: response.headers.etag },
+        }),
       );
     });
     sent.on("error", reject).end(body === undefined ? "" : JSON.stringify(body));
   });
 
 // Two notebooks, and only the first has an address for a phone.
+type Chosen = { beat?: number; sessions?: boolean };
 let made = 0;
-async function served(context: TestContext, beat?: number) {
+async function served(context: TestContext, { beat, sessions = false }: Chosen = {}) {
   const root = folder(HOME, `n${++made}`),
     page = folder(root, "page"),
     door = await freePort(),
     port = await freePort();
   const [book, other] = ["mine", "other"].map((name) => {
     const home = folder(root, name, ".loose-threads");
-    const phone = { address: ADDRESS, user: "ana", listen: `127.0.0.1:${door}` };
+    const phone = { address: ADDRESS, user: "ana", listen: `127.0.0.1:${door}`, sessions };
     write(
       inside(home, "config.json"),
-      JSON.stringify({ lang: "en", name: `${name} ${made}`, ...(name === "mine" && { phone }) }),
+      JSON.stringify({
+        ...{ lang: "en", machine: "Server", name: `${name} ${made}`, claudeConfigDir: ".claude" },
+        ...(name === "mine" && { phone }),
+      }),
     );
     write(inside(home, "threads", "ci.md"), `---\ntitle: ${name}\n---\n`);
-    return openNotebook(inside(home, ".."), {});
+    const notebook = openNotebook(inside(home, ".."), {});
+    folder(openSessionsOf(notebook.claudeDir)); // Claude Code was there before: the server watches it from the start
+    return notebook;
   });
   assert.ok(book && other);
   write(inside(page, "index.html"), "the page");
@@ -64,8 +91,14 @@ async function served(context: TestContext, beat?: number) {
   const all: Served[] = [book, other].map((notebook) => ({
     ...{ home: notebook.home, ok: true, notebook },
   }));
-  const server = await openServer({ served: () => all, page, port, ...(beat && { beat }) });
-  context.after(server.close);
+  const open = () =>
+    openServer({ served: () => servedNow(all), page, port, ...(beat && { beat }) });
+  let server = await open();
+  context.after(() => server.close());
+  const restart = async (): Promise<void> => {
+    server.close();
+    server = await open();
+  };
   const letIn = { host: HOST, [SECRET]: phoneSecretOf(), [USER]: "ana" },
     shows = { [SHOWS]: shownAs(shorten(book.home)) };
   const get = (path: string, headers: Record<string, string> = letIn) =>
@@ -78,8 +111,19 @@ async function served(context: TestContext, beat?: number) {
     });
   const cards = (): string[] => readdirSync(book.dir).toSorted();
   const card = (id: string): string => readFileSync(inside(book.dir, `${id}.md`), "utf8");
-  return { book, other, door, port, letIn, get, post, cards, card };
+  return { book, other, door, port, letIn, get, post, cards, card, restart };
 }
+// As the list of the notebooks is read: each time, with the settings of then.
+const servedNow = (all: Served[]): Served[] =>
+  all.map((one) => {
+    if (!one.ok) return one;
+    const { home } = one;
+    try {
+      return { home, ok: true, notebook: openNotebook(inside(home, ".."), {}) };
+    } catch (error) {
+      return { home, ok: false, why: messageOf(error) };
+    }
+  });
 
 test("only who the program in front has let in sees the notebook", within, async (context) => {
   const { get, letIn } = await served(context);
@@ -113,8 +157,10 @@ test(
       ...["/assets/a.js", "/phone/../api/news", "/phone/%2e%2e/api/news"],
     ])
       assert.equal((await get(path)).status, 404, path);
-    const doing = { card: "ci", name: "New", session: "x", title: "T" };
+    const doing = { card: "ci", name: "New", session: "x", title: "T", prompt: "Go", at: 1 };
     for (const what of [
+      "prepare",
+      "send",
       "settings",
       "show",
       "start",
@@ -173,7 +219,7 @@ test(
 );
 
 test("a phone hears from the server even when nothing is new", within, async (context) => {
-  const { door, letIn } = await served(context, 30),
+  const { door, letIn } = await served(context, { beat: 30 }),
     { heard, until } = await listenTo(context, {
       port: door,
       path: "/phone/events",
@@ -235,8 +281,10 @@ test("a phone is told nothing of the computer", within, async (context) => {
     "order",
     "projects",
     "sessions",
+    "startsOn",
     "today",
   ]);
+  assert.equal(fieldsOf(snapshot)["startsOn"], null); // it has to be asked for
   assert.doesNotMatch(text, /s3cret|the-folder|the-branch|the-session|the-project|\.claude/);
   for (const shown of [/Slow CI/, /Look at it/, /"title":"App"/, /"lang":"fr"/])
     assert.match(text, shown);
@@ -325,6 +373,277 @@ test(
   },
 );
 
+// A notebook that lets a phone start a session, with a Rex that notes each tab on one line.
+const usualPath = process.env["PATH"];
+async function starting(context: TestContext) {
+  const all = await served(context, { sessions: true }),
+    { book, post, get } = all,
+    root = inside(book.home, ".."),
+    bin = folder(root, "bin"),
+    given = inside(root, "given");
+  // What Claude is given, each thing between brackets: a prompt has lines of its own.
+  const { asked } = fakeRex(bin, {
+    onNewTab: `while [ "$1" != -- ]; do shift; done; printf '[%s]' "$@" >> "${given}"`,
+  });
+  context.after(() => void (process.env["PATH"] = usualPath));
+  process.env["PATH"] = `${bin}:${usualPath}`;
+  write(given, "");
+  const app = folder(root, "app");
+  write(inside(book.dir, "ci.md"), `---\ntitle: Slow CI\ndir: ${shorten(app)}\n---\n`);
+  const reply = async (path: string, what: object): Promise<Record<string, unknown>> =>
+    fieldsOf(JSON.parse((await post(path, what)).text));
+  const sessions = async (): Promise<Snapshot["sessions"]> => {
+    const news: unknown = JSON.parse((await get("/phone/news")).text);
+    return isHeard(news) && news.news.ok ? news.news.snapshot.sessions : {};
+  };
+  const tabs = (): string[] => asked().filter((line) => line.startsWith("rex window new"));
+  return {
+    ...all,
+    root,
+    app,
+    asked,
+    tabs,
+    reply,
+    sessions,
+    given: () => readFileSync(given, "utf8"),
+  };
+}
+
+test("a phone is proposed a prompt, and the folder is only named", within, async (context) => {
+  const { book, root, reply, get, tabs } = await starting(context);
+  assert.deepEqual(await reply("/api/prepare", { card: "ci" }), {
+    ok: true,
+    prompt: `Read the card ${shorten(book.dir)}/ci.md and let's pick this up.`,
+    folder: "app",
+  });
+  // Nothing says where: it is the folder of the notebook.
+  write(inside(book.dir, "free.md"), "---\ntitle: Plant\nstatus: idea\n---\n");
+  assert.deepEqual(await reply("/api/prepare", { card: "free" }), {
+    ...{ ok: true, prompt: "Plant", folder: basename(root) },
+  });
+  assert.match((await get("/phone/news")).text, /"startsOn":"Server"/);
+  assert.deepEqual(tabs(), []);
+});
+
+test(
+  "what the phone sends starts a session that is on the card, and can be gone to in the app",
+  within,
+  async (context) => {
+    const { book, app, asked, tabs, reply, card, given, sessions } = await starting(context),
+      sent = { card: "ci", prompt: "Look at it,\n\n- then say", at: 1 };
+    assert.deepEqual(await reply("/api/send", sent), {
+      ok: true,
+      said: "Sent to Claude, on Server.",
+    });
+    const id = /\[--session-id\]\[([\w-]{36})\]/.exec(given())?.[1] ?? "";
+    assert.equal(
+      given(),
+      `[--][claude][--session-id][${id}][--remote-control=Slow CI][--][Look at it,\n\n- then say]`,
+    );
+    assert.match(tabs()[0] ?? "", new RegExp(` -c ${app} `));
+    assert.match(card("ci"), new RegExp(`· Server · Slow CI · \`${id}\` · `));
+    assert.ok(!asked().some((line) => /session.select|^open|focus/.test(line))); // nobody is in front of it
+    assert.deepEqual(await sessions(), { [id]: { is: "starting" } });
+    // Claude Code lists it a moment before the app of Claude has it, and a phone can go nowhere until then.
+    writeOpen(book.claudeDir, id, process.pid, "busy");
+    await wait(1500);
+    assert.deepEqual(await sessions(), { [id]: { is: "starting" } });
+    writeOpen(book.claudeDir, id, process.pid, "busy", "session_01Ab");
+    await until(context, async () => (await sessions())[id]?.is === "open");
+    assert.deepEqual(await sessions(), {
+      [id]: { is: "open", busy: true, inApp: "session_01Ab" },
+    });
+  },
+);
+
+test(
+  "asked again for the same, as when the answer was lost, a phone starts one session",
+  within,
+  async (context) => {
+    const { reply, tabs, root, restart } = await starting(context),
+      what = { card: "ci", prompt: "Go", at: 1 };
+    const [one, two] = await Promise.all([reply("/api/send", what), reply("/api/send", what)]);
+    assert.deepEqual([one, two, await reply("/api/send", what)], [one, one, one]);
+    assert.equal(tabs().length, 1);
+    await restart();
+    assert.deepEqual(await reply("/api/send", what), one);
+    assert.equal(tabs().length, 1);
+    await reply("/api/send", { ...what, at: 2 });
+    assert.equal(tabs().length, 2);
+    // One that didn't start can be tried again.
+    script(
+      inside(root, "bin", "rex"),
+      'case "$1" in ls) echo "{}";; *) echo "no room" >&2; exit 1;; esac',
+    );
+    const log = context.mock.method(console, "error", () => {});
+    assert.deepEqual(await reply("/api/send", { ...what, at: 3 }), {
+      ...{ ok: false, said: "It didn't start. The log of the server, on Server, says why." },
+    });
+    assert.deepEqual(log.mock.calls[0]?.arguments, ["no room"]);
+    script(inside(root, "bin", "rex"), `echo '{"block_ids":["${NEW_PANE}"]}'`);
+    assert.equal((await reply("/api/send", { ...what, at: 3 }))["ok"], true);
+  },
+);
+
+test(
+  "a tab that Rex opens without saying so in time isn't opened twice",
+  within,
+  async (context) => {
+    const { book, root, reply, card } = await starting(context),
+      file = inside(openSessionsOf(book.claudeDir), `${process.pid}.json`);
+    script(
+      inside(root, "bin", "rex"),
+      `case "$1" in ls) echo "{}"; exit;; esac
+echo open >> "${root}/opened"
+while [ "$1" != --session-id ]; do shift; done
+printf '{"pid":${process.pid},"sessionId":"%s","bridgeSessionId":"session_01Ab"}' "$2" > "${file}"
+exit 1`,
+    );
+    const what = { card: "ci", prompt: "Go", at: 1 },
+      said = { ok: true, said: "Sent to Claude, on Server." };
+    assert.deepEqual(
+      [await reply("/api/send", what), await reply("/api/send", what)],
+      [said, said],
+    );
+    assert.equal(readFileSync(inside(root, "opened"), "utf8"), "open\n");
+    assert.equal(card("ci").match(/· Server · Slow CI ·/g)?.length, 1);
+  },
+);
+
+test(
+  "a long prompt is cut where the person can see it, and what they see can be sent",
+  within,
+  async (context) => {
+    const { book, reply, given } = await starting(context),
+      tasks = Array.from(
+        { length: 400 },
+        (_, n) => `  - [ ] The task number ${n}, with some words`,
+      );
+    write(
+      inside(book.dir, "long.md"),
+      `---\ntitle: Long\n---\n\n## Steps\n\n- [ ] One\n${tasks.join("\n")}\n`,
+    );
+    const { ok, prompt } = await reply("/api/prepare", { card: "long" });
+    assert.ok(ok && typeof prompt === "string" && prompt.startsWith("Read the card "));
+    assert.ok(prompt.length > 4900 && prompt.length <= 5000, String(prompt.length));
+    assert.equal((await reply("/api/send", { card: "long", prompt, at: 1 }))["ok"], true);
+    assert.ok(given().endsWith(`[--][${prompt}]`));
+  },
+);
+
+test(
+  "a phone can start sessions, or no longer, as soon as the settings say so",
+  within,
+  async (context) => {
+    const { book, get, post, reply, tabs, letIn } = await starting(context),
+      file = inside(book.home, "config.json"),
+      config = readFileSync(file, "utf8"),
+      what = { card: "ci", prompt: "Go", at: 1 };
+    const known = fieldsOf(JSON.parse(config)),
+      off = { ...known, phone: { ...fieldsOf(known["phone"]), sessions: false } };
+    const { text, etag = "" } = await get("/phone/news");
+    assert.match(text, /"startsOn":"Server"/);
+    write(file, JSON.stringify(off));
+    for (const path of ["/api/prepare", "/api/send"])
+      assert.equal((await post(path, what)).status, 404, path);
+    // It asks with what it knows already, and hears of it all the same.
+    const news = await get("/phone/news", { ...letIn, "if-none-match": etag });
+    assert.match(news.text, /"startsOn":null/);
+    assert.deepEqual(tabs(), []);
+    write(file, config);
+    assert.equal((await reply("/api/send", what))["ok"], true);
+  },
+);
+
+test(
+  "settings that can't be read for a moment don't tell a phone that it is somebody else's",
+  within,
+  async (context) => {
+    const { book, get, letIn } = await served(context),
+      file = inside(book.home, "config.json"),
+      config = readFileSync(file, "utf8");
+    write(file, config.slice(0, 20));
+    assert.equal((await get("/phone/news")).status, 503);
+    write(file, config);
+    assert.equal((await get("/phone/news")).status, 200);
+    assert.equal((await get("/phone/news", { ...letIn, [USER]: "bob" })).status, 403);
+  },
+);
+
+test(
+  "what a phone sends is only ever a text for Claude, never an option nor a command",
+  within,
+  async (context) => {
+    const { reply, given } = await starting(context);
+    let at = 0;
+    for (const [prompt, is] of [
+      ["--dangerously-skip-permissions", "--dangerously-skip-permissions"],
+      ["mcp", "mcp"],
+      ["$(id) `id` ; \"a\" 'b' $HOME", "$(id) `id` ; \"a\" 'b' $HOME"],
+      [" a\u0000b\u001b[2J\u202ec\r\nd\te ", "a b [2Jc\nd e"],
+      // What nobody sees goes, and what makes one sign of several stays.
+      ["a\u200bb\u2060c\u{e0041}\u{e0100}d\u00ade", "abcde"],
+      ["\u2764\ufe0f\u200d\u{1f525}", "\u2764\ufe0f\u200d\u{1f525}"],
+    ]) {
+      const before = given().length;
+      assert.equal((await reply("/api/send", { card: "ci", prompt, at: ++at }))["ok"], true);
+      assert.ok(given().slice(before).endsWith(`[--remote-control=Slow CI][--][${is}]`), is);
+    }
+  },
+);
+
+test(
+  "a phone starts nothing in another folder than the thread's, nor from what isn't a card",
+  within,
+  async (context) => {
+    const { book, other, reply, post, tabs, given } = await starting(context),
+      gone = "The folder of this thread, “gone”, isn't on Server.",
+      what = { prompt: "Go", at: 1 };
+    const [root, outside] = [book, other].map(({ home }) => shorten(inside(home, "..")));
+    write(inside(book.dir, "a.md"), `---\ntitle: A\ndir: ${root}/gone\n---\n`);
+    // Its last session was in a folder that is there, and is of another notebook.
+    const ran = `- 2026-12-28 · Mac · S · \`3b5452ce-1e8d-42d8-bc86-000000000001\` · ${outside}`;
+    write(inside(book.dir, "b.md"), `---\ntitle: B\n---\n\n## Sessions\n\n${ran}\n`);
+    for (const [card, said] of [
+      ["a", gone],
+      ["b", gone.replace("gone", "other")],
+    ])
+      for (const path of ["/api/prepare", "/api/send"])
+        assert.deepEqual(await reply(path, { ...what, card }), { ok: false, said });
+    for (const card of ["../config", "nothing"])
+      for (const path of ["/api/prepare", "/api/send"])
+        assert.deepEqual(await reply(path, { ...what, card }), {
+          ok: false,
+          said: "This card is no longer in the notebook.",
+        });
+    for (const wrong of [
+      ...[{ prompt: " \n\u0000" }, { prompt: 1 }, { prompt: undefined }, { at: "1" }, { card: 1 }],
+    ])
+      assert.equal((await post("/api/send", { card: "ci", ...what, ...wrong })).status, 400);
+    assert.deepEqual([tabs(), given()], [[], ""]);
+  },
+);
+
+test(
+  "only the phone's page has a session started, and not that of this computer",
+  within,
+  async (context) => {
+    const { book, other, port, post, tabs } = await starting(context),
+      what = { card: "ci", prompt: "Go", at: 1 };
+    for (const origin of ["https://other.example.net", "null", ""])
+      assert.equal((await post("/api/send", what, { origin })).status, 403, origin);
+    assert.equal((await post("/api/send", what, { [USER]: "bob" })).status, 403);
+    assert.equal((await post("/api/send", what, { [SECRET]: "x" })).status, 403);
+    const wrong = { [SHOWS]: shownAs(shorten(other.home)) };
+    assert.equal((await post("/api/send", what, wrong)).status, 409);
+    const host = `${hostOf(book)}:${port}`,
+      headers = { host, origin: `http://${host}`, [SHOWS]: shownAs(shorten(book.home)) };
+    for (const path of ["/api/prepare", "/api/send"])
+      assert.equal((await ask(port, path, { method: "POST", body: what, headers })).status, 404);
+    assert.deepEqual(tabs(), []);
+  },
+);
+
 test("the secret is made once, for this person alone", () => {
   const env = { HOME, XDG_CONFIG_HOME: folder(HOME, "elsewhere") },
     secret = phoneSecretOf(env);
@@ -385,9 +704,10 @@ test("the address for a phone is in https, for one person, and written by hand",
     host: "127.0.0.1",
     port: 4391,
     machines: false,
+    sessions: false,
   });
   assert.deepEqual(phone({ address: `${ADDRESS}/`, listen: "[::]:80" }), {
-    ...{ origin: ADDRESS, user: "ana", host: "::", port: 80, machines: false },
+    ...{ origin: ADDRESS, user: "ana", host: "::", port: 80, machines: false, sessions: false },
   });
   assert.ok(phone({ address: "http://phone.localhost:4477" }));
   for (const wrong of [
@@ -399,6 +719,7 @@ test("the address for a phone is in https, for one person, and written by hand",
     { listen: "4391" },
     { listen: "0.0.0.0:0" },
     { listen: 4391 },
+    { sessions: "yes" },
   ])
     assert.throws(() => phone(wrong), /"phone"/, JSON.stringify(wrong));
   assert.equal(configIn({}).phone, null);

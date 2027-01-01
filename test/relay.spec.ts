@@ -34,7 +34,7 @@ const HOME = tempHome(),
   within = { timeout: 5000 };
 const COMMIT = "a".repeat(40);
 const word = (machine: string, busy = true, n = 1): Word => ({
-  ...{ machine, at: null, open: [{ id: uuid(n), busy }] },
+  ...{ machine, at: null, open: [{ id: uuid(n), busy, inApp: null }] },
 });
 
 type Sent = { method?: string; body?: unknown; headers?: Record<string, string> };
@@ -262,12 +262,12 @@ test("what a machine said is forgotten when it stops saying it", () => {
   );
   others.hear(word("Server"));
   others.hear(word("Mac", true, 2)); // our own, which came back
-  assert.deepEqual(others.find(uuid(1)), { on: "Server", busy: true });
+  assert.deepEqual(others.find(uuid(1)), { on: "Server", busy: true, inApp: null });
   assert.equal(others.find(uuid(2)), null);
   now = 90_000;
   others.hear(word("Server", false));
   now = 180_000;
-  assert.deepEqual(others.find(uuid(1)), { on: "Server", busy: false });
+  assert.deepEqual(others.find(uuid(1)), { on: "Server", busy: false, inApp: null });
   now = 300_000;
   assert.equal(others.find(uuid(1)), null);
   assert.deepEqual(others.words(), []);
@@ -278,10 +278,18 @@ test("what a machine said is forgotten when it stops saying it", () => {
 });
 
 test("what a machine says is checked", () => {
-  const right = { machine: "Mac", at: COMMIT, open: [{ id: uuid(1), busy: true }] };
+  const right = {
+    ...{ machine: "Mac", at: COMMIT },
+    open: [{ id: uuid(1), busy: true, inApp: "session_01Ab" }],
+  };
   assert.deepEqual(wordIn(right), right);
   const odd = { ...right, open: [{ id: "../x", busy: true }, { id: uuid(2) }, 3, ...right.open] };
   assert.deepEqual(wordIn(odd), right);
+  // It makes a link of it: nothing but an id goes through.
+  for (const inApp of ["https://other.example.net", "session_1/../x", "session_", "x", 3, null]) {
+    const open = [{ id: uuid(1), busy: true, inApp }];
+    assert.equal(wordIn({ ...right, open })?.open[0]?.inApp, null, String(inApp));
+  }
   assert.deepEqual(wordIn({ ...right, machine: "Ma\nc", open: null }), {
     ...{ machine: "Ma c", at: COMMIT, open: [] },
   });
@@ -357,10 +365,13 @@ test(
       return heard.news.snapshot.sessions[uuid(1)];
     };
     assert.deepEqual(await stateAt(farPort, "far"), { is: "lost", why: "elsewhere" });
-    writeOpen(inside(mac, ".claude"), uuid(1), process.pid, "busy");
+    const inApp = "session_01Ab";
+    writeOpen(inside(mac, ".claude"), uuid(1), process.pid, "busy", inApp);
     await until(context, async () => (await stateAt(farPort, "far"))?.is === "away");
-    assert.deepEqual(await stateAt(farPort, "far"), { is: "away", on: "mac", busy: true });
-    assert.deepEqual(await stateAt(macPort, "mac"), { is: "open", busy: true });
+    assert.deepEqual(await stateAt(farPort, "far"), {
+      ...{ is: "away", on: "mac", busy: true, inApp },
+    });
+    assert.deepEqual(await stateAt(macPort, "mac"), { is: "open", busy: true, inApp });
 
     // Without that, each would only look again after a minute.
     const at = (home: AbsolutePath): AbsolutePath =>

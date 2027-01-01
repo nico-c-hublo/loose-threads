@@ -18,7 +18,8 @@ build the web interface.
 | `o`     | Open the card in `$EDITOR`                                                                                                        |
 | `→` `←` | Open and close the card on a narrow screen                                                                                        |
 
-What's meant for Claude is typed into its prompt and never sent: that stays up to you.
+What's meant for Claude is typed into its prompt and never sent: that stays up to you. Only [from a phone](#start-a-session-from-there)
+do you send it on the page, once you have read it.
 
 To show the right tab, Rex must let itself be driven: turn on Remote Control in its settings, where it is off by
 default. When it refuses, the panel and the page say so.
@@ -162,7 +163,8 @@ but those of your notebooks, so `localhost` and `127.0.0.1` too, and any request
 another site makes. A page only reaches its own notebook: for the server, that of another one is another site.
 
 It takes the ids of cards, of a session and of a project, the settings, and five texts: the name of the notebook, that of the
-machine, the title of an idea, a note, 5000 letters long at most, and the command that starts Claude Code. Each name is 40 letters long at most, and only written in
+machine, the title of an idea, a note, 5000 letters long at most, and the command that starts Claude Code. There is a sixth if you
+let a phone start sessions, as below: what Claude is sent. Each name is 40 letters long at most, and only written in
 `config.json` and, for that of the machine, on the sessions started here. The server puts the title on one line, without control characters and
 200 letters long at most, and only writes it on a card. It reaches Claude as any title does: in a prompt that you send
 yourself, and among the titles of your cards that Haiku reads when you type `/thread`. The command is the name of a
@@ -188,8 +190,10 @@ opens on what to pick up, or on the projects if that is where you last were, and
 - Without a network, the page opens all the same and, once it is on your home screen, with what it last knew. What you note is
   kept on the phone, and goes once the network is back and the page is open. The rest waits for the network: a card may have
   changed by then.
-- On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. Going to a session,
-  what is left over, the sessions to review and the settings are for the other page.
+- On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
+  left over, the sessions to review and the settings are for the other page.
+- “Open in Claude”, on the card of a thread, goes to its session that is open, in the app of Claude. The session needs
+  [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card only says where it is open.
 - While it is in sight, what changes in the notebook shows at once.
 - At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait.
 
@@ -199,12 +203,14 @@ is there: a reverse proxy, with a service to sign in. Say so in the `config.json
     "phone": {
       "address": "https://threads.example.net",
       "user": "ana",
-      "listen": "127.0.0.1:4391"
+      "listen": "127.0.0.1:4391",
+      "sessions": true
     }
 
 - `address`: where the phone finds it. Two notebooks can't have the same one, and a notebook without `phone` can't be reached.
 - `user`: the only one who may open it, as that program names them in the header `Remote-User`.
 - `machines`: `true` for your other machines to come there too, [as below](#which-sessions-are-open-elsewhere). By default, none can.
+- `sessions`: `true` to [start sessions from there](#start-a-session-from-there). By default, none can be.
 - `listen`: where the server waits for that program, `127.0.0.1:4391` by default. Write `0.0.0.0:4391` if it runs in a container
   of this computer. If it runs on another machine, have what goes from one to the other encrypted, by a private tunnel,
   whose address goes here, or by https on this computer too: otherwise the secret and the cards go there in clear, and whoever
@@ -220,12 +226,32 @@ server answers nothing but a refusal. The program in front has to:
 - keep the cookie of the one who signed in: the server has no use for it. If that cookie goes to all that is under the same
   domain, keep it from your other applications too: whoever gets hold of one could use it to open your cards.
 
-Then open the address on the phone and add it to the home screen. What the phone keeps from then on, the cards and the notes that wait,
-can be read on it without signing in: lock it. In the tab of a browser, only the notes that wait are kept. When somebody
-else signs in, the cards leave.
+Then open the address on the phone and add it to the home screen. What the phone keeps from then on, the cards and what you have
+written and not sent yet, can be read on it without signing in: lock it. In the tab of a browser, the cards aren't kept. When somebody
+else signs in, the cards leave, and what you wrote for Claude with them.
 
-At that address, only this page can be opened, and it can ask for nothing that opens a session or an editor, nor changes the
-settings. It isn't told where your folders are, nor what starts Claude Code.
+At that address, only this page can be opened, and it can ask for nothing that opens an editor, nor changes the
+settings. It can't have a session started, unless you say so. It isn't told where your folders are, nor what starts Claude Code.
+
+### Start a session from there
+
+With `"sessions": true` in `phone`, a card has a button that starts a session on the computer that has the server, which needs Rex
+and Claude Code, signed in.
+
+- A window shows what Claude will be sent: the prompt that the other page would type, for you to read, change or write again.
+  Under it is the name of the folder where Claude will work. What you write there stays on the phone until you send it.
+- “Send” starts the session with that prompt, in a tab of Rex, and Claude gets to work at once. Without an answer, as when the
+  network goes, send it again as it is: it is still the same session. It is on the card, and “Open in
+  Claude” leads there after a few seconds: Remote Control is on for that session.
+- It starts in the folder of the thread, or of its project. When that computer has none of them, nothing starts, and the window
+  says so. When the thread has none at all, it is the folder of the notebook.
+- The first time in a folder, Claude Code asks whether you trust it. Nobody can answer that for you, and the app of Claude
+  doesn't show it: the card says to look in Rex.
+- The session stays open in its tab until you close it there.
+
+Think of what it allows before you turn it on. Whoever is signed in at that address, or holds your phone unlocked, can have Claude work on that
+computer, on anything, with the permissions that its Claude Code has: in the mode `auto`, it doesn't ask for each one. What is sent
+can't be a command of the shell, nor an option of Claude Code; one that starts with `/`, as `/thread`, is a command of Claude Code. Write `false` to take it back: it counts at once.
 
 ## From a terminal
 
@@ -374,14 +400,15 @@ On each of the others, and not on that one:
 - The program in front has to let `/machines` through without signing in, that path only, to the letter: nobody is there to sign in. It
   takes away `Remote-User` and `X-Loose-Threads-Secret`, and leaves `Authorization` as it comes: that is where the secret is.
 - A machine opens that connection itself, so none but the relay has to be reached. It tells the name of the machine, which sessions
-  of its cards are open, in which of them Claude is working, and the last commit that it knows the repository to have. No card goes that
-  way.
+  of its cards are open, in which of them Claude is working, their ids in the app of Claude, and the last commit that it knows the
+  repository to have. No card goes that way.
 - Whoever gets hold of that secret can read that, say that Claude is working where it isn't, and have the machines
   look at the repository. They can't read a card, change one, or open a session. To change it, remove the file on the relay, start its server again, and copy
   the new one.
 - Each machine needs a name of its own, in its settings. One that says nothing for two minutes, as it is asleep or off, no longer has
   any session open for the others.
-- A session that is open elsewhere is named with its machine, and can't be gone to from here.
+- A session that is open elsewhere is named with its machine, and can't be gone to from here. A phone can go to it, in the
+  app of Claude.
 - The cards still go through git. It is asked every five minutes instead of every minute while the relay answers, and as
   before when it doesn't. The page says so when it isn't let in, or after ten minutes without an answer.
 
@@ -555,7 +582,7 @@ to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it
 `src/server.ts` is its server, `src/served.ts` says which notebooks it has and at which address, `src/phone.ts` who can reach one
 from a phone and what it is told, `src/service.ts` has the system start it, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, `web/` is the
 page, `web/src/phone/` that of the phone, and `web/phone/` what it takes to install it there. `src/noted.ts` says how a note is
-written. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
+written, and `src/prompt.ts` what Claude can be sent from there. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
 `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts`
 compares a card's branch with its folder's, `src/git.ts` asks git, `src/paths.ts` goes from `~/app` to the whole path
 and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and capitals off a text, `src/json.ts`

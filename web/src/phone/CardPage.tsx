@@ -1,6 +1,6 @@
 // A card on the phone: what it takes to know where the thread is, to tick what is done, and to answer what a model says of
 // it. What is only to be read is folded.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { isClosed, keyOf } from "../../../src/card.ts";
@@ -18,6 +18,8 @@ import { AskSign, NamedKnot } from "../Knot.tsx";
 import { Facts, Lines, Said } from "../Said.tsx";
 import { useStand } from "../Stop.tsx";
 import { useDay, useWords } from "../words.ts";
+import { openOf } from "./sessions.ts";
+import type { OpenOne, Start } from "./sessions.ts";
 import type { Doing } from "./doing.ts";
 import type { Seen } from "./lists.ts";
 import { goTo } from "./going.ts";
@@ -171,8 +173,53 @@ function Notes({ card, unsent }: { card: Card; unsent: Unsent[] }) {
   );
 }
 
-type Shown = { card: Card; seen: Seen; unsent: Unsent[]; doing: Doing; move: () => void };
-export function CardPage({ card, seen, unsent, doing, move }: Shown) {
+// Claude takes a few seconds to start. Beyond that, it may be asking something that only its own tab shows.
+const LONG = 8000; // ms
+function Starting({ on }: { on: string }) {
+  const { phone } = useWords(),
+    [isLong, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div role="status">
+      <p className="main wide starting">{phone.starting(on)}</p>
+      {isLong && <p className="hint">{phone.maybeAsks(on)}</p>}
+    </div>
+  );
+}
+// The way to the session that is open. It has to be pressed: a phone only leaves a page for another app when it is.
+function OpenSession({ open }: { open: OpenOne }) {
+  const { phone, web } = useWords(),
+    { on } = open;
+  switch (open.is) {
+    case "in app":
+      return (
+        <>
+          <a className="main wide" href={open.address} target="_blank" rel="noreferrer">
+            {phone.openInApp}
+          </a>
+          <p className="hint">{web.isOpenOn(on)}</p>
+        </>
+      );
+    case "starting":
+      return <Starting on={on} />;
+    case "not in app":
+      return <p className="hint">{phone.notInApp(on)}</p>;
+  }
+}
+
+type Shown = {
+  card: Card;
+  seen: Seen;
+  unsent: Unsent[];
+  doing: Doing;
+  move: () => void;
+  start: Start | null;
+  begin: () => void; // opens the window where a session is prepared
+};
+export function CardPage({ card, seen, unsent, doing, move, start, begin }: Shown) {
   const { phone, web, panel, cli } = useWords(),
     standOf = useStand(),
     day = useDay(),
@@ -182,6 +229,7 @@ export function CardPage({ card, seen, unsent, doing, move }: Shown) {
     spot = spotOf(trees, card.id),
     project = spot?.project ?? null,
     isLoose = !project && !spot?.above.length && kind === "idea",
+    open = openOf(card, now.sessions),
     latest = card.sessions[0];
   const claims: Claims = {
     all: now.claims[card.id] ?? [],
@@ -220,6 +268,12 @@ export function CardPage({ card, seen, unsent, doing, move }: Shown) {
           {web.end}
         </button>
       )}
+      {start?.isFirst && (
+        <button className="main wide" aria-haspopup="dialog" onClick={begin}>
+          {phone.startOn(start.on)}
+        </button>
+      )}
+      {open && <OpenSession open={open} />}
       {isLoose && (
         <button className="link" aria-haspopup="dialog" onClick={move}>
           {phone.sort}

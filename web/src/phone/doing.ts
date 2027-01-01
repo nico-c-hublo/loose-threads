@@ -3,8 +3,9 @@
 import type { Card, Decision, Destination, KeptClaim, Tickable } from "../../../src/card.ts";
 import { countLeft, leftIn } from "../../../src/steps.ts";
 import type { Way } from "../../../src/steps.ts";
+import type { Prepared } from "../../../src/snapshot.ts";
 import type { Strings } from "../../../src/strings/index.ts";
-import { act, note, reachNow } from "./link.ts";
+import { act, note, prepare, reachNow, sendPrompt } from "./link.ts";
 import { goTo } from "./going.ts";
 import { say } from "./toast.ts";
 import type { Said } from "./toast.ts";
@@ -46,8 +47,22 @@ export function doingIn({ phone, panel, web }: Strings) {
         });
       return isDone;
     });
+  const noAnswer = (): string => (reachNow() === "expired" ? phone.expired : phone.notSent);
   return {
+    isReached,
     tick,
+    // What goes wrong is said in the window that asked, which is over the rest.
+    async prepare(card: string): Promise<Prepared> {
+      const said = (): string => (reachNow() === "expired" ? phone.expired : phone.offline);
+      return (await prepare(card)) ?? { ok: false, said: said() };
+    },
+    // What went wrong, for that window to say: null once it has gone.
+    async send(card: string, prompt: string): Promise<string | null> {
+      const reply = await sendPrompt(card, prompt);
+      if (!reply?.ok) return reply?.said ?? noAnswer();
+      say({ sign: "done", text: reply.said });
+      return null;
+    },
     accept: (card: Card, { what, is }: KeptClaim): void =>
       void (is === "done"
         ? tick(card, what, true)

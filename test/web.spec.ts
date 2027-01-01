@@ -175,7 +175,7 @@ test("a thread is of one kind, and Claude working on it comes before the rest", 
   ];
   const now = {
       today: TODAY,
-      sessions: { [uuid(3)]: { is: "open", busy: true } },
+      sessions: { [uuid(3)]: { is: "open", busy: true, inApp: null } },
       claims: {},
     } as const,
     [tree] = treeOf(cards, []),
@@ -367,15 +367,16 @@ test("a thread is gone back to in its session, or starts one when none can be re
   const thread = card("a"),
     over = parse("## Steps\n- [x] One", "a"),
     session = uuid(1);
-  const moves = (one: Card, kind: Kind, state?: "open" | "closed"): object[] =>
+  const moves = (one: Card, kind: Kind, state?: "open" | "closed" | "starting"): object[] =>
     movesOf(one, kind, waysOf([one]), {
       main: state ? { a: session } : {},
-      sessions: state ? { [session]: { is: state, busy: false, until: null } } : {},
+      sessions: state ? { [session]: { is: state, busy: false, until: null, inApp: null } } : {},
     });
   const go = { is: "go", card: "a", session },
     resume = { is: "resume", card: "a", session },
     end = { is: "end", card: "a" };
   assert.deepEqual(moves(thread, "active", "open"), [go]);
+  assert.deepEqual(moves(thread, "active", "starting"), [go]); // its tab is there, and no other is opened
   assert.deepEqual(moves(thread, "active", "closed"), [resume]);
   for (const kind of ["active", "waiting", "idea", "paused", "dormant"] as const)
     assert.deepEqual(moves(thread, kind), [{ is: "start", card: "a" }], kind);
@@ -490,7 +491,7 @@ test("the next step starts in a session of its own, on the card of the thread th
     movesOf(cards.find((one) => one.id === id) ?? card(id), kind, ways, {
       main: { ...closed, ...open },
       sessions: Object.fromEntries(
-        Object.values(open).map((session) => [session, { is: "open", busy: false }]),
+        Object.values(open).map((session) => [session, { is: "open", busy: false, inApp: null }]),
       ),
     });
   const next = { is: "next", card: "a", session: null };
@@ -846,8 +847,8 @@ test("a thread that Claude is working on keeps its place, and is no longer the p
   ];
   const trees = treeOf(cards, []),
     sessions: Snapshot["sessions"] = {
-      [uuid(1)]: { is: "open", busy: true },
-      [uuid(2)]: { is: "open", busy: false },
+      [uuid(1)]: { is: "open", busy: true, inApp: null },
+      [uuid(2)]: { is: "open", busy: false, inApp: null },
       [uuid(3)]: { is: "closed", until: null },
     },
     resume = resumeOf(

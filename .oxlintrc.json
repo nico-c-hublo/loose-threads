@@ -155,6 +155,7 @@
                   "!../../../src/json.ts",
                   "!../../../src/noted.ts",
                   "!../../../src/order.ts",
+                  "!../../../src/prompt.ts",
                   "!../../../src/search.ts",
                   "!../../../src/settings.ts",
                   "!../../../src/snapshot.ts",

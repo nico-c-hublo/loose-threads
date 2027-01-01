@@ -156,7 +156,7 @@ ${processes.join("\n")}
 "block call"* | "focus block:"* | "capture -b"* | "send -b"*) echo "not found" >&2; exit 1;;
 "client ls"*) ${say({ clients: [app("phone", "tailscale"), app("mac", "unix")] })};;
 "session inspect"*) ${say({ session_id: "session:1", active_window_id: "window:1" })};;
-"window new"*) echo "rex $*" >> "${log}"; ${onNewTab}; ${say({ block_ids: [NEW_PANE] })};;
+"window new"* | "new "*) echo "rex $*" >> "${log}"; ${onNewTab}; ${say({ block_ids: [NEW_PANE] })};;
 capture*) echo "❯ ";;
 *) echo "rex $*" >> "${log}"; ${refuses ? 'case "$1" in -C) echo "Remote Control is off" >&2; exit 1;; esac' : ":"};;
 esac`,
@@ -172,16 +172,17 @@ export const SHOWN = "rex -C client:mac do session.select session_id=session:1 w
 export function script(file: AbsolutePath, text: string): void {
   chmodSync(write(file, `#!/bin/sh\n${text}\n`), 0o755);
 }
-// Claude Code's note of a session that is open in the process `pid`.
+// Claude Code's note of a session that is open in the process `pid`. With Remote Control, it has an id in the app of Claude.
 export const writeOpen = (
   claudeDir: AbsolutePath,
   id: string,
   pid = process.pid,
   status = "idle",
+  inApp?: string,
 ): AbsolutePath =>
   write(
     inside(openSessionsOf(claudeDir), `${pid}.json`),
-    JSON.stringify({ pid, sessionId: id, status }),
+    JSON.stringify({ pid, sessionId: id, status, bridgeSessionId: inApp }),
   );
 
 // A port of this computer that nobody has.

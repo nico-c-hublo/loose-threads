@@ -3,16 +3,19 @@
 // it stops saying it: one that is asleep has nobody working on it.
 import { fieldsOf, isText, listOf } from "./json.ts";
 import { machineIn } from "./settings.ts";
+import { inAppOf } from "./snapshot.ts";
 import type { News } from "./snapshot.ts";
 
-export type Running = { id: string; busy: boolean };
+export type Running = { id: string; busy: boolean; inApp: string | null };
 // `at` is that commit, null when it knows of none.
 export type Word = { machine: string; at: string | null; open: Running[] };
 
 const MOST = 200; // sessions of a machine
 function runningIn(json: unknown): Running[] {
-  const { id, busy } = fieldsOf(json);
-  return isText(id) && /^[\w-]{1,64}$/.test(id) && typeof busy === "boolean" ? [{ id, busy }] : [];
+  const { id, busy, inApp } = fieldsOf(json);
+  return isText(id) && /^[\w-]{1,64}$/.test(id) && typeof busy === "boolean"
+    ? [{ id, busy, inApp: inAppOf(inApp) }]
+    : [];
 }
 // null when it isn't one. The commit is given to git.
 export function wordIn(json: unknown): Word | null {
@@ -31,7 +34,7 @@ export function wordIn(json: unknown): Word | null {
 export const openHere = (news: News): Running[] =>
   news.ok
     ? Object.entries(news.snapshot.sessions).flatMap(([id, state]) =>
-        state.is === "open" ? [{ id, busy: state.busy }] : [],
+        state.is === "open" ? [{ id, busy: state.busy, inApp: state.inApp }] : [],
       )
     : [];
 
@@ -41,7 +44,7 @@ export type Others = {
   hear: (word: Word) => void; // from the machine itself
   hearAll: (all: Word[]) => void; // from the relay: a machine that it no longer names is no longer there
   words: () => Word[];
-  find: (id: string) => { on: string; busy: boolean } | null;
+  find: (id: string) => { on: string; busy: boolean; inApp: string | null } | null;
 };
 // `ours` is the name of this machine: what it said itself can come back to it.
 export function openOthers(ours: () => string, now: () => number = Date.now): Others {
@@ -65,7 +68,7 @@ export function openOthers(ours: () => string, now: () => number = Date.now): Ot
     find(id) {
       for (const { machine, open } of words()) {
         const found = open.find((one) => one.id === id);
-        if (found) return { on: machine, busy: found.busy };
+        if (found) return { on: machine, busy: found.busy, inApp: found.inApp };
       }
       return null;
     },

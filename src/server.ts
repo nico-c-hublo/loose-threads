@@ -6,8 +6,9 @@
 // a program. The other texts are only ever written, on cards and in the settings: never a command nor a path.
 //
 // A notebook can also have an address for a phone, outside this computer: src/phone.ts says who is let in there, and what
-// little can be asked. The other machines of the notebook can reach it there too, for what src/relay.ts says.
-import { randomUUID } from "node:crypto";
+// little can be asked. When the notebook lets it start a session, there is one more text, for Claude: it is sent as it is,
+// and never read as a command nor as an option. The other machines can reach it there too, for what src/relay.ts says.
+import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
@@ -40,12 +41,13 @@ import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { noteIn } from "./noted.ts";
 import { inside, shorten } from "./paths.ts";
-import { forPhone, isForPhone, isLetIn, phoneSecretOf } from "./phone.ts";
+import { STARTS, forPhone, isForPhone, isLetIn, phoneSecretOf } from "./phone.ts";
+import { promptIn } from "./prompt.ts";
 import { MACHINES, isMachine, joinRelay, relaySecretOf } from "./relay.ts";
 import type { Link } from "./relay.ts";
 import { bringForward } from "./rex.ts";
 import { changesIn, oneLineOf } from "./settings.ts";
-import type { Settings } from "./settings.ts";
+import type { Phone, Settings } from "./settings.ts";
 import { hostOf, sameAddress } from "./served.ts";
 import type { Served } from "./served.ts";
 import { LONGEST, SHOWS, shownAs } from "./snapshot.ts";
@@ -62,6 +64,7 @@ export const ADDRESS = "127.0.0.1";
 const LARGEST = 16_384; // of a request: a note, or an id, a step and two tasks, whose names can be long, are less
 const BEAT = 30_000; // ms: what goes between cuts a connection that says nothing for about two minutes
 const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
+const SENT = 20; // the last sessions that were started from a phone, which may ask for the same one again
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -149,8 +152,16 @@ const replyOf = (shown: Shown): Reply =>
     ? { ok: shown.trouble === null, said: shown.trouble ?? shown.said }
     : { ok: false, said: shown.why };
 
-// What answers for one notebook, to a page of this computer or to a phone.
-type From = "here" | "phone";
+// The same id each time for the same text, in the form that Claude Code takes: a UUID made from a name (RFC 9562, version 5).
+function idFrom(text: string): string {
+  const bytes = createHash("sha1").update(text).digest().subarray(0, 16);
+  bytes.writeUInt8((bytes.readUInt8(6) & 0x0f) | 0x50, 6);
+  bytes.writeUInt8((bytes.readUInt8(8) & 0x3f) | 0x80, 8);
+  return bytes.toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
+// What answers for one notebook, to a page of this computer or to a phone, which goes by what its settings say now.
+type From = "here" | Phone;
 type Serving = {
   handle: (request: IncomingMessage, response: ServerResponse, from: From) => Promise<void>;
   handleMachine: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
@@ -205,7 +216,8 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     phones = new Set<ServerResponse>(),
     machines = new Set<ServerResponse>(),
     showing = new Map<string, Promise<Reply>>(); // by the id of the session
-  let changes = 0; // how many times something new was told
+  let changes = 0, // how many times something new was told
+    couldStart = opened.phone?.sessions === true; // what the phones were told of it
   const etagNow = (): string => `"${started} ${changes}"`;
   const tellPhones = (): void => {
     for (const open of phones) open.write(`data: ${etagNow()}\n\n`);
@@ -314,6 +326,33 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
   async function edit(cardId: string): Promise<Reply> {
     const card = store.load().find(({ id }) => id === cardId);
     return card ? replyOf(await tabs.edit(card)) : { ok: false, said: strings.web.noCard };
+  }
+
+  // Starts a session from a phone, with what the person sent. The answer may be lost on the way: asked again for the same,
+  // which `at` tells from another, it is still the same session.
+  // Its id comes from what was asked, and its card keeps it: that holds when the server was started again meanwhile.
+  async function send(cardId: string, prompt: string, id: string): Promise<Reply> {
+    const card = store.load().find((one) => one.id === cardId);
+    return card ? tabs.send(card, prompt, id) : { ok: false, said: strings.web.noCard };
+  }
+  const sent = new Map<string, Promise<Reply>>(); // by that id, for two that come together
+  function sendOnce(cardId: string, prompt: string, at: number): Promise<Reply> {
+    const id = idFrom(JSON.stringify([notebook.home, cardId, at, prompt])),
+      already = sent.get(id);
+    if (already) return already;
+    const asked = send(cardId, prompt, id)
+      .catch((error) => {
+        console.error(messageOf(error)); // it can name a folder, which a phone isn't told
+        return { ok: false, said: strings.panel.notStarted(notebook.machine) };
+      })
+      .then((reply) => {
+        if (!reply.ok) sent.delete(id); // nothing has started: it can be tried again
+        return reply;
+      });
+    const [oldest] = sent.keys();
+    if (sent.size >= SENT && oldest !== undefined) sent.delete(oldest);
+    sent.set(id, asked);
+    return asked;
   }
 
   // A project goes before another, or last.
@@ -570,12 +609,22 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       { pathname } = new URL(request.url ?? "/", addressOf(ADDRESS, 0)),
       asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1],
       ofPhone = /^\/phone\/((?:assets\/)?[\w-][\w.-]*)?$/.exec(pathname);
-    if (from === "phone" && !isForPhone(method, pathname)) return answer(response, 404);
+    const isPhone = from !== "here",
+      starts = isPhone && from.sessions,
+      isOffered = isPhone
+        ? isForPhone(method, pathname, from)
+        : !STARTS.has(`${method} ${pathname}`);
+    // Nothing else tells the phones that they can start sessions from now on, or no longer.
+    if (isPhone && starts !== couldStart) {
+      couldStart = starts;
+      changes += 1;
+    }
+    if (!isOffered) return answer(response, 404);
     if (request.method !== "GET" && request.headers[SHOWS] !== shownAs(shorten(notebook.home)))
       return answer(response, 409, { ok: false, said: strings.web.notThisOne });
     switch (`${method} ${pathname}`) {
       case "GET /":
-        if (from === "phone") return leadTo(response, "/phone/");
+        if (isPhone) return leadTo(response, "/phone/");
         return sendFile(response, inside(page, "index.html"));
       // The second is for a page that the phone keeps: going there has the program in front ask who is there again.
       case "GET /phone":
@@ -603,7 +652,8 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
           "content-type": "application/json",
         });
         if (isKnown) return void response.end();
-        const news = pathname === "/api/news" ? live.now() : JSON.stringify(forPhone(live.news()));
+        const news =
+          pathname === "/api/news" ? live.now() : JSON.stringify(forPhone(live.news(), starts));
         response.end(`{"server":"${started}","news":${news}}`);
         return;
       }
@@ -617,6 +667,18 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
         if (!isText(card)) return answer(response, 400);
         const isEdit = pathname === "/api/edit";
         return answer(response, 200, await (isEdit ? edit(card) : start(card, session)));
+      }
+      case "POST /api/prepare": {
+        const { card: id } = fieldsOf(await bodyOf(request)),
+          card = store.load().find((one) => one.id === id);
+        if (!card) return answer(response, 200, { ok: false, said: strings.web.noCard });
+        return answer(response, 200, tabs.prepare(card));
+      }
+      case "POST /api/send": {
+        const { card, prompt: typed, at } = fieldsOf(await bodyOf(request)),
+          prompt = isText(typed) ? promptIn(typed) : "";
+        if (!isText(card) || !prompt || typeof at !== "number") return answer(response, 400);
+        return answer(response, 200, told(await sendOnce(card, prompt, at)));
       }
       case "POST /api/order": {
         const { project, before } = fieldsOf(await bodyOf(request));
@@ -805,9 +867,11 @@ export async function openServer(options: ServerOptions): Promise<Server> {
       }
       const isOurs = request.method === "GET" || origin === phone.origin;
       if (!isOurs || !isLetIn(request.headers, secret, phone)) break;
-      return servingOf(one)?.handle(request, response, "phone");
+      return servingOf(one)?.handle(request, response, phone);
     }
-    answer(response, 403);
+    // Settings that can't be read, as while they are being written, don't say who it is for: on a 403, a phone forgets
+    // what it has.
+    answer(response, served().every(({ ok }) => ok) ? 403 : 503);
   }
 
   const serverFor = (handler: typeof handle): HttpServer =>

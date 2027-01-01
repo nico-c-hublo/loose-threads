@@ -1,5 +1,5 @@
-// The notes that the phone keeps until the server has them, and the one that is being written. They outlive the page: the
-// network may come back tomorrow.
+// The notes that the phone keeps until the server has them, and what is being written: a note, and what Claude is to be
+// sent. They outlive the page: the network may come back tomorrow, and a phone closes a page that is out of sight.
 import type { NoteDestination } from "../../../src/card.ts";
 import { isDay } from "../../../src/dates.ts";
 import { fieldsOf, isText, listOf } from "../../../src/json.ts";
@@ -36,6 +36,16 @@ export const readUnsent = (kept: string | null): Unsent[] =>
       ? [{ at, date, text, to }]
       : [];
   });
+// What the person wrote for Claude, by the id of the card that the session is to start from. `at` is when it was first sent,
+// in ms, as long as nobody has said that it arrived: null before that.
+export type Prompts = Record<string, { text: string; at: number | null }>;
+export const readPrompts = (kept: string | null): Prompts =>
+  Object.fromEntries(
+    Object.entries(fieldsOf(parsed(kept))).flatMap(([id, json]) => {
+      const { text, at } = fieldsOf(json);
+      return isText(text) ? [[id, { text, at: typeof at === "number" ? at : null }]] : [];
+    }),
+  );
 export function readDraft(kept: string | null): Draft {
   const { text, to } = fieldsOf(parsed(kept));
   return isText(text) ? { text, to: destinationIn(to) ?? NOWHERE } : NO_DRAFT;

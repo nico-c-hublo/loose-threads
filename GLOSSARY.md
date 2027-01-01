@@ -62,8 +62,23 @@ Claude works on a reply.
 _Avoid_: live, running, active
 
 **Away**:
-Said of a session that is open on another machine. It is seen from here, and can't be gone to.
+Said of a session that is open on another machine. It is seen from here, and can't be gone to but in the app.
 _Avoid_: remote; elsewhere, which is where a closed session ran
+
+**Starting**:
+Said of a session whose tab was just opened, until Claude Code says that it is open. It may be asking whether the person trusts
+the folder, which only its tab shows.
+_Avoid_: pending, loading
+
+**App**:
+That of Claude, where the person goes on with an open session from a phone. Remote Control puts the session there, with an id of
+its own.
+_Avoid_: app for the phone page; Claude alone, which is who answers
+
+**Prompt**:
+What a session starts with. The notebook proposes it from the card. On the computer, it is typed into the tab, for the person to
+send; from a phone, they read it, change it and send it on the page.
+_Avoid_: message, which is what the page says; instructions
 
 **Carried**:
 Said of the card of a session that `/clear` has emptied. The session that takes its place goes on with that card, and is

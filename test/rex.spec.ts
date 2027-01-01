@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { openNotebook } from "../src/notebook.ts";
 import { inside } from "../src/paths.ts";
-import { claudeArgs, paneOf, whereToOpen } from "../src/rex.ts";
+import { claudeArgs, paneOf, tabArgs, whereToOpen } from "../src/rex.ts";
 import { fakeRex, folder, goingOn, tempHome, write } from "./helpers.ts";
 
 const HOME = tempHome(),
@@ -79,4 +80,19 @@ test("a tab opened from no pane goes beside a session of the notebook, or in the
   assert.equal(await whereToOpen(() => [alone], { REX_BLOCK: "block:b" }), null);
   fakeRex(bin, { ...several, sessions: ["session:1"] });
   assert.equal(await whereToOpen(() => [alone], {}), null);
+});
+
+test("without any session of Rex, a tab comes with one of its own", async (context) => {
+  const bin = folder(HOME, "none"),
+    dir = folder(HOME, "app");
+  context.after(() => void (process.env["PATH"] = usualPath));
+  process.env["PATH"] = `${bin}:${usualPath}`;
+  fakeRex(bin, { sessions: [] });
+  const where = await whereToOpen(() => [], {});
+  assert.equal(where, "new");
+  const args = tabArgs(openNotebook(HOME, {}), "Slow CI", dir, ["claude", "--x"], where);
+  assert.deepEqual(args, [
+    ...["new", "Slow CI", "--window", "Slow CI", "--json", "--interactive", "-c", dir],
+    ...["--", "claude", "--x"],
+  ]);
 });

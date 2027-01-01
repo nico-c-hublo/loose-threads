@@ -63,13 +63,15 @@ and without having to remember what was in progress.
   over. It also holds the settings.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,
   where the question is with what led to it.
-- No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent.
+- No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent. From a phone, where nobody
+  is in front of that prompt, the person reads it on the page, changes it and sends it there; what follows is in the app of Claude.
 - The terms are those of `GLOSSARY.md`, and never the ones it says to avoid.
 - Every text exists in English and in French, from `src/strings/`. English is the reference.
 - React 19, React Aria, Lucide, plain CSS and Vite. Nothing from them runs outside the browser.
-- The large page needs Rex, and brings it to the front in the macOS way. That of the phone needs neither.
+- The large page needs Rex, and brings it to the front in the macOS way. That of the phone needs it only
+  to start a session, on the computer of the server.
 - The page of the phone shows what to pick up, the projects and the cards, takes notes, without a network too, and changes what can
-  be told by a word or a tick. What takes more than that stays on the other page. It doesn't go to sessions yet.
+  be told by a word or a tick. What takes more than that stays on the other page. It goes to the sessions that the app of Claude can show, and starts one if the notebook lets it.
 - A notebook is only reachable from outside when its `config.json` says so, behind a program that asks who is there.
 - Out of scope: sharing a notebook with a team.
 

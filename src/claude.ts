@@ -1,6 +1,7 @@
 // Opening Claude Code in a Rex tab. What is meant for Claude is put in its prompt, never sent: pressing Enter there
-// stays the person's call.
+// stays the person's call. From a phone, nobody is there to press it: the person reads it on the page, and sends it there.
 import { randomUUID } from "node:crypto";
+import { basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Tone } from "./tui/theme.ts";
 import { isBare } from "./card.ts";
@@ -26,6 +27,8 @@ import {
 } from "./rex.ts";
 import { originOf, stepAt, wayOf } from "./steps.ts";
 import type { Stage } from "./steps.ts";
+import { promptIn } from "./prompt.ts";
+import type { Prepared, Reply } from "./snapshot.ts";
 import type { Store } from "./store.ts";
 import type { PanelStrings } from "./strings/index.ts";
 import { spotOf, treeOf } from "./tree.ts";
@@ -45,15 +48,34 @@ export type Shown =
   | { ok: true; pane: string; said: string; trouble: string | null }
   | { ok: false; why: string };
 
+// A card can hold anything.
+const onOneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, " ").trim();
+// How Claude Code starts in a tab: with a session that is there, or a new one, whose prompt is there to be sent, or is sent.
+type How = { is: "resumed" } | { is: "filled" | "sent"; prompt: string };
+// Its name in the app of Claude is that of the card. The dashes end what Claude Code takes for options: what the person
+// wrote could begin with one.
+function argsOf(id: string, title: string, how: How): string[] {
+  switch (how.is) {
+    case "resumed":
+      return ["--resume", id];
+    // Claude Code's help doesn't tell of --prefill: its links, claude-cli://, are what it is for.
+    case "filled":
+      return ["--session-id", id, `--prefill=${onOneLine(how.prompt)}`];
+    case "sent":
+      return ["--session-id", id, `--remote-control=${onOneLine(title)}`, "--", how.prompt];
+  }
+}
 // The tab just opened for a session, until Claude Code lists it as open. `isNew` when nothing was ever said in it.
-type Starting = { pane: string; isNew: boolean };
+// `isSent` for one that a phone started, which waits for its id in the app of Claude too.
+type Starting = { pane: string; isNew: boolean; isSent: boolean };
 // Who has its tabs made again, as with other settings, gives them this, or a tab on its way would be opened twice.
 export type Opening = {
   starting: Map<string, Starting>; // by the id of the session
   asked: Map<string, Promise<Shown>>; // the new sessions on their way, by the id of the card
 };
 export const nothingOpening = (): Opening => ({ starting: new Map(), asked: new Map() });
-const LOOK_AGAIN = 1000; // ms
+const LOOK_AGAIN = 1000, // ms
+  IN_APP = 10_000; // ms: beyond that, Remote Control isn't there, as when Claude Code isn't signed in
 // The prompt has `text`, or else what picks the thread up. `there` is a session that was open: as long as it is, it is
 // gone to instead.
 type Start = { text?: string; there?: Session | null };
@@ -70,11 +92,19 @@ export function createTabs({
   const processesOf = (id: string): number[] =>
     openSessions(notebook.claudeDir).flatMap((one) => (one.id === id ? [one.pid] : []));
 
+  const isInApp = (id: string): boolean =>
+    openSessions(notebook.claudeDir).some((one) => one.id === id && one.inApp !== null);
+  // Claude Code lists a session a moment before the app of Claude has it: until then, a phone can't go to it.
+  const isJoining = (id: string): boolean => starting.get(id)?.isSent === true;
+
   // Claude Code first asks whether the person trusts the folder, and they may take a while to answer. Until they
   // have, only the tab says that the session is there. `before` are the processes that it had already.
   async function untilListed(id: string, pane: string, before: number[]): Promise<void> {
     const isListed = () => processesOf(id).some((pid) => !before.includes(pid));
     while (!isListed() && (await isThere(pane))) await wait(LOOK_AGAIN, undefined, { ref: false });
+    const limit = Date.now() + IN_APP;
+    while (isJoining(id) && !isInApp(id) && Date.now() < limit)
+      await wait(LOOK_AGAIN, undefined, { ref: false });
     starting.delete(id);
   }
   // Without a pane of its own to open it from, a tab goes beside another session of this notebook.
@@ -82,33 +112,40 @@ export function createTabs({
     const beside = await whereToOpen(() => openSessions(notebook.claudeDir).map(({ pid }) => pid));
     return newTab(tabArgs(notebook, title, cwd, command, beside));
   }
-  // A session that is new has a `prompt`, ready to be sent. Claude Code's help doesn't tell of --prefill: its links,
-  // claude-cli://, are what it is for.
-  async function openTab(title: string, cwd: AbsolutePath, id: string, prompt?: string) {
-    const isNew = prompt !== undefined,
-      text = prompt?.replace(/[\s\p{Cc}]+/gu, " ").trim(), // a card can hold anything
-      how = isNew ? ["--session-id", id, `--prefill=${text}`] : ["--resume", id];
+  async function openTab(title: string, cwd: AbsolutePath, id: string, how: How) {
     const before = processesOf(id),
-      tab = await openIn(title, cwd, claudeArgs(notebook, how));
+      tab = await openIn(title, cwd, claudeArgs(notebook, argsOf(id, title, how)));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
-    starting.set(id, { pane: tab.pane, isNew });
+    starting.set(id, { pane: tab.pane, isNew: how.is === "filled", isSent: how.is === "sent" });
     untilListed(id, tab.pane, before).catch(() => starting.delete(id)); // who reads the notebook is told why
     return tab;
   }
 
-  // Where to run Claude for a card: where its session ran, or else the first of the card's folders and its
-  // project's that is still there. In a folder that is gone, Rex would open the tab in the home folder, and
-  // Claude ask to trust all of it. A session is found from any folder.
-  function folderFor(card: Card, session: Session | null): AbsolutePath {
+  // The folders of a thread: where its session ran, then those of the card and of its project.
+  function foldersOf(card: Card, session: Session | null): AbsolutePath[] {
     const spot = spotOf(treeOf(store.load(), store.loadProjects()), card.id);
-    const folders = [
+    return [
       session?.cwd,
       card.dir && expand(card.dir),
       card.sessions[0]?.cwd,
       ...(spot?.project?.dirs ?? []).map((dir) => expand(dir)),
-    ];
-    const there = folders.find((dir) => dir && notebook.owns(dir) && isFolder(dir));
-    return there || notebook.cwd;
+    ].filter((dir) => typeof dir === "string");
+  }
+  const isHere = (dir: AbsolutePath): boolean => notebook.owns(dir) && isFolder(dir);
+  // Where to run Claude for a card: in the first of them that is still there. In a folder that is gone, Rex would open
+  // the tab in the home folder, and Claude ask to trust all of it. A session is found from any folder.
+  const folderFor = (card: Card, session: Session | null): AbsolutePath =>
+    foldersOf(card, session).find(isHere) ?? notebook.cwd;
+  // The same for who is on a phone, and can't see where Claude works: not in another folder than one of the thread's. This
+  // machine may have none of them, as its cards come from others too.
+  type Placed = { ok: true; cwd: AbsolutePath } | { ok: false; why: string };
+  function placeFor(card: Card): Placed {
+    const folders = foldersOf(card, null),
+      [first] = folders,
+      cwd = first === undefined ? notebook.cwd : folders.find(isHere);
+    return cwd === undefined
+      ? { ok: false, why: strings.noFolder(basename(first ?? ""), notebook.machine) }
+      : { ok: true, cwd };
   }
 
   const isStarting = (id: string): boolean => starting.has(id);
@@ -152,7 +189,7 @@ export function createTabs({
     if (!found.ok && processesOf(session.id).length) return start(card);
     if (!found.ok) return refusal(session, found.why);
     const cwd = folderFor(card, session),
-      tab = await openTab(card.title, cwd, session.id);
+      tab = await openTab(card.title, cwd, session.id, { is: "resumed" });
     if (!tab.ok) return tab;
     const said =
       cwd === session.cwd
@@ -173,15 +210,15 @@ export function createTabs({
     todo.length ? `${detail} ${strings.tasksOf(todo)}` : detail;
   // What picks a thread up: the step that it is at, with what is under it. One that became a thread has a card of its own
   // to start from, but what is under it stays on the card of the plan.
-  function promptFor(card: Card): string {
+  function promptFor(card: Card, pathOf: (id: string) => string = store.pathOf): string {
     const cards = store.load(),
       step = stepAt(wayOf(card, cards)),
-      path = store.pathOf(card.id);
+      path = pathOf(card.id);
     if (step && !step.card) return `${strings.goOn(path, step.name)} ${under(step)}`;
     const origin = originOf(card, cards);
     if (origin) {
       const { step: from, card: plan } = origin;
-      return `${strings.pickUp(path)} ${strings.stepOf(store.pathOf(plan.id), from.name)} ${under(from)}`;
+      return `${strings.pickUp(path)} ${strings.stepOf(pathOf(plan.id), from.name)} ${under(from)}`;
     }
     return card.status === "idea" && isBare(card) ? card.title : strings.pickUp(path);
   }
@@ -213,7 +250,8 @@ export function createTabs({
     if (already) return already;
     const cwd = folderFor(card, null),
       id = randomUUID();
-    const tab = await openTab(card.title, cwd, id, text || promptFor(card));
+    const prompt = text || promptFor(card),
+      tab = await openTab(card.title, cwd, id, { is: "filled", prompt });
     if (!tab.ok) return tab;
     // The tab is open whatever happens to the card.
     const unlinked = link(card, id, cwd),
@@ -227,6 +265,38 @@ export function createTabs({
     return started;
   }
 
+  // What a session would start with from a phone, for the person to read and change, and where Claude would work.
+  function prepare(card: Card): Prepared {
+    const place = placeFor(card);
+    if (!place.ok) return { ok: false, said: place.why };
+    // One that is too long is cut here, where the person sees it: the card, which it names first, has the rest.
+    const prompt = promptIn(onOneLine(promptFor(card, (id) => shorten(store.pathOf(id)))));
+    return { ok: true, prompt, folder: basename(place.cwd) };
+  }
+  // Starts a session from a card with what the person sent from their phone. They go on with it in the app of Claude:
+  // nothing comes to the front here, where nobody may be. `id` is that of the session: asked again for one that is there
+  // already, it starts no other. What went wrong goes to the log: it can name a folder, which a phone isn't told.
+  async function send(card: Card, prompt: string, id: string): Promise<Reply> {
+    const said = strings.sent(notebook.machine),
+      isListed = (): boolean => processesOf(id).length > 0;
+    if (card.sessions.some((one) => one.id === id)) return { ok: true, said };
+    const none = noRex(),
+      place = placeFor(card);
+    if (none && !none.ok) return { ok: false, said: none.why };
+    if (!place.ok) return { ok: false, said: place.why };
+    const tab = isListed()
+      ? null
+      : await openTab(card.title, place.cwd, id, { is: "sent", prompt });
+    // Rex may have opened the tab and been too long to say so.
+    if (tab && !tab.ok && !isListed()) {
+      console.error(tab.why);
+      return { ok: false, said: strings.notStarted(notebook.machine) };
+    }
+    const unlinked = link(card, id, place.cwd);
+    if (unlinked) console.error(unlinked);
+    return { ok: true, said: unlinked ? strings.notOnCard(notebook.machine) : said };
+  }
+
   async function edit(card: Card): Promise<Shown> {
     const none = noRex();
     if (none) return none;
@@ -237,7 +307,7 @@ export function createTabs({
     return { ...(await inFront(tab.pane, strings.opened(title))), said: strings.edited };
   }
 
-  return { mainSession, isStarting, show, start, edit };
+  return { mainSession, isStarting, isJoining, show, start, prepare, send, edit };
 }
 
 type Surroundings = Place & { say: (text: string, tone?: Tone) => void };

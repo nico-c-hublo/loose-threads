@@ -36,18 +36,19 @@ export type Followed = {
   relayTrouble: Failing | null;
 };
 
-// One whose tab has just been opened is open too, although Claude Code doesn't say so yet.
 function stateOf(
   session: Session,
   { store, tabs, others }: Pick<Followed, "store" | "tabs" | "others">,
   open: OpenSession[],
 ): SessionState {
   const found = store.resumable(session),
-    running =
-      open.find(({ id }) => id === session.id) ??
-      (tabs.isStarting(session.id) ? { busy: false } : null);
+    running = open.find(({ id }) => id === session.id);
   if (!found.ok && found.why === "outside") return { is: "lost", why: found.why };
-  if (running) return { is: "open", busy: running.busy };
+  const isOnItsWay = running
+    ? !running.inApp && tabs.isJoining(session.id)
+    : tabs.isStarting(session.id);
+  if (isOnItsWay) return { is: "starting" };
+  if (running) return { is: "open", busy: running.busy, inApp: running.inApp };
   const there = others.find(session.id);
   if (there) return { is: "away", ...there };
   if (!found.ok) return { is: "lost", why: found.why };

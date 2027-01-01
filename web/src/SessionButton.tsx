@@ -38,6 +38,8 @@ export function useNote(now: Snapshot): (session: Session) => string {
   return ({ id, machine }) => {
     const state = now.sessions[id];
     switch (state?.is) {
+      case "starting":
+        return web.isOpen;
       case "open":
         return state.busy ? web.working : web.isOpen;
       case "away":
