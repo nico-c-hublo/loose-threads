@@ -31,13 +31,14 @@ import { isDay, today } from "./dates.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { createFiler } from "./filing.ts";
 import { fieldsOf, isText } from "./json.ts";
+import { HEADERS } from "./headers.ts";
 import { follow } from "./live.ts";
 import type { Followed } from "./live.ts";
 import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
 import { noteIn } from "./noted.ts";
 import { inside, shorten } from "./paths.ts";
-import { isForPhone, isLetIn, secretOf } from "./phone.ts";
+import { forPhone, isForPhone, isLetIn, secretOf } from "./phone.ts";
 import { bringForward } from "./rex.ts";
 import { changesIn, oneLineOf } from "./settings.ts";
 import type { Settings } from "./settings.ts";
@@ -64,15 +65,6 @@ const TYPES: Record<string, string> = {
   ".png": "image/png",
   ".webmanifest": "application/manifest+json",
   ".woff2": "font/woff2",
-};
-// The page runs nothing but its own files, and no other page can show it to have it clicked unseen.
-const HEADERS = {
-  "content-security-policy":
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-  "cross-origin-resource-policy": "same-origin",
-  "referrer-policy": "no-referrer",
-  "x-content-type-options": "nosniff",
-  "cache-control": "no-cache",
 };
 
 export const addressOf = (host: string, port: number): string => `http://${host}:${port}`;
@@ -498,7 +490,9 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
         response.on("close", () => pages.delete(response));
         return;
       // For a page that is out of sight, which holds no connection: it asks from time to time, and says what it has already.
-      case "GET /api/news": {
+      // The page of the phone asks the same, and is told less.
+      case "GET /api/news":
+      case "GET /phone/news": {
         const etag = `"${started} ${changes}"`,
           isKnown = request.headers["if-none-match"]?.replace(/^W\//, "") === etag; // what compresses it says so
         response.writeHead(isKnown ? 304 : 200, {
@@ -506,7 +500,9 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
           etag,
           "content-type": "application/json",
         });
-        response.end(isKnown ? "" : `{"server":"${started}","news":${live.now()}}`);
+        if (isKnown) return void response.end();
+        const news = pathname === "/api/news" ? live.now() : JSON.stringify(forPhone(live.news()));
+        response.end(`{"server":"${started}","news":${news}}`);
         return;
       }
       case "POST /api/show": {

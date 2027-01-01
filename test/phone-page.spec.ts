@@ -5,9 +5,12 @@ import assert from "node:assert/strict";
 import type { Card } from "../src/card.ts";
 import { fieldsOf, isText, listOf } from "../src/json.ts";
 import { expand, shorten } from "../src/paths.ts";
-import type { Snapshot } from "../src/snapshot.ts";
+import type { PhoneSnapshot } from "../src/snapshot.ts";
 import { parse } from "../src/store.ts";
+import { HEADERS } from "../src/headers.ts";
+import { printOf } from "../web/phone/offline.ts";
 import { latestNotes, nameOf, placesFor, seenIn } from "../web/src/phone/lists.ts";
+import { answeredBy } from "../web/src/phone/reach.ts";
 import { readPlace, writePlace } from "../web/src/phone/place.ts";
 import type { Place } from "../web/src/phone/place.ts";
 import { NO_DRAFT, readDraft, readUnsent } from "../web/src/phone/unsent.ts";
@@ -15,16 +18,10 @@ import { NO_DRAFT, readDraft, readUnsent } from "../web/src/phone/unsent.ts";
 const TODAY = "2026-12-29";
 const card = (id: string, front: string[] = [], body = ""): Card =>
   parse(["---", `title: ${id}`, "date: 2026-12-28", ...front, "---", body].join("\n"), id);
-const nowWith = (cards: Card[], projects: string[] = []): Snapshot => ({
-  ...{ home: shorten(expand("~/x")), host: null, icon: null, claudeDir: shorten(expand("~/y")) },
-  settings: {
-    ...{ name: null, lang: "en", machine: "Mac", claudeCommand: null },
-    ...{ filing: "off", filingModel: "opus", ticking: "ask", sync: "off" },
-  },
-  ...{ isSetUp: true, today: TODAY, cards, proposals: [], claims: {} },
+const nowWith = (cards: Card[], projects: string[] = []): PhoneSnapshot => ({
+  ...{ home: shorten(expand("~/x")), lang: "en", today: TODAY, cards, claims: {} },
   projects: projects.map((id) => ({ id, title: id, dirs: [], description: "" })),
-  ...{ tally: { right: 0, wrong: 0, inARow: 0 }, order: projects, sessions: {}, folders: {} },
-  ...{ main: {}, drifts: {}, trouble: null },
+  ...{ order: projects, sessions: {} },
 });
 const ids = (cards: Card[]): string[] => cards.map(({ id }) => id);
 
@@ -167,4 +164,30 @@ test("the phone can install the page: what the manifest names is there, and stay
   const page = readFileSync(new URL("../web/phone/index.html", import.meta.url), "utf8");
   for (const icon of [...icons, /apple-touch-icon" href="([^"]+)/.exec(page)?.[1]])
     assert.ok(isText(icon) && files.includes(icon), String(icon));
+});
+
+test("only the server is heard, and what it refuses is for somebody else", () => {
+  const by = (status: number, type: Response["type"] = "basic") => answeredBy({ status, type });
+  assert.deepEqual(
+    [200, 304, 400, 409].map((status) => by(status)),
+    Array(4).fill("online"),
+  );
+  assert.deepEqual([by(401), by(0, "opaqueredirect")], ["expired", "expired"]);
+  assert.deepEqual(
+    [404, 500, 502, 503].map((status) => by(status)),
+    Array(4).fill("offline"),
+  );
+  assert.equal(by(403), "refused");
+});
+
+test("a phone takes the page again when only what the page may do has changed", async () => {
+  const files = ["/phone/", "/phone/assets/index-a.js"],
+    print = await printOf(files, "<html>", HEADERS);
+  assert.equal(await printOf([...files], "<html>", { ...HEADERS }), print);
+  const others = await Promise.all([
+    printOf(files, "<html>", { ...HEADERS, "content-security-policy": "default-src 'none'" }),
+    printOf(files, "<html lang>", HEADERS),
+    printOf(files.slice(1), "<html>", HEADERS),
+  ]);
+  for (const other of others) assert.notEqual(other, print);
 });

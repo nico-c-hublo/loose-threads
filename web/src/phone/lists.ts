@@ -3,7 +3,7 @@ import { isClosed, latestFirst } from "../../../src/card.ts";
 import type { Card, NoteDestination, Project } from "../../../src/card.ts";
 import { isJustNoted, isNotes, notedIn } from "../../../src/noted.ts";
 import { holds, wordsIn } from "../../../src/search.ts";
-import type { Snapshot } from "../../../src/snapshot.ts";
+import type { PhoneSnapshot } from "../../../src/snapshot.ts";
 import { waysOf } from "../../../src/steps.ts";
 import type { Ways } from "../../../src/steps.ts";
 import { treeOf } from "../../../src/tree.ts";
@@ -19,7 +19,7 @@ import type { Placed, Resume } from "../resume.ts";
 // or set aside.
 export type Row = { project: Project | null; open: Placed[]; closed: Placed[] };
 export type Seen = {
-  now: Snapshot;
+  now: PhoneSnapshot;
   trees: Tree[];
   kinds: Kinds;
   ways: Ways;
@@ -29,7 +29,7 @@ export type Seen = {
   yours: number; // how many threads are the person's to move
 };
 const WEIGHT = { yours: 0, busy: 1, none: 2 };
-export function seenIn(now: Snapshot): Seen {
+export function seenIn(now: PhoneSnapshot): Seen {
   const trees = inOrder(treeOf(now.cards, now.projects), now.order, now.today),
     ways = waysOf(now.cards),
     kinds = kindsOf(trees, now, ways),

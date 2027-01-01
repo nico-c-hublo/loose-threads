@@ -30,7 +30,7 @@ import { ProjectList, ResumeList, SearchList, ThreadList } from "./Lists.tsx";
 import { seenIn } from "./lists.ts";
 import type { Seen } from "./lists.ts";
 import { keepDraft, useLink } from "./link.ts";
-import type { Reach } from "./link.ts";
+import type { Reach } from "./reach.ts";
 import { NoteView } from "./NoteView.tsx";
 import { goBack, goTo, keepTop, topHere, usePlace } from "./going.ts";
 import { writePlace } from "./place.ts";
@@ -214,7 +214,9 @@ function MoreSheet({ card, seen, doing, move, close }: Chosen) {
     { kinds, ways, trees, now } = seen,
     kind = kinds.get(card.id) ?? card.status,
     under = spotOf(trees, card.id)?.under ?? [],
-    decisions = decisionsFor(card, under, movesOf(card, kind, ways, now));
+    // It goes to no session from here: none is the one to go to.
+    moves = movesOf(card, kind, ways, { main: {}, sessions: now.sessions }),
+    decisions = decisionsFor(card, under, moves);
   const names = {
     active: card.status === "idea" ? web.begin : web.goOn,
     paused: web.pause,
@@ -257,7 +259,7 @@ function draftFrom(draft: Draft, place: Place, card: Card | undefined): Draft {
 export function App() {
   const { news, reach, unsent, draft } = useLink(),
     place = usePlace(),
-    lang = news?.ok ? news.snapshot.settings.lang : langOfReader(navigator.languages),
+    lang = news?.ok ? news.snapshot.lang : langOfReader(navigator.languages),
     strings = stringsFor(lang),
     doing = useMemo(() => doingIn(strings), [strings]),
     seen = useMemo(() => (news?.ok ? seenIn(news.snapshot) : null), [news]),

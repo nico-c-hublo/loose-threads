@@ -47,7 +47,8 @@ function stateOf(
   return { is: "closed", until: found.ok && found.until ? dayOf(found.until) : null };
 }
 
-type Live = { now: () => string; refresh: () => void; stop: () => void };
+// `now` is what the pages are told, and `news` the same before it is written out.
+type Live = { now: () => string; news: () => News; refresh: () => void; stop: () => void };
 // `current` gives the notebook with its settings as they are now, and what goes with them.
 export function follow(current: () => Followed, tell: (news: string) => void): Live {
   let { strings } = current(); // the last that could be read
@@ -102,24 +103,25 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
           .join(" ") || null,
     };
   }
-  function news(): string {
-    let found: News;
+  function news(): News {
     try {
-      found = { ok: true, snapshot: look() };
+      return { ok: true, snapshot: look() };
     } catch (error) {
-      found = { ok: false, why: strings.failed(messageOf(error)) };
+      return { ok: false, why: strings.failed(messageOf(error)) };
     }
-    return JSON.stringify(found);
   }
 
   let last = news(),
+    told = JSON.stringify(last),
     soon: NodeJS.Timeout | undefined;
   // Claude Code writes its notes far more often than something shown here changes.
   function refresh(): void {
-    const next = news();
-    if (next === last) return;
+    const next = news(),
+      text = JSON.stringify(next);
+    if (text === told) return;
     last = next;
-    tell(next);
+    told = text;
+    tell(text);
   }
   function watched(dir: AbsolutePath, ending: string): FSWatcher[] {
     try {
@@ -152,7 +154,8 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
   const again = setInterval(refresh, 30_000);
 
   return {
-    now: () => last,
+    now: () => told,
+    news: () => last,
     refresh,
     stop: () => {
       clearInterval(again);

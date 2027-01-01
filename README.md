@@ -185,8 +185,9 @@ opens on what to pick up, or on the projects if that is where you last were, and
   “Notes” with its day, or is an idea, in a project or in none. Written from a card or a project, it goes there unless you choose
   otherwise. The ideas that are in no project wait at the top of “Pick up”, for you to put each one in its place: in a
   project, or on the card of a thread if it is only a note, and its own card then goes.
-- Without a network, the page opens all the same, with what it last knew. What you note is kept on the phone, and goes
-  once the network is back and the page is open. The rest waits for the network: a card may have changed by then.
+- Without a network, the page opens all the same and, once it is on your home screen, with what it last knew. What you note is
+  kept on the phone, and goes once the network is back and the page is open. The rest waits for the network: a card may have
+  changed by then.
 - On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. Going to a session,
   what is left over, the sessions to review and the settings are for the other page.
 - At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait.
@@ -202,20 +203,26 @@ is there: a reverse proxy, with a service to sign in. Say so in the `config.json
 
 - `address`: where the phone finds it. Two notebooks can't have the same one, and a notebook without `phone` can't be reached.
 - `user`: the only one who may open it, as that program names them in the header `Remote-User`.
-- `listen`: where the server waits for that program, `127.0.0.1:4391` by default. Write `0.0.0.0:4391` if it runs elsewhere, as
-  in a container.
+- `listen`: where the server waits for that program, `127.0.0.1:4391` by default. Write `0.0.0.0:4391` if it runs in a container
+  of this computer. If it runs on another machine, have what goes from one to the other encrypted, by a private tunnel,
+  whose address goes here, or by https on this computer too: otherwise the secret and the cards go there in clear, and whoever
+  reads them on the way no longer needs to sign in.
 
 Start the server again: it makes a secret, in `~/.config/loose-threads/phone-secret`. Without it, or for another user, the
 server answers nothing but a refusal. The program in front has to:
 
+- let nothing through without signing in, with no exception, not even for what is under `/phone/`;
 - add two headers to what it lets in, in place of any that came with these names: `Remote-User`, with who signed in, and
-  `X-Loose-Threads-Secret`, with that secret.
+  `X-Loose-Threads-Secret`, with that secret;
+- keep the cookie of the one who signed in: the server has no use for it. If that cookie goes to all that is under the same
+  domain, keep it from your other applications too: whoever gets hold of one could use it to open your cards.
 
-Then open the address on the phone and add it to the home screen. What the phone keeps, the cards and the notes that wait, can be read
-on it without signing in: lock it.
+Then open the address on the phone and add it to the home screen. What the phone keeps from then on, the cards and the notes that wait,
+can be read on it without signing in: lock it. In the tab of a browser, only the notes that wait are kept. When somebody
+else signs in, the cards leave.
 
 At that address, only this page can be opened, and it can ask for nothing that opens a session or an editor, nor changes the
-settings.
+settings. It isn't told where your folders are, nor what starts Claude Code.
 
 ## From a terminal
 
@@ -510,7 +517,7 @@ puts the projects in order, `src/timeline.ts` counts their sessions by day, `src
 to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
 `src/field.ts` edits the text fields, `src/cli.ts` answers the commands, `src/web.ts` starts the web interface:
 `src/server.ts` is its server, `src/served.ts` says which notebooks it has and at which address, `src/phone.ts` who can reach one
-from a phone, `src/service.ts` has the system start it, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, `web/` is the
+from a phone and what it is told, `src/service.ts` has the system start it, `src/live.ts` tells what changes, in the terms of `src/snapshot.ts`, `web/` is the
 page, `web/src/phone/` that of the phone, and `web/phone/` what it takes to install it there. `src/noted.ts` says how a note is
 written. `src/strings/` holds what the panel, the commands, the web interface and the mod say, one table per language,
 `src/transcripts.ts` reads past sessions, `src/claude-files.ts` knows where Claude Code keeps them, `src/branch.ts`

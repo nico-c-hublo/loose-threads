@@ -1,18 +1,19 @@
 // What the phone knows of the notebook, with or without a network, and what it asks of it. There may be nobody at the other
-// end: no network, or a program in front that wants to know who is there again. The last that was told is kept, and so are
-// the notes that wait to be sent.
+// end: no network, or a program in front that wants to know who is there again. The notes that wait to be sent are kept
+// and, once the page is installed, the last that was told.
 import { useSyncExternalStore } from "react";
 import type { NoteDestination } from "../../../src/card.ts";
 import { today } from "../../../src/dates.ts";
 import { noteIn } from "../../../src/noted.ts";
 import { SHOWS, isHeard, isReply, shownAs } from "../../../src/snapshot.ts";
-import type { News, Reply } from "../../../src/snapshot.ts";
+import type { News, PhoneSnapshot, Reply } from "../../../src/snapshot.ts";
+import { answeredBy } from "./reach.ts";
+import type { Reach } from "./reach.ts";
 import { NO_DRAFT, readDraft, readUnsent } from "./unsent.ts";
 import type { Draft, Unsent } from "./unsent.ts";
 
-export type Reach = "online" | "offline" | "expired";
 // `news` is the last that was told, null before the first.
-type Link = { news: News | null; reach: Reach; unsent: Unsent[]; draft: Draft };
+type Link = { news: News<PhoneSnapshot> | null; reach: Reach; unsent: Unsent[]; draft: Draft };
 const UNSENT = "loose-threads-phone-unsent",
   DRAFT = "loose-threads-phone-draft";
 let link: Link = { news: null, reach: "online", unsent: [], draft: NO_DRAFT };
@@ -38,10 +39,13 @@ export function keepDraft(draft: Draft): void {
   change({ draft });
 }
 
-// The news, where the browser keeps files: they are too large for the place where the notes are.
+// The news, where the browser keeps files: they are too large for the place where the notes are. In a tab, they would stay
+// on a computer where the page was opened once, for the next one who sits there.
 const NEWS = "loose-threads-phone-news",
   NEWS_AT = "/phone/news";
+const isInstalled = (): boolean => matchMedia("(display-mode: standalone)").matches;
 async function keepNews(text: string, etag: string): Promise<void> {
+  if (!isInstalled()) return;
   try {
     const cache = await caches.open(NEWS);
     await cache.put(NEWS_AT, new Response(text, { headers: { etag } }));
@@ -50,6 +54,7 @@ async function keepNews(text: string, etag: string): Promise<void> {
   }
 }
 async function newsKept(): Promise<{ text: string; etag: string | null } | null> {
+  if (!isInstalled()) return null;
   try {
     const kept = await (await caches.open(NEWS)).match(NEWS_AT);
     return kept ? { text: await kept.text(), etag: kept.headers.get("etag") } : null;
@@ -58,7 +63,18 @@ async function newsKept(): Promise<{ text: string; etag: string | null } | null>
   }
 }
 
-// What answers in front of the server, when it doesn't know who is there, leads a page elsewhere, where this can't go.
+let etag: string | null = null; // of the last that was told
+// It is somebody else who is there: they aren't shown what the last one was. Notes that wait stay, as nobody else has them.
+async function forgetNews(): Promise<void> {
+  etag = null;
+  change({ news: null });
+  try {
+    await caches.delete(NEWS);
+  } catch {
+    return; // a browser that keeps nothing
+  }
+}
+
 const LONGEST_WAIT = 15_000; // ms
 type Asked = { method?: "POST"; headers: Record<string, string>; body?: string };
 async function answerTo(path: string, how: Asked): Promise<Response | null> {
@@ -69,33 +85,33 @@ async function answerTo(path: string, how: Asked): Promise<Response | null> {
       redirect: "manual",
       signal: AbortSignal.timeout(LONGEST_WAIT),
     });
-    const { status } = answer,
-      isOut = answer.type === "opaqueredirect" || status === 401,
-      isLost = status >= 500 || status === 403 || status === 404; // it isn't the server that answers, or it has nothing here
-    change({ reach: isOut ? "expired" : isLost ? "offline" : "online" });
-    return isOut || isLost ? null : answer;
+    const by = answeredBy(answer);
+    if (by === "refused") await forgetNews();
+    change({ reach: by === "refused" ? "offline" : by });
+    return by === "online" ? answer : null;
   } catch {
     change({ reach: "offline" }); // no network, or too late
     return null;
   }
 }
 
-let etag: string | null = null, // of the last that was told
-  server: string | null = null,
+let server: string | null = null,
   onAnother = (): void => {};
-function hear(text: string): void {
+// Whether it is something that the server tells.
+function hear(text: string): boolean {
   const heard: unknown = JSON.parse(text);
-  if (!isHeard(heard)) return;
+  if (!isHeard<PhoneSnapshot>(heard)) return false;
   // Another server may be a newer one, with a page of its own.
   if (server !== null && server !== heard.server) onAnother();
   server = heard.server;
   change({ news: heard.news });
+  return true;
 }
 async function askNews(): Promise<void> {
-  const answer = await answerTo("/api/news", { headers: etag ? { "if-none-match": etag } : {} });
+  const answer = await answerTo(NEWS_AT, { headers: etag ? { "if-none-match": etag } : {} });
   if (answer?.status !== 200) return; // nothing new, or nobody
   const text = await answer.text();
-  hear(text);
+  if (!hear(text)) return;
   etag = answer.headers.get("etag");
   if (etag) await keepNews(text, etag);
 }
@@ -181,10 +197,7 @@ export async function connect({ onSent, onNewer }: Heeded): Promise<void> {
     if (count) onSent(count);
   }
   const kept = await newsKept();
-  if (kept) {
-    hear(kept.text);
-    etag = kept.etag;
-  }
+  if (kept && hear(kept.text)) ({ etag } = kept);
   for (const back of ["online", "pageshow"]) addEventListener(back, () => void goOn());
   document.addEventListener("visibilitychange", () => void goOn());
   addEventListener("offline", () => change({ reach: "offline" }));

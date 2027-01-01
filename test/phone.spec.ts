@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
+import { setTimeout as wait } from "node:timers/promises";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { today } from "../src/dates.ts";
 import { fieldsOf } from "../src/json.ts";
@@ -97,7 +98,7 @@ test("only who the program in front has let in sees the notebook", within, async
   }
   for (const missing of [SECRET, USER]) {
     const headers = Object.fromEntries(Object.entries(letIn).filter(([name]) => name !== missing));
-    assert.equal((await get("/api/news", headers)).status, 403, missing);
+    assert.equal((await get("/phone/news", headers)).status, 403, missing);
   }
 });
 
@@ -107,7 +108,10 @@ test(
   async (context) => {
     const { get, post, book } = await served(context),
       config = readFileSync(inside(book.home, "config.json"), "utf8");
-    for (const path of ["/index.html", "/api/events", "/api/notebook", "/icon.svg", "/assets/a.js"])
+    for (const path of [
+      ...["/index.html", "/api/events", "/api/news", "/api/notebook", "/icon.svg"],
+      ...["/assets/a.js", "/phone/../api/news", "/phone/%2e%2e/api/news"],
+    ])
       assert.equal((await get(path)).status, 404, path);
     const doing = { card: "ci", name: "New", session: "x", title: "T" };
     for (const what of [
@@ -144,6 +148,65 @@ test("a phone is led to its own page, and only gets its files", within, async (c
   assert.equal((await ask(door, "/", here)).status, 403);
 });
 
+test("a phone is told nothing of the computer", within, async (context) => {
+  const { book, get, port } = await served(context),
+    id = "3b5452ce-1e8d-42d8-bc86-000000000001",
+    root = shorten(inside(book.home, "..")), // what is outside is never shown
+    config = inside(book.home, "config.json");
+  write(
+    config,
+    JSON.stringify({
+      ...fieldsOf(JSON.parse(readFileSync(config, "utf8"))),
+      ...{ claudeCommand: "TOKEN=s3cret claude", lang: "fr" },
+    }),
+  );
+  write(
+    inside(book.dir, "ci.md"),
+    [
+      ...[
+        "---",
+        "title: Slow CI",
+        `dir: ${root}/the-folder`,
+        "branch: the-branch",
+        "project: app",
+        "---",
+      ],
+      ...[
+        "",
+        "## Sessions",
+        "",
+        `- 2026-12-28 · Mac · Look at it · \`${id}\` · ${root}/the-session`,
+        "",
+      ],
+    ].join("\n"),
+  );
+  write(inside(book.projectsDir, "app.md"), `---\ntitle: App\ndirs: ${root}/the-project\n---\n`);
+  write(inside(book.dir, "new.md"), "---\ntitle: New\n---\n"); // told once the server has seen it
+  const here = { headers: { host: `${hostOf(book)}:${port}` } };
+  let all = "";
+  while (!/Slow CI.*the-project/.test(all)) {
+    await wait(20);
+    all = (await ask(port, "/api/news", here)).text;
+  }
+  assert.match(all, /s3cret.*the-session/s); // it is there to be left out
+  const { text } = await get("/phone/news"),
+    { ok, snapshot } = fieldsOf(fieldsOf(JSON.parse(text))["news"]);
+  assert.equal(ok, true);
+  assert.deepEqual(Object.keys(fieldsOf(snapshot)).toSorted(), [
+    "cards",
+    "claims",
+    "home",
+    "lang",
+    "order",
+    "projects",
+    "sessions",
+    "today",
+  ]);
+  assert.doesNotMatch(text, /s3cret|the-folder|the-branch|the-session|the-project|\.claude/);
+  for (const shown of [/Slow CI/, /Look at it/, /"title":"App"/, /"lang":"fr"/])
+    assert.match(text, shown);
+});
+
 test(
   "a note from a phone is on the card, or is an idea, and can be taken back",
   within,
@@ -157,7 +220,7 @@ test(
     });
     assert.equal(first.status, 200);
     assert.match(card("ci"), /- 2026-12-30 · Try it\n {2}été 🌱\n/);
-    assert.match((await get("/api/news")).text, /Try it/); // told before the answer
+    assert.match((await get("/phone/news")).text, /Try it/); // told before the answer
     const { undo } = fieldsOf(JSON.parse(first.text));
     assert.equal((await post("/api/undo", { change: undo })).status, 200);
     assert.equal(card("ci"), before);
@@ -215,14 +278,15 @@ test(
   within,
   async (context) => {
     const { port, book } = await served(context),
-      headers = { host: `${hostOf(book)}:${port}` },
-      response = await fetch(`http://${headers.host}/api/news`),
-      etag = response.headers.get("etag") ?? "";
-    for (const known of [etag, `W/${etag}`])
-      assert.equal(
-        (await ask(port, "/api/news", { headers: { ...headers, "if-none-match": known } })).status,
-        304,
-      );
+      headers = { host: `${hostOf(book)}:${port}` };
+    for (const path of ["/api/news", "/phone/news"]) {
+      const response = await fetch(`http://${headers.host}${path}`),
+        etag = response.headers.get("etag") ?? "";
+      for (const known of [etag, `W/${etag}`]) {
+        const again = await ask(port, path, { headers: { ...headers, "if-none-match": known } });
+        assert.deepEqual([again.status, again.text], [304, ""]);
+      }
+    }
   },
 );
 
