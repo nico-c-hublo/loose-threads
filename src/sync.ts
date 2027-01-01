@@ -5,12 +5,12 @@
 // The notebook goes on being written meanwhile, by a session or by the page. So the files come before the history: were
 // this to stop anywhere, what was brought in would look written here, and be brought in again. A file that has changed
 // since it was committed is put together with what comes, never written over.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { AbsolutePath } from "./card.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
-import { isFolder, replaceFile } from "./files.ts";
+import { isFolder, replaceFile, rewrite } from "./files.ts";
 import { fieldsOf, isText } from "./json.ts";
 import { merge } from "./merge.ts";
 import type { Side } from "./merge.ts";
@@ -48,8 +48,10 @@ const ALONE = {
   GIT_ASKPASS: "false",
   SSH_ASKPASS: "false",
   SSH_ASKPASS_REQUIRE: "force",
-  GIT_INDEX_FILE: undefined, // that of a commit under way in another repository, if it is a hook that started us
 };
+// What we are about to commit is listed apart from what the person staged there, which is theirs to commit.
+const INDEX = "loose-threads.index",
+  THEIR_OWN = { GIT_INDEX_FILE: undefined };
 const OVER_NETWORK = 30_000; // ms
 type Asked = { stdin?: string; timeout?: number; env?: NodeJS.ProcessEnv };
 type Git = (args: string[], asked?: Asked) => Promise<string>;
@@ -58,20 +60,26 @@ const gitIn =
   (home: AbsolutePath): Git =>
   async (args, { env, ...asked } = {}) => {
     const where = ["-C", home, `--git-dir=${repositoryOf(home)}`, `--work-tree=${home}`],
-      { ok, out, err } = await run("git", [...where, ...args], {
+      { ok, code, out, err } = await run("git", [...where, ...args], {
         ...asked,
-        env: { ...ALONE, ...env },
+        env: { ...ALONE, GIT_INDEX_FILE: inside(repositoryOf(home), INDEX), ...env },
       });
     if (ok) return out;
     const why = /^(?:fatal|error): .*/m.exec(err)?.[0] ?? err.split("\n")[0];
-    throw new Error(`git ${args[0]}: ${why || "it didn't say why"}`);
+    throw new Error(`git ${args[0]}: ${why || "it didn't say why"}`, { cause: code });
   };
-// null when git says that there is none.
+// null when git says that there is none, which is to end with 1. One that was stopped, or that failed, hasn't said so: what
+// is there would pass for removed, or the other way round.
 const maybe = (asked: Promise<string>): Promise<string | null> =>
   asked.then(
     (out) => out.trim() || null,
-    () => null,
+    (error) => {
+      if (error instanceof Error && error.cause === 1) return null;
+      throw error;
+    },
   );
+// The tree that has no file.
+const nothingIn = async (git: Git): Promise<string> => (await git(["mktree"])).trim();
 
 // Each file that changed between two commits, with what it became: null when it is gone.
 type Blob = { mode: string; id: string };
@@ -85,6 +93,12 @@ async function changesBetween(git: Git, from: string, to: string): Promise<Chang
   }
   return changes;
 }
+// The same, as the index takes it. `none` is the id that stands for no file.
+const noneLike = (id: string): string => "0".repeat(id.length);
+const listed = (changes: Changes, none: string): string =>
+  [...changes]
+    .map(([path, blob]) => `${blob ? `${blob.mode} ${blob.id}` : `0 ${none}`}\t${path}\0`)
+    .join("");
 const textOf = (git: Git, blob: Blob | null): Promise<string> | null =>
   blob && git(["cat-file", "blob", blob.id]);
 
@@ -104,17 +118,50 @@ async function commit(git: Git, { machine, message, parents }: Written): Promise
       };
   return (await git(["commit-tree", tree, ...on, "-m", message], { env })).trim();
 }
-// It fails if the branch has moved meanwhile, whoever moved it.
-const moveTo = (git: Git, to: string, from: string | null): Promise<string> =>
-  git(["update-ref", "-m", "loose-threads sync", "HEAD", to, from ?? "0".repeat(to.length)]);
+// The person's own index goes along, for the files that changed: git would say that they undid them. It fails if the
+// branch has moved meanwhile, whoever moved it.
+async function moveTo(git: Git, to: string, from: string | null): Promise<void> {
+  const changes = await changesBetween(git, from ?? (await nothingIn(git)), to),
+    none = noneLike(to);
+  await git(["update-index", "-z", "--index-info"], {
+    stdin: listed(changes, none),
+    env: THEIR_OWN,
+  });
+  await git(["update-ref", "-m", "loose-threads sync", "HEAD", to, from ?? none]);
+}
+
+// What the person started there and hasn't committed yet is theirs to finish.
+const STARTED = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"];
+async function leaveTheirs(git: Git, home: AbsolutePath): Promise<void> {
+  const isStarted = STARTED.some((name) => existsSync(inside(repositoryOf(home), name)));
+  if (isStarted || (await git(["ls-files", "--unmerged"], { env: THEIR_OWN })))
+    throw new Error("a merge was started by hand in this repository, and isn't over");
+}
+// A filter of git, as one that encrypts, keeps something else than what the file says. We read what it keeps, and would
+// write that on the cards.
+async function refuseFilters(git: Git, paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  const stdin = paths.map((path) => `${path}\0`).join(""),
+    said = (await git(["check-attr", "-z", "--stdin", "filter"], { stdin })).split("\0");
+  for (let n = 0; n + 2 < said.length; n += 3) {
+    const [path, , filter = ""] = said.slice(n, n + 3);
+    if (!["unspecified", "unset", "set"].includes(filter))
+      throw new Error(
+        `git keeps ${path} through the filter "${filter}", which can't be undone here`,
+      );
+  }
+}
 
 // What changed here since the last commit. Gives the commit of now, null for a repository that has none.
-async function commitOurs(git: Git, machine: string): Promise<string | null> {
-  if (await git(["ls-files", "--unmerged"]))
-    throw new Error("a merge was started by hand in this repository, and isn't over");
+async function commitOurs(git: Git, { home, machine }: Place): Promise<string | null> {
   const head = await maybe(git(["rev-parse", "--verify", "-q", "HEAD"])),
-    changed = ["ls-files", "-z", "--others", "--modified", "--deleted", "--", ...SHARED],
-    files = (await git(changed)).split("\0").filter(isShared);
+    index = inside(repositoryOf(home), INDEX);
+  // Whatever an exchange that was cut short left there.
+  for (const file of [index, `${index}.lock`]) rmSync(file, { force: true });
+  await git(["read-tree", head ?? "--empty"]);
+  const changed = ["ls-files", "-z", "--others", "--exclude-standard", "--modified", "--deleted"],
+    files = (await git([...changed, "--", ...SHARED])).split("\0").filter(isShared);
+  await refuseFilters(git, files);
   if (files.length)
     await git(["update-index", "-z", "--add", "--remove", "--stdin"], {
       stdin: files.map((file) => `${file}\0`).join(""),
@@ -140,11 +187,6 @@ function read(file: AbsolutePath): string | null {
     throw error;
   }
 }
-function put(file: AbsolutePath, text: string | null): void {
-  if (text === null) return rmSync(file, { force: true });
-  mkdirSync(dirname(file), { recursive: true });
-  replaceFile(inside(file, ".."), basename(file), text);
-}
 
 // Puts what `theirs` has and we don't with what is here.
 async function bringIn(
@@ -153,10 +195,11 @@ async function bringIn(
   ours: string | null,
   theirs: string,
 ): Promise<void> {
-  const nothing = (await git(["mktree"])).trim(), // the tree that has no file
+  const nothing = await nothingIn(git),
     base = (ours && (await maybe(git(["merge-base", ours, theirs])))) ?? nothing,
     there = await changesBetween(git, base, theirs),
     here = ours ? await changesBetween(git, base, ours) : new Map<string, Blob | null>();
+  await refuseFilters(git, [...there.keys()].filter(isShared));
   // When each last wrote this file.
   const writtenAt = async (side: string, path: string): Promise<number> =>
     Number(
@@ -192,19 +235,15 @@ async function bringIn(
       was = mine && (await git(["cat-file", "blob", mine])),
       next = await textOf(git, blob),
       file = inside(home, path);
-    // From here to the end of the turn, nothing else of this process runs.
-    const now = read(file),
-      text = merge(path, { base: was, ours: now, theirs: next, latest: "ours" });
-    if (text !== now) put(file, text);
+    rewrite(inside(file, ".."), basename(file), (now) =>
+      merge(path, { base: was, ours: now, theirs: next, latest: "ours" }),
+    );
   }
 
   let target = theirs;
   if (ours && base !== ours) {
-    const gone = "0".repeat(theirs.length);
     await git(["update-index", "-z", "--index-info"], {
-      stdin: [...merged]
-        .map(([path, blob]) => `${blob ? `${blob.mode} ${blob.id}` : `0 ${gone}`}\t${path}\0`)
-        .join(""),
+      stdin: listed(merged, noneLike(theirs)),
     });
     target = await commit(git, {
       machine,
@@ -213,19 +252,31 @@ async function bringIn(
     });
   }
   await moveTo(git, target, ours);
-  await git(["reset", "-q"]); // the index: the files stay as they are
+}
+
+// The first to send makes the branch. When there is another one already, the other machines are on that one, and none of
+// them would ever see what this one does.
+async function refuseOtherBranch(git: Git, branch: string): Promise<void> {
+  const refs = ["for-each-ref", "--format=%(refname:lstrip=3)", `refs/remotes/${REMOTE}`],
+    others = (await git(refs)).split("\n").filter((name) => name && name !== "HEAD");
+  if (others.length)
+    throw new Error(
+      `this machine is on the branch ${branch}, and the repository has ${others.join(", ")}: run git branch -m ${others[0]} in the folder of the notebook`,
+    );
 }
 
 const TRIES = 3; // another machine can send between what we bring in and what we send
 async function exchange(place: Place): Promise<void> {
   const git = gitIn(place.home);
+  await leaveTheirs(git, place.home);
   const branch = (await git(["symbolic-ref", "--short", "HEAD"])).trim(),
     remote = `refs/remotes/${REMOTE}/${branch}`;
-  let ours = await commitOurs(git, place.machine),
+  let ours = await commitOurs(git, place),
     last: string | null = null; // what was there when we could not send
   for (let n = 1; ; n++) {
-    await git(["fetch", "-q", "--no-tags", REMOTE], { timeout: OVER_NETWORK });
+    await git(["fetch", "-q", "--no-tags", "--prune", REMOTE], { timeout: OVER_NETWORK });
     const theirs = await maybe(git(["rev-parse", "--verify", "-q", remote]));
+    if (!theirs) await refuseOtherBranch(git, branch);
     if (theirs && theirs !== ours) {
       const base = ours && (await maybe(git(["merge-base", ours, theirs])));
       if (base !== theirs) await bringIn(git, place, ours, theirs);

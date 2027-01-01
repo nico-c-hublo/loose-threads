@@ -311,10 +311,100 @@ test("a merge that the person started there is left to them", async () => {
   git(mac.notebook.home, "commit", "-am", "by hand");
   git(mac.notebook.home, "fetch", "origin");
   assert.throws(() => git(mac.notebook.home, "merge", "origin/main"));
-  const before = mac.text();
+  const before = mac.text(),
+    head = ask(mac.notebook.home, "rev-parse", "HEAD");
   await assert.rejects(mac.sync(), /a merge was started by hand/);
   assert.equal(mac.text(), before);
+  // Their choice is made, and isn't committed yet.
+  write(mac.card, CARD.replace("The cache is cold.", "Mine."));
+  git(mac.notebook.home, "add", "threads");
+  await assert.rejects(mac.sync(), /a merge was started by hand/);
+  assert.equal(ask(mac.notebook.home, "rev-parse", "HEAD"), head);
+  git(mac.notebook.home, "commit", "--no-edit");
+  await mac.sync();
+  await far.sync();
+  assert.equal(parse(far.text(), "ci").where, "Mine.");
 });
+
+test("what the person staged of anything else isn't sent, and stays staged", async () => {
+  const { mac, far, shared } = twoMachines(),
+    { home } = mac.notebook;
+  git(home, "add", "config.json");
+  mac.edit("- [ ] Ask Paul", "- [x] Ask Paul");
+  far.edit("The cache is cold.", "It is warm.");
+  await far.sync();
+  await mac.sync();
+  assert.equal(ask(shared, "ls-tree", "-r", "--name-only", "main"), "threads/ci.md");
+  assert.equal(ask(home, "status", "--porcelain"), "A  config.json");
+  await far.sync();
+  assert.equal(far.text(), mac.text());
+});
+
+test("a card that git is told to ignore stays on its machine", async () => {
+  const { mac, shared } = twoMachines();
+  write(inside(mac.notebook.home, ".gitignore"), "threads/private.md\n");
+  write(inside(mac.notebook.dir, "private.md"), CARD);
+  write(inside(mac.notebook.dir, "shown.md"), CARD);
+  await mac.sync();
+  assert.equal(
+    ask(shared, "ls-tree", "-r", "--name-only", "main"),
+    "threads/ci.md\nthreads/shown.md",
+  );
+});
+
+test("cards that git changes as it keeps them are left as they are, and it says why", async () => {
+  const { mac, far, shared } = twoMachines(),
+    before = ask(shared, "rev-parse", "main");
+  far.edit("The cache is cold.", "It is warm.");
+  await far.sync();
+  for (const { notebook } of [mac, far]) {
+    write(inside(notebook.home, ".git", "info", "attributes"), "threads/*.md filter=secret\n");
+    git(notebook.home, "config", "filter.secret.clean", "tr a-z b-za");
+  }
+  await assert.rejects(mac.sync(), /threads\/ci\.md.*"secret"/); // what comes
+  assert.equal(mac.text(), CARD);
+  far.edit("- [ ] Ask Paul", "- [x] Ask Paul");
+  const sent = ask(shared, "rev-parse", "main");
+  await assert.rejects(far.sync(), /threads\/ci\.md.*"secret"/); // what goes
+  assert.equal(ask(shared, "rev-parse", "main"), sent);
+  assert.notEqual(sent, before);
+});
+
+test("a machine on another branch than the others says so, until it has the same", async () => {
+  const { mac, shared } = twoMachines(),
+    root = folder(HOME, `s${++made}`),
+    home = inside(root, ".loose-threads");
+  // The repository was made with another name for its first branch, which a clone takes.
+  git(shared, "symbolic-ref", "HEAD", "refs/heads/master");
+  git(HOME, "clone", shared, home);
+  write(inside(home, "config.json"), JSON.stringify({ machine: "new", sync: "on" }));
+  write(inside(home, "threads", "idea.md"), "---\ntitle: Idea\n---\n");
+  const notebook = openNotebook(root, {});
+  await assert.rejects(syncNow(notebook), /on the branch master, .* main: .*git branch -m main/);
+  assert.equal(ask(shared, "branch", "--format=%(refname:short)"), "main");
+  git(home, "branch", "-m", "main");
+  await syncNow(notebook);
+  await mac.sync();
+  assert.deepEqual(readdirSync(notebook.dir).toSorted(), ["ci.md", "idea.md"]);
+  assert.deepEqual(readdirSync(mac.notebook.dir).toSorted(), ["ci.md", "idea.md"]);
+});
+
+// Each is a question to which git can answer that there is none.
+for (const question of ["merge-base", "rev-parse", "config"])
+  test(`a git that fails at ${question} isn't taken for one that finds nothing`, async (context) => {
+    const { mac, far } = twoMachines();
+    write(inside(far.notebook.dir, "other.md"), CARD);
+    rmSync(far.card);
+    await far.sync();
+    write(inside(mac.notebook.dir, "mine.md"), CARD);
+    const giveBack = instead(context, () => `*" ${question} "*) kill -TERM $$;;`);
+    await assert.rejects(mac.sync(), new RegExp(`git ${question}: `));
+    giveBack();
+    await mac.sync();
+    await far.sync();
+    for (const { notebook } of [mac, far])
+      assert.deepEqual(readdirSync(notebook.dir).toSorted(), ["mine.md", "other.md"]);
+  });
 
 test("the notebooks that ask for it are kept up to date, and the others left alone", async (context) => {
   const { mac, far } = twoMachines(),
