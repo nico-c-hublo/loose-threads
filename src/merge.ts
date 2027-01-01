@@ -4,7 +4,7 @@
 // of git. Nothing that one of them wrote is removed because the other didn't have it.
 import { isDeepStrictEqual } from "node:util";
 import { eolOf, frontOf } from "./front.ts";
-import { fieldsOf, listOf } from "./json.ts";
+import { fieldsOf, isText, listOf } from "./json.ts";
 import { plain } from "./plain.ts";
 import {
   LINK,
@@ -70,10 +70,11 @@ function keysOf({ base, ours, theirs }: Three<Map<string, unknown>>): string[] {
   return keys;
 }
 // `both` says what becomes of a piece that the two have. One that only one of them still has was made there, or removed by
-// the other: it then stays only if it has changed since.
+// the other: it then stays only if what it says, which `saidBy` gives, has changed since.
 function mergePieces<T>(
   { base, ours, theirs, latest }: Three<Piece<T>[]>,
   both: (three: Both<T>) => T = pick,
+  saidBy: (value: T) => unknown = (value) => value,
 ): T[] {
   const three = {
     base: numbered(base),
@@ -86,7 +87,8 @@ function mergePieces<T>(
     if (here !== undefined && there !== undefined)
       return [both({ base: was, ours: here, theirs: there, latest })];
     const only = here ?? there;
-    return only === undefined || isDeepStrictEqual(only, was) ? [] : [only];
+    if (only === undefined) return [];
+    return was !== undefined && isDeepStrictEqual(saidBy(only), saidBy(was)) ? [] : [only];
   });
 }
 const mapped = <T, U>({ base, ours, theirs, latest }: Three<T>, act: (one: T) => U): Three<U> => ({
@@ -104,6 +106,24 @@ function trimmed(lines: string[]): string[] {
   return first < 0 ? [] : lines.slice(first, last + 1);
 }
 
+// Some lines, and the blank ones after them. They are two things: a task added under another one takes the blank line that
+// was there, and has changed nothing to what that other one says.
+type Block = { said: string[]; gap: string[] };
+function blockOf(lines: string[]): Block {
+  const end = lines.findLastIndex((line) => !isBlank(line)) + 1;
+  return { said: lines.slice(0, end), gap: lines.slice(end) };
+}
+const linesIn = ({ said, gap }: Block): string[] => [...said, ...gap];
+const mergeBlocks = (three: Three<Piece<Block>[]>): Block[] =>
+  mergePieces(
+    three,
+    ({ base, ours, theirs, latest }) => ({
+      said: pick({ base: base?.said, ours: ours.said, theirs: theirs.said, latest }),
+      gap: pick({ base: base?.gap, ours: ours.gap, theirs: theirs.gap, latest }),
+    }),
+    ({ said }) => said,
+  );
+
 // The items of a list, each with its lines and the blank ones that follow it.
 function blocksOf<T extends Item>(lines: string[], found: T[]): { item: T; lines: string[] }[] {
   return found.map((item, n) => ({
@@ -112,25 +132,25 @@ function blocksOf<T extends Item>(lines: string[], found: T[]): { item: T; lines
   }));
 }
 // A list, whose items go by what they say, whether they are ticked or not.
-const mergeList = (three: Three<string[]>, keyOf = unboxed): string[] =>
-  mergePieces(
+const mergeList = (three: Three<string[]>): string[] =>
+  mergeBlocks(
     mapped(three, (lines) =>
-      blocksOf(lines, itemsAt(lines)).map(({ item, lines: value }) => ({
-        key: keyOf(item.text),
-        value,
+      blocksOf(lines, itemsAt(lines)).map(({ item, lines: block }) => ({
+        key: unboxed(item.text),
+        value: blockOf(block),
       })),
     ),
-  ).flat();
+  ).flatMap(linesIn);
 
 const dateOf = (line = ""): string => /^\s*[-*] +(\d{4}-\d\d-\d\d) /.exec(line)?.[1] ?? "";
 function mergeSessions(three: Three<string[]>): string[] {
   const lists = mapped(three, (lines) =>
-    blocksOf(lines, itemsAt(lines)).map(({ item, lines: value }) => ({
+    blocksOf(lines, itemsAt(lines)).map(({ item, lines: block }) => ({
       key: UUID.exec(item.text)?.[0] ?? item.text,
-      value,
+      value: blockOf(block),
     })),
   );
-  const merged = mergePieces(lists);
+  const merged = mergeBlocks(lists).map(linesIn);
   // One without a date is where it was put by hand.
   return merged.some(([line]) => !dateOf(line))
     ? merged.flat()
@@ -139,7 +159,7 @@ function mergeSessions(three: Three<string[]>): string[] {
 
 // A step goes by its name, which it keeps when it becomes a thread. What is under it is a list of its own: its tasks, and
 // each line of what else is said.
-type WrittenOnce = { line: string; under: Piece<string[]>[] };
+type WrittenOnce = { line: string; under: Piece<Block>[] };
 function stepPieces(lines: string[]): Piece<WrittenOnce>[] {
   return blocksOf(lines, stepsAt(lines)).map(({ item, lines: block }) => {
     const tasks = new Map(item.tasks.map((task) => [task.first - item.first, task])),
@@ -154,7 +174,13 @@ function stepPieces(lines: string[]): Piece<WrittenOnce>[] {
       else under.push({ key: task ? `task ${unboxed(task.text)}` : line.trim(), value: [line] });
     }
     const name = stepNamed(item.text) || (LINK.exec(item.text)?.[1] ?? "");
-    return { key: name, value: { line: block[0] ?? "", under } };
+    return {
+      key: name,
+      value: {
+        line: block[0] ?? "",
+        under: under.map(({ key, value }) => ({ key, value: blockOf(value) })),
+      },
+    };
   });
 }
 const signOf = (text: string): "x" | "-" | " " => (isDone(text) ? "x" : isAside(text) ? "-" : " ");
@@ -172,13 +198,17 @@ function mergeStepLine(three: Three<string>): string {
 }
 const NOTHING: WrittenOnce = { line: "", under: [] };
 const mergeSteps = (three: Three<string[]>): string[] =>
-  mergePieces(mapped(three, stepPieces), ({ base = NOTHING, ...both }) => {
-    const step = { base, ...both };
-    return {
-      line: mergeStepLine(mapped(step, ({ line }) => line)),
-      under: mergePieces(mapped(step, ({ under }) => under)).map((value) => ({ key: "", value })),
-    };
-  }).flatMap(({ line, under }) => [line, ...under.flatMap(({ value }) => value)]);
+  mergePieces(
+    mapped(three, stepPieces),
+    ({ base = NOTHING, ...both }) => {
+      const step = { base, ...both };
+      return {
+        line: mergeStepLine(mapped(step, ({ line }) => line)),
+        under: mergeBlocks(mapped(step, ({ under }) => under)).map((value) => ({ key: "", value })),
+      };
+    },
+    ({ line, under }) => [line, ...under.flatMap(({ value }) => value.said)],
+  ).flatMap(({ line, under }) => [line, ...under.flatMap(({ value }) => linesIn(value))]);
 
 // Whether these lines are nothing but a list. A text that isn't could mean something else line by line.
 const isList = (lines: string[]): boolean =>
@@ -287,7 +317,8 @@ function mergeCard(three: Versions): string {
 }
 
 // What is said of a step or of a task is known by all of it, but by what the person answered. Of two that wait for them
-// about the same one, the last is enough.
+// about the same one, one is enough: one that was sure, as the count of how often it is right has to see it, then the
+// latest.
 function mergeClaims(three: Versions): string {
   let lists: Three<Record<string, unknown>[]>;
   try {
@@ -303,9 +334,15 @@ function mergeClaims(three: Versions): string {
       })),
     ),
   );
-  const isOver = ({ what, ruling }: Record<string, unknown>, n: number): boolean =>
-    !ruling &&
-    merged.slice(n + 1).some((one) => !one["ruling"] && isDeepStrictEqual(one["what"], what));
+  const weightOf = ({ isSure, date }: Record<string, unknown>): string =>
+    `${isSure === true ? 1 : 0} ${isText(date) ? date : ""}`;
+  const isOver = (claim: Record<string, unknown>, n: number): boolean =>
+    !claim["ruling"] &&
+    merged.some((one, at) => {
+      if (at === n || one["ruling"] || !isDeepStrictEqual(one["what"], claim["what"])) return false;
+      const [its, mine] = [weightOf(one), weightOf(claim)];
+      return its > mine || (its === mine && at > n);
+    });
   return `${JSON.stringify(
     merged.filter((one, n) => !isOver(one, n)),
     null,

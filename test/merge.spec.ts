@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fieldsOf, listOf } from "../src/json.ts";
 import * as merging from "../src/merge.ts";
 import type { Side } from "../src/merge.ts";
 import { parse } from "../src/store.ts";
@@ -185,6 +186,37 @@ test("what one removed is gone, but not what the other has changed since", () =>
   assert.deepEqual(known, ["It was fast in June.", "The runner is old."]);
 });
 
+test("the blank lines between tasks change nothing to what each machine did", () => {
+  const list = (...lines: string[]): string => `## To do\n\n${lines.join("\n")}\n`,
+    base = list("- [ ] A", "", "- [ ] B"),
+    spaced = list("- [ ] A", "- [ ] New", "", "- [ ] B");
+  for (const latest of ["ours", "theirs"] as const) {
+    const both = (ours: string, theirs: string): string =>
+      merge("threads/ci.md", { base, ours, theirs, latest });
+    assert.equal(
+      both(list("- [x] A", "", "- [ ] B"), spaced),
+      list("- [x] A", "- [ ] New", "", "- [ ] B"),
+    );
+    assert.equal(both(list("- [ ] B"), spaced), list("- [ ] New", "", "- [ ] B")); // A is removed
+    const steps = (...lines: string[]): string => `## Steps\n\n${lines.join("\n")}\n`;
+    const text = merge("threads/ci.md", {
+      base: steps("- [ ] One", "  - [ ] A", "", "- [ ] Two"),
+      ours: steps("- [ ] One", "  - [x] A", "", "- [ ] Two"),
+      theirs: steps("- [ ] One", "  - [ ] A", "  - [ ] New", "", "- [ ] Two"),
+      latest,
+    });
+    assert.equal(text, steps("- [ ] One", "  - [x] A", "  - [ ] New", "", "- [ ] Two"));
+    // A step that one removed, when the other only took away the line after it.
+    const gone = merge("threads/ci.md", {
+      base: steps("- [ ] One", "", "- [ ] Two"),
+      ours: steps("- [ ] Two"),
+      theirs: steps("- [ ] One", "- [ ] Two"),
+      latest,
+    });
+    assert.equal(gone, steps("- [ ] Two"));
+  }
+});
+
 test("the order that one gave its tasks holds when the other only added one", () => {
   const swapped: Edit = [
     "- [ ] Ask Paul\n- [ ] Look at the bill\n",
@@ -291,6 +323,25 @@ test("what a model said on each machine is kept, with what the person answered",
       claim("Tell the others", null),
     ]),
   );
+});
+
+test("of two claims that wait on the same task, the one that is sure stays, then the latest", () => {
+  const claim = (quote: string, isSure: boolean, date: string) => ({
+    ...{ what: { task: "Ask Paul", of: null }, is: "done", quote, isSure, missing: "", date },
+    ...{ session: uuid(1), ruling: null },
+  });
+  const left = (ours: object, theirs: object): unknown[] => {
+    const text = merge("claims/ci.json", {
+      ...{ base: null, latest: "theirs" },
+      ...{ ours: JSON.stringify([ours]), theirs: JSON.stringify([theirs]) },
+    });
+    return listOf(JSON.parse(text)).map((one) => fieldsOf(one)["quote"]);
+  };
+  const sure = claim("Sure.", true, "2026-12-20"),
+    unsure = claim("Unsure.", false, "2026-12-23"),
+    later = claim("Later.", true, "2026-12-22");
+  assert.deepEqual([left(sure, unsure), left(unsure, sure)], [["Sure."], ["Sure."]]);
+  assert.deepEqual([left(sure, later), left(later, sure)], [["Later."], ["Later."]]);
 });
 
 test("a file that one removed is gone, unless the other has changed it since", () => {
