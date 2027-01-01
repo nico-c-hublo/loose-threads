@@ -1,5 +1,7 @@
 import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
+import { codeOf } from "../src/errors.ts";
 import { run } from "../src/run.ts";
 
 test("a program that takes too long is stopped, with those that it started", async () => {
@@ -7,7 +9,17 @@ test("a program that takes too long is stopped, with those that it started", asy
     { ok, out, err } = await run("/bin/sh", ["-c", "sleep 20 & echo $!; wait"], { timeout: 300 });
   assert.ok(Date.now() - start < 5000, "it waited for what the program had started");
   assert.deepEqual([ok, err], [false, "no answer after 0.3 s"]);
-  assert.throws(() => process.kill(Number(out), 0), { code: "ESRCH" });
+  // The system may take a moment to forget a program that was stopped.
+  const isThere = (): boolean => {
+    try {
+      return process.kill(Number(out), 0);
+    } catch (error) {
+      if (codeOf(error) === "ESRCH") return false; // it is over
+      throw error;
+    }
+  };
+  while (isThere() && Date.now() - start < 5000) await wait(20);
+  assert.equal(isThere(), false);
 });
 
 test("one that doesn't stop when it is asked to is killed", async () => {
