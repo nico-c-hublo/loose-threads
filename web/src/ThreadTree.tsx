@@ -106,13 +106,16 @@ function Thread({ row, kind, way, isChosen, isOpen, under, ...reaching }: Thread
 }
 
 type RowShown = Reaching & { row: Row; kinds: Kinds; ways: Ways; moved: Set<string> };
-function ThreadRow({ row, moved, kinds, ways, ...reaching }: RowShown) {
+function ThreadRow({ row, moved, kinds, ways, isAsked, isBeside, hasArrived }: RowShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     wayName = useWayName(),
     { card } = row,
     kind = kinds.get(card.id) ?? card.status,
     way = (!isClosedKind(kind) && ways.get(card.id)) || null;
+  // By their names, rather than all the others: React Aria adds the `id` of this row to what it is given. Those under it would
+  // all have it as their key, and the page would go blank as soon as one comes before another.
+  const reaching = { isAsked, isBeside, hasArrived };
   const below = idsIn(row.under),
     yours = below.filter((id) => isYours(kinds.get(id))),
     said = [below.length && web.below(below.length), yours.length && web.toYou(yours.length)];
