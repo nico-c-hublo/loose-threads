@@ -16,11 +16,13 @@ import type { Place } from "../web/src/phone/place.ts";
 import { openOf, startOf } from "../web/src/phone/sessions.ts";
 import {
   NO_DRAFT,
+  asTried,
   readDraft,
   readPrompts,
   readRewritten,
   readUnsent,
 } from "../web/src/phone/unsent.ts";
+import type { Unsent } from "../web/src/phone/unsent.ts";
 
 const TODAY = "2026-12-29";
 const card = (id: string, front: string[] = [], body = ""): Card =>
@@ -49,8 +51,8 @@ test("the address of the phone's page brings back what was shown, or the list th
 
 test("the notes that wait are read back, and what isn't one is left out", () => {
   const notes = [
-    { at: 1, date: TODAY, text: "On a card", to: { card: "ci" } },
-    { at: 2, date: TODAY, text: "An idea", to: { project: null } },
+    { at: 1, date: TODAY, text: "On a card", to: { card: "ci" }, tried: ["On it"] },
+    { at: 2, date: TODAY, text: "An idea", to: { project: null }, tried: [] },
   ];
   assert.deepEqual(readUnsent(JSON.stringify(notes)), notes);
   const odd = [
@@ -61,11 +63,19 @@ test("the notes that wait are read back, and what isn't one is left out", () => 
     { ...notes[0], to: {} },
   ];
   assert.deepEqual(readUnsent(JSON.stringify([...odd, notes[1]])), [notes[1]]);
+  const older = { ...notes[1], tried: undefined }; // kept by the page of before
+  assert.deepEqual(readUnsent(JSON.stringify([older])), [notes[1]]);
   for (const kept of [null, "", "{", "3"]) assert.deepEqual(readUnsent(kept), [], String(kept));
   const draft = { text: "Half a ", to: { card: "ci" } };
   assert.deepEqual(readDraft(JSON.stringify(draft)), draft);
   assert.deepEqual(readDraft('{ "text": "a" }'), { text: "a", to: { project: null } });
   assert.deepEqual(readDraft("{"), NO_DRAFT);
+});
+
+test("a note keeps what it said each time it was sent, once each and the latest first", () => {
+  let note: Unsent = { at: 1, date: TODAY, text: "", to: { project: null }, tried: [] };
+  for (const text of ["a", "b", "b", "a", "c", "d"]) note = asTried({ ...note, text });
+  assert.deepEqual(note.tried, ["d", "c", "a"]);
 });
 
 test("what a note was becoming is read back for that note only", () => {

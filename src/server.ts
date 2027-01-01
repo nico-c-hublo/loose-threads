@@ -31,7 +31,7 @@ import type {
 import { isDay, today } from "./dates.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { createFiler } from "./filing.ts";
-import { fieldsOf, isText } from "./json.ts";
+import { fieldsOf, isText, listOf } from "./json.ts";
 import { HEADERS } from "./headers.ts";
 import { follow } from "./live.ts";
 import type { Followed } from "./live.ts";
@@ -39,7 +39,7 @@ import { openHere, openOthers, wordIn } from "./machines.ts";
 import type { Word } from "./machines.ts";
 import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
-import { noteIn } from "./noted.ts";
+import { MOST_TRIED, noteIn } from "./noted.ts";
 import type { Noted } from "./noted.ts";
 import { inside, shorten } from "./paths.ts";
 import { STARTS, forPhone, isForPhone, isLetIn, phoneSecretOf } from "./phone.ts";
@@ -507,7 +507,7 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
 
   // What the person noted, maybe hours ago, without a network. Where it was to go may be gone since: it is then an idea in no
   // project, for them to put elsewhere, rather than lost.
-  function note(text: string, date: unknown, to: NoteDestination): Reply {
+  function note(text: string, date: unknown, to: NoteDestination, tried: string[]): Reply {
     try {
       const day = isText(date) && isDay(date) && date < today() ? date : today(),
         cards = store.load();
@@ -516,7 +516,7 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
           ? cards.some(({ id }) => id === to.card)
           : to.project === null ||
             treeOf(cards, store.loadProjects()).some(({ project }) => project?.id === to.project);
-      const written = store.note({ date: day, text }, isThere ? to : { project: null });
+      const written = store.note({ date: day, text }, isThere ? to : { project: null }, tried);
       return {
         ok: true,
         said: isThere ? "" : strings.web.notedApart,
@@ -756,11 +756,14 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
         return answer(response, 200, told(move(card, to)));
       }
       case "POST /api/note": {
-        const { text: typed, date, ...where } = fieldsOf(await bodyOf(request)),
-          text = isText(typed) ? noteIn(typed) : "",
+        // the note, and what it said each time that it was sent before without an answer
+        const body = await bodyOf(request, (1 + MOST_TRIED) * LARGEST),
+          { text: typed, date, tried, ...where } = fieldsOf(body),
+          text = isText(typed) && typed.length <= LARGEST ? noteIn(typed) : "",
+          before = listOf(tried).filter(isText).slice(0, MOST_TRIED),
           to = noteDestinationIn(where);
         if (!text || !to) return answer(response, 400);
-        return answer(response, 200, told(note(text, date, to)));
+        return answer(response, 200, told(note(text, date, to, before)));
       }
       case "POST /api/rewrite": {
         // the note is there twice: as it was, and as it is to be

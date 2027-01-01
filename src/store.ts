@@ -729,8 +729,15 @@ export function openStore(notebook: Notebook) {
   const noteIdea = (title: string, to: Destination): Written[] => [
     made(newCard(title, "idea", placing(load(), to))),
   ];
-  // What the person noted, on a card or as an idea in a project: nothing is written when it is there already.
-  function note(said: Noted, to: NoteDestination): Written[] {
+  // What the person noted, on a card or as an idea in a project: nothing is written when it is there already. `tried` is
+  // what it said when it was sent before, without an answer: if it arrived then, it is that one that changes.
+  function note(said: Noted, to: NoteDestination, tried: string[] = []): Written[] {
+    for (const text of tried) {
+      const was = { date: said.date, text },
+        id = "card" in to ? to.card : ideaFrom(was);
+      const changed = id === undefined ? null : changeNote(id, was, said.text);
+      if (changed) return changed;
+    }
     if ("card" in to) {
       const written = rewrite(to.card, (text) => withNote(text, said));
       return written.before === written.after ? [] : [written];
@@ -752,6 +759,11 @@ export function openStore(notebook: Notebook) {
     });
     return [made(id)];
   }
+  const ideaFrom = (note: Noted): string | undefined =>
+    load().find((card) => {
+      const first = origin(card);
+      return first !== null && isSameNote(first, note);
+    })?.id;
   // The person writes one of their notes again, or takes it away with null. `was` is what they had in front of them: null
   // when it has changed since. When the answer is lost on the way, it is asked again: nothing is written the second time.
   function changeNote(id: string, was: Noted, now: string | null): Written[] | null {

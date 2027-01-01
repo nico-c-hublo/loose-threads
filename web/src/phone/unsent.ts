@@ -3,9 +3,21 @@
 import type { NoteDestination } from "../../../src/card.ts";
 import { isDay } from "../../../src/dates.ts";
 import { fieldsOf, isText, listOf } from "../../../src/json.ts";
+import { MOST_TRIED } from "../../../src/noted.ts";
 
-// `at` is when it was written, in ms, which tells it from the others.
-export type Unsent = { at: number; date: string; text: string; to: NoteDestination };
+// `at` is when it was written, in ms, which tells it from the others. `tried` is what it said each time that it was sent, the
+// latest first: without an answer, it may have arrived, and have been changed here since.
+export type Unsent = {
+  at: number;
+  date: string;
+  text: string;
+  to: NoteDestination;
+  tried: string[];
+};
+export const asTried = (note: Unsent): Unsent => ({
+  ...note,
+  tried: [note.text, ...note.tried.filter((text) => text !== note.text)].slice(0, MOST_TRIED),
+});
 export type Draft = { text: string; to: NoteDestination };
 export const NOWHERE: NoteDestination = { project: null };
 export const NO_DRAFT: Draft = { text: "", to: NOWHERE };
@@ -30,10 +42,10 @@ function parsed(kept: string | null): unknown {
 }
 export const readUnsent = (kept: string | null): Unsent[] =>
   listOf(parsed(kept)).flatMap((json) => {
-    const { at, date, text, to: where } = fieldsOf(json),
+    const { at, date, text, to: where, tried } = fieldsOf(json),
       to = destinationIn(where);
     return typeof at === "number" && isText(date) && isDay(date) && isText(text) && text && to
-      ? [{ at, date, text, to }]
+      ? [{ at, date, text, to, tried: listOf(tried).filter(isText) }]
       : [];
   });
 // What the person wrote for Claude, by the id of the card that the session is to start from. `at` is when it was first sent,

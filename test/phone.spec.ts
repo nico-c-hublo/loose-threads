@@ -332,6 +332,34 @@ test("a note for what is gone is kept as an idea, and says so", within, async (c
   }
 });
 
+test(
+  "a note that was changed after it arrived without an answer is there once",
+  within,
+  async (context) => {
+    const { post, cards, card } = await served(context),
+      date = "2026-12-30";
+    const long = (letter: string): string => letter.repeat(5000); // four times in the request
+    for (const to of [{ card: "ci" }, { project: null }]) {
+      const where = "card" in to ? "ci" : "first";
+      await post("/api/note", { text: "First\none", date, ...to });
+      // the second never arrived
+      for (const [text, tried] of [
+        ["Third", ["Second", "First\none"]],
+        ["Third", ["Third", "Second", "First\none"]],
+        [long("🌱"), ["Third", "Second", "First\none"]],
+        ["Last", [long("🌱"), long("🌳"), long("🌵")]],
+      ] as const)
+        assert.equal((await post("/api/note", { text, date, tried, ...to })).status, 200);
+      assert.equal(card(where).match(/Last/g)?.length, 1);
+      assert.doesNotMatch(card(where), /First|Second|Third|🌱/u);
+    }
+    assert.deepEqual(cards(), ["ci.md", "first.md"]);
+    // It was changed on the computer meanwhile: that one stays, beside what the phone has to say.
+    await post("/api/note", { text: "Mine", date, tried: ["Before"], card: "ci" });
+    assert.match(card("ci"), /· Mine\n- 2026-12-30 · Last\n/);
+  },
+);
+
 test("a note says something, and goes to one place", within, async (context) => {
   const { post, cards } = await served(context);
   for (const wrong of [

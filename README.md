@@ -192,7 +192,8 @@ opens on what to pick up, or on the projects if that is where you last were, and
   set aside. When the note has changed meanwhile, the page says so and changes nothing. What was written under “Notes” by hand can
   be changed there if it is a list.
 - Without a network, the page opens all the same and, once it is on your home screen, with what it last knew. What you note is
-  kept on the phone, and goes once the network is back and the page is open: until then, you can still change it. The rest waits
+  kept on the phone, and goes once the network is back and the page is open: until then, you can still change it, and it is
+  there once even if it had arrived without the phone hearing of it. The rest waits
   for the network: a card may have changed by then.
 - On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.

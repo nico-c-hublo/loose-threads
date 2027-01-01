@@ -10,6 +10,8 @@ export type Noted = { date: string; text: string };
 export const NOTES = "Notes"; // the heading they are under
 
 export const LONGEST_NOTE = 5000; // letters
+// How many texts a note is looked for under, when it was changed after it had gone without an answer.
+export const MOST_TRIED = 3;
 const LONGEST_TITLE = 120, // letters of a first line that makes the whole title of an idea
   CUT = 80; // and how many of a longer one
 

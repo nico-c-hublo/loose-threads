@@ -9,7 +9,7 @@ import { SHOWS, isHeard, isPrepared, isReply, shownAs } from "../../../src/snaps
 import type { News, PhoneSnapshot, Prepared, Reply } from "../../../src/snapshot.ts";
 import { answeredBy } from "./reach.ts";
 import type { Reach } from "./reach.ts";
-import { NO_DRAFT, readDraft, readPrompts, readRewritten, readUnsent } from "./unsent.ts";
+import { NO_DRAFT, asTried, readDraft, readPrompts, readRewritten, readUnsent } from "./unsent.ts";
 import type { Draft, Prompts, Unsent } from "./unsent.ts";
 
 // `news` is the last that was told, null before the first.
@@ -193,7 +193,9 @@ async function sendAll(): Promise<Reply[]> {
   for (const note of link.unsent) {
     if (note.at === held) continue;
     const { text, date, to, at } = note,
-      reply = await ask("note", { text, date, ...to });
+      tried = note.tried.filter((one) => one !== text);
+    keepUnsent(link.unsent.map((one) => (one.at === at ? asTried(one) : one))); // the page may be closed before the answer
+    const reply = await ask("note", { text, date, tried, ...to });
     if (reply) replies.push(reply);
     if (reply?.ok) {
       changes.set(at, reply.undo);
@@ -238,7 +240,7 @@ export const putBackUnsent = (note: Unsent): Promise<void> =>
 type Noted = { isSent: boolean; said: string; takeBack: () => Promise<Reply | null> };
 export async function note(text: string, to: NoteDestination): Promise<Noted> {
   const at = Date.now();
-  keepUnsent([...link.unsent, { at, date: today(), text: noteIn(text), to }]);
+  keepUnsent([...link.unsent, { at, date: today(), text: noteIn(text), to, tried: [] }]);
   keepDraft(NO_DRAFT);
   const replies = await send();
   return {
