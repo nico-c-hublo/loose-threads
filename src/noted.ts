@@ -14,11 +14,12 @@ const LONGEST_TITLE = 120, // letters of a first line that makes the whole title
   CUT = 80; // and how many of a longer one
 
 // Its lines, without what turns the text around, nor what would be read as a fence: that would hide the rest of the card.
+// The last two that end a line are never seen, and would cut in two the line that they are in.
 export const noteIn = (text: string): string =>
   Array.from(text)
     .slice(0, LONGEST_NOTE)
     .join("")
-    .split(/\r\n?|\n/)
+    .split(/\r\n?|[\n\u2028\u2029]/)
     .map((line) =>
       line
         .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")

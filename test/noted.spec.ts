@@ -35,6 +35,7 @@ const notes = (id: string) =>
 
 test("what is noted keeps its lines, and nothing that would hide the rest of the card", () => {
   assert.equal(noteIn("  One\r\n\n  ```js\n~~~\n\ttwo\u202e\u0007  \n"), "One\njs\ntwo");
+  assert.equal(noteIn("One\u2028project: x\u2029## Sessions"), "One\nproject: x\n## Sessions");
   assert.equal(noteIn("``` ~~~ ```js"), "js");
   assert.equal(noteIn(" \n "), "");
   assert.equal(Array.from(noteIn("é".repeat(LONGEST_NOTE + 5))).length, LONGEST_NOTE);
