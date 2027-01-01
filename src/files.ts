@@ -35,10 +35,16 @@ export function changedAt(path: AbsolutePath): number | null {
 
 const draftOf = (dir: AbsolutePath, name: string): AbsolutePath =>
   inside(dir, `.${name}.${process.pid}.tmp`);
-// In one step: a reader never sees half a file.
-export function replaceFile(dir: AbsolutePath, name: string, text: string): void {
+// In one step: a reader never sees half a file. `mode` says who can read it, when not everyone here may.
+export function replaceFile(
+  dir: AbsolutePath,
+  name: string,
+  text: string,
+  mode: number | null = null,
+): void {
   const draft = draftOf(dir, name);
-  writeFileSync(draft, text);
+  rmSync(draft, { force: true }); // one that was left there would keep its own mode
+  writeFileSync(draft, text, mode === null ? {} : { mode });
   renameSync(draft, inside(dir, name));
 }
 function readIfThere(file: AbsolutePath): string | null {
@@ -101,5 +107,8 @@ export function openFolder(dir: AbsolutePath, ending = ".md") {
     }
   }
   const remove = (id: string): void => unlinkSync(pathOf(id));
-  return { pathOf, read, readAll, change, create, remove };
+  // Puts back one that was removed. An error when there is another by then.
+  const restore = (id: string, text: string): void =>
+    writeFileSync(pathOf(id), text, { flag: "wx" });
+  return { pathOf, read, readAll, change, create, remove, restore };
 }

@@ -13,8 +13,8 @@ import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
 import { isFolder, replaceFile } from "./files.ts";
 import { fieldsOf } from "./json.ts";
 import { expand, inside } from "./paths.ts";
-import { configIn, settingsOf, withSettings } from "./settings.ts";
-import type { Config, Settings } from "./settings.ts";
+import { BY_HAND, configIn, settingsOf, withSettings } from "./settings.ts";
+import type { Config, Phone, Settings } from "./settings.ts";
 
 const MARKER = ".loose-threads";
 
@@ -31,6 +31,7 @@ export type Notebook = Settings & {
   owns: (path: AbsolutePath) => boolean;
   keeps: (transcript: AbsolutePath) => boolean;
   isSetUp: boolean; // whether the person has chosen its settings
+  phone: Phone | null; // where it is for a phone, null when it is for this computer only
 };
 
 // The real path of the part that exists: a link must not lead from one notebook to another.
@@ -63,7 +64,7 @@ function configText(home: AbsolutePath): string | null {
   }
 }
 type Chosen = Settings & Pick<Notebook, "isSetUp">;
-function readConfig(home: AbsolutePath): Chosen & Pick<Config, "claudeConfigDir"> {
+function readConfig(home: AbsolutePath): Chosen & Pick<Config, "claudeConfigDir" | "phone"> {
   try {
     const text = configText(home),
       json: unknown = text === null ? null : JSON.parse(text),
@@ -71,8 +72,8 @@ function readConfig(home: AbsolutePath): Chosen & Pick<Config, "claudeConfigDir"
     return {
       ...config,
       machine: machine ?? hostname().replace(/\..*$/, ""),
-      // `claudeConfigDir` is written by hand, before the page can ask for the others.
-      isSetUp: Object.keys(fieldsOf(json)).some((name) => name !== "claudeConfigDir"),
+      // Those can be there before the page asks for the others.
+      isSetUp: Object.keys(fieldsOf(json)).some((name) => !BY_HAND.includes(name)),
     };
   } catch (error) {
     throw new Error(`${inside(home, CONFIG)}: ${messageOf(error)}`, { cause: error });

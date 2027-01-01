@@ -417,6 +417,8 @@ Notebook: ${home}. It depends on the folder you are in.`,
         : isUnder
           ? `Idea noted under “${name}”.`
           : `Idea noted at the root of the project “${name}”.`,
+    // Where a note was to go is gone.
+    notedApart: "What it was for is no longer there: it is among the notes to sort.",
     notNoted: (why: string) => `The idea wasn't noted: ${why}`,
     rootOf: (project: string) => `At the root of the project “${project}”`,
     dropForRoot: "drop here for the root",

@@ -1,0 +1,82 @@
+// What the person notes from a phone: some words with their day, under “Notes” on a card, or an idea of its own when they
+// go on no card. This module has no Node: the page shows one that waits for the network as it will be written.
+import { isBare } from "./card.ts";
+import type { Card } from "./card.ts";
+import { isDay } from "./dates.ts";
+import { plain } from "./plain.ts";
+
+// `text` has one line or more, and `date` is "" for what was written by hand without one.
+export type Noted = { date: string; text: string };
+export const NOTES = "Notes"; // the heading they are under
+
+export const LONGEST_NOTE = 5000; // letters
+const LONGEST_TITLE = 120, // letters of a first line that makes the whole title of an idea
+  CUT = 80; // and how many of a longer one
+
+// Its lines, without what turns the text around, nor what would be read as a fence: that would hide the rest of the card.
+export const noteIn = (text: string): string =>
+  Array.from(text)
+    .slice(0, LONGEST_NOTE)
+    .join("")
+    .split(/\r\n?|\n/)
+    .map((line) =>
+      line
+        .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")
+        .trim()
+        .replace(/^(?:(?:`{3,}|~{3,})\s*)+/, ""),
+    )
+    .filter(Boolean)
+    .join("\n");
+
+// The idea that a note makes: its first line is the title, and `more` the rest. One that is too long is cut there, and is
+// whole in the rest.
+export function ideaOf(text: string): { title: string; more: string } {
+  const note = noteIn(text),
+    [first = "", ...others] = note.split("\n"),
+    title = first.replace(/^(?:[#>*+-]+ +)+/, ""),
+    letters = Array.from(title);
+  if (letters.length <= LONGEST_TITLE) return { title, more: others.join("\n") };
+  const cut = letters
+    .slice(0, CUT)
+    .join("")
+    .replace(/\s+\S*$/, "");
+  return { title: `${cut}…`, more: note };
+}
+
+// As it is written on a card: an item of a list, for two machines to each add one. Its other lines are further in.
+export const linesOf = ({ date, text }: Noted): string[] =>
+  text
+    .split("\n")
+    .map((line, n) => (n ? `  ${line}` : `- ${[date, line].filter(Boolean).join(" · ")}`));
+// The notes of a section, null when it isn't a list: it was written otherwise, by hand.
+export function notedIn(lines: string[]): Noted[] | null {
+  const found: Noted[] = [];
+  for (const line of lines.filter((one) => one.trim())) {
+    const item = /^[-*] +(.*)$/.exec(line)?.[1],
+      last = found.at(-1);
+    if (item !== undefined) {
+      const [, date = "", text = ""] = /^(\d{4}-\d\d-\d\d) · (.*)$/.exec(item) ?? [];
+      found.push(isDay(date) ? { date, text } : { date: "", text: item });
+    } else if (last && /^\s/.test(line) && !/^\s*(```|~~~)/.test(line))
+      last.text += `\n${line.trim()}`;
+    else return null;
+  }
+  return found;
+}
+export const isNotes = (title: string): boolean => plain(title) === plain(NOTES);
+
+// Whether an idea says nothing but what was noted: it can then go on the card of another thread, and leave its own.
+export const isJustNoted = (card: Card): boolean =>
+  card.status === "idea" &&
+  card.type === null &&
+  isBare({ ...card, notes: [] }) &&
+  card.notes.every(({ title, lines }) => isNotes(title) && notedIn(lines) !== null);
+// What such an idea has to say on another card, the latest first. Its title is the first line of the oldest, unless it was
+// cut from it.
+export function notesOf({ title, date, notes }: Card): Noted[] {
+  const all = notes.flatMap(({ lines }) => notedIn(lines) ?? []),
+    first = all.at(-1);
+  if (!first) return [{ date, text: title }];
+  const isCut = title.endsWith("…") && first.text.startsWith(title.slice(0, -1));
+  return [...all.slice(0, -1), isCut ? first : { ...first, text: `${title}\n${first.text}` }];
+}

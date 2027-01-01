@@ -11,6 +11,7 @@ export const HEADINGS = {
   todo: "To do",
   blocked: "Blocked by",
   known: "What we know",
+  notes: "Notes",
   links: "Links",
   sessions: "Sessions",
 } as const;
@@ -22,6 +23,7 @@ export const ORDER = [
   "todo",
   "blocked",
   "known",
+  "notes",
   "links",
   "sessions",
 ] as const satisfies (keyof typeof HEADINGS)[]; // as they are written

@@ -62,6 +62,8 @@ export const isPriority = (place: unknown): place is Priority =>
   PRIORITIES.some((one) => one === place);
 // Where a card is put in the tree: under another, or at the root of a project, or of none.
 export type Destination = { parent: string } | { project: string | null };
+// Where what the person notes goes: on a card, or in a project as an idea.
+export type NoteDestination = { card: string } | { project: string | null };
 
 export type Session = {
   id: string;

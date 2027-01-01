@@ -393,6 +393,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
         : isUnder
           ? `Idée notée sous « ${name} ».`
           : `Idée notée à la racine du projet « ${name} ».`,
+    notedApart: "Ce fil ou ce projet n'est plus là : ta note est à ranger.",
     notNoted: (why) => `L'idée n'a pas été notée : ${why}`,
     rootOf: (project) => `À la racine du projet « ${project} »`,
     dropForRoot: "déposer ici pour la racine",

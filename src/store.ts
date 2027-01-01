@@ -11,6 +11,7 @@ import type {
   Destination,
   KeptClaim,
   NewSession,
+  NoteDestination,
   Priority,
   Proposal,
   Session,
@@ -31,6 +32,8 @@ import { openFolder } from "./files.ts";
 import { eolOf, frontOf, listed, readFront, setFront, valuesIn } from "./front.ts";
 import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
+import { ideaOf, isJustNoted, linesOf as noteLines, notedIn, notesOf } from "./noted.ts";
+import type { Noted } from "./noted.ts";
 import { inOrder, putBefore } from "./order.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
@@ -150,6 +153,7 @@ export function parse(text: string, id: string): Card {
       case "sessions":
         card.sessions = sessionsIn(lines);
         break;
+      case "notes":
       case "links":
       case undefined:
         if (lines.some((line) => line.trim()))
@@ -490,11 +494,29 @@ function withWork(text: string, dir: AbsolutePath | null, branch: string | null)
   return branch ? setFront(placed, "branch", branch) : placed;
 }
 
+// A session that waited for the person to say where it goes, or a note that waited for the network, isn't the latest thing
+// that happened on the card.
+function withDate(text: string, date: string): string {
+  const last = readFront(text).fields["date"] ?? "";
+  return isDay(last) && last > date ? text : setFront(text, "date", date);
+}
+// What the person noted, the latest first. When the answer to a note is lost on the way, it is sent again: one that is
+// there already, to the letter, isn't written twice.
+function withNote(text: string, note: Noted): string {
+  const part = splitSections(text).find(({ title }) => sectionOf(title) === "notes"),
+    first = part?.lines.findIndex((line) => line.trim()) ?? -1,
+    written = noteLines(note);
+  if (!part || first < 0) return withDate(setSection(text, "notes", written), note.date);
+  const all = notedIn(part.lines);
+  if (all?.some(({ date, text: said }) => date === note.date && said === note.text)) return text;
+  const lines = text.split(/\r?\n/);
+  lines.splice(part.at + 1 + first, 0, ...written, ...(all ? [] : [""]));
+  return withDate(lines.join(eolOf(text)), note.date);
+}
+
 function withSession(text: string, { id, date, machine, title, cwd }: NewSession): string {
   const line = `- ${date} · ${machine} · ${oneLine(title, 120).replaceAll(" · ", " - ")} · \`${id}\` · ${shorten(cwd)}`;
-  // One that waited for the person to say where it goes isn't the latest thing that happened on the card.
-  const last = readFront(text).fields["date"] ?? "",
-    dated = isDay(last) && last > date ? text : setFront(text, "date", date),
+  const dated = withDate(text, date),
     heading = /^## +Sessions[ \t]*(?:\r?\n)+/im.exec(dated);
   if (!heading) return setSection(dated, "sessions", [line]);
   const start = heading.index + heading[0].length,
@@ -553,8 +575,8 @@ type NewCard = Start & {
 // `of` is what the step of these tasks goes by, null for those that are in none.
 type Addition = { tasks: string[]; of: string | null; facts: string[] };
 
-// What a change wrote at the top of a card, to take it back. `before` is null for a card that it made.
-export type Written = { id: string; before: string | null; after: string };
+// What a change wrote on a card, to take it back. `before` is null for a card that it made, `after` for one that it removed.
+export type Written = { id: string; before: string | null; after: string | null };
 
 // Where a thread was done goes with its status: once it is no longer done, that says nothing.
 const withStatus = (text: string, status: Status, doneIn: string | null = null): string =>
@@ -605,7 +627,7 @@ export function openStore(notebook: Notebook) {
   const { dir, claudeDir, machine, owns } = notebook;
   mkdirSync(dir, { recursive: true });
   const { keepDays, trouble } = readKeepDays(claudeDir);
-  const { pathOf, read, readAll, change, create, remove } = openFolder(dir);
+  const { pathOf, read, readAll, change, create, remove, restore } = openFolder(dir);
   const newCard = (title: string, status: Status, edit = (text: string): string => text): string =>
     create(
       title,
@@ -631,17 +653,18 @@ export function openStore(notebook: Notebook) {
   }
   // Puts back the lines at the top of each card, or of none when one of them has changed again. The rest of a card
   // stays as it is by then: Claude may have written there. A card that was made is deleted, and one on which a session
-  // was put loses it, if nothing at all was written there since.
+  // was put loses it, if nothing at all was written there since. One that was removed is back, as it was.
   const bodyOf = (text: string): string => text.slice(frontOf(text).length);
   function undo(written: Written[]): void {
     for (const { id, before, after } of written) {
-      const now = read(id) ?? "",
-        isWhole = before === null || bodyOf(before) !== bodyOf(after),
-        isSame = isWhole ? now === after : frontOf(now) === frontOf(after);
+      const now = read(id),
+        isWhole = before === null || after === null || bodyOf(before) !== bodyOf(after),
+        isSame = isWhole ? now === after : frontOf(now ?? "") === frontOf(after);
       if (!isSame) throw new Error(`"${id}" has changed since`);
     }
     for (const { id, before, after } of written)
       if (before === null) remove(id);
+      else if (after === null) restore(id, before);
       else change(id, (text) => (text === after ? before : frontOf(before) + bodyOf(text)));
   }
 
@@ -668,6 +691,47 @@ export function openStore(notebook: Notebook) {
   const noteIdea = (title: string, to: Destination): Written[] => [
     made(newCard(title, "idea", placing(load(), to))),
   ];
+  // What the person noted, on a card or as an idea in a project: nothing is written when it is there already.
+  function note(said: Noted, to: NoteDestination): Written[] {
+    if ("card" in to) {
+      const written = rewrite(to.card, (text) => withNote(text, said));
+      return written.before === written.after ? [] : [written];
+    }
+    const { title, more } = ideaOf(said.text),
+      cards = load(),
+      place = placing(cards, to);
+    const isThere = cards.some(
+      (card) =>
+        card.status === "idea" &&
+        card.title === title &&
+        card.date === said.date &&
+        (!more || notesOf({ ...card, title: "" }).some(({ text }) => text.trim() === more)),
+    );
+    if (isThere) return [];
+    const id = newCard(title, "idea", (text) => {
+      const placed = setFront(place(text), "date", said.date);
+      return more ? withNote(placed, { ...said, text: more }) : placed;
+    });
+    return [made(id)];
+  }
+  // An idea that is nothing but a note goes on the card of another thread, and its own is removed. On the other one first:
+  // were this to stop halfway, it would be on both rather than on none.
+  function attach(id: string, other: string): Written[] {
+    const cards = load(),
+      text = read(id) ?? "",
+      card = cards.find((one) => one.id === id);
+    mustHave(cards, other);
+    if (!card || id === other || !isJustNoted(card)) throw new Error(`"${id}" is more than a note`);
+    const isNamed = cards.some(
+      ({ parent, needs, doneIn, steps, stepsAside }) =>
+        [parent, doneIn, ...needs].includes(id) ||
+        [...steps, ...stepsAside].some(({ thread }) => thread === id),
+    );
+    if (isNamed) throw new Error(`another card names "${id}"`);
+    const written = rewrite(other, (theirs) => notesOf(card).reduceRight(withNote, theirs));
+    remove(id);
+    return [written, { id, before: text, after: null }];
+  }
   // Puts a session on a card, with the branch that it works on. An idea is then under way.
   function join(id: string, session: NewSession, work: Work | null = null): Written[] {
     const isIdea = load().some((card) => card.id === id && card.status === "idea");
@@ -989,6 +1053,8 @@ export function openStore(notebook: Notebook) {
     close,
     addIdea: (title: string): string => newCard(title, "idea"),
     noteIdea,
+    note,
+    attach,
     addCard,
     loadProposals,
     isLeftOut,

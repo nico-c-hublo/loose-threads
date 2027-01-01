@@ -1,12 +1,15 @@
 // The server of the web interface, for all the notebooks that the person asked for: the name in the address says which
 // one, and a page only ever reaches its own. It can open sessions and change what a notebook holds, so
 // it answers this computer only, its own pages only, and takes nothing but the ids of a card, of a session and
-// of a project, the names of steps and tasks that are on a card, the title of an idea and the settings, each among a few
-// but three: the names of the notebook and of the machine, and what starts Claude Code. That one can only be the name of
+// of a project, the names of steps and tasks that are on a card, the title of an idea, a note and the settings, each among a
+// few but three: the names of the notebook and of the machine, and what starts Claude Code. That one can only be the name of
 // a program. The other texts are only ever written, on cards and in the settings: never a command nor a path.
+//
+// A notebook can also have an address for a phone, outside this computer: src/phone.ts says who is let in there, and what
+// little can be asked.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs, nothingOpening } from "./claude.ts";
@@ -17,12 +20,14 @@ import type {
   Card,
   Decision,
   Destination,
+  NoteDestination,
   Priority,
   Proposal,
   TaskAt,
   TaskDestination,
   Tickable,
 } from "./card.ts";
+import { isDay, today } from "./dates.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
 import { createFiler } from "./filing.ts";
 import { fieldsOf, isText } from "./json.ts";
@@ -30,7 +35,9 @@ import { follow } from "./live.ts";
 import type { Followed } from "./live.ts";
 import { ICON, saveSettings, upToDate } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
+import { noteIn } from "./noted.ts";
 import { inside, shorten } from "./paths.ts";
+import { isForPhone, isLetIn, secretOf } from "./phone.ts";
 import { bringForward } from "./rex.ts";
 import { changesIn, oneLineOf } from "./settings.ts";
 import type { Settings } from "./settings.ts";
@@ -44,16 +51,18 @@ import { stringsFor } from "./strings/index.ts";
 import type { Strings } from "./strings/index.ts";
 import { asideOf, stepOf, wayOf } from "./steps.ts";
 import { hasRepository, keepSynced, syncNow } from "./sync.ts";
-import { allUnder, prioritiesOf } from "./tree.ts";
+import { allUnder, prioritiesOf, treeOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
-const LARGEST = 16_384; // of a request: an id, a step and two tasks, whose names can be long, are less
+const LARGEST = 16_384; // of a request: a note, or an id, a step and two tasks, whose names can be long, are less
 const UNDOABLE = 20; // changes that can still be taken back: the page offers it for a few seconds only
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
   ".css": "text/css",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webmanifest": "application/manifest+json",
   ".woff2": "font/woff2",
 };
 // The page runs nothing but its own files, and no other page can show it to have it clicked unseen.
@@ -71,6 +80,10 @@ export const addressOf = (host: string, port: number): string => `http://${host}
 const answer = (response: ServerResponse, status: number, json?: unknown): void => {
   response.writeHead(status, { ...HEADERS, "content-type": "application/json" });
   response.end(json === undefined ? "" : JSON.stringify(json));
+};
+
+const leadTo = (response: ServerResponse, location: string): void => {
+  response.writeHead(302, { ...HEADERS, location }).end();
 };
 
 // The first of these files that is there.
@@ -91,7 +104,8 @@ function sendFile(response: ServerResponse, ...files: AbsolutePath[]): void {
 // What a request brings, null when it is more than we take or isn't JSON.
 async function bodyOf(request: IncomingMessage): Promise<unknown> {
   let text = "";
-  for await (const chunk of request) {
+  for await (const chunk of request.setEncoding("utf8")) {
+    // a letter can be in two parts of a long note
     text += String(chunk);
     if (text.length > LARGEST) return null;
   }
@@ -120,6 +134,12 @@ function taskDestinationIn({
   return other === undefined && isIn && isBefore ? { of: step, before } : null;
 }
 
+// The same for a note.
+function noteDestinationIn({ card, project }: Record<string, unknown>): NoteDestination | null {
+  if (isText(card)) return project === undefined ? { card } : null;
+  return card === undefined && (project === null || isText(project)) ? { project } : null;
+}
+
 // Something went wrong that has no answer of its own.
 function fail(response: ServerResponse, error: unknown, { panel }: Strings): void {
   if (response.headersSent) response.end();
@@ -132,9 +152,10 @@ const replyOf = (shown: Shown): Reply =>
     ? { ok: shown.trouble === null, said: shown.trouble ?? shown.said }
     : { ok: false, said: shown.why };
 
-// What answers for one notebook.
+// What answers for one notebook, to a page of this computer or to a phone.
+type From = "here" | "phone";
 type Serving = {
-  handle: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
+  handle: (request: IncomingMessage, response: ServerResponse, from: From) => Promise<void>;
   close: () => void;
 };
 // `served` tells which notebooks there are now: the person can add one, or take one away, at any time.
@@ -344,6 +365,30 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
     }
   }
 
+  // What the person noted, maybe hours ago, without a network. Where it was to go may be gone since: it is then an idea in no
+  // project, for them to put elsewhere, rather than lost.
+  function note(text: string, date: unknown, to: NoteDestination): Reply {
+    try {
+      const day = isText(date) && isDay(date) && date < today() ? date : today(),
+        cards = store.load();
+      const isThere =
+        "card" in to
+          ? cards.some(({ id }) => id === to.card)
+          : to.project === null ||
+            treeOf(cards, store.loadProjects()).some(({ project }) => project?.id === to.project);
+      const written = store.note({ date: day, text }, isThere ? to : { project: null });
+      return {
+        ok: true,
+        said: isThere ? "" : strings.web.notedApart,
+        ...(written.length > 0 && { undo: keep(() => store.undo(written)) }),
+      };
+    } catch (error) {
+      return { ok: false, said: strings.web.notNoted(messageOf(error)) };
+    }
+  }
+  const attach = (id: string, other: string): Reply =>
+    change(id, () => ({ written: store.attach(id, other), said: "" }));
+
   // What the person says of a session that a model wasn't sure of. The page only names it: what is written is what was
   // proposed.
   function settle(
@@ -416,14 +461,32 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
       return { written: store.setType(id, type), said: strings.cli.typed(title, type) };
     });
 
-  async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const { pathname } = new URL(request.url ?? "/", addressOf(ADDRESS, 0)),
-      asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1];
+  // The pages are told before the one that asked has its answer: a phone asks what there is right after.
+  function told(reply: Reply): Reply {
+    if (reply.ok) live.refresh();
+    return reply;
+  }
+
+  async function handle(
+    request: IncomingMessage,
+    response: ServerResponse,
+    from: From,
+  ): Promise<void> {
+    const { method = "GET" } = request,
+      { pathname } = new URL(request.url ?? "/", addressOf(ADDRESS, 0)),
+      asset = /^\/assets\/([\w-][\w.-]*)$/.exec(pathname)?.[1],
+      ofPhone = /^\/phone\/((?:assets\/)?[\w-][\w.-]*)?$/.exec(pathname);
+    if (from === "phone" && !isForPhone(method, pathname)) return answer(response, 404);
     if (request.method !== "GET" && request.headers[SHOWS] !== shownAs(shorten(notebook.home)))
       return answer(response, 409, { ok: false, said: strings.web.notThisOne });
-    switch (`${request.method} ${pathname}`) {
+    switch (`${method} ${pathname}`) {
       case "GET /":
+        if (from === "phone") return leadTo(response, "/phone/");
         return sendFile(response, inside(page, "index.html"));
+      // The second is for a page that the phone keeps: going there has the program in front ask who is there again.
+      case "GET /phone":
+      case "GET /phone/sign-in":
+        return leadTo(response, "/phone/");
       case `GET /${ICON}`:
         return sendFile(response, inside(notebook.home, ICON), inside(page, ICON));
       case "GET /api/notebook":
@@ -437,7 +500,7 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
       // For a page that is out of sight, which holds no connection: it asks from time to time, and says what it has already.
       case "GET /api/news": {
         const etag = `"${started} ${changes}"`,
-          isKnown = request.headers["if-none-match"] === etag;
+          isKnown = request.headers["if-none-match"]?.replace(/^W\//, "") === etag; // what compresses it says so
         response.writeHead(isKnown ? 304 : 200, {
           ...HEADERS,
           etag,
@@ -466,19 +529,19 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
         const { card, done, ...named } = fieldsOf(await bodyOf(request)),
           what = tickableIn(named);
         if (!isText(card) || !what || typeof done !== "boolean") return answer(response, 400);
-        return answer(response, 200, tick(card, what, done));
+        return answer(response, 200, told(tick(card, what, done)));
       }
       case "POST /api/refuse": {
         const { card, ...named } = fieldsOf(await bodyOf(request)),
           what = tickableIn(named);
         if (!isText(card) || !what) return answer(response, 400);
-        return answer(response, 200, refuse(card, what));
+        return answer(response, 200, told(refuse(card, what)));
       }
       case "POST /api/aside": {
         const { card, ...named } = fieldsOf(await bodyOf(request)),
           what = tickableIn(named);
         if (!isText(card) || !what) return answer(response, 400);
-        return answer(response, 200, setAside(card, what));
+        return answer(response, 200, told(setAside(card, what)));
       }
       case "POST /api/back": {
         const { card, ...named } = fieldsOf(await bodyOf(request)),
@@ -501,7 +564,7 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
       case "POST /api/status": {
         const { card, status, doneIn } = fieldsOf(await bodyOf(request));
         if (!isText(card) || !isDecision(status)) return answer(response, 400);
-        if (doneIn === undefined) return answer(response, 200, setStatus(card, status));
+        if (doneIn === undefined) return answer(response, 200, told(setStatus(card, status)));
         if (!isText(doneIn) || status !== "done") return answer(response, 400);
         return answer(response, 200, finishIn(card, doneIn));
       }
@@ -509,7 +572,19 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
         const { card, ...where } = fieldsOf(await bodyOf(request)),
           to = destinationIn(where);
         if (!isText(card) || !to) return answer(response, 400);
-        return answer(response, 200, move(card, to));
+        return answer(response, 200, told(move(card, to)));
+      }
+      case "POST /api/note": {
+        const { text: typed, date, ...where } = fieldsOf(await bodyOf(request)),
+          text = isText(typed) ? noteIn(typed) : "",
+          to = noteDestinationIn(where);
+        if (!text || !to) return answer(response, 400);
+        return answer(response, 200, told(note(text, date, to)));
+      }
+      case "POST /api/attach": {
+        const { card, to } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isText(to)) return answer(response, 400);
+        return answer(response, 200, told(attach(card, to)));
       }
       case "POST /api/idea": {
         const { title: typed, ...where } = fieldsOf(await bodyOf(request)),
@@ -543,24 +618,38 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
       }
       case "POST /api/undo": {
         const { change: id } = fieldsOf(await bodyOf(request));
-        return isText(id) ? answer(response, 200, undo(id)) : answer(response, 400);
+        return isText(id) ? answer(response, 200, told(undo(id))) : answer(response, 400);
       }
     }
-    if (request.method === "GET" && asset) return sendFile(response, inside(page, "assets", asset));
+    if (method === "GET" && asset) return sendFile(response, inside(page, "assets", asset));
+    if (method === "GET" && ofPhone)
+      return sendFile(response, inside(page, "phone", ofPhone[1] ?? "index.html"));
     answer(response, 404);
   }
 
   return {
-    handle: (request, response) =>
-      handle(request, response).catch((error) => fail(response, error, strings)),
+    handle: (request, response, from) =>
+      handle(request, response, from).catch((error) => fail(response, error, strings)),
     close: live.stop,
   };
 }
+
+const listening = (server: HttpServer, port: number, host: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, resolve);
+  });
 
 // Rejects when the port is taken, with the code EADDRINUSE.
 export async function openServer({ served, page, port }: ServerOptions): Promise<Server> {
   const open = new Map<AbsolutePath, Serving>(), // by the folder of the notebook, from the first time that it is asked for
     ledTo = new Map<string, AbsolutePath>(); // the notebook that each name led to
+  function servingOf(found: Served): Serving | null {
+    const serving =
+      open.get(found.home) ?? (found.ok ? serve(found.notebook, { served, page }) : null);
+    if (serving) open.set(found.home, serving);
+    return serving;
+  }
   // Another site can have its own name lead to this computer: only that of a notebook will do. A notebook that has just
   // changed its name keeps the one before, for the pages that are open there, unless another takes it. So does one whose
   // settings can't be read: its page says why.
@@ -570,12 +659,8 @@ export async function openServer({ served, page, port }: ServerOptions): Promise
       isLast = ({ home }: Served): boolean => home === ledTo.get(host),
       named = all.filter((one) => one.ok && hostOf(one.notebook) === host),
       found = named.find(isLast) ?? named[0] ?? all.find(isLast);
-    if (!found) return null;
-    const serving =
-      open.get(found.home) ?? (found.ok ? serve(found.notebook, { served, page }) : null);
-    if (!serving) return null;
-    open.set(found.home, serving);
-    ledTo.set(host, found.home);
+    const serving = found ? servingOf(found) : null;
+    if (found && serving) ledTo.set(host, found.home);
     return serving;
   }
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -585,24 +670,57 @@ export async function openServer({ served, page, port }: ServerOptions): Promise
     // What asks for something to be done has to come from the page of that same notebook.
     const isOurs = request.method === "GET" || origin === `http://${host}`;
     if (!serving || !isOurs) return answer(response, 403);
-    return serving.handle(request, response);
+    return serving.handle(request, response, "here");
+  }
+  // From a phone, a notebook is only at the address that its settings say, and none has that of another.
+  const phones = served().flatMap((one) =>
+      one.ok && one.notebook.phone ? [one.notebook.phone] : [],
+    ),
+    secret = phones.length ? secretOf() : "";
+  async function handlePhone(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const { host, origin } = request.headers;
+    for (const one of served()) {
+      const phone = one.ok ? one.notebook.phone : null;
+      if (!phone || new URL(phone.origin).host !== host) continue;
+      const isOurs = request.method === "GET" || origin === phone.origin;
+      if (!isOurs || !isLetIn(request.headers, secret, phone)) break;
+      return servingOf(one)?.handle(request, response, "phone");
+    }
+    answer(response, 403);
   }
 
-  const server = createServer((request, response) => {
-    handle(request, response).catch((error) => fail(response, error, stringsFor("en"))); // no notebook to have a language
-  });
+  const serverFor = (handler: typeof handle): HttpServer =>
+    createServer((request, response) => {
+      handler(request, response).catch((error) => fail(response, error, stringsFor("en"))); // no notebook to have a language
+    });
+  const server = serverFor(handle),
+    doors = new Map(phones.map((phone) => [`${phone.host}:${phone.port}`, phone]));
+  const all = [server, ...[...doors].map(() => serverFor(handlePhone))];
   let stopSync = (): void => {};
   const close = (): void => {
     stopSync();
     for (const serving of open.values()) serving.close();
-    server.close();
-    server.closeAllConnections();
+    for (const one of all) {
+      one.close();
+      one.closeAllConnections();
+    }
   };
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, ADDRESS, () => {
-      stopSync = keepSynced(served); // whether or not a page is open
-      resolve({ close });
-    });
-  });
+  await listening(server, port, ADDRESS);
+  try {
+    await Promise.all(
+      [...doors].map(async ([name, door], n) => {
+        const other = all[n + 1];
+        // The caller knows what to say of its own port, and nothing of this one.
+        if (other)
+          await listening(other, door.port, door.host).catch((error) => {
+            throw new Error(`${name}: ${messageOf(error)}`, { cause: error });
+          });
+      }),
+    );
+  } catch (error) {
+    close();
+    throw error;
+  }
+  stopSync = keepSynced(served); // whether or not a page is open
+  return { close };
 }

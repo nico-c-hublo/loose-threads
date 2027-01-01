@@ -234,6 +234,7 @@ function mergeBody(title: string, three: Three<string[]>): string[] {
     case "todo":
       return mergeList(three);
     case "known":
+    case "notes":
     case "links":
     case undefined: {
       const { base, ours, theirs } = three;
