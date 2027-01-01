@@ -318,7 +318,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     syncs: { off: "No", on: "Yes" } satisfies Record<Sync, string>,
     aboutSync: {
       off: "The cards stay on this machine.",
-      on: "Every minute, and after each reply, the cards go through the git repository of the notebook. When two machines changed the same card, what each did is kept. Of a passage that both wrote, the latest stays, and the other is in the history of the repository.",
+      on: "Every minute, and after each reply, the cards go through the git repository of the notebook. When two machines changed the same card, what each did is kept. Of a passage that both wrote, the one of the machine that last changed the card stays, and the other is in the history of the repository.",
     } satisfies Record<Sync, string>,
     addressTaken: (host: string) =>
       `Another of your notebooks is at ${host} already: choose another name.`,

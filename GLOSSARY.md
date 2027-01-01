@@ -245,7 +245,7 @@ _Avoid_: outside
 
 **Merge**:
 To make one card of the two that two machines have, when both changed it: what each did is kept, and of a passage that
-both wrote, the latest.
+both wrote, that of the machine that changed the card last.
 _Avoid_: reconcile, resolve; conflict, as none is left to the person
 
 ### The programs

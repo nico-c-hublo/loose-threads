@@ -1,6 +1,9 @@
 // Answers what the Claude Code mod (hooks/) asks of the notebook, one request a run: JSON in, JSON out. The
 // mod has no Node; going through here, it follows the same separation and card format as the panel.
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { isClosed, latestFirst } from "./card.ts";
 import type { AbsolutePath, Card, NewSession, WrittenPath } from "./card.ts";
 import { today } from "./dates.ts";
@@ -122,6 +125,8 @@ function handle(store: Store): Found | (Found & Past) | ToolAnswer {
   }
 
   switch (request.do) {
+    case "leave":
+      return found(current);
     case "find":
       return { ...found(current), last: linked && readPast().replies.at(-1) };
     case "started":
@@ -197,7 +202,19 @@ function handle(store: Store): Found | (Found & Past) | ToolAnswer {
 const isOurs = notebook.keeps(expand(request.transcript)),
   isSynced = notebook.sync === "on";
 // Before the cards are read. What goes wrong is kept beside the notebook, and said once it is worth it.
-if (request.do === "sync" && isOurs && isSynced) await syncNow(notebook).catch(() => {});
+if (request.do === "sync" && isOurs && isSynced) {
+  await wait(request.after ?? 0);
+  await syncNow(notebook).catch(() => {});
+}
+// Claude Code gives the end of a session a second and a half, and an exchange can take longer: another process does it,
+// once the mod has written its last update.
+const LAST_UPDATE = 2000; // ms
+if (request.do === "leave" && isOurs && isSynced) {
+  const own = fileURLToPath(import.meta.url),
+    alone = spawn(process.execPath, [own], { detached: true, stdio: ["pipe", "ignore", "ignore"] });
+  alone.stdin.end(JSON.stringify({ ...request, do: "sync", after: LAST_UPDATE }));
+  alone.unref();
+}
 
 const weekday = new Date().toLocaleDateString("en-GB", { weekday: "long" });
 const answer: Answer | (Pick<Answer, "lang" | "today"> & ToolAnswer) = {

@@ -40,7 +40,8 @@ export type Wanted =
   | ({ do: "keep"; card: string } & Asked) // on a card that exists
   | ({ do: "keep"; title: string; what: Start } & Asked) // on a new one
   | { do: "file"; verdict: Verdict | null } // where the model would put it, null for nowhere
-  | { do: "sync" }; // the cards go to the other machines, and come from them
+  | { do: "sync"; after?: number | undefined } // the cards go to the other machines, and come from them, in so many ms
+  | { do: "leave" }; // the same, without the session, which is ending
 // What the session asked last, as the card it was on until now has it. Not given when that isn't known.
 type Asked = { asked?: string | undefined };
 
@@ -211,7 +212,18 @@ function toolRequestIn(json: unknown): ToolRequest | null {
 }
 
 export function readRequest(json: unknown): Request {
-  const { do: wanted, asked, card, carried, claims, since, title, what, verdict } = fieldsOf(json);
+  const {
+    do: wanted,
+    after,
+    asked,
+    card,
+    carried,
+    claims,
+    since,
+    title,
+    what,
+    verdict,
+  } = fieldsOf(json);
   const session = {
     session: textIn(json, "session"),
     folder: textIn(json, "folder"),
@@ -222,8 +234,10 @@ export function readRequest(json: unknown): Request {
   switch (wanted) {
     case "find":
     case "started":
-    case "sync":
+    case "leave":
       return { ...session, do: wanted };
+    case "sync":
+      return { ...session, do: wanted, after: typeof after === "number" ? after : undefined };
     case "read":
       return { ...session, do: wanted, title: given(title) };
     case "replied":

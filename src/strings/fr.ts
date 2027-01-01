@@ -303,7 +303,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     syncs: { off: "Non", on: "Oui" },
     aboutSync: {
       off: "Les fiches restent sur cette machine.",
-      on: "Chaque minute, et après chaque réponse, les fiches passent par le dépôt git du carnet. Quand deux machines ont changé la même fiche, ce que chacune a fait est gardé. D'un passage que les deux ont écrit, le plus récent reste, et l'autre est dans l'historique du dépôt.",
+      on: "Chaque minute, et après chaque réponse, les fiches passent par le dépôt git du carnet. Quand deux machines ont changé la même fiche, ce que chacune a fait est gardé. D'un passage que les deux ont écrit, celui de la machine qui a changé la fiche en dernier reste, et l'autre est dans l'historique du dépôt.",
     },
     addressTaken: (host) =>
       `Un autre de tes carnets est déjà à l'adresse ${host} : choisis un autre nom.`,

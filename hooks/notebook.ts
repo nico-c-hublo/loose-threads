@@ -85,6 +85,10 @@ export async function fileSession($: $, session: RunningSession, verdict: Verdic
 export async function syncCards($: $, session: RunningSession) {
   return readAnswer(await request($, session, { do: "sync" }, 120_000));
 }
+// The same, by a process that goes on once the session is over.
+export async function syncAfter($: $, session: RunningSession): Promise<void> {
+  await request($, session, { do: "leave" });
+}
 // These two take the session off the card it was on, with what it asked there: `asked`, if that is known.
 export async function joinCard($: $, session: RunningSession, card: string, asked?: string) {
   return readAnswer(await request($, session, { do: "keep", card, asked }));

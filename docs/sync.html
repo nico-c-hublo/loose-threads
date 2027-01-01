@@ -294,7 +294,7 @@
             <p>
               On a machine that runs the web interface, its server does it every minute, even with
               no page open, and each session does it too. Elsewhere, sessions alone do it: as one
-              starts, in case this machine was off for days, then after each reply.
+              starts, in case this machine was off for days, after each reply, and once it is over.
               <code>loose-threads sync</code> does it now.
             </p>
           </div>
@@ -928,8 +928,8 @@
                 would refuse two at once anyway.
               </li>
               <li>
-                <b>A merge that you started by hand</b> is left to you: nothing happens until it is
-                over.
+                <b>What you do there by hand</b> is left to you: a merge that isn't over stops the
+                exchange, and what you stage isn't sent.
               </li>
               <li>
                 <b>No question is ever asked</b>, as nobody may be there. Without access to the
@@ -1036,6 +1036,11 @@
               <li>
                 “Last” goes by the clock of each machine, and by when it committed the card, not by
                 when you typed.
+              </li>
+              <li>All the machines are on the same git branch. One that isn't says so.</li>
+              <li>
+                Cards that git encrypts, or keeps through another filter, can't be synchronized: it
+                says so, and leaves them as they are.
               </li>
               <li>
                 A failure is said on the machine where it happens. From the laptop, nothing tells

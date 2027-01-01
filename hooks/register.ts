@@ -19,6 +19,7 @@ import {
   findCard,
   joinCard,
   readConversation,
+  syncAfter,
   syncCards,
   thisSession,
 } from "./notebook.ts";
@@ -337,7 +338,12 @@ export const register: Register = (on) => {
 
   // Someone who leaves right after a reply gives the last update what little time an exit allows.
   on("session.end", async ($, event, next) => {
+    const isOver = event.reason !== "clear" && event.reason !== "resume";
+    // Both at once, as there is little time. What goes wrong has nobody to read it: the next session says it.
+    const leaving =
+      isSynced && isOver ? syncAfter($, await thisSession($, carried)).catch(() => {}) : null;
     await Promise.race([updates, $.clock.sleep(1000)]);
+    await leaving;
     // Another conversation may follow. It is about the same thread after a /clear only.
     said = [];
     last = null;

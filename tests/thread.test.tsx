@@ -1044,3 +1044,29 @@ test("the cards are exchanged as a session starts and once each reply is on its 
   await clock.settle();
   expect(wanted().filter((one) => one === "sync")).toHaveLength(3);
 });
+
+test("once a session is over, the cards are exchanged without it", async ($, on) => {
+  const world = setUp(on, { isSynced: true }),
+    clock = mock.clock(on);
+  const left = () => world.requests.filter((request) => request.do === "leave").length;
+  const leave = async () => {
+    await $.session.end({
+      ...{ reason: "prompt_input_exit", sessionId: world.session },
+      resume: { id: world.session },
+    });
+    await clock.settle();
+  };
+  await $.session.start(START);
+  await clock.settle();
+  await swap($, world); // another conversation goes on here
+  await clock.settle();
+  expect(left()).toBe(0);
+  await leave();
+  expect(left()).toBe(1);
+
+  world.isSynced = false;
+  await $.session.start(START);
+  await clock.settle();
+  await leave();
+  expect(left()).toBe(1);
+});

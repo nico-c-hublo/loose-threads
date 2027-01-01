@@ -281,15 +281,20 @@ Then choose “Synchronize with your other machines” in the settings of each, 
 - The cards, the projects and their order, the sessions to review and what looks done go from one machine to the others. The settings
   don't, as each machine has its own, nor do the transcripts: a session is resumed on the machine where it ran, which its
   card names.
-- It is done every minute by the server of the web interface, and by the mod as a session starts and after each reply: where
-  there is no server, that is all. `loose-threads sync` does it now.
+- It is done every minute by the server of the web interface, and by the mod as a session starts, after each reply and once the
+  session is over: where there is no server, that is all. `loose-threads sync` does it now.
 - Without a network, everything goes on, and what you did is sent once it is back. The page says so after ten minutes without
   an exchange, and so does Claude Code under the prompt.
 - When two machines changed the same card, what each did is kept: the sessions of both, the tasks that either one ticked, added or
-  moved, the latest date. Of a passage that both wrote, as where you were, the latest stays, and the other is in the
-  history: `git log -p threads/<name>.md`. What one removed comes back if the other changed it meanwhile.
-- git has to reach the repository without asking you anything: nobody is there to type a password or to unlock a key. These
+  moved, the latest date. Of a passage that both wrote, as where you were, that of the machine that changed the card last stays,
+  even if what it changed last is something else, and the other is in the history: `git log -p threads/<name>.md`. What one
+  removed comes back if the other changed it meanwhile.
+- git has to reach the repository without asking you anything: nobody is there to type a password or to unlock a key. Over ssh,
+  name the key in `~/.ssh/config`: the server that macOS starts knows nothing of what your shell sets, as `SSH_AUTH_SOCK`. These
   commits aren't signed, and no commit hook runs.
+- All the machines are on the same branch, and one that isn't says so. What you stage yourself isn't sent, a merge that you start
+  there is left to you, and a card that `.gitignore` names stays on its machine. Cards that git keeps through a filter, as
+  git-crypt or LFS do, can't be synchronized: it says so, and leaves them as they are.
 - Only the files of a notebook are ever written from the repository, but whoever can write there writes on your cards, which Claude
   reads.
 

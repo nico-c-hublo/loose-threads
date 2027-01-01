@@ -492,3 +492,18 @@ test("the cards are exchanged when the mod asks, if the settings of the notebook
   sync(far);
   assert.match(readFileSync(cardOf(far), "utf8"), /title: Slow CI/);
 });
+
+test("the cards are exchanged once the session is over, with its last update", async () => {
+  const { mac, far } = twoMachines(inside(HOME, "leaving"), "---\ntitle: CI\n---\n"),
+    claudeDir = inside(HOME, ".claude"),
+    cardOf = (root: AbsolutePath) => inside(root, ".loose-threads", "threads", "ci.md"),
+    start = Date.now();
+  bridge({ do: "leave", ...session(91, mac, claudeDir) });
+  assert.ok(Date.now() - start < 1500, "the session doesn't wait for the exchange");
+  write(cardOf(mac), "---\ntitle: Slow CI\n---\n"); // the update that was under way
+  while (!/title: Slow CI/.test(readFileSync(cardOf(far), "utf8"))) {
+    assert.ok(Date.now() - start < 20_000, "it was never sent");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    bridge({ do: "sync", ...session(92, far, claudeDir) });
+  }
+});
