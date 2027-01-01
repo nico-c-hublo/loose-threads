@@ -149,6 +149,8 @@ test("a broken configuration is reported, not ignored", () => {
   assert.throws(() => openNotebook(bad, {}), /"ticking" must be a text/);
   write(config, '{ "ticking": "off" }');
   assert.throws(() => openNotebook(bad, {}), /"ticking" must be "ask" or "auto"/);
+  write(config, '{ "sync": "git" }');
+  assert.throws(() => openNotebook(bad, {}), /"sync" must be "on" or "off"/);
 });
 
 test("a notebook without a config.json has the usual settings, and says that none was chosen", () => {
@@ -224,6 +226,7 @@ test("the settings that the page asks for are among the known ones, and a machin
     filing: "ask",
     filingModel: "haiku",
     ticking: "auto",
+    sync: "on",
   };
   assert.deepEqual(changesIn(known), known);
   assert.deepEqual(changesIn({ machine: " My\n Mac \u001b[31m · 2 " }), {
@@ -239,6 +242,7 @@ test("the settings that the page asks for are among the known ones, and a machin
       { filing: null },
       { filingModel: "gpt" },
       { ticking: "off" },
+      { sync: "auto" },
       { claudeCommand: "claude --verbose" },
       { claudeCommand: "x;reboot" },
       { claudeCommand: "/bin/sh" },

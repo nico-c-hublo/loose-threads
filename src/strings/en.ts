@@ -2,7 +2,7 @@
 // and has no Node.
 import type { Standing, Type } from "../card.ts";
 import { uncapped } from "../plain.ts";
-import type { WhoFiles, WhoTicks } from "../settings.ts";
+import type { Sync, WhoFiles, WhoTicks } from "../settings.ts";
 
 // After what became of a step, for the tasks that it has to do.
 const withIts = (tasks: number): string =>
@@ -122,6 +122,10 @@ export const en = {
     notLinked: (title: string, why: string) =>
       `Tab opened, but the card “${title}” wasn't updated: ${why}`,
     settings: (why: string) => `Claude Code's settings can't be read: ${why}`,
+    notSynced: (since: string, why: string) =>
+      `Not synchronized with your other machines since ${since}: ${why}`,
+    withoutRepository: (home: string) =>
+      `${home} isn't a git repository: there is nothing to synchronize it with. The README of Loose threads says how to make it one.`,
   },
   // What the commands say, in a terminal.
   cli: {
@@ -138,6 +142,7 @@ loose-threads move CARD --project PROJECT      or at the root of a project; none
 loose-threads needs CARD CARD...               what must be done first, in full; none for nothing
 loose-threads priority CARD 1|2|3|none         put a card first, or no longer
 loose-threads type CARD build|epic|none        something to make, an epic, or something to find out
+loose-threads sync                             exchange the cards with your other machines now
 
 CARD and PROJECT: the name of the file, or any part of it or of the title that only one has.
 Notebook: ${home}. It depends on the folder you are in.`,
@@ -170,6 +175,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
       place === null
         ? `“${title}” is no longer a priority.`
         : `“${title}” is priority ${place}${before ? `, instead of “${before}”` : ""}.`,
+    synced: "The notebook is synchronized.",
     typed: (title: string, type: Type | null) =>
       `“${title}” is ${{ build: "a build", epic: "an epic", none: "an exploration" }[type ?? "none"]}.`,
   },
@@ -308,6 +314,12 @@ Notebook: ${home}. It depends on the folder you are in.`,
           : "Wait for about 100 without a mistake before you let it tick.",
       auto: () => "If it makes mistakes, go back to “You confirm”.",
     } satisfies Record<WhoTicks, (isEnough: boolean) => string>,
+    sync: "Synchronize with your other machines",
+    syncs: { off: "No", on: "Yes" } satisfies Record<Sync, string>,
+    aboutSync: {
+      off: "The cards stay on this machine.",
+      on: "Every minute, and after each reply, the cards go through the git repository of the notebook. When two machines changed the same card, what each did is kept. Of a passage that both wrote, the latest stays, and the other is in the history of the repository.",
+    } satisfies Record<Sync, string>,
     addressTaken: (host: string) =>
       `Another of your notebooks is at ${host} already: choose another name.`,
     notSaved: (why: string) => `The settings stay as they were: ${why}`,

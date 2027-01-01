@@ -15,6 +15,7 @@ import {
   runBridge,
   said,
   tempHome,
+  twoMachines,
   uuid,
   write,
   writeTranscript,
@@ -471,4 +472,23 @@ test("a session run with the other side's Claude is on neither notebook", () => 
       );
     }
   assert.deepEqual([readdirSync(PERSO), readdirSync(WORK)], before);
+});
+
+test("the cards are exchanged when the mod asks, if the settings of the notebook say so", () => {
+  const { mac, far } = twoMachines(inside(HOME, "machines"), "---\ntitle: CI\n---\n"),
+    claudeDir = inside(HOME, ".claude"),
+    cardOf = (root: AbsolutePath) => inside(root, ".loose-threads", "threads", "ci.md"),
+    config = inside(far, ".loose-threads", "config.json"),
+    sync = (root: AbsolutePath) => bridge({ do: "sync", ...session(90, root, claudeDir) });
+  write(cardOf(mac), "---\ntitle: Slow CI\n---\n");
+  const { isSynced, trouble, card } = { isSynced: undefined, trouble: undefined, ...sync(mac) };
+  assert.deepEqual([isSynced, trouble, card], [true, undefined, null]);
+
+  const on = readFileSync(config, "utf8");
+  write(config, on.replace('"on"', '"off"'));
+  sync(far);
+  assert.match(readFileSync(cardOf(far), "utf8"), /title: CI/);
+  write(config, on);
+  sync(far);
+  assert.match(readFileSync(cardOf(far), "utf8"), /title: Slow CI/);
 });

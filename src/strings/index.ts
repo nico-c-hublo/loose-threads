@@ -2,6 +2,7 @@
 // their headings are fixed. The mod uses this module too, and has no Node.
 import type { Checked } from "../card.ts";
 import { isText } from "../json.ts";
+import type { SyncTrouble } from "../settings.ts";
 import { en } from "./en.ts";
 import type { Strings } from "./en.ts";
 import { fr } from "./fr.ts";
@@ -29,4 +30,16 @@ export function driftText(
   if ("gone" in found) return drift.gone;
   if ("unknown" in found) return drift.unknown(found.unknown);
   return found.at ? drift.at(found.now, branch, found.at) : drift.now(found.now, branch);
+}
+
+// That the notebook isn't the same as on the other machines, since when and why. null when it is, or isn't meant to be.
+export function syncText(
+  { locale, notSynced, withoutRepository }: PanelStrings,
+  trouble: SyncTrouble | null,
+  home: string,
+): string | null {
+  if (!trouble) return null;
+  if (trouble.is === "without repository") return withoutRepository(home);
+  const since = trouble.since.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+  return notSynced(since, trouble.why);
 }

@@ -24,8 +24,7 @@ import type { Item } from "./written.ts";
 
 export type Side = "ours" | "theirs";
 type Three<T> = { base: T; ours: T; theirs: T; latest: Side };
-// `base` is empty when both made the file.
-export type Versions = Three<string>;
+type Versions = Three<string>; // `base` is empty when both made the file
 // Something that the two have. undefined when both made it.
 type Both<T> = Omit<Three<T>, "base"> & { base: T | undefined };
 
@@ -324,11 +323,16 @@ function mergeLines(three: Versions): string {
     .join("");
 }
 
-// `path` is that of the file in the notebook.
-export function merge(path: string, three: Versions): string {
-  const { base, ours, theirs } = three;
+// `path` is that of the file in the notebook. A version is null when the file isn't there. Removed on one side and changed
+// on the other, it stays.
+export function merge(
+  path: string,
+  { base, ours, theirs, latest }: Three<string | null>,
+): string | null {
   if (ours === theirs || theirs === base) return ours;
-  if (ours === base) return theirs;
+  if (ours === base || ours === null) return theirs;
+  if (theirs === null) return ours;
+  const three = { base: base ?? "", ours, theirs, latest };
   if (path.endsWith(".md")) return mergeCard(three);
   return path.endsWith(".json") ? mergeClaims(three) : mergeLines(three);
 }

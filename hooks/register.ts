@@ -19,6 +19,7 @@ import {
   findCard,
   joinCard,
   readConversation,
+  syncCards,
   thisSession,
 } from "./notebook.ts";
 import type { $ } from "./notebook.ts";
@@ -54,6 +55,20 @@ let replied = 0;
 // One update at a time, in the order of the turns: each starts from the card the last one wrote.
 let updates: Promise<unknown> = Promise.resolve();
 
+// Whether the notebook is kept the same on other machines, as it said last.
+let isSynced = false;
+// Apart from the updates, which don't wait for the network.
+let exchanges: Promise<unknown> = Promise.resolve();
+function syncSoon($: $, session: RunningSession): void {
+  if (!isSynced) return;
+  exchanges = exchanges
+    .then(() => syncCards($, session))
+    .then((found) => {
+      if (!found.mismatched && found.trouble) $.ui.status(found.trouble);
+    })
+    .catch((error) => $.ui.status(failed(error)));
+}
+
 // The usual state is a few dim words; the status line, which Claude Code draws as a warning, is kept
 // for a card that could not be updated.
 async function show($: $, lang: Lang, card: CardForMod | null) {
@@ -67,7 +82,9 @@ const failed = (error: unknown) => stringsFor("en").mod.failed(messageOf(error))
 async function showCard($: $, session: RunningSession) {
   const found = await findCard($, session);
   if (!found.mismatched) last ??= found.last ?? null;
+  isSynced = !found.mismatched && found.isSynced === true;
   await show($, found.lang, found.card);
+  syncSoon($, session); // this machine may have been off for days
 }
 // Once Claude Code goes on: it doesn't wait for the notebook.
 function showSoon($: $, session: RunningSession): void {
@@ -121,6 +138,7 @@ async function updateCard(
   const found = await cardAfterReply($, session, exchange.answer, since);
   const { lang, today } = found;
   carried = null;
+  isSynced = !found.mismatched && found.isSynced === true;
   await show($, lang, found.card);
   const unfiled = found.mismatched || !isAttended ? undefined : found.unfiled;
   const card = found.card ?? (unfiled ? await fileNew($, session, lang, unfiled) : null);
@@ -311,7 +329,8 @@ export const register: Register = (on) => {
           $.ui.status(failed(error));
           return null;
         })
-        .then((updated) => updated && claimDone($, session, updated));
+        .then((updated) => updated && claimDone($, session, updated))
+        .then(() => syncSoon($, session));
     });
     return result;
   }).catch(goOn);

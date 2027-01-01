@@ -1,6 +1,6 @@
 // What the person chooses for a notebook, in its config.json: its name, its language, the name of the machine, what
-// starts Claude Code, who puts a new session on a card, and with which model, and who ticks a task that looks done. This
-// module has no Node: the page offers the same choices.
+// starts Claude Code, who puts a new session on a card, and with which model, who ticks a task that looks done, and whether
+// the notebook is kept the same on other machines. This module has no Node: the page offers the same choices.
 import { fieldsOf, isText } from "./json.ts";
 import { slugOf } from "./plain.ts";
 import { isLang, langOf } from "./strings/index.ts";
@@ -28,6 +28,15 @@ const whoTicks = (json: unknown): WhoTicks | undefined => WHO_TICKS.find((one) =
 // The model that says what looks done. It isn't for the person to choose: what they say of its claims measures this one.
 export const CLAIMING: Model = "opus";
 
+// Whether the cards go to the git repository of the notebook, and come from it.
+export const SYNCS = ["off", "on"] as const;
+export type Sync = (typeof SYNCS)[number];
+// Why it isn't the same there, and since when.
+export type SyncTrouble =
+  | { is: "without repository" }
+  | { is: "failing"; since: Date; why: string };
+const syncIn = (json: unknown): Sync | undefined => SYNCS.find((one) => one === json);
+
 export type Settings = {
   name: string | null; // what tells it from the other notebooks
   lang: Lang;
@@ -36,10 +45,11 @@ export type Settings = {
   filing: WhoFiles;
   filingModel: Model;
   ticking: WhoTicks;
+  sync: Sync;
 };
 export const settingsOf = (settings: Settings): Settings => {
-  const { name, lang, machine, claudeCommand, filing, filingModel, ticking } = settings;
-  return { name, lang, machine, claudeCommand, filing, filingModel, ticking };
+  const { name, lang, machine, claudeCommand, filing, filingModel, ticking, sync } = settings;
+  return { name, lang, machine, claudeCommand, filing, filingModel, ticking, sync };
 };
 
 // A setting that is left out or empty has its default. One that isn't text is a mistake to report: with the
@@ -61,6 +71,8 @@ export function configIn(json: unknown): Config {
   if (!filingModel) throw new Error('"filingModel" must be "opus", "sonnet" or "haiku"');
   const ticking = whoTicks(text("ticking") ?? "ask");
   if (!ticking) throw new Error('"ticking" must be "ask" or "auto"');
+  const sync = syncIn(text("sync") ?? "off");
+  if (!sync) throw new Error('"sync" must be "on" or "off"');
   const name = nameIn(text("name") ?? "");
   if (name === undefined) throw new Error('"name" must have a letter or a digit');
   return {
@@ -68,6 +80,7 @@ export function configIn(json: unknown): Config {
     filing,
     filingModel,
     ticking,
+    sync,
     claudeConfigDir: text("claudeConfigDir"),
     claudeCommand: text("claudeCommand"),
     lang: langOf(fields["lang"]),
@@ -111,7 +124,7 @@ export function commandIn(text: string): string | null | undefined {
 
 // What the page asks to change, null when one of them can't be, or when there is none.
 export function changesIn(json: unknown): Partial<Settings> | null {
-  const { name, lang, machine, claudeCommand, filing, filingModel, ticking } = fieldsOf(json),
+  const { name, lang, machine, claudeCommand, filing, filingModel, ticking, sync } = fieldsOf(json),
     changes: Partial<Settings> = {};
   if (name !== undefined) {
     const named = name === null ? null : isText(name) ? nameIn(name) : undefined;
@@ -147,6 +160,11 @@ export function changesIn(json: unknown): Partial<Settings> | null {
     const who = whoTicks(ticking);
     if (!who) return null;
     changes.ticking = who;
+  }
+  if (sync !== undefined) {
+    const chosen = syncIn(sync);
+    if (!chosen) return null;
+    changes.sync = chosen;
   }
   return Object.keys(changes).length ? changes : null;
 }

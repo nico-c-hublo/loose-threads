@@ -107,6 +107,8 @@ type World = {
   opus: object | null; // where it files a session
   claimed: object | null; // what it says looks done, null when it is out of reach
   refuted: object; // what its second reading says of each
+  isSynced: boolean; // whether the notebook is kept the same on other machines
+  trouble: string | undefined; // why it isn't
   unfiled: Unfiled | undefined; // what the notebook tells of a session that is to be filed
   choice: string; // what the person picks when asked
   unasked: string; // why the question has no answer, when it has none
@@ -138,6 +140,8 @@ function setUp(on: On, given: Partial<World> = {}): World {
     opus: FILED,
     claimed: { done: [] },
     refuted: { missing: "", finished: true },
+    isSynced: false,
+    trouble: undefined,
     unfiled: undefined,
     choice: "",
     unasked: "",
@@ -169,13 +173,14 @@ function setUp(on: On, given: Partial<World> = {}): World {
     },
   });
   function answerTo(request: Request): Answer | (Pick<Answer, "lang" | "today"> & ToolAnswer) {
-    const context = { lang: "en", today: "Monday 2026-12-28" } as const;
+    const context = { lang: "en", today: "Monday 2026-12-28", isSynced: world.isSynced } as const;
     if (world.mismatched) return { ...context, mismatched: true, card: null };
     const on = { id: CARD.id, title: CARD.title, path: CARD.path };
     if (request.do === "look") return { ...context, on, text: "## Question\n" };
     if (request.do === "add") return { ...context, on, already: world.already };
     if (request.do === "prepare") return { ...context, on, ...world.prepared };
     if (request.do === "correct" || request.do === "close") return { ...context, on };
+    if (request.do === "sync") return { ...context, card: world.card, trouble: world.trouble };
     if (request.do === "find") return { ...context, card: world.card, last: world.last };
     if (request.do === "replied" && !world.card)
       return { ...context, card: null, unfiled: world.unfiled };
@@ -1015,4 +1020,27 @@ test("the tools don't ask for a permission, unless the person denied one", async
   expect(await check()).toBe("allow");
   decision = "deny";
   expect(await check()).toBe("deny");
+});
+
+test("the cards are exchanged as a session starts and once each reply is on its card, if the notebook says so", async ($, on) => {
+  const world = setUp(on, { isSynced: true }),
+    clock = mock.clock(on);
+  const wanted = () => world.requests.map((request) => request.do);
+  await $.session.start(START);
+  await clock.settle();
+  expect(wanted()).toEqual(["find", "sync"]);
+  await $.turn.complete(ended("Drawn."));
+  await clock.settle();
+  expect(wanted()).toEqual(["find", "sync", "replied", "update", "claim", "sync"]);
+  expect(world.status.at(-1)).toBeUndefined();
+
+  world.trouble = "Not synchronized with your other machines since yesterday";
+  await $.turn.complete(ended("Drawn again."));
+  await clock.settle();
+  expect(world.status.at(-1)).toBe(world.trouble);
+
+  world.isSynced = false;
+  await $.turn.complete(ended("Done."));
+  await clock.settle();
+  expect(wanted().filter((one) => one === "sync")).toHaveLength(3);
 });

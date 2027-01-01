@@ -43,6 +43,7 @@ import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
 import type { Strings } from "./strings/index.ts";
 import { asideOf, stepOf, wayOf } from "./steps.ts";
+import { hasRepository, keepSynced, syncNow } from "./sync.ts";
 import { allUnder, prioritiesOf } from "./tree.ts";
 
 const ADDRESS = "127.0.0.1";
@@ -394,8 +395,15 @@ function serve(opened: Notebook, { served, page }: Omit<ServerOptions, "port">):
       const next = { ...notebook, ...changes };
       if (changes.name !== undefined && sameAddress(next, served()))
         return { ok: false, said: strings.web.addressTaken(hostOf(next)) };
+      if (changes.sync === "on" && !hasRepository(notebook))
+        return { ok: false, said: strings.panel.withoutRepository(shorten(notebook.home)) };
       saveSettings(notebook, changes);
       live.refresh();
+      // At once the first time, for what is wrong with the repository to show now. It is in what the page is told.
+      if (changes.sync === "on")
+        void syncNow(next)
+          .catch(() => {})
+          .finally(live.refresh);
       return { ok: true, said: "" };
     } catch (error) {
       return { ok: false, said: strings.web.notSaved(messageOf(error)) };
@@ -583,13 +591,18 @@ export async function openServer({ served, page, port }: ServerOptions): Promise
   const server = createServer((request, response) => {
     handle(request, response).catch((error) => fail(response, error, stringsFor("en"))); // no notebook to have a language
   });
+  let stopSync = (): void => {};
   const close = (): void => {
+    stopSync();
     for (const serving of open.values()) serving.close();
     server.close();
     server.closeAllConnections();
   };
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, ADDRESS, () => resolve({ close }));
+    server.listen(port, ADDRESS, () => {
+      stopSync = keepSynced(served); // whether or not a page is open
+      resolve({ close });
+    });
   });
 }

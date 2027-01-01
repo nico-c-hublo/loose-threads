@@ -67,6 +67,28 @@ export function newRepository(dir: AbsolutePath, run = git): AbsolutePath {
   return dir;
 }
 
+// A notebook on two machines, with one card, and the repository that they both reach: each is a folder of `root`. They
+// name that repository from where they are, so that the whole can be copied.
+type TwoMachines = Record<"mac" | "far" | "shared", AbsolutePath>;
+export function twoMachines(root: AbsolutePath, card: string): TwoMachines {
+  const shared = inside(root, "shared.git");
+  git(folder(root), "init", "--bare", "-b", "main", shared);
+  const machine = (name: string): AbsolutePath => {
+    const home = folder(root, name, ".loose-threads");
+    write(inside(home, "config.json"), JSON.stringify({ machine: name, lang: "en", sync: "on" }));
+    git(home, "init", "-b", "main");
+    git(home, "remote", "add", "origin", "../../shared.git");
+    return home;
+  };
+  const [mac, far] = [machine("mac"), machine("far")];
+  write(inside(mac, "threads", "ci.md"), card);
+  git(mac, "add", "threads");
+  git(mac, "commit", "-m", "start");
+  git(mac, "push", "origin", "main");
+  git(far, "pull", "origin", "main");
+  return { mac: inside(mac, ".."), far: inside(far, ".."), shared };
+}
+
 // A program of bin/, to run it as it is.
 export const program = (name: string): string =>
   fileURLToPath(new URL(`../bin/${name}`, import.meta.url));

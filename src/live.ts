@@ -19,7 +19,9 @@ import { ORDER } from "./projects.ts";
 import { settingsOf } from "./settings.ts";
 import type { News, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
+import { syncText } from "./strings/index.ts";
 import type { PanelStrings } from "./strings/index.ts";
+import { troubleOf } from "./sync.ts";
 
 // `host` is the name in its address, null when it has none of its own.
 export type Followed = {
@@ -91,7 +93,13 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
         }),
       ),
       drifts: Object.fromEntries(drifts.filter(([, drift]) => drift)),
-      trouble: store.trouble && strings.settings(store.trouble),
+      trouble:
+        [
+          store.trouble && strings.settings(store.trouble),
+          syncText(strings, troubleOf(followed.notebook), shorten(notebook.home)),
+        ]
+          .filter(Boolean)
+          .join(" ") || null,
     };
   }
   function news(): string {

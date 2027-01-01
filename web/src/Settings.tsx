@@ -8,6 +8,7 @@ import {
   LONGEST_NAME,
   MODELS,
   MODEL_NAMES,
+  SYNCS,
   WHO_FILES,
   WHO_TICKS,
   commandIn,
@@ -145,6 +146,22 @@ function TickingChoice({ settings, change, troubleWith, tally }: Counted) {
     >
       {web.aboutTicking[ticking]} {web.tally(right, wrong, inARow)}{" "}
       {web.adviceOnTicking[ticking](inARow >= ENOUGH)}
+    </Choice>
+  );
+}
+function SyncChoice({ settings: { sync }, change, troubleWith }: Chosen) {
+  const { web } = useWords();
+  return (
+    <Choice
+      name="sync"
+      label={web.sync}
+      all={SYNCS}
+      names={web.syncs}
+      chosen={sync}
+      choose={(chosen) => change({ sync: chosen })}
+      trouble={troubleWith("sync")}
+    >
+      {web.aboutSync[sync]}
     </Choice>
   );
 }
@@ -309,6 +326,7 @@ export function SettingsWindow({ now, save, close, density, keep }: Kept) {
       />
       <FilingChoice {...chosen} />
       <TickingChoice {...chosen} tally={now.tally} />
+      <SyncChoice {...chosen} />
       <h3>{web.thisBrowser}</h3>
       <Choice
         name="density"

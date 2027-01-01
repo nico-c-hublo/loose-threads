@@ -21,7 +21,8 @@ _Avoid_: instance, workspace; notebook for the panel
 
 **Settings**:
 What the person chooses for a notebook, in its `config.json`: its name, its language, the name of the machine, what starts Claude
-Code, who files the new sessions, and with which model, and who ticks a task that a model is sure of. How dense the page is belongs to the browser.
+Code, who files the new sessions, and with which model, who ticks a task that a model is sure of, and whether it is
+synchronized. How dense the page is belongs to the browser.
 _Avoid_: preferences; configuration, which is Claude Code's
 
 **Name**:
@@ -33,6 +34,15 @@ _Avoid_: title, which is that of a card; label
 Where the page of a notebook is, in the browser: its name or, without one, that of its folder says which one it is. Two
 notebooks can't have the same.
 _Avoid_: URL, host, which is only its name in the code
+
+**Machine**:
+A computer that has a copy of the notebook. Its name is on the sessions that were started there, and its settings are its own.
+_Avoid_: host, device, computer
+
+**Synchronized**:
+Said of a notebook whose machines exchange its cards, through a git repository that they all reach. Each one works on
+its own copy, with or without the others.
+_Avoid_: shared, replicated, backed up
 
 **Session**:
 One conversation with Claude Code, on one card at most.
@@ -232,6 +242,11 @@ _Avoid_: foreign
 Said of a session that runs in one notebook's folder with the other's Claude configuration. It goes on
 neither.
 _Avoid_: outside
+
+**Merge**:
+To make one card of the two that two machines have, when both changed it: what each did is kept, and of a passage that
+both wrote, the latest.
+_Avoid_: reconcile, resolve; conflict, as none is left to the person
 
 ### The programs
 

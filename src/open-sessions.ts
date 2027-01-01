@@ -10,7 +10,7 @@ import { inside } from "./paths.ts";
 // `busy` while Claude is working on a reply.
 export type OpenSession = { id: string; pid: number; busy: boolean };
 
-function isAlive(pid: number): boolean {
+export function isAlive(pid: number): boolean {
   try {
     return process.kill(pid, 0); // sends nothing: only asks
   } catch (error) {

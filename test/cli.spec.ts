@@ -7,7 +7,16 @@ import { delimiter, dirname } from "node:path";
 import type { AbsolutePath } from "../src/card.ts";
 import { fieldsOf, listOf } from "../src/json.ts";
 import { inside, shorten } from "../src/paths.ts";
-import { folder, program, said, tempHome, uuid, write, writeTranscript } from "./helpers.ts";
+import {
+  folder,
+  program,
+  said,
+  tempHome,
+  twoMachines,
+  uuid,
+  write,
+  writeTranscript,
+} from "./helpers.ts";
 
 const HOME = tempHome();
 let made = 0;
@@ -27,7 +36,7 @@ function notebookOf(cards: Record<string, string[]>, lang = "en"): Book {
   };
 }
 function run(
-  { root }: Book,
+  { root }: Pick<Book, "root">,
   ...args: string[]
 ): { out: string; error: string; code: number | null } {
   const { PATH } = process.env;
@@ -262,4 +271,17 @@ test("the command runs by its name, from the folder of the program or through a 
       });
     assert.match(done.stdout, /Slow CI/, `${bin}: ${done.stderr}`);
   }
+});
+
+test("sync exchanges the cards now, or says why it can't", () => {
+  const { mac, far } = twoMachines(inside(HOME, "machines"), "---\ntitle: CI\n---\n"),
+    there = inside(far, ".loose-threads", "threads", "ci.md");
+  write(inside(mac, ".loose-threads", "threads", "ci.md"), "---\ntitle: Slow CI\n---\n");
+  for (const root of [mac, far])
+    assert.equal(run({ root }, "sync").out, "The notebook is synchronized.");
+  assert.match(readFileSync(there, "utf8"), /Slow CI/);
+  const { error, code } = run(notebookOf({}), "sync");
+  assert.match(error, /isn't a git repository/);
+  assert.equal(code, 1);
+  assert.equal(run({ root: mac }, "sync", "--json").code, 1);
 });

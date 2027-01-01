@@ -11,6 +11,8 @@ import { expand, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { readRequest } from "./protocol.ts";
 import type { Answer, CardForMod, ToolAnswer, Found, Past, Unfiled, Verdict } from "./protocol.ts";
+import { syncText, stringsFor } from "./strings/index.ts";
+import { syncNow, troubleOf } from "./sync.ts";
 import { openStore } from "./store.ts";
 import type { Store, Written } from "./store.ts";
 import { useTool } from "./tools.ts";
@@ -178,6 +180,11 @@ function handle(store: Store): Found | (Found & Past) | ToolAnswer {
     }
     case "file":
       return file(request.verdict);
+    case "sync": {
+      const { panel } = stringsFor(notebook.lang),
+        trouble = syncText(panel, troubleOf(notebook), shorten(notebook.home));
+      return { ...found(current), trouble: trouble ?? undefined };
+    }
     case "look":
     case "add":
     case "correct":
@@ -187,12 +194,15 @@ function handle(store: Store): Found | (Found & Past) | ToolAnswer {
   }
 }
 
+const isOurs = notebook.keeps(expand(request.transcript)),
+  isSynced = notebook.sync === "on";
+// Before the cards are read. What goes wrong is kept beside the notebook, and said once it is worth it.
+if (request.do === "sync" && isOurs && isSynced) await syncNow(notebook).catch(() => {});
+
 const weekday = new Date().toLocaleDateString("en-GB", { weekday: "long" });
 const answer: Answer | (Pick<Answer, "lang" | "today"> & ToolAnswer) = {
   lang: notebook.lang,
   today: `${weekday} ${today()}`,
-  ...(notebook.keeps(expand(request.transcript))
-    ? handle(openStore(notebook))
-    : { card: null, mismatched: true }),
+  ...(isOurs ? { isSynced, ...handle(openStore(notebook)) } : { card: null, mismatched: true }),
 };
 process.stdout.write(JSON.stringify(answer));

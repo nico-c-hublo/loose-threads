@@ -9,7 +9,7 @@ import { run } from "./run.ts";
 import type { Ran } from "./run.ts";
 import { fit } from "./tui/text.ts";
 
-export const rex = (args: string[], stdin = ""): Promise<Ran> => run("rex", args, stdin);
+export const rex = (args: string[], stdin = ""): Promise<Ran> => run("rex", args, { stdin });
 
 // Whether its command is found from here. Rex puts it in the PATH of its own tabs: a server that was started in another
 // terminal has none, even if Rex is there.

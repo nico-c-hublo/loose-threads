@@ -145,8 +145,7 @@ a session starts there when nothing on its card says where, so write another fol
   with that one still on show.
 - The button at the top right opens the settings. Those of the notebook go in its `config.json`, as below: the
   name of the notebook, the language, the name of the machine, what starts Claude Code, who puts a new session on a card, and
-  with which model, and
-  who ticks a task that looks done.
+  with which model, who ticks a task that looks done, and whether the cards go to your other machines.
   A change counts at once, here as in the file, and one that can't be kept says why, under it. That of this browser is the density: “Compact” takes away some of the room
   around things, for more threads at once, and nothing gets smaller. To read from a distance, zoom in the browser.
 - A notebook whose settings you haven't chosen yet says what it is for, then asks for its settings, in the language of your browser. Nothing is
@@ -202,6 +201,7 @@ it. For your own terminal, run this once, in the folder of this repository:
 | `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
 | `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
 | `loose-threads type CARD build` or `epic`                     | Say that a thread is a build or an epic               |
+| `loose-threads sync`                                          | Exchange the cards with your other machines now       |
 
 - A card or a project goes by the name of its file, or by any part of that name or of the title that only
   one has.
@@ -236,7 +236,8 @@ that belongs to another notebook is never shown as resumable, opened or used.
       "machine": "Mac",
       "filing": "auto",
       "filingModel": "opus",
-      "ticking": "ask"
+      "ticking": "ask",
+      "sync": "off"
     }
 
 - `name`: what tells this notebook from your others, on its page and in its address. It needs a letter or a digit, and two
@@ -258,6 +259,38 @@ that belongs to another notebook is never shown as resumable, opened or used.
   times by each. Opus was wrong 9 times out of 306, and never when it said that it was sure. Sonnet was 11 times out
   of 357, once while sure, for half the price. Haiku was 22 times out of 204, 4 of them while sure, for next to
   nothing.
+
+- `sync`: whether the cards go to your other machines and come from them, as below. `off` by default.
+
+## On several machines
+
+A notebook can be the same on several machines, each with its own copy, through a git repository that they all reach: a private
+one, as it has all your cards. On the first machine, in the folder of the notebook:
+
+    cd ~/personal/.loose-threads
+    git init -b main
+    git remote add origin <address of an empty private repository>
+
+On another one, before you use the notebook there:
+
+    git clone <the same address> ~/personal/.loose-threads
+
+Then choose “Synchronize with your other machines” in the settings of each, or write `"sync": "on"` in its `config.json`.
+
+- The cards, the projects and their order, the sessions to review and what looks done go from one machine to the others. The settings
+  don't, as each machine has its own, nor do the transcripts: a session is resumed on the machine where it ran, which its
+  card names.
+- It is done every minute by the server of the web interface. Where there is none, the mod does it, as a session starts and after
+  each reply. `loose-threads sync` does it now.
+- Without a network, everything goes on, and what you did is sent once it is back. The page says so after ten minutes without
+  an exchange, and so does Claude Code under the prompt.
+- When two machines changed the same card, what each did is kept: the sessions of both, the tasks that either one ticked, added or
+  moved, the latest date. Of a passage that both wrote, as where you were, the latest stays, and the other is in the
+  history: `git log -p threads/<name>.md`. What one removed comes back if the other changed it meanwhile.
+- git has to reach the repository without asking you anything: nobody is there to type a password or to unlock a key. These
+  commits aren't signed, and no commit hook runs.
+- Only the files of a notebook are ever written from the repository, but whoever can write there writes on your cards, which Claude
+  reads.
 
 ## A card
 
@@ -418,8 +451,8 @@ too. Their text only changes where a later session went on.
 ## Code
 
 `src/notebook.ts` decides which notebook this is, `src/settings.ts` says what can be chosen for it, `src/card.ts` says
-what a card holds and which statuses there are, `src/store.ts` reads and writes the cards, with `src/files.ts` for
-their files and `src/front.ts` for the lines at their top, `src/projects.ts` does the same for the projects,
+what a card holds and which statuses there are, `src/store.ts` reads and writes the cards, with `src/written.ts` for how
+they are written, `src/files.ts` for their files and `src/front.ts` for the lines at their top, `src/projects.ts` does the same for the projects,
 `src/tree.ts` puts the cards under one another, `src/steps.ts` says how far a thread is in its plan, `src/order.ts`
 puts the projects in order, `src/timeline.ts` counts their sessions by day, `src/search.ts` finds them,
 `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for those that are open and `src/rex.ts`
@@ -435,6 +468,7 @@ reads JSON written elsewhere, `src/run.ts` runs another program, `src/errors.ts`
 `hooks/` is the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`;
 `src/worktree.ts` tells which branch a session works on. `src/filing.ts` puts a session on a card, and
 `src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it.
+`src/sync.ts` exchanges the cards with the other machines through git, and `src/merge.ts` puts two versions of one together.
 `src/tools.ts` does what Claude asks with a tool, and `src/named.ts` finds what a name stands for. `src/tui/` comes from `rex-pr-radar`.
 
 `pnpm install` once, then `pnpm test` before a commit: it checks the formatting, the types and the lint, then

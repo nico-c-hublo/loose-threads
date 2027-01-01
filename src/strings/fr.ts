@@ -117,6 +117,9 @@ export const fr: Strings = {
     notLinked: (title, why) =>
       `Onglet ouvert, mais la fiche « ${title} » n'a pas été mise à jour : ${why}`,
     settings: (why) => `Les réglages de Claude Code sont illisibles : ${why}`,
+    notSynced: (since, why) => `Pas synchronisé avec tes autres machines depuis : ${since}. ${why}`,
+    withoutRepository: (home) =>
+      `${home} n'est pas un dépôt git : il n'y a rien avec quoi le synchroniser. Le README de Loose threads dit comment en faire un.`,
   },
   cli: {
     usage: (home) => `loose-threads                                  ouvrir le panneau
@@ -132,6 +135,7 @@ loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; non
 loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
 loose-threads priority FICHE 1|2|3|none        la mettre en avant, ou l'en retirer
 loose-threads type FICHE build|epic|none       quelque chose à réaliser, un epic, ou quelque chose à trouver
+loose-threads sync                             échanger les fiches avec tes autres machines maintenant
 
 FICHE et PROJET : le nom du fichier, ou un morceau de ce nom ou du titre, s'il n'y en a qu'un.
 Carnet : ${home}. Il dépend du dossier où tu es.`,
@@ -164,6 +168,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       place === null
         ? `« ${title} » n'est plus une priorité.`
         : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
+    synced: "Le carnet est synchronisé.",
     typed: (title, type) =>
       `« ${title} » est ${{ build: "un chantier", epic: "un epic", none: "une exploration" }[type ?? "none"]}.`,
   },
@@ -293,6 +298,12 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
           ? "C'est assez pour le laisser cocher, si tu veux."
           : "Attends une centaine de cas sans erreur avant de le laisser cocher.",
       auto: () => "S'il se trompe, reviens à « Tu confirmes ».",
+    },
+    sync: "Synchroniser avec tes autres machines",
+    syncs: { off: "Non", on: "Oui" },
+    aboutSync: {
+      off: "Les fiches restent sur cette machine.",
+      on: "Chaque minute, et après chaque réponse, les fiches passent par le dépôt git du carnet. Quand deux machines ont changé la même fiche, ce que chacune a fait est gardé. D'un passage que les deux ont écrit, le plus récent reste, et l'autre est dans l'historique du dépôt.",
     },
     addressTaken: (host) =>
       `Un autre de tes carnets est déjà à l'adresse ${host} : choisis un autre nom.`,

@@ -20,6 +20,7 @@ import type { CliStrings, PanelStrings } from "./strings/index.ts";
 import { placeOf, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 import type { Spot, Tree, TreeNode } from "./tree.ts";
 import { findTranscript } from "./transcripts.ts";
+import { hasRepository, syncNow } from "./sync.ts";
 import { SERVE, installWeb, runWeb, serveAll, serviceStrings, uninstallWeb } from "./web.ts";
 
 const OPTIONS = {
@@ -311,6 +312,11 @@ export async function runCli(args: string[]): Promise<void> {
         await runWeb(notebook);
         return;
       }
+    }
+    if (name === "sync" && !rest.length && !Object.keys(given).length) {
+      if (!hasRepository(notebook)) return refuse(strings.panel.withoutRepository(home));
+      await syncNow(notebook);
+      return console.log(strings.cli.synced);
     }
     const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
     const usage = strings.cli.usage(home),

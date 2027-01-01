@@ -1,9 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { merge } from "../src/merge.ts";
+import * as merging from "../src/merge.ts";
 import type { Side } from "../src/merge.ts";
 import { parse } from "../src/store.ts";
 import { uuid } from "./helpers.ts";
+
+type Versions = { base: string | null; ours: string; theirs: string; latest: Side };
+// The two have the file: one of them comes out.
+const merge = (path: string, versions: Versions): string => merging.merge(path, versions) ?? "";
 
 const session = (n: number, date: string, machine: string) =>
   `- ${date} · ${machine} · S${n} · \`${uuid(n)}\` · ~/app`;
@@ -230,7 +234,7 @@ test("two cards made apart for the same thread are one", () => {
   const card = (where: string, n: number) =>
     `---\ntitle: CI\nstatus: active\ndate: 2026-12-2${n}\n---\n\n## Where I was\n\n${where}\n\n## Sessions\n\n${session(n, `2026-12-2${n}`, "Mac")}\n`;
   const text = merge("threads/ci.md", {
-    base: "",
+    base: null,
     ours: card("Here.", 1),
     theirs: card("There.", 2),
     latest: "theirs",
@@ -287,4 +291,16 @@ test("what a model said on each machine is kept, with what the person answered",
       claim("Tell the others", null),
     ]),
   );
+});
+
+test("a file that one removed is gone, unless the other has changed it since", () => {
+  const changed = edited([["The cache is cold.", "It is warm."]]),
+    latest = "ours" as const;
+  const outcome = (ours: string | null, theirs: string | null, base: string | null = CARD) =>
+    merging.merge("threads/ci.md", { base, ours, theirs, latest });
+  assert.equal(outcome(null, CARD), null);
+  assert.equal(outcome(CARD, null), null);
+  assert.equal(outcome(null, changed), changed);
+  assert.equal(outcome(changed, null), changed);
+  assert.equal(outcome(null, CARD, null), CARD);
 });

@@ -39,7 +39,8 @@ export type Wanted =
   | { do: "claim"; card: string; claims: Claim[] } // what a model says of what is to do on it
   | ({ do: "keep"; card: string } & Asked) // on a card that exists
   | ({ do: "keep"; title: string; what: Start } & Asked) // on a new one
-  | { do: "file"; verdict: Verdict | null }; // where the model would put it, null for nowhere
+  | { do: "file"; verdict: Verdict | null } // where the model would put it, null for nowhere
+  | { do: "sync" }; // the cards go to the other machines, and come from them
 // What the session asked last, as the card it was on until now has it. Not given when that isn't known.
 type Asked = { asked?: string | undefined };
 
@@ -75,10 +76,13 @@ export type Unfiled = {
 
 // The card the session is on once the request is done.
 // `last` is what Claude said last, and is only given to `find`. `unfiled` is only given to `replied`, for a session that
-// a model is to file.
+// a model is to file. `isSynced` says whether the notebook is to be kept the same on other machines, and `trouble`, only
+// given to `sync`, why it isn't.
 export type Found = {
   mismatched?: false;
   card: CardForMod | null;
+  isSynced?: boolean;
+  trouble?: string | undefined;
   last?: string | undefined;
   unfiled?: Unfiled | undefined;
 };
@@ -218,6 +222,7 @@ export function readRequest(json: unknown): Request {
   switch (wanted) {
     case "find":
     case "started":
+    case "sync":
       return { ...session, do: wanted };
     case "read":
       return { ...session, do: wanted, title: given(title) };
@@ -316,7 +321,7 @@ function unfiledIn(json: unknown): Unfiled {
 }
 
 export function readAnswer(json: unknown): Answer {
-  const { lang, card, last, mismatched, unfiled } = fieldsOf(json),
+  const { lang, card, last, mismatched, unfiled, isSynced, trouble } = fieldsOf(json),
     context = { lang: langOf(lang), today: textIn(json, "today") };
   return mismatched === true
     ? { ...context, mismatched, card: null }
@@ -325,6 +330,8 @@ export function readAnswer(json: unknown): Answer {
         card: card ? cardIn(card) : null,
         last: given(last),
         unfiled: unfiled ? unfiledIn(unfiled) : undefined,
+        isSynced: isSynced === true,
+        trouble: given(trouble),
       };
 }
 

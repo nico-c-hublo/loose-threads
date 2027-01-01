@@ -42,11 +42,12 @@ async function request(
   $: $,
   session: RunningSession,
   wanted: Wanted | ToolRequest,
+  timeoutMs = 10_000,
 ): Promise<unknown> {
   const run = await $.process.run(["node", `${$.plugin.root}/src/bridge.ts`], {
     cwd: $.plugin.root,
     stdin: JSON.stringify({ ...session, ...wanted }),
-    timeoutMs: 10_000,
+    timeoutMs,
   });
   if (run.exitCode !== 0) {
     const reason = run.stderr.match(/^\w*Error: .*/m)?.[0] ?? "the notebook did not answer";
@@ -79,6 +80,10 @@ export async function claimOn($: $, session: RunningSession, card: string, claim
 // The card on which the session is then, if the model was sure of it.
 export async function fileSession($: $, session: RunningSession, verdict: Verdict | null) {
   return readAnswer(await request($, session, { do: "file", verdict }));
+}
+// Exchanges the cards with the other machines. It goes over the network, and waits for another session to be done with it.
+export async function syncCards($: $, session: RunningSession) {
+  return readAnswer(await request($, session, { do: "sync" }, 120_000));
 }
 // These two take the session off the card it was on, with what it asked there: `asked`, if that is known.
 export async function joinCard($: $, session: RunningSession, card: string, asked?: string) {

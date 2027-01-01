@@ -25,6 +25,7 @@ import {
   fakeRex,
   folder,
   freePort,
+  git,
   goingOn,
   script,
   tempHome,
@@ -1112,6 +1113,7 @@ test(
       filing: "off",
       filingModel: "opus",
       ticking: "ask",
+      sync: "off",
     });
     assert.equal(first.isSetUp, true);
     assert.equal(first.claudeDir, shorten(notebook.claudeDir));
@@ -1124,6 +1126,7 @@ test(
       filing: "ask",
       filingModel: "sonnet",
       ticking: "auto",
+      sync: "off",
     };
     const { text } = await post("/api/settings", chosen);
     assert.deepEqual(JSON.parse(text), { ok: true, said: "" });
@@ -1174,6 +1177,7 @@ test(
       { lang: "de" },
       { filing: "yes" },
       { ticking: "yes" },
+      { sync: true },
       { claudeConfigDir: "/tmp" },
     ])
       assert.equal((await post("/api/settings", wrong)).status, 400);
@@ -1186,6 +1190,30 @@ test(
     const { ok, said } = fieldsOf(JSON.parse((await post("/api/settings", { lang: "fr" })).text));
     assert.deepEqual([ok, /^The settings stay as they were: /.test(String(said))], [false, true]);
     assert.equal(readFileSync(config, "utf8"), "{");
+  },
+);
+
+test(
+  "a notebook is synchronized once it has a repository, and the page says what goes wrong",
+  within,
+  async (context) => {
+    const { notebook, post, ours } = await served(context),
+      config = inside(notebook.home, "config.json"),
+      before = readFileSync(config, "utf8");
+    const turnOn = async () =>
+      fieldsOf(JSON.parse((await post("/api/settings", { sync: "on" })).text));
+    const { ok, said } = await turnOn();
+    assert.equal(ok, false);
+    assert.match(String(said), /isn't a git repository/);
+    assert.equal(readFileSync(config, "utf8"), before);
+
+    git(notebook.home, "init", "-b", "main"); // that leads nowhere
+    assert.deepEqual(await turnOn(), { ok: true, said: "" });
+    const { trouble, settings } = await told(ours, (now) => now.trouble !== null);
+    assert.equal(settings.sync, "on");
+    assert.match(trouble ?? "", /^Not synchronized with your other machines since .+: git fetch: /);
+    await post("/api/settings", { sync: "off" });
+    await told(ours, (now) => now.trouble === null);
   },
 );
 
