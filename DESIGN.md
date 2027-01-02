@@ -392,9 +392,16 @@ ticked alone has the same note without the yellow: nobody waits.
   left can't be ticked yet: it has a small full stop, as a ring would look like its box. The
   yellow button is at 60% until nothing is left, and words beside it say so. For a thread that is done already there is none: the window closes by
   itself.
-- **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. It says where the idea
+- **Idea**: the window where one is typed is the finder with its field alone, and a yellow button. Over the field, what it is, among an idea, a bug
+  and an epic, each with its icon. It says where the idea
   goes, and stays open, with what was typed, when it can't be noted. A search that finds nothing offers the same, as a row
   with the sign of an idea.
+- **A card that Claude proposes**: a box of dashes under the title, as the sign of an idea is made of dashes: nothing of it is there yet. The
+  same part, from the same styles, on both pages. It has the steps of a card, hollow, and boxes that can't be ticked. A cross at the end of a step
+  leaves it out: it is struck through, as what is set aside, and an arrow takes it back. One yellow button keeps it, and the two other
+  choices are underlined beside it, or under it on a phone. What the person wants otherwise is typed in its place, under what was
+  proposed. Until all that is settled, the button that starts a session is a plain link. It comes in 300ms, from half a line lower.
+  While Claude is at it, the box has one line, and the lap is on the sign of the thread alone.
 - **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
   decides about it, with a line between the two. What it can become is behind “Status”, which says what it is now, unless there are only
   one or two choices. What it is for is behind “Type”. Each status and each type has its icon there, and a tick follows the one that it has.
@@ -437,7 +444,9 @@ on the note.
   1rem: a phone zooms in on a smaller field.
 - **Under the thumb**: what can be pressed is 2.75rem high at least, and takes the whole line when it can. Nothing depends on a
   pointer that rests, or on a drag.
-- **The note**: the field has the keyboard at once. Where the note goes is under it, underlined, beside the one yellow button:
+- **The note**: the field has the keyboard at once. Over it, what is noted, in a row of four, each with its icon: an idea, a bug, an epic or a
+  note. What the field says while it is empty changes with it. Under it, a switch has Claude put the card in order: the whole line is pressed, and its knob
+  slides in 180ms. It is white when on, and not yellow: it is a choice, not a move. Where the note goes is under that, underlined, beside the one yellow button:
   a tap changes it. Once noted, the field is empty again, and a message can undo it.
 - **A note written again**: the whole note is pressed, with a pen at its right that says so. Its window has the field, “Remove”
   underlined on the left and the yellow “Save” on the right. Nothing is asked first: the message that follows can undo it.

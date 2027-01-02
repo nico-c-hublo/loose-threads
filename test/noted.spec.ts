@@ -286,6 +286,21 @@ test("an idea is written again whole: its first line is the title", () => {
   assert.equal(parse(get(id), id).notes.length, 0);
 });
 
+test("a bug that was only noted is written again whole too, and can't be a note of another thread", () => {
+  const was = { date: DAY, text: "It is slow\nOn a phone" },
+    [made] = store.note(was, { project: null }, { type: "bug" }),
+    id = made?.id ?? "";
+  const bug = parse(get(id), id);
+  assert.deepEqual([bug.type, bug.status, bug.title], ["bug", "idea", "It is slow"]);
+  assert.deepEqual(origin(bug), was);
+  assert.equal(isJustNoted(bug), false);
+  store.changeNote(id, was, "It is very slow");
+  assert.deepEqual([parse(get(id), id).title, parse(get(id), id).type], ["It is very slow", "bug"]);
+  // Under a thread, as a part of it.
+  const [part] = store.note({ date: DAY, text: "The list alone" }, { parent: id });
+  assert.equal(parse(get(part?.id ?? ""), "part").parent, id);
+});
+
 test("only what would be kept whole can be written again", () => {
   const can = (text: string): boolean => canChange({ date: DAY, text });
   assert.deepEqual(["", "a", "🌱".repeat(LONGEST_NOTE), "a".repeat(LONGEST_NOTE + 1)].map(can), [

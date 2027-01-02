@@ -332,6 +332,19 @@ test("what a model said on each machine is kept, with what the person answered",
   );
 });
 
+test("of what Claude proposes for a card on two machines, one stays whole", () => {
+  const kept = (at: string, name: string): string =>
+    JSON.stringify({ is: "ready", at, sketch: { steps: [{ name }] } });
+  const base = kept("1", "a"),
+    ours = kept("2", "b"),
+    theirs = kept("3", "c");
+  const of = (three: object) =>
+    merge("sketches/ci.json", { ...{ base, ours, theirs, latest: "theirs" as const }, ...three });
+  assert.equal(of({}), theirs);
+  assert.equal(of({ latest: "ours" }), ours);
+  assert.equal(of({ theirs: base }), ours);
+});
+
 test("of two claims that wait on the same task, the one that is sure stays, then the latest", () => {
   const claim = (quote: string, isSure: boolean, date: string) => ({
     ...{ what: { task: "Ask Paul", of: null }, is: "done", quote, isSure, missing: "", date },

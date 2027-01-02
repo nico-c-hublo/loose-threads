@@ -2,14 +2,21 @@
 // end: no network, or a program in front that wants to know who is there again. The notes that wait to be sent are kept
 // and, once the page is installed, the last that was told.
 import { useSyncExternalStore } from "react";
-import type { NoteDestination } from "../../../src/card.ts";
 import { today } from "../../../src/dates.ts";
 import { noteIn } from "../../../src/noted.ts";
 import { SHOWS, isHeard, isPrepared, isReply, shownAs } from "../../../src/snapshot.ts";
 import type { News, PhoneSnapshot, Prepared, Reply } from "../../../src/snapshot.ts";
 import { answeredBy } from "./reach.ts";
 import type { Reach } from "./reach.ts";
-import { NO_DRAFT, asTried, readDraft, readPrompts, readRewritten, readUnsent } from "./unsent.ts";
+import {
+  NO_DRAFT,
+  asTried,
+  readDraft,
+  readPrompts,
+  readRewritten,
+  readUnsent,
+  typeOf,
+} from "./unsent.ts";
 import type { Draft, Prompts, Unsent } from "./unsent.ts";
 
 // `news` is the last that was told, null before the first.
@@ -192,10 +199,10 @@ async function sendAll(): Promise<Reply[]> {
   const replies: Reply[] = [];
   for (const note of link.unsent) {
     if (note.at === held) continue;
-    const { text, date, to, at } = note,
+    const { text, date, to, at, type, isSketched: sketch } = note,
       tried = note.tried.filter((one) => one !== text);
     keepUnsent(link.unsent.map((one) => (one.at === at ? asTried(one) : one))); // the page may be closed before the answer
-    const reply = await ask("note", { text, date, tried, ...to });
+    const reply = await ask("note", { text, date, tried, type, sketch, ...to });
     if (reply) replies.push(reply);
     if (reply?.ok) {
       changes.set(at, reply.undo);
@@ -238,10 +245,11 @@ export const putBackUnsent = (note: Unsent): Promise<void> =>
 
 // Writes a note, and sends it if it can go. `takeBack` undoes it, wherever it is by then.
 type Noted = { isSent: boolean; said: string; takeBack: () => Promise<Reply | null> };
-export async function note(text: string, to: NoteDestination): Promise<Noted> {
-  const at = Date.now();
-  keepUnsent([...link.unsent, { at, date: today(), text: noteIn(text), to, tried: [] }]);
-  keepDraft(NO_DRAFT);
+export async function note({ kind, text, to, isSketched }: Draft): Promise<Noted> {
+  const at = Date.now(),
+    what = { type: typeOf(kind), isSketched: isSketched && kind !== "note" };
+  keepUnsent([...link.unsent, { at, date: today(), text: noteIn(text), to, ...what, tried: [] }]);
+  keepDraft({ ...NO_DRAFT, isSketched }); // who did without once does the next time
   const replies = await send();
   return {
     isSent: changes.has(at),

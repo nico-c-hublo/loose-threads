@@ -267,7 +267,7 @@ summary::after {
   margin: 0 calc(-1 * var(--edge-in));
   padding: 0.625rem var(--edge-in);
 }
-.stop > span {
+.stop > span:not(.knot) {
   flex: 1;
 }
 /* The sign is a button of its own, over the line: a finger has 44px there. */
@@ -444,13 +444,13 @@ a.stop {
 .carried.gone {
   opacity: 0;
 }
-.links small {
+.ties small {
   display: block;
   margin-top: 1px;
   font-size: 1rem;
   color: var(--soft);
 }
-.links .choice {
+.ties .choice {
   padding-block: 0.5rem;
 }
 
@@ -964,6 +964,69 @@ h2 > span {
     grid-auto-flow: row;
   }
 }
+/* What is noted: four short words, which fit. */
+.write .choices {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 0;
+}
+/* on or off: the knob says it, and the whole line is pressed */
+.switch {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--soft);
+  transition: color 150ms;
+}
+.switch span {
+  flex: 1;
+  line-height: 1.25;
+}
+.switch i {
+  flex: none;
+  width: 2.875rem;
+  height: 1.75rem;
+  padding: 3px;
+  border: 2px solid var(--edge);
+  border-radius: var(--ends);
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+.switch i::before {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--edge);
+  content: "";
+}
+.switch[aria-checked="true"] {
+  color: var(--ink);
+}
+.switch[aria-checked="true"] i {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.switch[aria-checked="true"] i::before {
+  background: var(--deep);
+  translate: 1.125rem;
+}
+.sketch + .link {
+  margin-top: 0.5rem;
+}
+.sketch .rest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.sketch .main.wide {
+  margin-top: 0;
+}
+.sketch textarea {
+  min-height: 6.5rem;
+  font-size: 1.125rem;
+}
 .sheet .hint {
   padding: 0.875rem 0;
 }
@@ -1000,6 +1063,11 @@ h2 > span {
   flex: 1;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .switch i::before {
+    transition:
+      translate 180ms ease-out,
+      background-color 150ms;
+  }
   :is(.task, .tick) svg {
     transition: clip-path 250ms ease-out;
   }

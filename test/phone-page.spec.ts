@@ -17,13 +17,14 @@ import type { Place } from "../web/src/phone/place.ts";
 import { liveIn, openOf, resumedOf, startOf } from "../web/src/phone/sessions.ts";
 import {
   NO_DRAFT,
+  asKind,
   asTried,
   readDraft,
   readPrompts,
   readRewritten,
   readUnsent,
 } from "../web/src/phone/unsent.ts";
-import type { Unsent } from "../web/src/phone/unsent.ts";
+import type { Draft, Unsent } from "../web/src/phone/unsent.ts";
 
 const TODAY = "2026-12-29";
 const card = (id: string, front: string[] = [], body = ""): Card =>
@@ -62,9 +63,17 @@ test("another page than the last one says so once, and the first one says nothin
 });
 
 test("the notes that wait are read back, and what isn't one is left out", () => {
+  const plain = { type: null, isSketched: false };
   const notes = [
-    { at: 1, date: TODAY, text: "On a card", to: { card: "ci" }, tried: ["On it"] },
-    { at: 2, date: TODAY, text: "An idea", to: { project: null }, tried: [] },
+    {
+      ...{ at: 1, date: TODAY, text: "On a card", to: { card: "ci" }, tried: ["On it"] },
+      ...plain,
+    },
+    {
+      ...{ at: 2, date: TODAY, text: "A bug", to: { parent: "ci" }, tried: [] },
+      ...{ type: "bug", isSketched: true },
+    },
+    { ...{ at: 3, date: TODAY, text: "An idea", to: { project: null }, tried: [] }, ...plain },
   ];
   assert.deepEqual(readUnsent(JSON.stringify(notes)), notes);
   const odd = [
@@ -74,18 +83,36 @@ test("the notes that wait are read back, and what isn't one is left out", () => 
     { ...notes[0], text: "" },
     { ...notes[0], to: {} },
   ];
-  assert.deepEqual(readUnsent(JSON.stringify([...odd, notes[1]])), [notes[1]]);
-  const older = { ...notes[1], tried: undefined }; // kept by the page of before
-  assert.deepEqual(readUnsent(JSON.stringify([older])), [notes[1]]);
+  assert.deepEqual(readUnsent(JSON.stringify([...odd, notes[2]])), [notes[2]]);
+  const older = { ...notes[2], tried: undefined, type: undefined, isSketched: undefined }; // kept by the page of before
+  assert.deepEqual(readUnsent(JSON.stringify([older])), [notes[2]]);
   for (const kept of [null, "", "{", "3"]) assert.deepEqual(readUnsent(kept), [], String(kept));
-  const draft = { text: "Half a ", to: { card: "ci" } };
+  const draft = { kind: "bug", text: "Half a ", to: { parent: "ci" }, isSketched: false };
   assert.deepEqual(readDraft(JSON.stringify(draft)), draft);
-  assert.deepEqual(readDraft('{ "text": "a" }'), { text: "a", to: { project: null } });
+  assert.deepEqual(readDraft('{ "text": "a" }'), { ...NO_DRAFT, text: "a" });
+  // What the page of before had begun on a card is still a note for it.
+  const begun = { text: "a", to: { card: "ci" } };
+  assert.deepEqual(readDraft(JSON.stringify(begun)), { ...NO_DRAFT, ...begun, kind: "note" });
   assert.deepEqual(readDraft("{"), NO_DRAFT);
 });
 
+test("a note is on a card where a thread to come would be under it", () => {
+  const draft: Draft = { kind: "note", text: "a", to: { card: "ci" }, isSketched: true },
+    always = (): boolean => true;
+  const bug = asKind(draft, "bug", always);
+  assert.deepEqual(bug, { ...draft, kind: "bug", to: { parent: "ci" } });
+  assert.deepEqual(asKind(bug, "note", always), draft);
+  // An idea has no card to add to yet.
+  assert.deepEqual(asKind(bug, "note", () => false).to, { project: null });
+  const inProject = { ...draft, to: { project: "app" } };
+  assert.deepEqual(asKind(inProject, "epic", always), { ...inProject, kind: "epic" });
+});
+
 test("a note keeps what it said each time it was sent, once each and the latest first", () => {
-  let note: Unsent = { at: 1, date: TODAY, text: "", to: { project: null }, tried: [] };
+  let note: Unsent = {
+    ...{ at: 1, date: TODAY, text: "", to: { project: null }, tried: [] },
+    ...{ type: null, isSketched: false },
+  };
   for (const text of ["a", "b", "b", "a", "c", "d"]) note = asTried({ ...note, text });
   assert.deepEqual(note.tried, ["d", "c", "a"]);
 });

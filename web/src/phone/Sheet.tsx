@@ -106,15 +106,16 @@ export function LinkSheet({ seen, card, other, choose, close }: Linked) {
 type Asked = {
   seen: Seen | null;
   moved: Card | null;
+  isNote?: boolean; // false for a thread to come, which goes under another as one that is moved does
   choose: (to: NoteDestination, name: string) => void;
   close: () => void;
 };
-export function PlaceSheet({ seen, moved, choose, close }: Asked) {
+export function PlaceSheet({ seen, moved, isNote: isSaid, choose, close }: Asked) {
   const { phone, web, cli } = useWords(),
     [query, setQuery] = useState(""),
-    isNote = !moved || isJustNoted(moved),
+    isNote = isSaid ?? (!moved || isJustNoted(moved)),
     { cards, projects } = seen
-      ? placesFor(seen, query, cli.noProject, moved)
+      ? placesFor(seen, query, cli.noProject, moved, isNote)
       : { cards: [], projects: [null] };
   return (
     <Sheet title={phone.whereTo} from="above" close={close}>
@@ -126,7 +127,9 @@ export function PlaceSheet({ seen, moved, choose, close }: Asked) {
         value={query}
         onChange={({ target }) => setQuery(target.value)}
       />
-      {cards.length > 0 && <h3>{isNote ? phone.onCard : web.withThread}</h3>}
+      {cards.length > 0 && (
+        <h3>{isNote ? phone.onCard : moved ? web.withThread : phone.underThread}</h3>
+      )}
       <ul>
         {cards.map((card) => (
           <li key={card.id}>
@@ -137,7 +140,9 @@ export function PlaceSheet({ seen, moved, choose, close }: Asked) {
           </li>
         ))}
       </ul>
-      {projects.length > 0 && <h3>{isNote ? phone.asIdea : web.atRoot}</h3>}
+      {projects.length > 0 && (
+        <h3>{isNote ? phone.asIdea : moved ? web.atRoot : phone.inProject}</h3>
+      )}
       <ul>
         {projects.map((project) => (
           <li key={project?.id ?? ""}>

@@ -26,7 +26,7 @@ const HOME = tempHome(),
   cad = folder(perso, "cad"),
   work = folder(HOME, "work");
 const PERSO = folder(perso, ".loose-threads", "threads"),
-  WORK = inside(HOME, ".config", "loose-threads", "threads");
+  WORK = folder(HOME, ".config", "loose-threads", "threads");
 const PERSO_CLAUDE = inside(perso, ".claude-perso"),
   WORK_CLAUDE = inside(HOME, ".claude");
 write(

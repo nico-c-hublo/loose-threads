@@ -79,6 +79,17 @@ export function doingIn({ phone, panel, web }: Strings) {
     // It shows by itself, once the session is in the app or on its way there.
     resume: (card: Card, session: string): Promise<boolean> =>
       ask("resume", { card: card.id, session }, null),
+    // Claude puts a card in order, or does it otherwise. What it is at shows on the card, when it is the one in sight.
+    sketch: (card: Card, wish: string, isInSight: boolean): Promise<boolean> =>
+      ask(
+        "sketch",
+        { card: card.id, wish },
+        isInSight ? null : { sign: "sketch", text: web.sketching },
+      ),
+    keepSketch: (card: Card, at: string, dropped: number[]): Promise<boolean> =>
+      ask("sketch/keep", { card: card.id, at, dropped }, { sign: "done", text: null }),
+    leaveSketch: (card: Card): Promise<boolean> =>
+      ask("sketch/leave", { card: card.id }, { sign: "done", text: null }),
     accept: (card: Card, { what, is }: KeptClaim): void =>
       void (is === "done"
         ? tick(card, what, true)
@@ -159,11 +170,12 @@ export function doingIn({ phone, panel, web }: Strings) {
       });
       return null;
     },
-    async note({ text, to }: Draft): Promise<void> {
-      const { isSent, said, takeBack: undo } = await note(text, to);
+    async note(draft: Draft): Promise<void> {
+      const { isSent, said, takeBack: undo } = await note(draft),
+        isSketched = draft.isSketched && draft.kind !== "note";
       say({
-        sign: isSent ? "done" : "unsent",
-        text: said || (isSent ? phone.noted : phone.unsent),
+        sign: !isSent ? "unsent" : isSketched ? "sketch" : "done",
+        text: said || (!isSent ? phone.unsent : isSketched ? phone.notedToSketch : phone.noted),
         undo: () =>
           void undo().then((reply) => {
             if (!reply) isReached();

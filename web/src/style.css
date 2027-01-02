@@ -998,10 +998,10 @@ main {
   padding-right: 3rem;
   font-size: var(--name);
 }
-.links {
+.ties {
   margin: 0.75rem -0.875rem 0;
 }
-.links button {
+.ties button {
   border: 0;
   background: none;
   text-align: start;
@@ -1013,17 +1013,17 @@ main {
   padding: 0.5rem 0.875rem;
   border-radius: var(--corner);
 }
-.links button:hover {
+.ties button:hover {
   background: var(--faint);
 }
-.links button:active {
+.ties button:active {
   background: var(--light);
 }
-.links svg {
+.ties svg {
   flex: none;
   color: var(--soft);
 }
-.links small {
+.ties small {
   display: block;
   color: var(--soft);
 }
@@ -1037,10 +1037,18 @@ main {
   font-size: 2.125rem; /* that of a card would reach the cross */
   line-height: 1.12;
 }
-.settings fieldset {
+.window fieldset {
   margin: 0 0 1.75rem;
   padding: 0;
   border: 0;
+}
+.finder fieldset {
+  margin: 0.25rem 0 0.875rem;
+}
+.finder legend {
+  padding: 0;
+  color: var(--soft);
+  font-size: 1rem;
 }
 .settings :is(legend, h3) {
   padding: 0;
@@ -1152,6 +1160,11 @@ main {
   color: var(--soft);
   cursor: pointer;
 }
+.choices label:has(svg) {
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  justify-content: center;
+}
 .choices label:hover {
   color: var(--ink);
 }
@@ -1159,6 +1172,11 @@ main {
   background: var(--yours);
   color: var(--on);
   font-weight: 700;
+}
+/* beside a yellow button, which is the one move there */
+.finder .choices label:has(:checked) {
+  background: var(--line);
+  color: var(--ink);
 }
 .choices label:has(:focus-visible) {
   z-index: 1; /* over the next one */
@@ -1434,6 +1452,25 @@ section p {
 [aria-disabled="true"] {
   cursor: default;
   opacity: 0.6;
+}
+/* What the person wants otherwise in a card that Claude proposes. */
+.sketch textarea {
+  display: block;
+  width: 100%;
+  min-height: 6rem;
+  max-height: 40vh;
+  padding: 0.75rem 0.875rem;
+  border: 0;
+  border-radius: var(--corner);
+  background: var(--pale);
+  color: var(--ink);
+  font: inherit;
+  field-sizing: content;
+  resize: none;
+}
+.sketch textarea::placeholder {
+  color: var(--soft);
+  opacity: 1;
 }
 .drift {
   display: flex;

@@ -176,11 +176,22 @@ export const linkThread = (
 // Makes a thread an epic, or no longer one.
 export const setType = (card: string, type: Type | null): Promise<Reply | null> =>
   ask("/api/type", { card, type });
-export const noteIdea = (title: string, to: Destination): Promise<Reply | null> =>
-  ask("/api/idea", { title: title.slice(0, LONGEST), ...to });
+export const noteIdea = (
+  title: string,
+  to: Destination,
+  type: Type | null = null,
+): Promise<Reply | null> => ask("/api/idea", { title: title.slice(0, LONGEST), type, ...to });
 // Puts a session that waits for the person on a card, or on a new one of its own.
 export const fileSession = (session: string, card: string | null): Promise<Reply | null> =>
   ask("/api/file", { session, card });
+// Has Claude put a card in order, or do it otherwise, as `wish` says.
+export const askSketch = (card: string, wish: string): Promise<Reply | null> =>
+  ask("/api/sketch", { card, wish });
+// Writes what it proposed on the card, but for the steps or the threads that the person left out. `at` says which proposal.
+export const keepSketch = (card: string, at: string, dropped: number[]): Promise<Reply | null> =>
+  ask("/api/sketch/keep", { card, at, dropped });
+export const leaveSketch = (card: string): Promise<Reply | null> =>
+  ask("/api/sketch/leave", { card });
 // Leaves it on none, for good.
 export const leaveOut = (session: string): Promise<Reply | null> => ask("/api/leave", { session });
 // Puts a thread in one of the three places, or in none.

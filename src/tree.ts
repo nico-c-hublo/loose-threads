@@ -10,6 +10,8 @@ type Holding = { card: Card; under: unknown[] };
 export const isOnlyAbove = ({ card, under }: Holding): boolean =>
   card.sessions.length === 0 && under.length > 0;
 export const isEpic = (node: Holding): boolean => node.card.type === "epic" || isOnlyAbove(node);
+export const isEpicIn = (cards: Card[], card: Card): boolean =>
+  isEpic({ card, under: cards.filter((one) => one.parent === card.id) });
 // `project` is null for the threads that are in none.
 export type Tree = { project: Project | null; roots: TreeNode[] };
 

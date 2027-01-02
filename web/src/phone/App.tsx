@@ -9,6 +9,7 @@ import {
   Clock,
   CloudOff,
   Ellipsis,
+  FilePen,
   Flag,
   Folder,
   List,
@@ -20,7 +21,7 @@ import {
   SquareTerminal,
   TriangleAlert,
 } from "lucide-react";
-import type { Card } from "../../../src/card.ts";
+import type { Card, NoteDestination } from "../../../src/card.ts";
 import { spotOf } from "../../../src/tree.ts";
 import { stringsFor } from "../../../src/strings/index.ts";
 import { unmarked } from "../blocks.ts";
@@ -104,6 +105,7 @@ const SIGNS = {
   card: List,
   moved: ArrowUpDown,
   priority: Flag,
+  sketch: FilePen,
   ...TYPE_ICONS,
   newer: RefreshCw,
   offline: CloudOff,
@@ -250,9 +252,18 @@ function openSearch(): void {
 
 // A note goes where the person is, unless they have begun one that goes elsewhere.
 function draftFrom(draft: Draft, place: Place, card: Card | undefined): Draft {
-  if (draft.text.trim()) return draft;
-  if (card && card.status !== "idea") return { text: "", to: { card: card.id } };
-  return { text: "", to: place.at === "project" ? { project: place.project } : NOWHERE };
+  const { text, isSketched } = draft;
+  if (text.trim()) return draft;
+  if (card && card.status !== "idea")
+    return { kind: "note", text: "", to: { card: card.id }, isSketched };
+  // An epic that is only an idea has no card to add to yet, and threads to come under it.
+  const to: NoteDestination =
+    card?.type === "epic"
+      ? { parent: card.id }
+      : place.at === "project"
+        ? { project: place.project }
+        : NOWHERE;
+  return { kind: "idea", text: "", to, isSketched };
 }
 
 // What is over the page: the menu of a thread, where it goes, a session to start from it, or a note to write again.
@@ -406,7 +417,7 @@ export function App() {
           open={about === card ? null : () => goTo({ at: "card", card: about.id })}
           start={startFrom(about)}
           begin={() => begin(about)}
-          note={() => write({ ...draft, to: { card: about.id } })}
+          note={() => write({ ...draft, kind: "note", to: { card: about.id } })}
           move={() => openSheet({ is: "move", card: about.id })}
           nudge={place.at === "project" ? nudgesOf(about) : null}
         />

@@ -27,6 +27,7 @@ export type Going = {
   sayDoneIn: Asking;
   moveElsewhere: Asking;
   noteUnder: Asking;
+  sketch: (() => void) | null; // has Claude put the card in order
   show: (session: string) => void;
   opening: string | null; // what was asked for, until its tab is there: a session, a card to start one from, the editor
 };

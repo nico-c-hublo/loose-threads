@@ -22,6 +22,8 @@ import type { PutBack } from "./Tasks.tsx";
 import { Facts, Lines, Said } from "./Said.tsx";
 import { MoveButton, SessionButton } from "./SessionButton.tsx";
 import type { Going } from "./SessionButton.tsx";
+import { SketchPart } from "./Sketch.tsx";
+import type { Sketching } from "./Sketch.tsx";
 import type { Sort } from "./sort.ts";
 import { DropInto, StepCount, Steps, StepsAside } from "./Steps.tsx";
 import type { Tick } from "./TickBox.tsx";
@@ -90,16 +92,19 @@ type Shown = Going & {
   sort: Sort;
   putBack: PutBack;
   choose: (project: string | null) => void;
+  sketching: Sketching;
   close: () => void; // on a narrow screen, where the card is over the list
 };
-export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Shown) {
+export function CardView({ kind, kinds, spot, way, choose, close, sketching, ...going }: Shown) {
   const { web, panel, cli } = useWords(),
     nameOf = useKindName(),
     { card, now, select, tick, claims, sort, putBack, moves, act } = going,
     rest = useRest(going),
     box = useRef<HTMLElement>(null),
     go = useRef<HTMLDivElement>(null),
-    look = isClosedKind(kind) ? "link" : "main", // nothing is left to do about it: no move is likelier than another
+    sketch = isClosedKind(kind) ? undefined : now.sketches[card.id],
+    // Nothing is left to do about it: no move is likelier than another. Nor is one before what Claude proposes.
+    look = isClosedKind(kind) || sketch ? "link" : "main",
     [first] = moves;
   // Another card is read from its start. The buttons stay the same ones, so that the keyboard keeps its place.
   useLayoutEffect(() => {
@@ -174,6 +179,7 @@ export function CardView({ kind, kinds, spot, way, choose, close, ...going }: Sh
               </div>
             </>
           )}
+          {sketch && <SketchPart key={card.id} kept={sketch} {...sketching} />}
           <SessionButton {...{ box: go, way, look }} {...going} />
           <DoneButLeft {...going} />
           <Drift {...{ card, now }} />

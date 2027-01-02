@@ -2,8 +2,17 @@
 // What is chosen shows at once, then the window leaves.
 import { useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { ArrowDown, ArrowUp, FolderInput, List, PenLine, Play, SquareTerminal } from "lucide-react";
-import { PRIORITIES, TYPES, isClosed } from "../../../src/card.ts";
+import {
+  ArrowDown,
+  ArrowUp,
+  FilePen,
+  FolderInput,
+  List,
+  PenLine,
+  Play,
+  SquareTerminal,
+} from "lucide-react";
+import { PRIORITIES, TYPES, canSketch, isClosed } from "../../../src/card.ts";
 import type { Card, Decision } from "../../../src/card.ts";
 import { placeOf, spotOf } from "../../../src/tree.ts";
 import { unmarked } from "../blocks.ts";
@@ -174,6 +183,20 @@ export function MenuSheet({
             <button className="choice" aria-haspopup="dialog" onClick={begin}>
               <SquareTerminal aria-hidden="true" />
               <span>{phone.startOn(start.on)}</span>
+            </button>
+          </li>
+        )}
+        {now.startsOn && canSketch(card) && !now.sketches?.[card.id] && (
+          <li>
+            <button
+              className="choice"
+              onClick={() => {
+                close();
+                void doing.sketch(card, "", open === null);
+              }}
+            >
+              <FilePen aria-hidden="true" />
+              <span>{web.sketch}</span>
             </button>
           </li>
         )}

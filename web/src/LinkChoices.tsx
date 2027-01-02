@@ -14,7 +14,7 @@ const LINK_ICONS = {
 export function LinkChoices({ links, choose }: { links: Link[]; choose: (link: Link) => void }) {
   const { web } = useWords();
   return (
-    <ul className="links">
+    <ul className="ties">
       {links.map((link) => {
         const Icon = LINK_ICONS[link],
           [name, does] = web.links[link];

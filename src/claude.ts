@@ -359,7 +359,10 @@ export function createTabs({
     return { ...(await inFront(tab.pane, strings.opened(title))), said: strings.edited };
   }
 
-  return { mainSession, isStarting, isJoining, show, start, prepare, send, resume, edit };
+  // Where its work is, for who only reads there. null when nothing of it is on this machine.
+  const folderOf = (card: Card): AbsolutePath | null => foldersOf(card, null).find(isHere) ?? null;
+
+  return { folderOf, mainSession, isStarting, isJoining, show, start, prepare, send, resume, edit };
 }
 
 type Surroundings = Place & { say: (text: string, tone?: Tone) => void };

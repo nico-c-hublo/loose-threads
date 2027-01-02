@@ -4,18 +4,26 @@ import { codeOf } from "./errors.ts";
 
 // `code` is the one it ended with: null when it was stopped, or never started.
 export type Ran = { ok: boolean; code: number | null; out: string; err: string };
-// `env` is what it has beside our own environment, and `timeout` how long it can take, in ms.
-type How = { stdin?: string; env?: NodeJS.ProcessEnv; timeout?: number };
+// `env` is what it has beside our own environment, where undefined takes something out of it, `cwd` the folder that it runs in,
+// and `timeout` how long it can take, in ms. `signal` stops it.
+type How = {
+  stdin?: string;
+  env?: NodeJS.ProcessEnv;
+  cwd?: string | undefined;
+  timeout?: number;
+  signal?: AbortSignal | undefined;
+};
 const GRACE = 1000; // ms, to end once it is asked to
 export const run = (
   program: string,
   args: string[],
-  { stdin = "", env = {}, timeout = 15_000 }: How = {},
+  { stdin = "", env = {}, cwd, timeout = 15_000, signal }: How = {},
 ): Promise<Ran> =>
   new Promise((resolve) => {
     const child = spawn(program, args, {
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, ...env },
+      cwd,
       detached: true, // in a group of its own, to stop it with what it started
     });
     let out = "",
@@ -36,7 +44,10 @@ export const run = (
       }, timeout),
       setTimeout(() => stop("SIGKILL"), timeout + GRACE),
     ];
+    const cancel = (): void => stop("SIGTERM");
+    signal?.addEventListener("abort", cancel, { once: true });
     function end(code: number | null, why: string): void {
+      signal?.removeEventListener("abort", cancel);
       for (const limit of limits) clearTimeout(limit);
       const said = isLate ? `no answer after ${timeout / 1000} s` : why;
       resolve({ ok: code === 0, code, out, err: said });

@@ -119,7 +119,7 @@ pre {
   width: 66%;
   height: 66%;
 }
-.knot:is(.waiting, .complete, .claimed) {
+.knot:is(.waiting, .complete, .claimed, .sketched) {
   border-color: var(--yours);
   background: var(--yours);
   color: var(--on);
@@ -243,6 +243,143 @@ pre {
 .yours .tick {
   border-color: var(--yours);
   background: var(--yours);
+}
+
+/* What Claude would write on a card, in the dashes of an idea: nothing of it is there yet. */
+.sketch {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 2px dashed var(--edge);
+  border-radius: var(--pane);
+}
+section.sketch > h3 {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.sketch h4 {
+  margin: 1.125rem 0 0.25rem;
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.sketch .soft {
+  margin-top: 0.25rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+.sketch .typed {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+.sketch ol {
+  margin-top: 0.625rem;
+}
+/* The button that leaves one out is level with its name. */
+.sketch ol > li {
+  padding-right: 2.5rem;
+}
+.sketch ol b {
+  font-weight: 600;
+  transition: color 200ms;
+}
+.sketch ol p {
+  margin-top: 0.125rem;
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.sketch ol .knot {
+  position: absolute;
+  top: calc(0.675em - var(--knot) / 2);
+  left: calc(var(--mid) - var(--knot) / 2);
+}
+.sketch .ideas > li::before {
+  display: none;
+}
+.sketch .drop {
+  position: absolute;
+  top: calc(0.675em - 1.375rem);
+  right: -0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner);
+  background: none;
+  color: var(--soft);
+}
+.sketch .drop:is(:hover, :active) {
+  color: var(--ink);
+}
+.sketch .out b {
+  color: var(--soft);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+.sketch .out .tick {
+  border-style: dashed;
+}
+.sketch ul {
+  margin-top: 0.375rem;
+}
+.sketch ul li {
+  position: relative;
+  padding: 0.1875rem 0 0.1875rem 1.5rem;
+  line-height: 1.35;
+}
+/* a box that can't be ticked yet */
+.sketch ul li::before {
+  position: absolute;
+  top: calc(0.1875rem + 0.675em - 0.4375rem);
+  left: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--box);
+  content: "";
+}
+.sketch .go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+/* While Claude is at it, there is only one thing to do. */
+.sketch.asked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.5rem;
+}
+.sketch.asked .go {
+  margin-top: 0;
+}
+.sketch form {
+  margin-top: 1.125rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sketch {
+    transition:
+      opacity 300ms ease-out,
+      translate 300ms ease-out;
+  }
+  @starting-style {
+    .sketch {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

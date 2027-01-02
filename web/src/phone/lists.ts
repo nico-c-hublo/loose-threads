@@ -9,7 +9,7 @@ import type { Ways } from "../../../src/steps.ts";
 import { treeOf } from "../../../src/tree.ts";
 import type { Tree } from "../../../src/tree.ts";
 import { takes } from "../destinations.ts";
-import { isClosedKind, isYours, kindsOf } from "../kind.ts";
+import { isClosedKind, isYours, kindsOf, turnOf } from "../kind.ts";
 import type { Kinds } from "../kind.ts";
 import { inOrder } from "../../../src/order.ts";
 import { resumeOf } from "../resume.ts";
@@ -25,9 +25,12 @@ export type Seen = {
   ways: Ways;
   resume: Resume;
   rows: Row[];
-  toSort: Placed[]; // the ideas that are in no project, under no thread
+  toSort: Placed[]; // the ideas that are in no project, under no thread, and that nobody is to move
   yours: number; // how many threads are the person's to move
 };
+// One whose card Claude puts in order waits for that first, then for the person to look at it.
+export const isToSort = ({ card, project, kind }: Placed): boolean =>
+  project === null && card.status === "idea" && turnOf(kind) === undefined;
 const WEIGHT = { yours: 0, busy: 1, none: 2 };
 export function seenIn(now: PhoneSnapshot): Seen {
   const trees = inOrder(treeOf(now.cards, now.projects, now.threadOrder), now.order, now.today),
@@ -57,8 +60,8 @@ export function seenIn(now: PhoneSnapshot): Seen {
     toSort: trees
       .filter(({ project }) => project === null)
       .flatMap(({ roots }) => roots)
-      .filter(({ card }) => kinds.get(card.id) === "idea")
-      .map(({ card }) => ({ card, project: null, kind: "idea" })),
+      .map(({ card }) => ({ card, project: null, kind: kinds.get(card.id) ?? card.status }))
+      .filter(isToSort),
     yours: [...kinds.values()].filter(isYours).length,
   };
 }
@@ -86,14 +89,17 @@ export function placesFor(
   { now, trees }: Seen,
   query: string,
   noProject: string, // how the page calls what is in none
-  moved: Card | null = null, // the card that goes there, null for a note
+  // The card that goes there. null for what is being written: a note, or a thread to come.
+  moved: Card | null = null,
+  isNote: boolean = moved === null || isJustNoted(moved),
 ): Places {
-  const words = wordsIn(query),
-    isNote = moved === null || isJustNoted(moved);
+  const words = wordsIn(query);
   // A note can go on the card that it is under, where a thread is already, but not on an idea, which has no card to add to yet.
   const canTake = isNote
     ? (card: Card): boolean => !isClosed(card) && card.status !== "idea" && card.id !== moved?.id
-    : takes(now.cards, moved.id);
+    : moved
+      ? takes(now.cards, moved.id)
+      : (card: Card): boolean => !isClosed(card);
   const cards = now.cards
     .filter((card) => canTake(card) && holds(card.title, words))
     .toSorted(latestFirst);
@@ -108,6 +114,8 @@ export function placesFor(
 
 // What a place is called. What was there may be gone: a note can wait for long.
 export function nameOf({ now }: Seen, to: NoteDestination, noProject: string): string {
-  if ("card" in to) return now.cards.find(({ id }) => id === to.card)?.title ?? noProject;
+  const on = "card" in to ? to.card : "parent" in to ? to.parent : null;
+  if (on !== null || !("project" in to))
+    return now.cards.find(({ id }) => id === on)?.title ?? noProject;
   return now.projects.find(({ id }) => id === to.project)?.title ?? to.project ?? noProject;
 }

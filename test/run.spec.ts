@@ -30,6 +30,18 @@ test("one that doesn't stop when it is asked to is killed", async () => {
   assert.ok(Date.now() - start < 5000);
 });
 
+test("one is stopped once nobody waits for it, and runs in its folder", async () => {
+  const control = new AbortController(),
+    start = Date.now(),
+    running = run("/bin/sh", ["-c", "sleep 20"], { signal: control.signal });
+  control.abort();
+  assert.equal((await running).ok, false);
+  assert.ok(Date.now() - start < 5000);
+  assert.equal((await run("/bin/sh", ["-c", "pwd"], { cwd: "/" })).out, "/\n");
+  const { out } = await run("/bin/sh", ["-c", 'echo "${HOME-none}"'], { env: { HOME: undefined } });
+  assert.equal(out, "none\n");
+});
+
 test("how a program ended is told", async () => {
   const no = await run("/bin/sh", ["-c", "echo why >&2; exit 3"]);
   assert.deepEqual([no.ok, no.code, no.err], [false, 3, "why"]);

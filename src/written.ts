@@ -117,3 +117,12 @@ export const boxed = (line: string, sign: " " | "x" | "-"): string =>
     /^(\s*[-*] +)?(\[[ x-]\]\s*)?/i,
     (_, dash: string | undefined) => `${dash ?? "- "}[${sign}] `,
   );
+
+// One line that can't be read as a heading, a list or a fence, whoever wrote it.
+export function oneLine(text: string, max: number): string {
+  const line = text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(?:[#>*+-]+ +|`{3,}|~{3,})+/, "");
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}

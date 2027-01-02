@@ -1,6 +1,14 @@
 // What the server tells the web interface: the whole notebook, again each time something changes in it. This
 // module has no Node: the interface uses it too.
-import type { Card, Checked, KeptClaim, Project, Proposal, WrittenPath } from "./card.ts";
+import type {
+  Card,
+  Checked,
+  KeptClaim,
+  KeptSketch,
+  Project,
+  Proposal,
+  WrittenPath,
+} from "./card.ts";
 import { fieldsOf, isText } from "./json.ts";
 import type { Settings } from "./settings.ts";
 import type { Lang } from "./strings/index.ts";
@@ -48,6 +56,7 @@ export type Snapshot = {
   proposals: Proposal[]; // the sessions that wait for the person to say where they go, latest first
   claims: Record<string, KeptClaim[]>; // what looks done, by the id of the card, for those that have some
   tally: Tally;
+  sketches: Record<string, KeptSketch>; // what Claude would write on a card, by its id, for those that have one
   order: string[]; // the projects that the person put in place, by their ids
   threadOrder: string[]; // the threads that the person put in place among those that are beside them, by their ids
   sessions: Record<string, SessionState>; // by the id of the session, for those of the cards
@@ -59,10 +68,10 @@ export type Snapshot = {
 };
 // What the page of a phone is told: what it shows, and nothing of the computer. src/phone.ts says what that leaves out of
 // the cards. `startsOn` is the machine where it can start a session, null when it can't. `main` is only there when it can.
-// What a phone kept from before has neither `main`, `running` nor `threadOrder`.
+// What a phone kept from before has neither `main`, `running`, `threadOrder` nor `sketches`.
 type Told = "home" | "today" | "cards" | "projects" | "claims" | "order" | "sessions";
 export type PhoneSnapshot = Pick<Snapshot, Told> &
-  Partial<Pick<Snapshot, "main" | "running" | "threadOrder">> & {
+  Partial<Pick<Snapshot, "main" | "running" | "threadOrder" | "sketches">> & {
     lang: Lang;
     startsOn: string | null;
   };

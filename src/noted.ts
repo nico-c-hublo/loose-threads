@@ -84,12 +84,14 @@ export const canChange = ({ text }: Noted): boolean =>
   text !== "" && Array.from(text).length <= LONGEST_NOTE;
 export const isNotes = (title: string): boolean => plain(title) === plain(NOTES);
 
-// Whether an idea says nothing but what was noted: it can then go on the card of another thread, and leave its own.
-export const isJustNoted = (card: Card): boolean =>
+// Whether nobody has done more with an idea than write it down.
+const isUntouched = (card: Card): boolean =>
   card.status === "idea" &&
-  card.type === null &&
   isBare({ ...card, notes: [] }) &&
   card.notes.every(({ title, lines }) => isNotes(title) && notedIn(lines) !== null);
+// Whether it says nothing but what was noted, not even what it is for: it can then go on the card of another thread, and
+// leave its own.
+export const isJustNoted = (card: Card): boolean => card.type === null && isUntouched(card);
 // What such an idea has to say on another card, the latest first. Its title is the first line of the oldest, unless it was
 // cut from it.
 export function notesOf({ title, date, notes }: Card): Noted[] {
@@ -101,4 +103,4 @@ export function notesOf({ title, date, notes }: Card): Noted[] {
 }
 // The note that made such an idea, whole: its title is the first line. null for a card that says more.
 export const origin = (card: Card): Noted | null =>
-  isJustNoted(card) ? (notesOf(card).at(-1) ?? null) : null;
+  isUntouched(card) ? (notesOf(card).at(-1) ?? null) : null;

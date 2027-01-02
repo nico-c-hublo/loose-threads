@@ -152,7 +152,8 @@ A thread that was noted and isn't started yet. It is a status, whatever the type
 _Avoid_: draft, suggestion; idea for a type of thread
 
 **Note**:
-Some words that the person wrote from their phone, with their day. It is on a card, or is an idea of its own. They can change it
+Some words that the person wrote from their phone, with their day. It is on a card, or is an idea of its own, which can be that of a bug
+or of an epic. They can change it
 or remove it later, and its day stays.
 _Avoid_: memo, comment; message, which is what the page says
 
@@ -243,6 +244,16 @@ _Avoid_: complete, finished, closed
 What a model says of a step or of a task that is to do, after a reply: that it looks done, with the words that show it, or
 that it may no longer matter. It waits for the person, and changes nothing on the card until then.
 _Avoid_: proposal, which is for filing; suggestion
+
+**Sketch**:
+What Claude would write on a card that was only noted, in the background: what started the thread, its steps and its tasks or, for an
+epic, the threads to put under it. It is asked, then ready or failed, and changes nothing on the card until the person keeps it. To
+them, the page calls it a card that Claude proposes.
+_Avoid_: proposal, which is for filing; draft, which is what the person is writing; plan, which is the steps
+
+**Wish**:
+What the person wants to be otherwise in a sketch.
+_Avoid_: feedback, prompt
 
 **Sure**:
 Said of a claim when the model says that it is, its words are in the reply to the letter, and a second reading finds nothing
@@ -348,7 +359,7 @@ On the page, the sessions of the last weeks: one line for each project, one mark
 _Avoid_: chart, history
 
 **Pick up**:
-The list of what to go back to: the three places, what is waiting or complete and what Claude is working on in each project, then
+The list of what to go back to: the three places, what is waiting, complete or sketched and what Claude is working on in each project, then
 the proposals.
 _Avoid_: inbox, queue, home
 
@@ -357,8 +368,8 @@ On the page, the proposals that wait for the person.
 _Avoid_: inbox, unsorted, waiting, which is for a thread
 
 **Kind**:
-What the page says a thread is, by one sign: an epic, busy, dormant, complete, claimed when something in it looks done, or else its
-standing.
+What the page says a thread is, by one sign: an epic, busy, dormant, complete, claimed when something in it looks done, sketched
+when its sketch waits for the person, or else its standing.
 _Avoid_: type, which is what the thread is for; state
 
 **Turn**:
@@ -366,7 +377,7 @@ Whose move a thread is, which gives its line a color in Pick up: the person's, C
 _Avoid_: owner, assignee
 
 **Call**:
-What the page does, once, when a thread starts to wait or is complete: a ring leaves its sign, or the number that counts it lights up.
+What the page does, once, when a thread starts to wait, is complete or has a sketch to look at: a ring leaves its sign, or the number that counts it lights up.
 _Avoid_: alert, notification
 
 **Lap**:

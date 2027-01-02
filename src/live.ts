@@ -122,6 +122,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       proposals,
       claims,
       tally,
+      sketches: store.loadSketches(cards),
       order: store.loadOrder(),
       threadOrder: store.loadThreadOrder(),
       sessions: states,
@@ -184,13 +185,17 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       throw error;
     }
   }
-  for (const dir of [notebook.projectsDir, notebook.proposalsDir, notebook.claimsDir])
+  for (const dir of [
+    ...[notebook.projectsDir, notebook.proposalsDir],
+    ...[notebook.claimsDir, notebook.sketchesDir],
+  ])
     mkdirSync(dir, { recursive: true });
   const watchers = [
     ...watched(notebook.dir, ".md"),
     ...watched(notebook.projectsDir, ".md"),
     ...watched(notebook.proposalsDir, ".md"),
     ...watched(notebook.claimsDir, ".json"),
+    ...watched(notebook.sketchesDir, ".json"),
     ...watched(notebook.home, ORDER), // that of the threads too, whose name ends the same
     ...watched(notebook.home, CONFIG),
     ...watched(notebook.home, ICON),

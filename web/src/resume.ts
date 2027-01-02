@@ -59,7 +59,11 @@ export function resumeOf(trees: Tree[], kinds: Kinds, ways: Ways): Resume {
 export const yoursIn = (threads: Placed[]): Placed[] => threads.filter(({ kind }) => isYours(kind));
 
 // How many things wait for the person, the sessions to review too.
-type Counted = Pick<Snapshot, "cards" | "projects" | "proposals" | "claims" | "sessions" | "today">;
+type Counted = Pick<
+  Snapshot,
+  "cards" | "projects" | "proposals" | "claims" | "sessions" | "today"
+> &
+  Partial<Pick<Snapshot, "sketches">>;
 export function waitingIn(now: Counted): number {
   const trees = treeOf(now.cards, now.projects),
     kinds = kindsOf(trees, now, waysOf(now.cards));

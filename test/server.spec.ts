@@ -751,6 +751,12 @@ test("the title of an idea is only a title, whatever is typed", within, async (c
   assert.equal(lines.title, 'x" --- dir: / status: done --- ## To do $(rm -rf /)');
   const { dir, status, todo } = parse(lines.text ?? "", "x");
   assert.deepEqual([dir, status, todo], [null, "idea", []]);
+  // It can be that of a bug, or of an epic.
+  assert.match(
+    (await note("It fails", { project: null, type: "bug" })).text ?? "",
+    /\ntype: bug\n/,
+  );
+  assert.equal((await note("x", { project: null, type: "task" })).status, 400);
   const count = names().length;
   for (const wrong of ["", " \n ", "\u001b", 1, null, ["x"], undefined])
     assert.equal((await note(wrong)).status, 400);

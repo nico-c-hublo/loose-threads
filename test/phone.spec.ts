@@ -284,6 +284,7 @@ test("a phone is told nothing of the computer", within, async (context) => {
     "projects",
     "running",
     "sessions",
+    "sketches",
     "startsOn",
     "threadOrder",
     "today",
@@ -320,6 +321,87 @@ test(
     assert.match(card("ci"), /· Plant a tree\n/);
   },
 );
+
+test("a bug is noted from a phone, under a thread too", within, async (context) => {
+  const { post, card } = await served(context),
+    note = { text: "It fails\nAt night", date: today(), type: "bug" };
+  assert.equal((await post("/api/note", { ...note, parent: "ci" })).status, 200);
+  assert.match(card("it-fails"), /\nparent: ci\ntype: bug\n|\ntype: bug\nparent: ci\n/);
+  for (const wrong of [
+    { type: "task" },
+    { parent: "ci", card: "ci" },
+    { project: null, card: "ci" },
+  ])
+    assert.equal((await post("/api/note", { ...note, ...wrong })).status, 400);
+});
+
+// What Claude answers when it is asked to put a card in order.
+const PLAN = {
+  ...{ question: "Why does it fail?", type: "bug", todo: [] },
+  steps: ["Look", "Mend", "Check"].map((name) => ({ name, detail: "", tasks: [] })),
+};
+test(
+  "Claude puts a card in order for a phone that can start sessions, and the person says what stays",
+  within,
+  async (context) => {
+    const { post, get, card, cards, reply, root } = await starting(context);
+    const answers = (json: object): void =>
+      script(inside(root, "bin", "claude"), `cat > /dev/null; echo '${JSON.stringify(json)}'`);
+    const sketchOf = async (id: string): Promise<Record<string, unknown>> => {
+      const news: unknown = JSON.parse((await get("/phone/news")).text);
+      return isHeard(news) && news.news.ok ? fieldsOf(news.news.snapshot.sketches[id]) : {};
+    };
+    const isNow = (id: string, is: string) =>
+      until(context, async () => (await sketchOf(id))["is"] === is);
+    answers({ is_error: true, result: `No room in ${root}` });
+    const noted = await reply("/api/note", {
+      ...{ text: "It fails\nAt night", date: today(), project: null, sketch: true },
+    });
+    await isNow("it-fails", "failed");
+    assert.ok(!(await get("/phone/news")).text.includes(root)); // why is told on the computer alone
+    answers({ structured_output: PLAN });
+    assert.deepEqual(await reply("/api/sketch", { card: "it-fails", wish: "" }), {
+      ok: true,
+      said: "",
+    });
+    await isNow("it-fails", "ready");
+    const before = card("it-fails"),
+      { at } = await sketchOf("it-fails");
+    assert.match(
+      before,
+      /^---\ntitle: "It fails"\nstatus: idea\ndate: [\d-]+\n---\n\n## Notes\n\n.*At night\n$/,
+    );
+
+    const late = await reply("/api/sketch/keep", { card: "it-fails", at: "before", dropped: [] });
+    assert.equal(late["ok"], false);
+    const kept = await reply("/api/sketch/keep", { card: "it-fails", at, dropped: [1] });
+    assert.equal(kept["said"], "The card “It fails” is written.");
+    assert.match(card("it-fails"), /- \[ \] Look\n- \[ \] Check\n/);
+    assert.deepEqual(await sketchOf("it-fails"), {});
+    const again = await reply("/api/sketch", { card: "it-fails", wish: "" });
+    assert.match(String(again["said"]), /it has steps already/);
+    await reply("/api/undo", { change: kept["undo"] });
+    assert.equal(card("it-fails"), before);
+    assert.equal((await sketchOf("it-fails"))["at"], at);
+
+    const left = await reply("/api/sketch/leave", { card: "it-fails" });
+    assert.deepEqual([await sketchOf("it-fails"), card("it-fails")], [{}, before]);
+    await reply("/api/undo", { change: left["undo"] });
+    assert.equal((await sketchOf("it-fails"))["is"], "ready");
+    // The note that was taken back leaves with what was asked for it.
+    await reply("/api/undo", { change: noted["undo"] });
+    assert.deepEqual(cards(), ["ci.md"]);
+    assert.equal((await post("/api/sketch/keep", { card: "ci" })).status, 400);
+  },
+);
+
+test("a phone that can start nothing has no card put in order", within, async (context) => {
+  const { book, post, get } = await served(context);
+  assert.equal((await post("/api/sketch", { card: "ci", wish: "" })).status, 404);
+  await post("/api/note", { text: "Plant", date: today(), project: null, sketch: true });
+  assert.match((await get("/phone/news")).text, /"sketches":\{\}/);
+  assert.deepEqual(readdirSync(inside(book.home, "sketches")), []);
+});
 
 test(
   "a phone says what a thread is for and puts it first, and can take it back",

@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs, nothingOpening } from "./claude.ts";
 import type { Opening, Shown } from "./claude.ts";
-import { isClosed, isDecision, isPriority, isType, keyOf, tickableIn } from "./card.ts";
+import { canSketch, isClosed, isDecision, isPriority, isType, keyOf, tickableIn } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -55,6 +55,7 @@ import { hostOf, sameAddress } from "./served.ts";
 import type { Served } from "./served.ts";
 import { LONGEST, SHOWS, shownAs } from "./snapshot.ts";
 import type { News, Reply } from "./snapshot.ts";
+import { openSketcher } from "./sketching.ts";
 import { openStore } from "./store.ts";
 import type { Written } from "./store.ts";
 import { stringsFor } from "./strings/index.ts";
@@ -137,10 +138,11 @@ function taskDestinationIn({
   return other === undefined && isIn && isBefore ? { of: step, before } : null;
 }
 
-// The same for a note.
-function noteDestinationIn({ card, project }: Record<string, unknown>): NoteDestination | null {
-  if (isText(card)) return project === undefined ? { card } : null;
-  return card === undefined && (project === null || isText(project)) ? { project } : null;
+// The same for a note, which can also go on a card.
+function noteDestinationIn({ card, ...where }: Record<string, unknown>): NoteDestination | null {
+  if (card === undefined) return destinationIn(where);
+  const isAlone = where["project"] === undefined && where["parent"] === undefined;
+  return isText(card) && isAlone ? { card } : null;
 }
 
 // A note as the page had it, to the letter.
@@ -200,8 +202,8 @@ const isRelayed = ({ relay, phone }: Notebook): boolean =>
 // What goes to the other machines through the repository.
 function sharedIn(news: News): string | null {
   if (!news.ok) return null;
-  const { cards, projects, proposals, claims, order, threadOrder } = news.snapshot;
-  return JSON.stringify([cards, projects, proposals, claims, order, threadOrder]);
+  const { cards, projects, proposals, claims, sketches, order, threadOrder } = news.snapshot;
+  return JSON.stringify([cards, projects, proposals, claims, sketches, order, threadOrder]);
 }
 const SOON = 1_500; // ms: what the person does next goes along
 
@@ -220,6 +222,11 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     const relayTrouble = link?.trouble() ?? null;
     return { notebook, host, store, tabs, strings: strings.panel, others, relayTrouble };
   }
+  // What Claude puts in order, whatever the settings become meanwhile.
+  const sketcher = openSketcher(
+    () => ({ notebook, store, folderOf: tabs.folderOf }),
+    () => live.refresh(),
+  );
   const started = randomUUID(), // a page that comes back to another server than its own loads again
     pages = new Set<ServerResponse>(),
     phones = new Set<ServerResponse>(),
@@ -243,6 +250,7 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     shared = now ?? shared;
   });
   let shared = sharedIn(live.news());
+  sketcher.goOn();
 
   const ourWord = (): Word => ({
     machine: notebook.machine,
@@ -531,9 +539,9 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
         name = cards.find((card) => card.id === other)?.title ?? other;
       return { written, putBack, said: strings.web.linked[as](title, name) };
     });
-  function noteIdea(title: string, to: Destination): Reply {
+  function noteIdea(title: string, to: Destination, type: Type | null): Reply {
     try {
-      const made = store.noteIdea(title, to),
+      const made = store.noteIdea(title, to, type),
         said = strings.web.noted("parent" in to, nameOf(to));
       return { ok: true, said, undo: keep(() => store.undo(made)) };
     } catch (error) {
@@ -542,21 +550,32 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
   }
 
   // What the person noted, maybe hours ago, without a network. Where it was to go may be gone since: it is then an idea in no
-  // project, for them to put elsewhere, rather than lost.
-  function note(text: string, date: unknown, to: NoteDestination, tried: string[]): Reply {
+  // project, for them to put elsewhere, rather than lost. Claude puts an idea in order if they want it to.
+  type Noting = { to: NoteDestination; date: unknown; tried: string[] } & Record<
+    "type",
+    Type | null
+  >;
+  function note(text: string, { to, date, tried, type }: Noting, isSketched: boolean): Reply {
     try {
       const day = isText(date) && isDay(date) && date < today() ? date : today(),
         cards = store.load();
       const isThere =
-        "card" in to
-          ? cards.some(({ id }) => id === to.card)
+        "card" in to || "parent" in to
+          ? cards.some(({ id }) => id === ("card" in to ? to.card : to.parent))
           : to.project === null ||
             treeOf(cards, store.loadProjects()).some(({ project }) => project?.id === to.project);
-      const written = store.note({ date: day, text }, isThere ? to : { project: null }, tried);
+      const where = isThere ? to : { project: null },
+        written = store.note({ date: day, text }, where, { tried, type }),
+        idea = "card" in where ? undefined : written[0]?.id;
+      if (isSketched && idea !== undefined) sketcher.ask(idea, "");
+      const takeBack = (): void => {
+        store.undo(written);
+        if (idea !== undefined) sketcher.leave(idea);
+      };
       return {
         ok: true,
         said: isThere ? "" : strings.web.notedApart,
-        ...(written.length > 0 && { undo: keep(() => store.undo(written)) }),
+        ...(written.length > 0 && { undo: keep(takeBack) }),
       };
     } catch (error) {
       return { ok: false, said: strings.web.notNoted(messageOf(error)) };
@@ -576,6 +595,37 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       return { ok: false, said: strings.web.notChanged(messageOf(error)) };
     }
   }
+  // Claude puts a card in order, in the background. What it proposes changes nothing on the card until the person agrees.
+  const sketch = (id: string, wish: string): Reply =>
+    change(id, (card) => {
+      if (!canSketch(card)) throw new Error(strings.web.hasPlan);
+      sketcher.ask(id, wish);
+      return { said: "" }; // the card says so
+    });
+  // `at` says which one the person has read. `dropped` are the steps that they don't want or, for an epic, the threads.
+  const keepSketch = (id: string, at: string, dropped: unknown[]): Reply =>
+    change(id, ({ title }) => {
+      const kept = store.sketches.load().get(id);
+      if (kept?.is !== "ready" || kept.at !== at) throw new Error(strings.web.otherSketch);
+      const isKept = (_: unknown, n: number): boolean => !dropped.includes(n),
+        { steps, threads } = kept.sketch,
+        wanted = { steps: steps.filter(isKept), threads: threads.filter(isKept) };
+      const written = store.putSketch(id, { ...kept.sketch, ...wanted }),
+        restore = sketcher.leave(id);
+      return {
+        said: strings.web.sketchKept(title, wanted.threads.length),
+        written: [],
+        putBack() {
+          store.undo(written);
+          restore();
+        },
+      };
+    });
+  const leaveSketch = (id: string): Reply =>
+    change(id, ({ title }) => ({
+      ...{ said: strings.web.sketchLeft(title), written: [] },
+      putBack: sketcher.leave(id),
+    }));
   const attach = (id: string, other: string): Reply =>
     change(id, ({ title }, cards) => ({
       written: store.attach(id, other),
@@ -810,12 +860,33 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       case "POST /api/note": {
         // the note, and what it said each time that it was sent before without an answer
         const body = await bodyOf(request, (1 + MOST_TRIED) * LARGEST),
-          { text: typed, date, tried, ...where } = fieldsOf(body),
+          { text: typed, date, tried, type = null, sketch: isWanted, ...where } = fieldsOf(body),
           text = isText(typed) && typed.length <= LARGEST ? noteIn(typed) : "",
           before = listOf(tried).filter(isText).slice(0, MOST_TRIED),
           to = noteDestinationIn(where);
-        if (!text || !to) return answer(response, 400);
-        return answer(response, 200, told(note(text, date, to, before)));
+        if (!text || !to || !(type === null || isType(type))) return answer(response, 400);
+        const isSketched = isWanted === true && (!isPhone || starts);
+        return answer(
+          response,
+          200,
+          told(note(text, { to, date, tried: before, type }, isSketched)),
+        );
+      }
+      case "POST /api/sketch": {
+        const { card, wish } = fieldsOf(await bodyOf(request));
+        if (!isText(card)) return answer(response, 400);
+        return answer(response, 200, told(sketch(card, isText(wish) ? noteIn(wish) : "")));
+      }
+      case "POST /api/sketch/keep": {
+        const { card, at, dropped } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isText(at)) return answer(response, 400);
+        return answer(response, 200, told(keepSketch(card, at, listOf(dropped))));
+      }
+      case "POST /api/sketch/leave": {
+        const { card } = fieldsOf(await bodyOf(request));
+        return isText(card)
+          ? answer(response, 200, told(leaveSketch(card)))
+          : answer(response, 400);
       }
       case "POST /api/rewrite": {
         // the note is there twice: as it was, and as it is to be
@@ -831,11 +902,11 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
         return answer(response, 200, told(attach(card, to)));
       }
       case "POST /api/idea": {
-        const { title: typed, ...where } = fieldsOf(await bodyOf(request)),
+        const { title: typed, type = null, ...where } = fieldsOf(await bodyOf(request)),
           title = isText(typed) ? oneLineOf(typed, LONGEST) : "",
           to = destinationIn(where);
-        if (!title || !to) return answer(response, 400);
-        return answer(response, 200, noteIdea(title, to));
+        if (!title || !to || !(type === null || isType(type))) return answer(response, 400);
+        return answer(response, 200, noteIdea(title, to, type));
       }
       case "POST /api/file": {
         const { session, card } = fieldsOf(await bodyOf(request));
@@ -887,6 +958,7 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       clearInterval(beating);
       clearTimeout(toSync);
       unwatch();
+      sketcher.stop();
       link?.stop();
       live.stop();
     },

@@ -8,7 +8,7 @@ import { search } from "../../src/search.ts";
 import { leftIn, stepOf, waysOf } from "../../src/steps.ts";
 import { timelineOf } from "../../src/timeline.ts";
 import { spotOf, treeOf } from "../../src/tree.ts";
-import { keyOf } from "../../src/card.ts";
+import { canSketch, keyOf } from "../../src/card.ts";
 import type {
   Decision,
   Destination,
@@ -28,10 +28,13 @@ import { CardView } from "./CardView.tsx";
 import { isAlone } from "./claims.ts";
 import type { Claims } from "./claims.ts";
 import {
+  askSketch,
   editCard,
   fileSession,
   finishIn,
+  keepSketch,
   leaveOut,
+  leaveSketch,
   makeThread,
   attachNote,
   linkThread,
@@ -315,8 +318,8 @@ function Notebook({ now, lang, propose }: Shown) {
     if (card === id) select(other); // its own card leaves
     void change(attachNote(id, other));
   }
-  async function note(title: string, to: Destination): Promise<Reply> {
-    const answer = (await noteIdea(title, to)) ?? noAnswer;
+  async function note(title: string, to: Destination, type: Type | null = null): Promise<Reply> {
+    const answer = (await noteIdea(title, to, type)) ?? noAnswer;
     if (!answer.ok) return answer;
     uncover(to);
     // The first thread of a notebook shows at once: there was none to stay on.
@@ -403,6 +406,24 @@ function Notebook({ now, lang, propose }: Shown) {
         sayDoneIn: (back: () => void) => askDoneIn({ card: shown.id, back }),
         moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),
         noteUnder: (back: () => void) => askIdea({ to: { parent: shown.id }, back }),
+        sketch:
+          canSketch(shown) && !now.sketches[shown.id]
+            ? () => {
+                stay();
+                void change(askSketch(shown.id, ""));
+              }
+            : null,
+        sketching: {
+          keep: (at: string, dropped: number[]) => {
+            stay();
+            return change(keepSketch(shown.id, at, dropped));
+          },
+          ask: (wish: string) => change(askSketch(shown.id, wish)),
+          leave: () => {
+            stay();
+            return change(leaveSketch(shown.id));
+          },
+        },
         show: (session: string) => show(shown.id, session),
         tick: tickOn(shown.id),
         putBack: (what: Tickable) => void change(putBack(shown.id, what)),
@@ -604,7 +625,7 @@ function Notebook({ now, lang, propose }: Shown) {
       {noting && (
         <IdeaWindow
           place={placeName(noting.to)}
-          note={(title) => note(title, noting.to)}
+          note={(title, type) => note(title, noting.to, type)}
           close={() => askIdea(null)}
           back={noting.back}
         />

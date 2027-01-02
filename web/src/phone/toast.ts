@@ -14,6 +14,7 @@ export type Sign =
   | "card"
   | "moved"
   | "priority"
+  | "sketch"
   | "newer"
   | "offline"
   | "expired"

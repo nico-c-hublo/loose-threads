@@ -13,12 +13,14 @@ import type { Claims } from "../claims.ts";
 import { useKindName } from "../kind.ts";
 import { AskSign } from "../Knot.tsx";
 import { Facts, Lines, Said } from "../Said.tsx";
+import { SketchPart } from "../Sketch.tsx";
 import { StepCount } from "../Steps.tsx";
 import { useTurn } from "../Stop.tsx";
 import { useDay, useWords } from "../words.ts";
 import { openOf, resumedOf } from "./sessions.ts";
 import type { OpenOne, Start } from "./sessions.ts";
 import type { Doing } from "./doing.ts";
+import { isToSort } from "./lists.ts";
 import type { Seen } from "./lists.ts";
 import { Steps, TaskLines } from "./Plan.tsx";
 import type { Ticked } from "./Plan.tsx";
@@ -175,7 +177,8 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
     kind = kinds.get(card.id) ?? card.status,
     spot = spotOf(trees, card.id),
     project = spot?.project ?? null,
-    isLoose = !project && !spot?.above.length && kind === "idea",
+    isLoose = !spot?.above.length && isToSort({ card, project, kind }),
+    sketch = isClosed(card) ? undefined : now.sketches?.[card.id],
     open = openOf(card, now.sessions),
     resumed = resumedOf(card, seen),
     idea = origin(card),
@@ -218,19 +221,28 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
           </p>
         </div>
       )}
+      {sketch && (
+        <SketchPart
+          kept={sketch}
+          keep={(at, dropped) => doing.keepSketch(card, at, dropped)}
+          ask={now.startsOn ? (wish) => doing.sketch(card, wish, true) : null}
+          leave={() => doing.leaveSketch(card)}
+        />
+      )}
       {kind === "complete" && (
         <button className="main wide" onClick={() => doing.decide(card, "done", way)}>
           {web.end}
         </button>
       )}
-      {start?.isFirst && (
+      {/* What Claude proposes comes first: a session can start from the menu meanwhile. */}
+      {start?.isFirst && !sketch && (
         <button className="main wide" aria-haspopup="dialog" onClick={begin}>
           {phone.startOn(start.on)}
         </button>
       )}
       {resumed && (
         <ResumeSession
-          isFirst={resumed.isFirst}
+          isFirst={resumed.isFirst && !sketch}
           resume={() => doing.resume(card, resumed.session)}
         />
       )}

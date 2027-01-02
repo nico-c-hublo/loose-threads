@@ -60,10 +60,11 @@ and without having to remember what was in progress.
   changes the status of a thread, says in which other it was done, says what it is for, puts it in one of the three places,
   moves it under another or to another project, puts it in order, links it to another, and notes ideas.
 - It asks what only the person can say: where a new session goes, whether what looks done is, what becomes of what is left
-  over. It also holds the settings.
+  over, and what stays of a card that Claude proposes. It also holds the settings.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,
   where the question is with what led to it.
-- No conversation with Claude in the page. What's meant for Claude is typed into its prompt, never sent. From a phone, where nobody
+- No conversation with Claude in the page. It can have Claude put a card in order, which is one call in the background, and say in a
+  few words what it wants otherwise: what comes of it is a card, never a reply. What's meant for Claude is typed into its prompt, never sent. From a phone, where nobody
   is in front of that prompt, the person reads it on the page, changes it and sends it there; what follows is in the app of Claude.
 - The terms are those of `GLOSSARY.md`, and never the ones it says to avoid.
 - Every text exists in English and in French, from `src/strings/`. English is the reference.

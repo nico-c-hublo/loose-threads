@@ -28,6 +28,10 @@ export const isStatus = (text: unknown): text is Status =>
 export const isClosed = ({ status }: Pick<Card, "status">): boolean =>
   status === "done" || status === "aside";
 
+// Whether Claude can put a card in order: nobody has planned the thread, and it goes on.
+export const canSketch = (card: Pick<Card, "status" | "steps">): boolean =>
+  !isClosed(card) && !card.steps.length;
+
 // What the person can make of a thread: it is an idea only until then.
 export type Decision = Exclude<Status, "idea">;
 export const isDecision = (text: unknown): text is Decision => isStatus(text) && text !== "idea";
@@ -64,7 +68,7 @@ export const isPriority = (place: unknown): place is Priority =>
 // Where a card is put in the tree: under another, or at the root of a project, or of none.
 export type Destination = { parent: string } | { project: string | null };
 // Where what the person notes goes: on a card, or in a project as an idea.
-export type NoteDestination = { card: string } | { project: string | null };
+export type NoteDestination = { card: string } | Destination;
 
 export type Session = {
   id: string;
@@ -179,6 +183,25 @@ export type Claim = {
 // ticked without them.
 export type Ruling = { is: "right" | "wrong" | "alone"; at: string };
 export type KeptClaim = Claim & { date: string; session: string; ruling: Ruling | null };
+
+// What Claude would write on the card of a thread that was only noted: what started it, "" when the card says it, its steps
+// and its tasks or, for an epic, the threads that would go under it. `type` is what it takes the thread for, null when that
+// is said already.
+export type SketchedStep = { name: string; detail: string; tasks: string[] };
+export type Sketch = {
+  question: string;
+  type: Type | null;
+  steps: SketchedStep[];
+  todo: string[];
+  threads: { title: string; question: string }[];
+};
+// What became of it, once it was asked for on the machine `on`. `at` is when, which tells it from the next one, and `wish`
+// what the person wanted to be otherwise than in the `last` one.
+export type KeptSketch = { at: string; on: string; wish: string } & (
+  | { is: "asked"; last: Sketch | null }
+  | { is: "failed"; why: string; last: Sketch | null }
+  | { is: "ready"; sketch: Sketch }
+);
 
 // What a session changes on its card. What isn't given stays as it is, and what is given empty goes. It ticks nothing:
 // that is for the person.

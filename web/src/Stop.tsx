@@ -12,7 +12,9 @@ export function useTurn(): (thread: Placed, today: string) => string | null {
   return ({ card, kind }, today) => {
     if (kind === "busy") return web.working;
     if (kind === "waiting") return web.waits(daysBetween(card.date, today));
-    return kind === "complete" || kind === "claimed" ? web.kinds[kind] : null;
+    return kind === "complete" || kind === "claimed" || kind === "sketched"
+      ? web.kinds[kind]
+      : null;
   };
 }
 // The same, where a thread that waits for nobody can be too. An idea says what it is for: nothing else does yet.

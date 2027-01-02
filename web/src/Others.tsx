@@ -136,6 +136,7 @@ type Shown = Places &
     sayDoneIn: Asking;
     moveElsewhere: Asking;
     noteUnder: Asking;
+    sketch: (() => void) | null; // null when there is nothing to put in order
   };
 export function Others({
   start,
@@ -147,6 +148,7 @@ export function Others({
   sayDoneIn,
   moveElsewhere,
   noteUnder,
+  sketch,
   ...places
 }: Shown) {
   const { web, panel } = useWords(),
@@ -190,6 +192,11 @@ export function Others({
           <MenuSection aria-label={panel.open}>
             {start && <MenuItem onAction={start}>{web.newSession}</MenuItem>}
             <MenuItem onAction={edit}>{web.edit}</MenuItem>
+            {sketch && (
+              <MenuItem textValue={web.sketch} onAction={sketch}>
+                {web.sketch}
+              </MenuItem>
+            )}
           </MenuSection>
           <Separator />
           <MenuSection aria-label={panel.status}>

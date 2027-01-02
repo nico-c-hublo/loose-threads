@@ -19,6 +19,7 @@ import type { Settings } from "../../src/settings.ts";
 import type { Reply, Snapshot } from "../../src/snapshot.ts";
 import { LANGS, isLang } from "../../src/strings/index.ts";
 import type { Lang } from "../../src/strings/index.ts";
+import { Choice } from "./Choice.tsx";
 import { DENSITIES, readDensity } from "./density.ts";
 import type { Density } from "./density.ts";
 import { useKept } from "./kept.ts";
@@ -46,36 +47,6 @@ function Title({ children }: { children: string }) {
 }
 
 const LANG_CODES = Object.keys(LANGS).filter(isLang);
-
-type Among<T extends string> = {
-  name: string;
-  label: string;
-  all: readonly T[];
-  names: Record<T, string>;
-  chosen: T;
-  choose: (one: T) => void;
-  trouble?: string; // why it stays as it was
-  children?: ReactNode; // what the one that is chosen means
-};
-function Choice<T extends string>(shown: Among<T>) {
-  const { name, label, all, names, chosen, choose, trouble, children } = shown,
-    about = useId();
-  return (
-    <fieldset aria-describedby={children ? about : undefined}>
-      <legend>{label}</legend>
-      <div className="choices">
-        {all.map((one) => (
-          <label key={one}>
-            <input type="radio" name={name} checked={one === chosen} onChange={() => choose(one)} />
-            {names[one]}
-          </label>
-        ))}
-      </div>
-      {trouble && <p role="alert">{trouble}</p>}
-      {children && <p id={about}>{children}</p>}
-    </fieldset>
-  );
-}
 
 // `troubleWith` says why a setting stays as it was, "" when it doesn't: where it is, as the window can be longer than the
 // screen.

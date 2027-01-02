@@ -139,7 +139,7 @@ function ThreadRow({ row, moved, kinds, ways, waits, isAsked, isBeside, hasArriv
 
 // What the signs mean that don't say it themselves, for those that are there to be seen: whose move it is, and what isn't a
 // plain exploration. The others have their name under the pointer, and on the card.
-const NAMED: readonly Kind[] = ["epic", "waiting", "complete", "claimed", "busy"];
+const NAMED: readonly Kind[] = ["epic", "waiting", "complete", "claimed", "sketched", "busy"];
 function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
   const { web } = useWords(),
     nameOf = useKindName();

@@ -20,11 +20,13 @@ import type {
   Closing,
   Destination,
   KeptClaim,
+  KeptSketch,
   NewSession,
   NoteDestination,
   Priority,
   Proposal,
   Session,
+  Sketch,
   Start,
   Status,
   Step,
@@ -59,6 +61,7 @@ import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { openProjects } from "./projects.ts";
 import { openProposals } from "./proposals.ts";
+import { openSketches } from "./sketches.ts";
 import type { Tally } from "./snapshot.ts";
 import { leftIn, wayOf } from "./steps.ts";
 import { spotOf, treeOf, wouldLoop } from "./tree.ts";
@@ -73,6 +76,7 @@ import {
   isDone,
   items,
   itemsAt,
+  oneLine,
   paragraph,
   rank,
   sectionOf,
@@ -181,15 +185,6 @@ export function parse(text: string, id: string): Card {
     }
   }
   return card;
-}
-
-// One line that can't be read as a heading, a list or a fence, whoever wrote it.
-function oneLine(text: string, max: number): string {
-  const line = text
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^(?:[#>*+-]+ +|`{3,}|~{3,})+/, "");
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 
 // Replaces what a section says; nothing to say removes it, and a new one goes where it usually stands.
@@ -509,6 +504,29 @@ function withChange(
   return withPlan(withTasks(changed, named(add, 200)), named(plan, 120));
 }
 
+// Writes what Claude proposed, once the person agreed: after what is there, which stays as it was.
+function withSketch(text: string, { question, type, steps, todo }: Sketch): string {
+  const now = parse(text, ""),
+    written = stepsIn(text).map((step) => stepNamed(step.text)),
+    fresh = new Set(
+      newOf(
+        steps.map(({ name }) => name),
+        written,
+      ),
+    );
+  let changed = setFront(text, "date", today());
+  if (type && !now.type) changed = setFront(changed, "type", type);
+  if (question && !now.question) changed = setSection(changed, "question", [question]);
+  const added = steps
+    .filter(({ name }) => fresh.has(name))
+    .flatMap(({ name, detail, tasks }) => [
+      `- [ ] ${name}`,
+      ...(detail ? [`  ${detail}`] : []),
+      ...tasks.map((task) => `  - [ ] ${task}`),
+    ]);
+  return withTasks(withItems(changed, "steps", added), todo);
+}
+
 function withWork(text: string, dir: AbsolutePath | null, branch: string | null): string {
   const placed = dir ? setFront(text, "dir", shorten(dir)) : text;
   return branch ? setFront(placed, "branch", branch) : placed;
@@ -718,6 +736,9 @@ export function openStore(notebook: Notebook) {
       if (before === null) remove(id);
       else if (after === null) restore(id, before);
       else change(id, (text) => (text === after ? before : frontOf(before) + bodyOf(text)));
+    const gone = new Set(written.flatMap(({ id, before }) => (before === null ? [id] : []))),
+      order = threads.load();
+    if (order.some((id) => gone.has(id))) threads.save(order.filter((id) => !gone.has(id)));
   }
 
   // Writes where a card is, once it is known that there is such a place.
@@ -739,12 +760,18 @@ export function openStore(notebook: Notebook) {
   }
   const move = (id: string, to: Destination): Written[] => [rewrite(id, goingTo(load(), id, to))];
   const made = (id: string): Written => ({ id, before: null, after: read(id) ?? "" });
-  const noteIdea = (title: string, to: Destination): Written[] => [
-    made(newCard(title, "idea", placing(load(), to))),
-  ];
+  const noteIdea = (title: string, to: Destination, type: Type | null = null): Written[] => {
+    const place = placing(load(), to);
+    return [made(newCard(title, "idea", (text) => setFront(place(text), "type", type)))];
+  };
   // What the person noted, on a card or as an idea in a project: nothing is written when it is there already. `tried` is
   // what it said when it was sent before, without an answer: if it arrived then, it is that one that changes.
-  function note(said: Noted, to: NoteDestination, tried: string[] = []): Written[] {
+  // `type` is what an idea is for.
+  function note(
+    said: Noted,
+    to: NoteDestination,
+    { tried = [], type = null }: { tried?: string[]; type?: Type | null } = {},
+  ): Written[] {
     for (const text of tried) {
       const was = { date: said.date, text },
         id = "card" in to ? to.card : ideaFrom(was);
@@ -767,7 +794,7 @@ export function openStore(notebook: Notebook) {
     );
     if (isThere) return [];
     const id = newCard(title, "idea", (text) => {
-      const placed = setFront(place(text), "date", said.date);
+      const placed = setFront(setFront(place(text), "type", type), "date", said.date);
       return more ? withNote(placed, { ...said, text: more }) : placed;
     });
     return [made(id)];
@@ -896,6 +923,31 @@ export function openStore(notebook: Notebook) {
       title: oneLine(title, 80) || "Session",
       question: oneLine(question, 400),
     });
+  }
+
+  const sketches = openSketches(notebook.sketchesDir);
+  // Those of the threads that are there and still go on.
+  function loadSketches(cards = load()): Record<string, KeptSketch> {
+    const kept = sketches.load();
+    return Object.fromEntries(
+      cards.flatMap((card) => {
+        const sketch = isClosed(card) ? undefined : kept.get(card.id);
+        return sketch ? [[card.id, sketch]] : [];
+      }),
+    );
+  }
+  // What Claude proposed goes on the card, and the threads of an epic under it.
+  function putSketch(id: string, sketch: Sketch): Written[] {
+    const written = rewrite(id, (text) => withSketch(text, sketch)),
+      place = placing(load(), { parent: id });
+    const ids = sketch.threads.map(({ title, question }) =>
+      newCard(title, "idea", (text) =>
+        question ? setSection(place(text), "question", [question]) : place(text),
+      ),
+    );
+    // They stay in the order in which Claude gave them, after those that are there.
+    if (ids.length) threads.save([...threads.load().filter((one) => !ids.includes(one)), ...ids]);
+    return [written, ...ids.map(made)];
   }
 
   const claims = openClaims(notebook.claimsDir);
@@ -1148,6 +1200,10 @@ export function openStore(notebook: Notebook) {
       rewrite(id, (text) => setFront(withStatus(text, "active"), "date", today())),
     ],
     tick,
+    bodyOf: (id: string): string => bodyOf(read(id) ?? ""),
+    sketches,
+    loadSketches,
+    putSketch,
     loadClaims,
     claim,
     refuse,

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDormant } from "../src/card.ts";
-import type { Card, KeptClaim, Project } from "../src/card.ts";
+import type { Card, KeptSketch, KeptClaim, Project } from "../src/card.ts";
 import { fieldsOf } from "../src/json.ts";
 import { inOrder, putBefore } from "../src/order.ts";
 import type { Snapshot } from "../src/snapshot.ts";
@@ -154,6 +154,27 @@ test("a branch stays open for an epic that has sessions of its own, as long as t
     ]),
     [tree] = treeOf(cards, []);
   assert.deepEqual(foldedAtFirst(tree?.roots ?? [], kinds, TODAY), ["recent", "other", "old"]);
+});
+
+test("a card that Claude puts in order is its own to move, then the person's", () => {
+  const cards = [
+      card("new", ["status: idea"]),
+      card("big", ["type: epic"]),
+      card("over", ["status: done"]),
+    ],
+    [tree] = treeOf(cards, []),
+    asked = { at: "1", on: "Mac", wish: "", last: null };
+  const kindsWith = (kept: KeptSketch) =>
+    tree?.roots.map((node) =>
+      kindOf(node, {
+        ...{ today: TODAY, sessions: {}, claims: {} },
+        sketches: { new: kept, big: kept, over: kept },
+      }),
+    );
+  assert.deepEqual(kindsWith({ is: "asked", ...asked })?.toSorted(), ["busy", "busy", "done"]);
+  const failed = kindsWith({ is: "failed", why: "", ...asked });
+  assert.deepEqual(failed?.toSorted(), ["done", "sketched", "sketched"]);
+  assert.equal(turnOf("sketched"), "yours");
 });
 
 test("a thread is of one kind, and Claude working on it comes before the rest", () => {
@@ -588,9 +609,9 @@ test("a notebook without a thread says what one is, except while searching or re
 
 test("a thread is in a color only when someone is to move", () => {
   const those = (turn: string | undefined): Kind[] => KINDS.filter((kind) => turnOf(kind) === turn);
-  assert.deepEqual(those("yours"), ["waiting", "complete", "claimed"]);
+  assert.deepEqual(those("yours"), ["waiting", "complete", "claimed", "sketched"]);
   assert.deepEqual(those("busy"), ["busy"]);
-  assert.equal(those(undefined).length, KINDS.length - 4);
+  assert.equal(those(undefined).length, KINDS.length - 5);
 });
 
 test("a thread calls for the person when it starts to wait, not as long as it does", () => {

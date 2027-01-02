@@ -109,8 +109,9 @@ a session starts there when nothing on its card says where, so write another fol
   goes on with; or, for an idea that is only a note, it goes on the card of the other. Only those that make sense are there. A thread
   that waits for another says “After” and its title, in the tree, until that one is done.
 - Note an idea where it belongs: under a thread from its three dots, or at the root of a project from the link under its
-  tree. It only takes a title, and the page stays on the thread you were on. From the search, when nothing fits, `⏎`
-  notes what you typed, in the project you are in.
+  tree. Say whether it is a bug or an epic, if it is. It only takes a title, and the page stays on the thread you were on. From the
+  search, when nothing fits, `⏎` notes what you typed, in the project you are in.
+- “Have Claude put the card in order”, in the three dots, is for a thread that has no steps yet: [it proposes them](#a-card-that-claude-puts-in-order).
 - Drag a task by its handle, on its left, to put it before another, in its step or in another one, on the name of a step,
   or on a thread of the list to give it to that one. Its text can be selected and copied. With the keyboard, the space bar
   ticks the task that you are on: go to its handle with `→`, then `⏎`, the arrows or `Tab`, and `⏎` again. The arrow after
@@ -138,7 +139,7 @@ a session starts there when nothing on its card says where, so write another fol
   thread is done when that thread is, and leaves the plan if that thread is set aside. Once they are all done, the button
   says “Mark as done”: a thread is never done by itself.
 - In a project, the sign of a thread says what it is: an epic, a broad question that the threads under it answer, an
-  idea, one that waits for your answer, whose steps are all done, in which something looks done, that Claude is working on, that is in progress,
+  idea, one that waits for your answer, whose steps are all done, in which something looks done, whose card Claude proposes, that Claude is working on, that is in progress,
   dormant, paused, done or set aside. An epic that waits for your answer, whose steps are all done, or in which something looks done, has that sign
   instead, as any other thread. A build is a square, a bug a diamond, an exploration a circle, and while it is in progress a thread
   has the icon that its type has in the menu. The signs that say whose move it is are named above
@@ -170,9 +171,9 @@ The server can open sessions, so it is careful about who asks. It listens on 127
 but those of your notebooks, so `localhost` and `127.0.0.1` too, and any request to open or change something that
 another site makes. A page only reaches its own notebook: for the server, that of another one is another site.
 
-It takes the ids of cards, of a session and of a project, the settings, and five texts: the name of the notebook, that of the
-machine, the title of an idea, a note, 5000 letters long at most, and the command that starts Claude Code. There is a sixth if you
-let a phone start sessions, as below: what Claude is sent. Each name is 40 letters long at most, and only written in
+It takes the ids of cards, of a session and of a project, the settings, and six texts: the name of the notebook, that of the
+machine, the title of an idea, a note, what you want otherwise in a card that Claude proposes, each 5000 letters long at most, and the
+command that starts Claude Code. There is a seventh if you let a phone start sessions, as below: what Claude is sent. Each name is 40 letters long at most, and only written in
 `config.json` and, for that of the machine, on the sessions started here. The server puts the title on one line, without control characters and
 200 letters long at most, and only writes it on a card. It reaches Claude as any title does: in a prompt that you send
 yourself, and among the titles of your cards that Haiku reads when you type `/thread`. The command is the name of a
@@ -180,21 +181,44 @@ program, a function or an alias, 40 letters long at most: letters, digits, `.`, 
 argument, nor anything else that a shell would read. The page also names steps and tasks: such a name only says which
 one of the card is meant, and does nothing when the card has none.
 
-What the page changes in the notebook is the order of the projects and of the threads, what you tick, set aside or put back, what you say of what looks done, the status of a thread, in
+What the page changes in the notebook is the order of the projects and of the threads, what you tick, set aside or put back, what you say of what looks done and of the cards that Claude proposes, the status of a thread, in
 which other it was done, whether it is an epic, the three places, where a thread is in the tree, which one it waits for, where a task is, the
 steps that become threads, the ideas and the notes that you write, change or remove, the card of a session to review, and the settings. The only card it
 can delete is one that it has just made, when you undo it and nothing was written on it since, or an idea that is only a note,
 once it is on another card.
+
+## A card that Claude puts in order
+
+What you note in a hurry is a line or two. Claude can make a card of it: what started the thread, the steps and their tasks or, for an
+epic, the threads to put under it. Ask for it from the menu of a thread that has no steps, or as you note it from a phone.
+
+- It works in the background: no tab opens, and there is no session to go back to. An arc goes around the sign of the thread
+  meanwhile, and you can stop it from its card. One card at a time: the next ones wait.
+- What it proposes is on the page alone, in a box of dashes, until you say: “Keep this card” writes it, without the steps that you
+  have left out. “Ask for something else” takes a few words, and Claude does it again. “Keep my note alone” takes the proposal
+  away. Whichever you choose, what you noted stays as you wrote it, and “Undo” takes the choice back.
+- What the card says already isn't proposed: its question, if it has one, nor its type. The threads that go under an epic are ideas.
+- Claude is given the card, its project, the titles of the threads beside it, and can read the files of the folder of the thread, or
+  of its project, on the computer that has the server. It can change nothing there, run no command, reach no address and read no file
+  out of that folder. It doesn't have your own settings of Claude Code, nor your mods. Files named `.env` are closed to it: a
+  key that is written in another one isn't. When no folder is there, it only has the card.
+- Each time is a call to Opus on your Claude plan, which takes about ten seconds on a small project and is stopped after five minutes.
+  When it fails, the card says so, and can ask again.
+- What it proposes is kept in `sketches/`, beside `threads/`, one file for each card, and goes to your other machines.
 
 ## On a phone
 
 At `/phone/`, after the address of a notebook, is a page made for a phone: try it at `http://work.localhost:4390/phone/`. It
 opens on what to pick up, or on the sessions or the projects if that is where you last were, and its menu stays at the bottom.
 
-- “Note” is there for what comes to your mind: a first line, and the details under it if there are any. It goes on a card, under
-  “Notes” with its day, or is an idea, in a project or in none. Written from a card or a project, it goes there unless you choose
+- “Note” is there for what comes to your mind: a first line, and the details under it if there are any. Say what it is: an idea, a
+  bug, an epic, or a note. The first three are threads to come, in a project, under another thread or in none. A note goes on a card, under
+  “Notes” with its day; on none, it is an idea. Written from a card or a project, it goes there unless you choose
   otherwise. The ideas that are in no project wait at the top of “Pick up”, for you to put each one in its place: in a
   project, or on the card of a thread if it is only a note, and its own card then goes.
+- “Claude puts the card in order”, under what you write, has [Claude propose the card](#a-card-that-claude-puts-in-order) from it, for an idea, a
+  bug or an epic. The page keeps that choice for the next one. It is only there if you let a phone start sessions, as Claude works on the
+  computer. Without a network, it is asked once the note has gone. For a thread that is there already, it is in its menu.
 - Press a note to change it, or to remove it: on its card, or wherever it shows as long as it waits for the network. It keeps its
   day. An idea that is only a note is changed whole, its first line being its title: “Change” is on its card. It isn't removed but
   set aside. When the note has changed meanwhile, the page says so and changes nothing. What was written under “Notes” by hand can
@@ -240,7 +264,8 @@ is there: a reverse proxy, with a service to sign in. Say so in the `config.json
 - `address`: where the phone finds it. Two notebooks can't have the same one, and a notebook without `phone` can't be reached.
 - `user`: the only one who may open it, as that program names them in the header `Remote-User`.
 - `machines`: `true` for your other machines to come there too, [as below](#which-sessions-are-open-elsewhere). By default, none can.
-- `sessions`: `true` to [start sessions from there](#start-a-session-from-there). By default, none can be.
+- `sessions`: `true` to [start sessions from there](#start-a-session-from-there), and to have Claude put a card in order. By default,
+  none can be.
 - `listen`: where the server waits for that program, `127.0.0.1:4391` by default. Write `0.0.0.0:4391` if it runs in a container
   of this computer. If it runs on another machine, have what goes from one to the other encrypted, by a private tunnel,
   whose address goes here, or by https on this computer too: otherwise the secret and the cards go there in clear, and whoever
@@ -401,7 +426,7 @@ On another one, before you use the notebook there:
 
 Then choose “Synchronize with your other machines” in the settings of each, or write `"sync": "on"` in its `config.json`.
 
-- The cards, the projects, the order of both, the sessions to review and what looks done go from one machine to the others. The settings
+- The cards, the projects, the order of both, the sessions to review, what looks done and the cards that Claude proposes go from one machine to the others. The settings
   don't, as each machine has its own, nor do the transcripts: a session is resumed on the machine where it ran, which its
   card names.
 - It is done every minute by the server of the web interface, and by the mod as a session starts, after each reply and once the
@@ -634,7 +659,8 @@ and back, `src/dates.ts` from a date to a day, `src/plain.ts` takes accents and 
 reads JSON written elsewhere, `src/run.ts` runs another program, `src/errors.ts` tells a missing file from an error.
 `hooks/` is the mod, which reaches the cards through `src/bridge.ts`, in the terms of `src/protocol.ts`;
 `src/worktree.ts` tells which branch a session works on. `src/filing.ts` puts a session on a card, and
-`src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it.
+`src/proposals.ts` keeps those that wait for you. `src/claims.ts` keeps what looks done, and what you said of it. `src/sketching.ts` has Claude put a
+card in order, and `src/sketches.ts` keeps what it proposes.
 `src/sync.ts` exchanges the cards with the other machines through git, and `src/merge.ts` puts two versions of one together.
 `src/relay.ts` joins the machine that is always on, `src/machines.ts` says what they tell one another, and `src/secrets.ts` keeps
 what proves who asks.

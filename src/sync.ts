@@ -31,13 +31,16 @@ const SHARED = [
   ":(glob)projects/*.md",
   ":(glob)proposals/*.md",
   ":(glob)claims/*.json",
+  ":(glob)sketches/*.json",
   ORDER,
   THREAD_ORDER,
 ];
 const isShared = (path: string): boolean =>
   path === ORDER ||
   path === THREAD_ORDER ||
-  /^(?:(?:threads|projects|proposals)\/[^./][^/]*\.md|claims\/[^./][^/]*\.json)$/.test(path);
+  /^(?:(?:threads|projects|proposals)\/[^./][^/]*\.md|(?:claims|sketches)\/[^./][^/]*\.json)$/.test(
+    path,
+  );
 
 type Place = Pick<Notebook, "home" | "machine">;
 const repositoryOf = (home: AbsolutePath): AbsolutePath => inside(home, ".git");

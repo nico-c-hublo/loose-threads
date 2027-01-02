@@ -372,5 +372,7 @@ export function merge(
   if (theirs === null) return ours;
   const three = { base: base ?? "", ours, theirs, latest };
   if (path.endsWith(".md")) return mergeCard(three);
+  // What Claude proposes is one thing: two of them don't go together.
+  if (path.startsWith("sketches/")) return pick(three);
   return path.endsWith(".json") ? mergeClaims(three) : mergeLines(three);
 }

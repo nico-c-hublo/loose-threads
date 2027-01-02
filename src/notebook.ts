@@ -25,6 +25,7 @@ export type Notebook = Settings & {
   projectsDir: AbsolutePath;
   proposalsDir: AbsolutePath;
   claimsDir: AbsolutePath;
+  sketchesDir: AbsolutePath;
   cwd: AbsolutePath;
   claudeDir: AbsolutePath;
   claudeIsUsual: boolean;
@@ -131,6 +132,7 @@ export function openNotebook(
     projectsDir: inside(home, "projects"),
     proposalsDir: inside(home, "proposals"),
     claimsDir: inside(home, "claims"),
+    sketchesDir: inside(home, "sketches"),
     cwd: real(cwd),
     claudeDir,
     claudeIsUsual: claudeDir === usual,
