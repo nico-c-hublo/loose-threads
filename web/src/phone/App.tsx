@@ -136,10 +136,9 @@ function Menu({ place, yours, open }: { place: Place; yours: number; open: (tab:
           }
           onClick={() => open(tab)}
         >
-          <Icon aria-hidden="true" />
-          <span>
-            {names[tab]}
-            {tab === "resume" && yours > 0 && <em className="yours"> {yours}</em>}
+          <span className="sign">
+            <Icon aria-hidden="true" />
+            {tab === "resume" && yours > 0 && <em aria-hidden="true">{yours}</em>}
           </span>
         </button>
       ))}
@@ -152,6 +151,8 @@ function Top({
   seen,
   card,
   more,
+          <span>{names[tab]}</span>
+          {tab === "resume" && yours > 0 && <span className="unseen">, {web.toYou(yours)}</span>}
 }: {
   place: Place;
   seen: Seen | null;

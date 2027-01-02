@@ -5,11 +5,27 @@
   --edge-in: 1.25rem; /* from the edge of the screen */
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
+  --behind: var(--deep); /* the stops of the steps */
+  --rows: 1.25rem; /* between two steps */
+  --screen: 100%; /* its height */
+  --hidden: 0px; /* how much of it is under what the browser takes for its end */
+  /* Under the words of the menu, which are over the bar that the phone has there to go home. It is thinner than the room that
+     the phone asks for. */
+  --foot: max(0.375rem, calc(var(--bottom) - 0.875rem));
+  --menu: calc(3.25rem + var(--foot));
   background: var(--deep);
+}
+/* Once it is on the home screen, iOS 26 tells the page a height without that of the line at the top, which the page is under: a
+   band as high stays empty at the bottom (WebKit 301108). The largest height that the page can have is that of the screen. */
+@media (display-mode: standalone) {
+  :root {
+    --screen: 100lvh;
+    --hidden: calc(100lvh - 100%);
+  }
 }
 html,
 body {
-  height: 100%;
+  height: var(--screen);
   overflow: hidden; /* only what is between the title and the menu scrolls */
 }
 body {
@@ -27,7 +43,7 @@ body {
 #root {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: var(--screen);
 }
 button,
 input,
@@ -512,16 +528,17 @@ article > h1 + .hint {
 .tabs {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(3, 1fr);
-  padding-bottom: var(--bottom);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  height: var(--menu);
+  padding-bottom: var(--foot);
   background: var(--bg);
 }
 .tabs button {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   align-content: center;
   justify-items: center;
-  min-height: 3.875rem;
   color: var(--soft);
   font-size: 1rem;
   line-height: 1.1;
@@ -605,7 +622,7 @@ article > h1 + .hint {
   position: fixed;
   z-index: 1;
   right: 1rem;
-  bottom: calc(4.75rem + var(--bottom));
+  bottom: calc(var(--menu) + 0.75rem - var(--hidden));
   left: 1rem;
   display: flex;
   gap: 0.75rem;
@@ -627,8 +644,32 @@ article > h1 + .hint {
     animation: come 200ms ease-out;
   }
   @keyframes come {
+  white-space: nowrap;
+}
+.tabs .sign {
+  position: relative;
+  display: grid;
+}
+/* How many there are, at the corner of the icon: the words keep their place, whatever the number. */
+.tabs em {
+  position: absolute;
+  bottom: 0.4rem;
+  left: calc(100% - 0.2rem);
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: var(--ends);
+  outline: 2px solid var(--bg);
+  background: var(--yours);
+  color: var(--on);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
     from {
       opacity: 0;
     }
   }
 }
+  bottom: calc(-1 * var(--hidden));
+  bottom: calc(-1 * var(--hidden));
