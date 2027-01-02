@@ -18,7 +18,7 @@ import { AskSign, NamedKnot } from "../Knot.tsx";
 import { Facts, Lines, Said } from "../Said.tsx";
 import { useStand } from "../Stop.tsx";
 import { useDay, useWords } from "../words.ts";
-import { openOf } from "./sessions.ts";
+import { openOf, resumedOf } from "./sessions.ts";
 import type { OpenOne, Start } from "./sessions.ts";
 import type { Doing } from "./doing.ts";
 import type { Seen } from "./lists.ts";
@@ -235,6 +235,27 @@ function OpenSession({ open }: { open: OpenOne }) {
   }
 }
 
+// Asks the computer to have the session in the app, which takes it a few seconds: then only is there somewhere to go.
+function ResumeSession({ isFirst, resume }: { isFirst: boolean; resume: () => Promise<boolean> }) {
+  const { phone } = useWords(),
+    [isAsking, setAsking] = useState(false);
+  async function ask(): Promise<void> {
+    if (isAsking) return;
+    setAsking(true);
+    await resume();
+    setAsking(false);
+  }
+  return (
+    <button
+      className={isFirst ? "main wide" : "link"}
+      aria-disabled={isAsking}
+      onClick={() => void ask()}
+    >
+      {isAsking ? phone.preparing : phone.resumeInApp}
+    </button>
+  );
+}
+
 type Shown = {
   card: Card;
   seen: Seen;
@@ -256,6 +277,7 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
     project = spot?.project ?? null,
     isLoose = !project && !spot?.above.length && kind === "idea",
     open = openOf(card, now.sessions),
+    resumed = resumedOf(card, seen),
     idea = origin(card),
     latest = card.sessions[0];
   const claims: Claims = {
@@ -299,6 +321,12 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
         <button className="main wide" aria-haspopup="dialog" onClick={begin}>
           {phone.startOn(start.on)}
         </button>
+      )}
+      {resumed && (
+        <ResumeSession
+          isFirst={resumed.isFirst}
+          resume={() => doing.resume(card, resumed.session)}
+        />
       )}
       {open && <OpenSession open={open} />}
       {isLoose && (

@@ -120,7 +120,10 @@ export const writeTranscript = (
 // does, it finds a pane only when it is told its session, and its app shows no other tab unless it is asked, which
 // it may refuse. Both note what they are asked to do.
 // The tab that it opens stays, until the test closes it.
+// Each pane shows the prompt of Claude Code, with what was `typed` there: Enter empties it, and does what `onEnter` says.
 type FakeRex = {
+  typed?: string;
+  onEnter?: string;
   panes?: Record<string, number>;
   sessions?: string[];
   onNewTab?: string;
@@ -129,10 +132,18 @@ type FakeRex = {
 export const NEW_PANE = "block:01a2bdcb-4c1f-7b74-bfc3-960fc419d296";
 export function fakeRex(
   bin: AbsolutePath,
-  { panes = {}, sessions = ["session:1"], onNewTab = ":", refuses = false }: FakeRex = {},
+  {
+    panes = {},
+    sessions = ["session:1"],
+    onNewTab = ":",
+    refuses = false,
+    typed = "",
+    onEnter = ":",
+  }: FakeRex = {},
 ) {
   const log = inside(bin, "asked.log"),
     closed = inside(bin, "closed"),
+    prompt = inside(bin, "prompt"),
     blocks = Object.keys(panes).map((pane) => ({ block_id: pane })),
     say = (json: unknown): string => `echo '${JSON.stringify(json)}'`,
     app = (name: string, transport: string) => ({
@@ -145,6 +156,7 @@ export function fakeRex(
       `"block call -s ${pane} -b ${pane} process") ${say({ foreground: { pid } })};;`,
   );
   write(log, "");
+  write(prompt, typed);
   script(
     inside(bin, "rex"),
     `case "$*" in
@@ -157,7 +169,9 @@ ${processes.join("\n")}
 "client ls"*) ${say({ clients: [app("phone", "tailscale"), app("mac", "unix")] })};;
 "session inspect"*) ${say({ session_id: "session:1", active_window_id: "window:1" })};;
 "window new"* | "new "*) echo "rex $*" >> "${log}"; ${onNewTab}; ${say({ block_ids: [NEW_PANE] })};;
-capture*) echo "❯ ";;
+capture*) printf '❯ %s\\n' "$(cat "${prompt}")";;
+"send -s"*) echo "rex $*" >> "${log}"; cat > "${prompt}";;
+send-key*) echo "rex $* on $(cat "${prompt}")" >> "${log}"; : > "${prompt}"; ${onEnter};;
 *) echo "rex $*" >> "${log}"; ${refuses ? 'case "$1" in -C) echo "Remote Control is off" >&2; exit 1;; esac' : ":"};;
 esac`,
   );

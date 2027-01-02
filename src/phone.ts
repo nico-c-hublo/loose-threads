@@ -1,8 +1,8 @@
 // The notebook on a phone, outside this computer: it goes through a program that answers in https and asks who is there.
 // That one alone may ask the server for it: it proves that it is the one by a secret that both have, and says who it let
 // in. What is asked there is a part of what the page of this computer can ask: nothing that opens an editor, nor that changes
-// the settings. It can start a session from a card only if the notebook says so: whoever holds the phone can then have
-// Claude work on this computer. What it is told is a part too: see forPhone.
+// the settings. It can start a session from a card, or resume one, only if the notebook says so: whoever holds the phone can
+// then have Claude work on this computer. What it is told is a part too: see forPhone.
 import type { IncomingHttpHeaders } from "node:http";
 import type { AbsolutePath } from "./card.ts";
 import { isSame, secretOf, secretPath } from "./secrets.ts";
@@ -29,7 +29,9 @@ const ASKED = new Set([
   ),
 ]);
 // These are for a phone alone: on this computer, what is for Claude is sent from its own tab.
-export const STARTS: ReadonlySet<string> = new Set(["POST /api/prepare", "POST /api/send"]);
+export const STARTS: ReadonlySet<string> = new Set(
+  ["prepare", "send", "resume"].map((what) => `POST /api/${what}`),
+);
 export const isForPhone = (
   method: string,
   path: string,
@@ -40,10 +42,11 @@ export const isForPhone = (
   (method === "GET" && path.startsWith("/phone/"));
 
 // A phone can be lost, and keeps what it is told. It shows no folder, no branch, nor what starts Claude: it isn't told any.
-// Of the sessions, it only has to know which are open, here or on another machine. `starts` when it can start one here.
+// Of the sessions, it only has to know which are open, here or on another machine, and which one it can resume, if it can.
+// `starts` when it can start one here.
 export function forPhone(news: News, starts: boolean): News<PhoneSnapshot> {
   if (!news.ok) return news;
-  const { home, today, settings, projects, claims, order } = news.snapshot,
+  const { home, today, settings, projects, claims, order, main } = news.snapshot,
     isOpen = Object.entries(news.snapshot.sessions).filter(
       ([, { is }]) => is === "open" || is === "away" || is === "starting",
     );
@@ -59,6 +62,7 @@ export function forPhone(news: News, starts: boolean): News<PhoneSnapshot> {
       projects: projects.map((project) => ({ ...project, dirs: [] })),
       sessions: Object.fromEntries(isOpen),
       startsOn: starts ? settings.machine : null,
+      ...(starts && { main }),
     },
   };
 }

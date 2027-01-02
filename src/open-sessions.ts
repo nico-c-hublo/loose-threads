@@ -8,8 +8,15 @@ import { fieldsOf, isText } from "./json.ts";
 import { inside } from "./paths.ts";
 import { inAppOf } from "./snapshot.ts";
 
-// `busy` while Claude is working on a reply, and `inApp` its id in the app of Claude.
-export type OpenSession = { id: string; pid: number; busy: boolean; inApp: string | null };
+// `busy` while Claude is working on a reply, `atRest` once it has nothing to do nor to ask, and `inApp` its id in the app
+// of Claude.
+export type OpenSession = {
+  id: string;
+  pid: number;
+  busy: boolean;
+  atRest: boolean;
+  inApp: string | null;
+};
 
 export function isAlive(pid: number): boolean {
   try {
@@ -29,7 +36,10 @@ function sessionIn(file: AbsolutePath): OpenSession | null {
   try {
     const { sessionId, pid, status, bridgeSessionId } = fieldsOf(JSON.parse(text));
     return isText(sessionId) && typeof pid === "number" && isAlive(pid)
-      ? { id: sessionId, pid, busy: status === "busy", inApp: inAppOf(bridgeSessionId) }
+      ? {
+          ...{ id: sessionId, pid, busy: status === "busy", atRest: status === "idle" },
+          inApp: inAppOf(bridgeSessionId),
+        }
       : null;
   } catch {
     return null; // still being written

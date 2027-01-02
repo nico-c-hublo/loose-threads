@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
 import { basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { openSessionsOf } from "../src/claude-files.ts";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { openSessionsOf, transcriptOf } from "../src/claude-files.ts";
 import { today } from "../src/dates.ts";
 import { messageOf } from "../src/errors.ts";
 import { fieldsOf } from "../src/json.ts";
@@ -26,12 +26,15 @@ import {
   fakeRex,
   folder,
   freePort,
+  goingOn,
   listenTo,
   script,
   tempHome,
   until,
+  uuid,
   write,
   writeOpen,
+  writeTranscript,
 } from "./helpers.ts";
 
 const HOME = tempHome(),
@@ -570,6 +573,118 @@ exit 1`,
   },
 );
 
+// A session that is on the card and ran in its folder.
+async function withSession(context: TestContext) {
+  const all = await starting(context),
+    { book, app } = all,
+    id = uuid(1);
+  writeTranscript(book.claudeDir, app, id);
+  const ran = `- 2026-12-28 · Server · S · \`${id}\` · ${shorten(app)}`;
+  write(inside(book.dir, "ci.md"), `---\ntitle: Slow CI\n---\n\n## Sessions\n\n${ran}\n`);
+  return { ...all, id, what: { card: "ci", session: id } };
+}
+// The same, open in a pane without Remote Control, with what is `typed` at its prompt. Claude is at rest.
+async function withOpenSession(context: TestContext, typed: string) {
+  const all = await withSession(context),
+    { book, root, id } = all,
+    pane = "block:a",
+    pid = goingOn(context, pane),
+    file = writeOpen(book.claudeDir, id, pid);
+  const inApp = { pid, sessionId: id, status: "idle", bridgeSessionId: "session_01Ab" };
+  const { asked } = fakeRex(inside(root, "bin"), {
+    ...{ panes: { [pane]: pid }, typed },
+    onEnter: `echo '${JSON.stringify(inApp)}' > "${file}"`,
+  });
+  return { ...all, pid, asked };
+}
+
+test(
+  "a session that the app of Claude has lost is there again once a phone asks for it",
+  within,
+  async (context) => {
+    // What Claude Code proposes in an empty prompt isn't something that the person wrote.
+    const hint = "\u001b[0m\u001b[2mTry this\u001b[0m",
+      { id, what, asked, reply, sessions } = await withOpenSession(context, hint);
+    assert.deepEqual(await sessions(), { [id]: { is: "open", busy: false, inApp: null } });
+    const two = await Promise.all([reply("/api/resume", what), reply("/api/resume", what)]);
+    assert.deepEqual(
+      [...two, await reply("/api/resume", what)],
+      Array(3).fill({ ok: true, said: "" }),
+    );
+    assert.deepEqual(await sessions(), {
+      [id]: { is: "open", busy: false, inApp: "session_01Ab" },
+    });
+    assert.deepEqual(asked(), [
+      "rex send -s block:a -b block:a",
+      "rex send-key -s block:a -b block:a enter on /remote-control",
+    ]);
+  },
+);
+
+test(
+  "a phone has nothing typed over what the person has begun, nor while Claude works or asks",
+  within,
+  async (context) => {
+    const { book, id, pid, what, asked, reply, root } = await withOpenSession(
+      context,
+      "Half a sent",
+    );
+    assert.deepEqual(await reply("/api/resume", what), {
+      ok: false,
+      said: "Something is already written at the prompt of this session. Send it or erase it in Rex, then try again.",
+    });
+    write(inside(root, "bin", "prompt"), "");
+    for (const status of ["busy", "waiting"]) {
+      writeOpen(book.claudeDir, id, pid, status);
+      assert.deepEqual(await reply("/api/resume", what), {
+        ok: false,
+        said: "Claude is working in this session, or waits for an answer there. Try again once it has finished.",
+      });
+    }
+    assert.deepEqual(asked(), []);
+  },
+);
+
+test(
+  "a closed session is resumed once in the app of Claude, in its folder",
+  within,
+  async (context) => {
+    const { book, app, id, what, tabs, asked, given, get, reply, sessions } =
+      await withSession(context);
+    assert.match((await get("/phone/news")).text, new RegExp(`"main":{"ci":"${id}"}`));
+    const two = await Promise.all([reply("/api/resume", what), reply("/api/resume", what)]);
+    assert.deepEqual(
+      [...two, await reply("/api/resume", what)],
+      Array(3).fill({ ok: true, said: "" }),
+    );
+    assert.equal(tabs().length, 1);
+    assert.match(tabs()[0] ?? "", new RegExp(` -c ${app} `));
+    assert.equal(given(), `[--][claude][--resume][${id}][--remote-control=Slow CI]`);
+    assert.ok(!asked().some((line) => /session.select|^open|focus|send/.test(line)));
+    assert.deepEqual(await sessions(), { [id]: { is: "starting" } });
+    writeOpen(book.claudeDir, id, process.pid, "idle", "session_01Ab");
+    await until(context, async () => (await sessions())[id]?.is === "open");
+  },
+);
+
+test(
+  "a phone resumes neither a session whose folder is gone, nor one that isn't on the card",
+  within,
+  async (context) => {
+    const { book, app, what, tabs, reply, post } = await withSession(context);
+    rmSync(app, { recursive: true });
+    assert.deepEqual(await reply("/api/resume", what), {
+      ...{ ok: false, said: "The folder of this thread, “app”, isn't on Server." },
+    });
+    for (const wrong of [{ session: uuid(2) }, { card: "nothing" }])
+      assert.equal((await reply("/api/resume", { ...what, ...wrong }))["ok"], false);
+    assert.equal((await post("/api/resume", { ...what, session: 1 })).status, 400);
+    rmSync(transcriptOf(book.claudeDir, app, uuid(1)));
+    assert.equal((await reply("/api/resume", what))["ok"], false);
+    assert.deepEqual(tabs(), []);
+  },
+);
+
 test(
   "a long prompt is cut where the person can see it, and what they see can be sent",
   within,
@@ -604,11 +719,12 @@ test(
     const { text, etag = "" } = await get("/phone/news");
     assert.match(text, /"startsOn":"Server"/);
     write(file, JSON.stringify(off));
-    for (const path of ["/api/prepare", "/api/send"])
+    for (const path of ["/api/prepare", "/api/send", "/api/resume"])
       assert.equal((await post(path, what)).status, 404, path);
     // It asks with what it knows already, and hears of it all the same.
     const news = await get("/phone/news", { ...letIn, "if-none-match": etag });
     assert.match(news.text, /"startsOn":null/);
+    assert.doesNotMatch(news.text, /"main"/);
     assert.deepEqual(tabs(), []);
     write(file, config);
     assert.equal((await reply("/api/send", what))["ok"], true);
@@ -698,7 +814,7 @@ test(
     assert.equal((await post("/api/send", what, wrong)).status, 409);
     const host = `${hostOf(book)}:${port}`,
       headers = { host, origin: `http://${host}`, [SHOWS]: shownAs(shorten(book.home)) };
-    for (const path of ["/api/prepare", "/api/send"])
+    for (const path of ["/api/prepare", "/api/send", "/api/resume"])
       assert.equal((await ask(port, path, { method: "POST", body: what, headers })).status, 404);
     assert.deepEqual(tabs(), []);
   },

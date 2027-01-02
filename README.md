@@ -198,7 +198,8 @@ opens on what to pick up, or on the projects if that is where you last were, and
 - On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.
 - “Open in Claude”, on the card of a thread, goes to its session that is open, in the app of Claude. The session needs
-  [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card only says where it is open.
+  [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card says where it is open and, if you let a
+  phone start sessions, [puts it back in the app](#resume-a-session-from-there).
 - While it is in sight, what changes in the notebook shows at once.
 - At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait.
 
@@ -253,6 +254,18 @@ and Claude Code, signed in.
 - The first time in a folder, Claude Code asks whether you trust it. Nobody can answer that for you, and the app of Claude
   doesn't show it: the card says to look in Rex.
 - The session stays open in its tab until you close it there.
+
+### Resume a session from there
+
+The app of Claude can lose a session that is still open, as when the computer restarts at night: Rex opens its tabs again, but
+Remote Control may not come back with them. With `"sessions": true` too, “Resume in Claude”, on the card of the thread, puts
+that session back in the app, and “Open in Claude” takes its place. Claude is sent nothing: you write to it there.
+
+- When the session is open, the notebook types `/remote-control` in its tab, as you would. It does so only if Claude is at rest and
+  nothing is written at the prompt: otherwise it says so, and changes nothing.
+- When it is closed, it is resumed in a tab of Rex, in its folder, with Remote Control. This is for the sessions of that
+  computer, as long as Claude Code keeps their transcripts.
+- One that is open on another machine can't be put back from here, nor one that is open in another terminal than Rex.
 
 Think of what it allows before you turn it on. Whoever is signed in at that address, or holds your phone unlocked, can have Claude work on that
 computer, on anything, with the permissions that its Claude Code has: in the mode `auto`, it doesn't ask for each one. What is sent

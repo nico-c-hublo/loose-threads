@@ -24,6 +24,7 @@ import type {
   NoteDestination,
   Priority,
   Proposal,
+  Session,
   TaskAt,
   TaskDestination,
   Tickable,
@@ -222,7 +223,8 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     pages = new Set<ServerResponse>(),
     phones = new Set<ServerResponse>(),
     machines = new Set<ServerResponse>(),
-    showing = new Map<string, Promise<Reply>>(); // by the id of the session
+    showing = new Map<string, Promise<Reply>>(), // by the id of the session
+    resuming = new Map<string, Promise<Reply>>(); // the same, from a phone
   let changes = 0, // how many times something new was told
     couldStart = opened.phone?.sessions === true; // what the phones were told of it
   const etagNow = (): string => `"${started} ${changes}"`;
@@ -303,23 +305,32 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     response.on("close", () => among.delete(response));
   }
 
-  async function show(cardId: unknown, sessionId: unknown): Promise<Reply> {
+  // Does something with a session that a page names, on the card that it names.
+  type Act = (card: Card, session: Session) => Promise<Reply>;
+  async function withSession(cardId: unknown, sessionId: unknown, act: Act): Promise<Reply> {
     const card = store.load().find(({ id }) => id === cardId),
       session = card?.sessions.find(({ id }) => id === sessionId);
-    if (!card || !session) return { ok: false, said: strings.web.notThere };
-    return replyOf(await tabs.show(card, session));
+    return card && session ? act(card, session) : { ok: false, said: strings.web.notThere };
   }
-  // Asked again before the tab is open, it is still the same tab.
-  function showOnce(cardId: unknown, sessionId: unknown): Promise<Reply> {
-    const id = String(sessionId),
-      asked =
-        showing.get(id) ??
-        show(cardId, sessionId)
-          .catch((error) => ({ ok: false, said: strings.panel.failed(messageOf(error)) }))
-          .finally(() => showing.delete(id));
-    showing.set(id, asked);
+  // Asked again before it is done, it is still the same.
+  function once(among: Map<string, Promise<Reply>>, id: string, act: () => Promise<Reply>) {
+    const asked = among.get(id) ?? act().finally(() => among.delete(id));
+    among.set(id, asked);
     return asked;
   }
+  const showOnce = (cardId: unknown, sessionId: unknown): Promise<Reply> =>
+    once(showing, String(sessionId), () =>
+      withSession(cardId, sessionId, async (card, session) =>
+        replyOf(await tabs.show(card, session)),
+      ).catch((error) => ({ ok: false, said: strings.panel.failed(messageOf(error)) })),
+    );
+  const resumeOnce = (cardId: string, sessionId: string): Promise<Reply> =>
+    once(resuming, sessionId, () =>
+      withSession(cardId, sessionId, tabs.resume).catch((error) => {
+        console.error(messageOf(error)); // it can name a folder, which a phone isn't told
+        return { ok: false, said: strings.panel.notStarted(notebook.machine) };
+      }),
+    );
 
   // Opens a tab for a card: a session that starts from it, or the person's editor. What the session has in its prompt,
   // and where the card is, are for us to say: the page only names the card, and the session that it saw open there.
@@ -700,6 +711,11 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
           prompt = isText(typed) ? promptIn(typed) : "";
         if (!isText(card) || !prompt || typeof at !== "number") return answer(response, 400);
         return answer(response, 200, told(await sendOnce(card, prompt, at)));
+      }
+      case "POST /api/resume": {
+        const { card, session } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isText(session)) return answer(response, 400);
+        return answer(response, 200, told(await resumeOnce(card, session)));
       }
       case "POST /api/order": {
         const { project, before } = fieldsOf(await bodyOf(request));

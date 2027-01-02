@@ -1,6 +1,8 @@
 // Talking to Rex, through its command line: opening a tab, finding the pane a program runs in, going to it.
 import { accessSync, constants } from "node:fs";
 import { delimiter, join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { stripVTControlCharacters } from "node:util";
 import type { AbsolutePath } from "./card.ts";
 import { messageOf } from "./errors.ts";
 import { fieldsOf, isText, listOf } from "./json.ts";
@@ -143,6 +145,33 @@ export async function whereToOpen(
     if (pane !== null) return pane;
   }
   return first;
+}
+
+// What is written at the prompt of Claude Code in a pane, null when there is none in sight. It is the last line with its sign:
+// those above are what was sent. In an empty one, Claude Code may propose something, in dim letters.
+const DIM = "\u001b[2m";
+async function promptAt(pane: string): Promise<string | null> {
+  const { ok, out } = await rex(["capture", ...inPane(pane), "--trim", "--format=vt"]);
+  if (!ok) return null;
+  const line = out.split("\n").findLast((one) => stripVTControlCharacters(one).startsWith("❯"));
+  if (line === undefined) return null;
+  const [first = "", ...dim] = line.split(DIM),
+    written = [first, ...dim.map((part) => part.replace(/^[^\u001b]*/, ""))].join("");
+  return stripVTControlCharacters(written).slice(1).trim();
+}
+// Has Claude Code run one of its commands in a pane, as if the person typed it. Enter would also accept what Claude may be
+// asking, or send what the person has begun to write: it is only pressed on the command alone. `taken` when something else
+// is written there, and `lost` when the command never showed.
+const LOOKS = 10; // times, for what is typed to show
+export async function runIn(pane: string, command: string): Promise<"done" | "taken" | "lost"> {
+  if ((await promptAt(pane)) !== "") return "taken";
+  if (!(await rex(["send", ...inPane(pane)], command)).ok) return "lost";
+  for (let i = 0; i < LOOKS; i++) {
+    await wait(200);
+    if ((await promptAt(pane)) !== command) continue;
+    return (await rex(["send-key", ...inPane(pane), "enter"])).ok ? "done" : "lost";
+  }
+  return "lost";
 }
 
 // Opens a tab, and gives its pane. The app goes on showing what it showed.

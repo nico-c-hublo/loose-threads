@@ -13,7 +13,7 @@ import { latestNotes, nameOf, placesFor, seenIn } from "../web/src/phone/lists.t
 import { answeredBy } from "../web/src/phone/reach.ts";
 import { readPlace, writePlace } from "../web/src/phone/place.ts";
 import type { Place } from "../web/src/phone/place.ts";
-import { openOf, startOf } from "../web/src/phone/sessions.ts";
+import { openOf, resumedOf, startOf } from "../web/src/phone/sessions.ts";
 import {
   NO_DRAFT,
   asTried,
@@ -149,6 +149,45 @@ test("a session starts from a thread that goes on, or from the one that its step
   });
   assert.deepEqual(from("ci", open("session_1")), ["ci", false]);
   assert.deepEqual(from("ci", open(null)), ["ci", true]);
+});
+
+test("a session that isn't in the app is resumed first, unless a step is to be started", () => {
+  const plan = "## Steps\n\n- [ ] One\n\n",
+    cards = [
+      card("ci", [], runs(1)),
+      card("plan", [], plan + runs(2)),
+      card("asks", [], `${plan}## Claude asks\n\nWhich?\n\n${runs(3)}`),
+      card("done", ["status: done"], runs(4)),
+      card("new"),
+    ];
+  const main = { ci: id(1), plan: id(2), asks: id(3), done: id(4) },
+    now = { ...nowWith(cards), startsOn: "Server", main };
+  const firstOf = (name: string, one: PhoneSnapshot = now): (boolean | undefined)[] => {
+    const found = cards.find((thread) => thread.id === name),
+      seen = seenIn(one);
+    assert.ok(found);
+    return [resumedOf(found, seen)?.isFirst, startOf(found, seen)?.isFirst];
+  };
+  // undefined when it isn't offered at all.
+  assert.deepEqual(firstOf("ci"), [true, false]);
+  assert.deepEqual(firstOf("plan"), [false, true]);
+  assert.deepEqual(firstOf("asks"), [true, false]); // it is answered where it was asked
+  assert.deepEqual(firstOf("done"), [false, undefined]);
+  assert.deepEqual(firstOf("new"), [undefined, true]);
+  // One that is open without Remote Control, here or on another machine, where only that one can do something about it.
+  const open = { is: "open", busy: false, inApp: null } as const,
+    inApp = "session_1";
+  const at = (state: PhoneSnapshot["sessions"][string]) => ({
+    ...now,
+    sessions: { [id(2)]: state },
+  });
+  assert.deepEqual(firstOf("plan", at(open)), [true, false]);
+  assert.deepEqual(firstOf("plan", at({ ...open, is: "away", on: "Mac" })), [undefined, true]);
+  // There is somewhere to go, or there will be soon.
+  assert.deepEqual(firstOf("plan", at({ ...open, inApp })), [undefined, false]);
+  assert.deepEqual(firstOf("plan", at({ is: "starting" })), [undefined, false]);
+  // A notebook that starts nothing from a phone says nothing of them, as what a phone kept from before.
+  assert.deepEqual(firstOf("ci", { ...nowWith(cards), startsOn: null }), [undefined, undefined]);
 });
 
 test("the last notes are those of the cards and the ideas together, the latest first", () => {

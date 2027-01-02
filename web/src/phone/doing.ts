@@ -64,6 +64,9 @@ export function doingIn({ phone, panel, web }: Strings) {
       say({ sign: "done", text: reply.said });
       return null;
     },
+    // It shows by itself, once the session is in the app or on its way there.
+    resume: (card: Card, session: string): Promise<boolean> =>
+      ask("resume", { card: card.id, session }, null),
     accept: (card: Card, { what, is }: KeptClaim): void =>
       void (is === "done"
         ? tick(card, what, true)

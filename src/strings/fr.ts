@@ -112,6 +112,12 @@ export const fr: Strings = {
       `Rien n'a démarré. Le journal du serveur, sur ${machine}, dit pourquoi.`,
     notOnCard: (machine) =>
       `Envoyé à Claude, mais la fiche n'a pas été mise à jour. Le journal du serveur, sur ${machine}, dit pourquoi.`,
+    notAtRest:
+      "Claude travaille dans cette session, ou y attend une réponse. Réessaie quand il aura fini.",
+    promptTaken:
+      "Un texte est déjà écrit dans cette session. Envoie-le ou efface-le dans Rex, puis réessaie.",
+    notInApp: (machine) =>
+      `La session est ouverte, mais l'app de Claude ne l'a pas reçue. Son onglet dans Rex, sur ${machine}, dit pourquoi.`,
     noFolder: (folder, machine) => `Le dossier de ce fil, « ${folder} », n'est pas sur ${machine}.`,
     edited: "Fiche ouverte dans un onglet.",
     card: (title) => `Fiche ${title}`,
@@ -548,6 +554,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     maybeAsks: (machine) =>
       `Toujours rien ? Claude demande peut-être là-bas si tu fais confiance au dossier. Réponds-lui dans Rex, sur ${machine}.`,
     openInApp: "Ouvrir dans Claude",
+    resumeInApp: "Reprendre dans Claude",
     notInApp: (machine) => `Une session est ouverte sur ${machine}, sans l'accès à distance.`,
   },
   mod: {

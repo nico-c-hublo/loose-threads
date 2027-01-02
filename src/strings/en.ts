@@ -116,6 +116,13 @@ export const en = {
       `It didn't start. The log of the server, on ${machine}, says why.`,
     notOnCard: (machine: string) =>
       `Sent to Claude, but the card wasn't updated. The log of the server, on ${machine}, says why.`,
+    // A session that a phone resumes in the app of Claude.
+    notAtRest:
+      "Claude is working in this session, or waits for an answer there. Try again once it has finished.",
+    promptTaken:
+      "Something is already written at the prompt of this session. Send it or erase it in Rex, then try again.",
+    notInApp: (machine: string) =>
+      `The session is open, but Claude's app didn't get it. Its tab in Rex, on ${machine}, says why.`,
     noFolder: (folder: string, machine: string) =>
       `The folder of this thread, “${folder}”, isn't on ${machine}.`,
     edited: "Card opened in a tab.",
@@ -585,6 +592,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     maybeAsks: (machine: string) =>
       `Still nothing? Claude may be asking there whether you trust the folder. Answer it in Rex, on ${machine}.`,
     openInApp: "Open in Claude",
+    resumeInApp: "Resume in Claude",
     notInApp: (machine: string) => `A session is open on ${machine}, without Remote Control.`,
   },
   // What the mod says, inside Claude Code.

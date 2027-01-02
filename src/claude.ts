@@ -21,6 +21,7 @@ import {
   newTab,
   paneOf,
   rex,
+  runIn,
   showInApp,
   whereToOpen,
   tabArgs,
@@ -50,24 +51,29 @@ export type Shown =
 
 // A card can hold anything.
 const onOneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, " ").trim();
-// How Claude Code starts in a tab: with a session that is there, or a new one, whose prompt is there to be sent, or is sent.
-type How = { is: "resumed" } | { is: "filled" | "sent"; prompt: string };
+// How Claude Code starts in a tab: with a session that is there, for this computer or for the app of Claude, or a new one,
+// whose prompt is there to be sent, or is sent.
+type How = { is: "resumed" | "resumed in app" } | { is: "filled" | "sent"; prompt: string };
+const isForApp = ({ is }: How): boolean => is === "sent" || is === "resumed in app";
 // Its name in the app of Claude is that of the card. The dashes end what Claude Code takes for options: what the person
 // wrote could begin with one.
 function argsOf(id: string, title: string, how: How): string[] {
+  const inApp = `--remote-control=${onOneLine(title)}`;
   switch (how.is) {
     case "resumed":
       return ["--resume", id];
+    case "resumed in app":
+      return ["--resume", id, inApp];
     // Claude Code's help doesn't tell of --prefill: its links, claude-cli://, are what it is for.
     case "filled":
       return ["--session-id", id, `--prefill=${onOneLine(how.prompt)}`];
     case "sent":
-      return ["--session-id", id, `--remote-control=${onOneLine(title)}`, "--", how.prompt];
+      return ["--session-id", id, inApp, "--", how.prompt];
   }
 }
 // The tab just opened for a session, until Claude Code lists it as open. `isNew` when nothing was ever said in it.
-// `isSent` for one that a phone started, which waits for its id in the app of Claude too.
-type Starting = { pane: string; isNew: boolean; isSent: boolean };
+// `isForApp` for one that a phone asked for, which waits for its id in the app of Claude too.
+type Starting = { pane: string; isNew: boolean; isForApp: boolean };
 // Who has its tabs made again, as with other settings, gives them this, or a tab on its way would be opened twice.
 export type Opening = {
   starting: Map<string, Starting>; // by the id of the session
@@ -75,6 +81,7 @@ export type Opening = {
 };
 export const nothingOpening = (): Opening => ({ starting: new Map(), asked: new Map() });
 const LOOK_AGAIN = 1000, // ms
+  REMOTE = "/remote-control", // the person's own command to put a session in the app
   IN_APP = 10_000; // ms: beyond that, Remote Control isn't there, as when Claude Code isn't signed in
 // The prompt has `text`, or else what picks the thread up. `there` is a session that was open: as long as it is, it is
 // gone to instead.
@@ -95,16 +102,21 @@ export function createTabs({
   const isInApp = (id: string): boolean =>
     openSessions(notebook.claudeDir).some((one) => one.id === id && one.inApp !== null);
   // Claude Code lists a session a moment before the app of Claude has it: until then, a phone can't go to it.
-  const isJoining = (id: string): boolean => starting.get(id)?.isSent === true;
+  const isJoining = (id: string): boolean => starting.get(id)?.isForApp === true;
+  // `isOver` when there is nothing left to wait for.
+  async function untilInApp(id: string, isOver = (): boolean => false): Promise<boolean> {
+    const limit = Date.now() + IN_APP;
+    while (!isInApp(id) && !isOver() && Date.now() < limit)
+      await wait(LOOK_AGAIN, undefined, { ref: false });
+    return isInApp(id);
+  }
 
   // Claude Code first asks whether the person trusts the folder, and they may take a while to answer. Until they
   // have, only the tab says that the session is there. `before` are the processes that it had already.
   async function untilListed(id: string, pane: string, before: number[]): Promise<void> {
     const isListed = () => processesOf(id).some((pid) => !before.includes(pid));
     while (!isListed() && (await isThere(pane))) await wait(LOOK_AGAIN, undefined, { ref: false });
-    const limit = Date.now() + IN_APP;
-    while (isJoining(id) && !isInApp(id) && Date.now() < limit)
-      await wait(LOOK_AGAIN, undefined, { ref: false });
+    await untilInApp(id, () => !isJoining(id));
     starting.delete(id);
   }
   // Without a pane of its own to open it from, a tab goes beside another session of this notebook.
@@ -116,7 +128,7 @@ export function createTabs({
     const before = processesOf(id),
       tab = await openIn(title, cwd, claudeArgs(notebook, argsOf(id, title, how)));
     if (!tab.ok) return { ...tab, why: tab.why || strings.noTab };
-    starting.set(id, { pane: tab.pane, isNew: how.is === "filled", isSent: how.is === "sent" });
+    starting.set(id, { pane: tab.pane, isNew: how.is === "filled", isForApp: isForApp(how) });
     untilListed(id, tab.pane, before).catch(() => starting.delete(id)); // who reads the notebook is told why
     return tab;
   }
@@ -139,8 +151,8 @@ export function createTabs({
   // The same for who is on a phone, and can't see where Claude works: not in another folder than one of the thread's. This
   // machine may have none of them, as its cards come from others too.
   type Placed = { ok: true; cwd: AbsolutePath } | { ok: false; why: string };
-  function placeFor(card: Card): Placed {
-    const folders = foldersOf(card, null),
+  function placeFor(card: Card, session: Session | null = null): Placed {
+    const folders = foldersOf(card, session),
       [first] = folders,
       cwd = first === undefined ? notebook.cwd : folders.find(isHere);
     return cwd === undefined
@@ -165,15 +177,23 @@ export function createTabs({
     ok: false,
     why: strings.notResumed(strings.why[why](session.machine)),
   });
-  // Goes to the pane where the session is open. null when it is in none, as when its tab has just been closed.
+  // The pane where a session is open. null when it is in none, as when its tab has just been closed.
+  type Found = { ok: true; pane: string | null } | { ok: false; why: string };
+  async function paneWith(session: Session): Promise<Found> {
+    const pids = processesOf(session.id),
+      pane = (await Promise.all(pids.map(paneOf))).find((one) => one !== null);
+    if (!pane && (await Promise.all(pids.map(isPaneClosed))).includes(false))
+      return { ok: false, why: strings.notInRex };
+    return { ok: true, pane: pane ?? null };
+  }
+  // Goes to that pane. null when there is none.
   async function goTo(card: Card, session: Session): Promise<Shown | null> {
     const found = store.resumable(session);
     if (!found.ok && found.why === "outside") return refusal(session, found.why);
-    const pids = processesOf(session.id),
-      open = (await Promise.all(pids.map(paneOf))).find((one) => one !== null);
-    if (!open && (await Promise.all(pids.map(isPaneClosed))).includes(false))
-      return { ok: false, why: strings.notInRex };
-    const pane = open ?? starting.get(session.id)?.pane;
+    const there = await paneWith(session);
+    if (!there.ok) return there;
+    const { pane: open } = there,
+      pane = open ?? starting.get(session.id)?.pane;
     if (!pane) return null;
     const { ok, err } = await rex(["focus", "-s", pane, pane]);
     if (ok) return inFront(pane, strings.already(card.title));
@@ -297,6 +317,38 @@ export function createTabs({
     return { ok: true, said: unlinked ? strings.notOnCard(notebook.machine) : said };
   }
 
+  // Puts a session that is open back in the app of Claude, which loses it now and then, as when this computer restarts. With
+  // Remote Control there already, the same command would open a menu.
+  async function rejoin(id: string, pane: string): Promise<Reply> {
+    if (isInApp(id)) return { ok: true, said: "" };
+    const isAtRest = openSessions(notebook.claudeDir).some((one) => one.id === id && one.atRest);
+    if (!isAtRest) return { ok: false, said: strings.notAtRest };
+    const ran = await runIn(pane, REMOTE);
+    if (ran === "taken") return { ok: false, said: strings.promptTaken };
+    return ran === "done" && (await untilInApp(id))
+      ? { ok: true, said: "" }
+      : { ok: false, said: strings.notInApp(notebook.machine) };
+  }
+  // Has a past session go on in the app of Claude, for who is on a phone. Claude is sent nothing: they write to it there.
+  async function resume(card: Card, session: Session): Promise<Reply> {
+    const none = noRex();
+    if (none && !none.ok) return { ok: false, said: none.why };
+    if (isStarting(session.id)) return { ok: true, said: "" };
+    const found = store.resumable(session),
+      isOutside = !found.ok && found.why === "outside",
+      there = isOutside ? null : await paneWith(session);
+    if (there && !there.ok) return { ok: false, said: there.why };
+    if (there?.pane) return rejoin(session.id, there.pane);
+    if (!found.ok)
+      return { ok: false, said: strings.notResumed(strings.why[found.why](session.machine)) };
+    const place = placeFor(card, session);
+    if (!place.ok) return { ok: false, said: place.why };
+    const tab = await openTab(card.title, place.cwd, session.id, { is: "resumed in app" });
+    if (tab.ok) return { ok: true, said: "" };
+    console.error(tab.why);
+    return { ok: false, said: strings.notStarted(notebook.machine) };
+  }
+
   async function edit(card: Card): Promise<Shown> {
     const none = noRex();
     if (none) return none;
@@ -307,7 +359,7 @@ export function createTabs({
     return { ...(await inFront(tab.pane, strings.opened(title))), said: strings.edited };
   }
 
-  return { mainSession, isStarting, isJoining, show, start, prepare, send, edit };
+  return { mainSession, isStarting, isJoining, show, start, prepare, send, resume, edit };
 }
 
 type Surroundings = Place & { say: (text: string, tone?: Tone) => void };

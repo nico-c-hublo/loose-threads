@@ -16,8 +16,17 @@ test("a session is open as long as its process runs", () => {
   write(inside(openSessionsOf(claudeDir), "123.json"), '{"pid":'); // being written
   write(inside(openSessionsOf(claudeDir), "123.abc.key"), "x");
   assert.deepEqual(openSessions(claudeDir), [
-    { id: uuid(1), pid: process.pid, busy: true, inApp: null },
+    { id: uuid(1), pid: process.pid, busy: true, atRest: false, inApp: null },
   ]);
+});
+
+test("a session is at rest when Claude neither works nor asks something", () => {
+  const claudeDir = tempFolder(),
+    atRest = (status: string): boolean | undefined => {
+      writeOpen(claudeDir, uuid(1), process.pid, status);
+      return openSessions(claudeDir)[0]?.atRest;
+    };
+  assert.deepEqual(["idle", "busy", "waiting", "other"].map(atRest), [true, false, false, false]);
 });
 
 test("a session with Remote Control has an address in the app of Claude, and nothing else makes one", () => {
