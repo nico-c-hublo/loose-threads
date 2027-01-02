@@ -201,7 +201,9 @@ opens on what to pick up, or on the projects if that is where you last were, and
   [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card says where it is open and, if you let a
   phone start sessions, [puts it back in the app](#resume-a-session-from-there).
 - While it is in sight, what changes in the notebook shows at once.
-- At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait.
+- At the top, one word says that there is no network, or that you have to sign in again, with how many notes wait. When the
+  server has a newer page, “New version” is there too: press it to have that page at once, or it comes the next time you
+  leave the app or come back to it, which then says that it has been updated. What you were writing is kept.
 
 To have it on a phone, outside this computer, a program in front of the server has to answer at an address in https and ask who
 is there: a reverse proxy, with a service to sign in. Say so in the `config.json` of the notebook, by hand:

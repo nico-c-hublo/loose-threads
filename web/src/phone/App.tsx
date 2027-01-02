@@ -13,6 +13,7 @@ import {
   LogIn,
   Pause,
   PenLine,
+  RefreshCw,
   Search,
   TriangleAlert,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import type { Reach } from "./reach.ts";
 import { NoteSheet } from "./NoteSheet.tsx";
 import type { Changing } from "./NoteSheet.tsx";
 import { NoteView } from "./NoteView.tsx";
+import { useNewer } from "./newer.ts";
 import { goBack, goTo, keepTop, topHere, usePlace } from "./going.ts";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
@@ -50,7 +52,8 @@ import type { Draft, Unsent } from "./unsent.ts";
 const SIGN_IN = "/phone/sign-in";
 function Notice({ reach, count }: { reach: Reach; count: number }) {
   const { phone } = useWords(),
-    isOut = reach === "expired";
+    isOut = reach === "expired",
+    hasNewer = useNewer();
   const waiting = count > 0 && (
     <>
       <span aria-hidden="true">
@@ -76,6 +79,13 @@ function Notice({ reach, count }: { reach: Reach; count: number }) {
           {waiting}
         </a>
       )}
+      {/* It comes by itself as soon as they leave the page: this is for who stays on it. */}
+      {hasNewer && reach === "online" && (
+        <button className="notice" title={phone.takeNewer} onClick={() => location.reload()}>
+          <RefreshCw aria-hidden="true" />
+          {phone.newer}
+        </button>
+      )}
     </div>
   );
 }
@@ -86,6 +96,7 @@ const SIGNS = {
   paused: Pause,
   folder: Folder,
   card: List,
+  newer: RefreshCw,
   offline: CloudOff,
   expired: LogIn,
   bad: TriangleAlert,
@@ -140,6 +151,8 @@ function Menu({ place, yours, open }: { place: Place; yours: number; open: (tab:
             <Icon aria-hidden="true" />
             {tab === "resume" && yours > 0 && <em aria-hidden="true">{yours}</em>}
           </span>
+          <span>{names[tab]}</span>
+          {tab === "resume" && yours > 0 && <span className="unseen">, {web.toYou(yours)}</span>}
         </button>
       ))}
     </nav>
@@ -151,8 +164,6 @@ function Top({
   seen,
   card,
   more,
-          <span>{names[tab]}</span>
-          {tab === "resume" && yours > 0 && <span className="unseen">, {web.toYou(yours)}</span>}
 }: {
   place: Place;
   seen: Seen | null;

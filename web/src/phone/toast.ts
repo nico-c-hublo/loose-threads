@@ -3,7 +3,16 @@ import { useSyncExternalStore } from "react";
 
 const SHOWN = 6000; // ms
 
-export type Sign = "done" | "unsent" | "paused" | "folder" | "card" | "offline" | "expired" | "bad";
+export type Sign =
+  | "done"
+  | "unsent"
+  | "paused"
+  | "folder"
+  | "card"
+  | "newer"
+  | "offline"
+  | "expired"
+  | "bad";
 export type Said = { sign: Sign; text: string; undo?: () => void };
 let said: Said | null = null,
   timer: ReturnType<typeof setTimeout> | undefined;

@@ -10,6 +10,7 @@ import { parse } from "../src/store.ts";
 import { HEADERS } from "../src/headers.ts";
 import { printOf } from "../web/phone/offline.ts";
 import { latestNotes, nameOf, placesFor, seenIn } from "../web/src/phone/lists.ts";
+import { hasChanged } from "../web/src/phone/newer.ts";
 import { answeredBy } from "../web/src/phone/reach.ts";
 import { readPlace, writePlace } from "../web/src/phone/place.ts";
 import type { Place } from "../web/src/phone/place.ts";
@@ -47,6 +48,16 @@ test("the address of the phone's page brings back what was shown, or the list th
   for (const place of places) assert.deepEqual(readPlace(writePlace(place), "resume"), place);
   for (const hash of ["", "#", "#other", "#card", "#card=", "#card=%", "#notes"])
     assert.deepEqual(readPlace(hash, "projects"), { at: "projects" }, hash);
+});
+
+test("another page than the last one says so once, and the first one says nothing", () => {
+  const all = new Map<string, string>(),
+    kept = {
+      getItem: (key: string) => all.get(key) ?? null,
+      setItem: (key: string, value: string) => void all.set(key, value),
+    };
+  const said = ["a.js", "a.js", "b.js", "b.js"].map((files) => hasChanged(files, kept));
+  assert.deepEqual(said, [false, false, true, false]);
 });
 
 test("the notes that wait are read back, and what isn't one is left out", () => {

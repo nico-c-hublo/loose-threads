@@ -131,7 +131,8 @@ em.yours {
   font-size: 1rem;
   text-decoration: none;
 }
-a.notice {
+:is(a, button).notice {
+  width: 100%;
   color: var(--ink);
   font-weight: 700;
 }
@@ -152,6 +153,9 @@ a.notice {
 
 .view {
   position: relative; /* what is hidden in it stays in it */
+.notice:active {
+  background: var(--line);
+}
   flex: 1;
   padding: 0.5rem var(--edge-in) 1.75rem;
   overflow-y: auto;
