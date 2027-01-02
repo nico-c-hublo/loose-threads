@@ -11,7 +11,7 @@ import { isMissing } from "./errors.ts";
 import { createFiler } from "./filing.ts";
 import { openNotebook } from "./notebook.ts";
 import { expand, shorten } from "./paths.ts";
-import { plain } from "./plain.ts";
+import { plainLine } from "./plain.ts";
 import { readRequest } from "./protocol.ts";
 import type { Answer, CardForMod, ToolAnswer, Found, Past, Unfiled, Verdict } from "./protocol.ts";
 import { syncText, stringsFor } from "./strings/index.ts";
@@ -115,7 +115,8 @@ function handle(store: Store): Found | (Found & Past) | ToolAnswer {
   }
   // The person's own words for a card. Of several with that title, one that isn't closed comes first.
   function titled(title: string): Card | undefined {
-    const same = cards.filter((card) => plain(card.title) === plain(title)).toSorted(latestFirst);
+    const wanted = plainLine(title),
+      same = cards.filter((card) => plainLine(card.title) === wanted).toSorted(latestFirst);
     return same.find((card) => !isClosed(card)) ?? same[0];
   }
   function cardNamed(id: string): Card {

@@ -134,7 +134,7 @@ test("what another session may have asked stays on the card that one leaves", ()
   );
 });
 
-test("a title given in the terminal finds its card, without its accents and however old, an open one first", () => {
+test("a title given in the terminal finds its card, whatever its accents and spaces and however old, an open one first", () => {
   const old = (id: string, title: string, status: string): void =>
     void write(
       inside(PERSO, `${id}.md`),
@@ -147,7 +147,9 @@ test("a title given in the terminal finds its card, without its accents and howe
     const past = readPast(runBridge({ do: "read", ...session(46, cad, PERSO_CLAUDE), title }));
     return past.mismatched ? undefined : past.named?.id;
   };
-  assert.deepEqual(["piece a peindre", "Déjà peinte", "Pièce", ""].map(named), [
+  const pasted = "piece a\n  peindre"; // from a terminal that cut the line
+  assert.deepEqual(["piece a peindre", pasted, "Déjà peinte", "Pièce", ""].map(named), [
+    "a",
     "a",
     "ccc",
     undefined,

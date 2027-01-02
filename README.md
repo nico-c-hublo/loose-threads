@@ -520,7 +520,7 @@ Run both once for each Claude Code configuration you use (`CLAUDE_CONFIG_DIR`).
 - A session started from the notebook is on its card already. In any other, `/thread` proposes a new card, or
   the one that is already about this; `/thread <title>` asks nothing. On a card, `/thread` says which one.
 - `/thread <title>` also puts a session on another card, at any time: when the subject has changed on the way, or when it
-  was filed on the wrong one. It goes to the card that has this title, whatever its accents and capitals, or else to a
+  was filed on the wrong one. It goes to the card that has this title, whatever its accents, capitals and spaces, or else to a
   new one, and says which of the two it was. A session is on one card only: the one it was on loses it, with what this
   session asked there. The rest of that card stays, even if no session is left on it: read it again, as this session may
   have written there.
