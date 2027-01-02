@@ -157,7 +157,7 @@ loose-threads move CARD --under CARD           put a card under another
 loose-threads move CARD --project PROJECT      or at the root of a project; none for no project
 loose-threads needs CARD CARD...               what must be done first, in full; none for nothing
 loose-threads priority CARD 1|2|3|none         put a card first, or no longer
-loose-threads type CARD build|epic|none        something to make, an epic, or something to find out
+loose-threads type CARD build|bug|epic|none    something to make, to repair, an epic, or to find out
 loose-threads sync                             exchange the cards with your other machines now
 
 CARD and PROJECT: the name of the file, or any part of it or of the title that only one has.
@@ -193,7 +193,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
         : `“${title}” is priority ${place}${before ? `, instead of “${before}”` : ""}.`,
     synced: "The notebook is synchronized.",
     typed: (title: string, type: Type | null) =>
-      `“${title}” is ${{ build: "a build", epic: "an epic", none: "an exploration" }[type ?? "none"]}.`,
+      `“${title}” is ${{ build: "a build", bug: "a bug", epic: "an epic", none: "an exploration" }[type ?? "none"]}.`,
   },
   // What the web interface says, and the command that starts it. The rest is the panel's.
   web: {
@@ -253,7 +253,9 @@ Notebook: ${home}. It depends on the folder you are in.`,
       complete: "Steps all done",
       claimed: "To confirm",
     },
-    types: { build: "Build", exploration: "Exploration" },
+    type: "Type",
+    types: { exploration: "Exploration", build: "Build", bug: "Bug", epic: "Epic" },
+    unstarted: "Not started",
     toYou: (count: number) => `${count} for you`,
     // How many threads of a project are closed, of each sort.
     closed: (done: number, aside: number) =>
@@ -394,8 +396,6 @@ Notebook: ${home}. It depends on the folder you are in.`,
     atRoot: "At the root of a project",
     sameProject: "its project",
     noteUnder: "Note an idea under it…",
-    makeEpic: "Make it an epic",
-    noEpic: "No longer an epic",
     // A session that a model wasn't sure of, and what the person makes of it.
     toReview: "To review",
     whereToFile: "Where does this session go?",
@@ -559,6 +559,7 @@ Notebook: ${home}. It depends on the folder you are in.`,
     countUnsent: (count: number) => (count === 1 ? "1 note waiting" : `${count} notes waiting`),
     sent: (count: number) => (count === 1 ? "Sent" : `${count} sent`),
     noted: "Noted",
+    noteHere: "Note something on it",
     changeNote: "Change this note",
     change: "Change",
     remove: "Remove",

@@ -1,8 +1,11 @@
-// The sign of what a thread is: its shape says the type, its color and its icon the kind.
+// The sign of what a thread is: its shape says the type, its color the kind, and its icon the kind too or, when there is
+// nothing more to say of it than that it is in progress, the type.
 import {
+  Bug,
   Check,
-  Ellipsis,
+  Compass,
   Flag,
+  Hammer,
   Layers,
   Lightbulb,
   MessageCircleQuestionMark,
@@ -12,24 +15,30 @@ import {
   SquareCheck,
   SquareTerminal,
 } from "lucide-react";
-import type { Card } from "../../src/card.ts";
+import type { Card, Type } from "../../src/card.ts";
 import { useCalls } from "./calls.ts";
-import { isBuild, useKindName } from "./kind.ts";
+import { shapeOf, useKindName } from "./kind.ts";
 import type { Kind } from "./kind.ts";
 
-const ICONS = {
+// What a thread can be for, in the order of the menus. A card that has no type is an exploration.
+export const TYPE_ICONS = {
+  exploration: Compass,
+  build: Hammer,
+  bug: Bug,
+  epic: Layers,
+} satisfies Record<Type | "exploration", unknown>;
+export const ICONS = {
   waiting: MessageCircleQuestionMark,
   complete: Flag,
   claimed: SquareCheck,
   busy: SquareTerminal,
-  active: Ellipsis,
   epic: Layers,
   idea: Lightbulb,
   dormant: Moon,
   paused: Pause,
   done: Check,
   aside: Minus,
-} satisfies Record<Kind, unknown>;
+} satisfies Record<Exclude<Kind, "active">, unknown>;
 
 // Drawn once around the sign of a thread that starts to wait for the person, or is complete.
 export function Ring({ card }: { card: string }) {
@@ -46,10 +55,12 @@ export function AskSign({ kind }: { kind: Kind }) {
 }
 type Signed = { kind: Kind; card?: Pick<Card, "id" | "type">; title?: string };
 export function Knot({ kind, card, title }: Signed) {
-  const Icon = ICONS[kind];
+  const type = card?.type ?? "exploration",
+    isOfType = kind === "active" || (kind === "idea" && type === "bug"),
+    Icon = isOfType ? TYPE_ICONS[type] : ICONS[kind];
   return (
     <span
-      className={`knot ${kind}${card && isBuild(kind, card) ? " build" : ""}`}
+      className={["knot", kind, card && shapeOf(kind, card)].filter(Boolean).join(" ")}
       aria-hidden="true"
       title={title}
     >

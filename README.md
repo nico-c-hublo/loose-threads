@@ -94,9 +94,11 @@ a session starts there when nothing on its card says where, so write another fol
 - “Done in another thread…”, there too, is for a thread whose work went on in another one, as an idea that became a part
   of something larger. Choose that one: this thread is done, and each of the two cards links to the other. A thread that
   is done already can say it later. Put back in progress, it no longer does.
-- “Make it an epic”, there too, is for a thread that has grown into a broad question, for others under it to answer. It
-  keeps its sessions, and Claude still keeps its card up to date. “No longer an epic” takes it back. A thread that has
-  others under it and no session of its own is one already.
+- “Type”, there too, says what the thread is for: an exploration, which has something to find out, a build, something to make, a
+  bug, something that doesn't work as it should, or an epic, a broad question for others under it to answer. An idea can have one
+  too, and a bug that nothing was done about yet is “not started”. An epic
+  keeps its sessions, and Claude still keeps its card up to date. A thread that has
+  others under it and no session of its own is one already, whatever you choose: “Type” isn't there.
 - “Move elsewhere…”, there too, asks where to put the thread: at the root of a project or, once you type a part of a
   title, under another thread. Those that are under it follow.
 - In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
@@ -133,8 +135,9 @@ a session starts there when nothing on its card says where, so write another fol
 - In a project, the sign of a thread says what it is: an epic, a broad question that the threads under it answer, an
   idea, one that waits for your answer, whose steps are all done, in which something looks done, that Claude is working on, that is in progress,
   dormant, paused, done or set aside. An epic that waits for your answer, whose steps are all done, or in which something looks done, has that sign
-  instead, as any other thread. A build is a square, an exploration a circle. The signs that say whose move it is are named above
-  the threads, with those of a build and of an epic, and stay in sight as you scroll; the others are named under the pointer. The arrows
+  instead, as any other thread. A build is a square, a bug a diamond, an exploration a circle, and while it is in progress a thread
+  has the icon that its type has in the menu. The signs that say whose move it is are named above
+  the threads, with those of a build, of a bug and of an epic, and stay in sight as you scroll; the others are named under the pointer. The arrows
   go from one thread to the next, `→` and `←` unfold and fold, and `⏎` goes to the button of the one that is chosen. Those that are done or set aside
   are behind a link, except the one that is chosen.
 - A branch where everything is dormant or paused is folded when you open the project, and from then on only you fold and
@@ -197,7 +200,10 @@ opens on what to pick up, or on the projects if that is where you last were, and
   for the network: a card may have changed by then.
 - On a card, the steps are on the same line as on the computer. Press the name of a step to tick it, or to go to the thread that
   it became. The tasks of a step that is done are behind their count, at the end of its name.
-- There too, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
+- Press the sign of a thread, or hold its line for a moment, and its menu opens, in any list: its status, its type, the three
+  places, a note on its card, or another place for it. The sign on its card and the three dots open the same one. What you choose shows
+  at once, and “Undo” takes it back.
+- On a card, you can also tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.
 - “Open in Claude”, on the card of a thread, goes to its session that is open, in the app of Claude. The session needs
   [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card says where it is open and, if you let a
@@ -301,7 +307,7 @@ it. For your own terminal, run this once, in the folder of this repository:
 | `loose-threads move CARD --under CARD` or `--project PROJECT` | Put a card under another, or at the root of a project |
 | `loose-threads needs CARD CARD...`                            | Say everything that must be done before the first one |
 | `loose-threads priority CARD 1`                               | Put a card in one of the three places, 1 to 3         |
-| `loose-threads type CARD build` or `epic`                     | Say that a thread is a build or an epic               |
+| `loose-threads type CARD build`, `bug` or `epic`              | Say that a thread is a build, a bug or an epic        |
 | `loose-threads sync`                                          | Exchange the cards with your other machines now       |
 
 - A card or a project goes by the name of its file, or by any part of that name or of the title that only
@@ -442,7 +448,7 @@ is shown as it is. A card changed elsewhere, by an editor or by Claude, shows at
     ---
     title: "Slow CI on main"
     status: active           (idea, active, paused, done, or aside if you gave up on it)
-    type: build              (if it is something to make, or epic; without it, something to find out)
+    type: build              (if it is something to make, bug or epic; without it, something to find out)
     date: 2026-12-18         (last activity)
     dir: ~/code/app           (if the thread has a project)
     branch: fix/slow-ci      (if its work is on one)

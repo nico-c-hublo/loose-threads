@@ -47,10 +47,11 @@ export const isDormant = (
   today: string,
 ): boolean => status === "active" && daysBetween(date, today) > AWAKE;
 
-// What a thread is for: something to make, whose outcome is known, or a broad question that those under it answer.
-// Without a type, it is something to find out.
-export const TYPES = ["build", "epic"] as const;
+// What a thread is for: something to make, whose outcome is known, something that doesn't work as it should, or a broad
+// question that those under it answer. Without a type, it is something to find out.
+export const TYPES = ["build", "bug", "epic"] as const;
 export type Type = (typeof TYPES)[number];
+export const isType = (value: unknown): value is Type => TYPES.some((one) => one === value);
 // As a card says it. A build was written `task` at first, and there are cards that still are.
 export const typeNamed = (text: string | undefined): Type | null =>
   text === "task" ? "build" : (TYPES.find((one) => one === text) ?? null);

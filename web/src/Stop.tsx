@@ -15,11 +15,12 @@ export function useTurn(): (thread: Placed, today: string) => string | null {
     return kind === "complete" || kind === "claimed" ? web.kinds[kind] : null;
   };
 }
-// The same, where a thread that waits for nobody can be too.
+// The same, where a thread that waits for nobody can be too. An idea says what it is for: nothing else does yet.
 export function useStand(): (thread: Placed, today: string) => string {
   const turn = useTurn(),
     nameOf = useKindName();
-  return (thread, today) => turn(thread, today) ?? nameOf(thread.kind);
+  return (thread, today) =>
+    turn(thread, today) ?? nameOf(thread.kind, thread.kind === "idea" ? thread.card : undefined);
 }
 
 type Faced = {

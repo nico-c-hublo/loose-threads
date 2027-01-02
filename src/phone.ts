@@ -24,9 +24,8 @@ export const isLetIn = (headers: IncomingHttpHeaders, secret: string, { user }: 
 const ASKED = new Set([
   "GET /",
   "GET /phone",
-  ...["note", "rewrite", "attach", "tick", "refuse", "aside", "status", "move", "undo"].map(
-    (what) => `POST /api/${what}`,
-  ),
+  ...["note", "rewrite", "attach", "tick", "refuse", "aside"].map((what) => `POST /api/${what}`),
+  ...["status", "type", "priority", "move", "undo"].map((what) => `POST /api/${what}`),
 ]);
 // These are for a phone alone: on this computer, what is for Claude is sent from its own tab.
 export const STARTS: ReadonlySet<string> = new Set(

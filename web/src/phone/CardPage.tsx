@@ -10,10 +10,11 @@ import { countLeft, leftIn } from "../../../src/steps.ts";
 import { spotOf } from "../../../src/tree.ts";
 import { unmarked } from "../blocks.ts";
 import type { Claims } from "../claims.ts";
+import { useKindName } from "../kind.ts";
 import { AskSign } from "../Knot.tsx";
 import { Facts, Lines, Said } from "../Said.tsx";
 import { StepCount } from "../Steps.tsx";
-import { useStand } from "../Stop.tsx";
+import { useTurn } from "../Stop.tsx";
 import { useDay, useWords } from "../words.ts";
 import { openOf, resumedOf } from "./sessions.ts";
 import type { OpenOne, Start } from "./sessions.ts";
@@ -22,7 +23,7 @@ import type { Seen } from "./lists.ts";
 import { Steps, TaskLines } from "./Plan.tsx";
 import type { Ticked } from "./Plan.tsx";
 import type { Changing } from "./NoteSheet.tsx";
-import { Waiting } from "./Stop.tsx";
+import { SignButton, Waiting } from "./Stop.tsx";
 import { say } from "./toast.ts";
 import type { Unsent } from "./unsent.ts";
 
@@ -166,7 +167,8 @@ type Shown = {
 };
 export function CardPage({ card, seen, unsent, doing, move, start, begin, change }: Shown) {
   const { phone, web, panel, cli } = useWords(),
-    standOf = useStand(),
+    turnOf = useTurn(),
+    nameOf = useKindName(),
     day = useDay(),
     { now, kinds, ways, trees } = seen,
     way = ways.get(card.id) ?? null,
@@ -199,9 +201,14 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
   return (
     <article>
       <h1>{unmarked(card.title)}</h1>
-      <p className="hint">
-        {[standOf({ card, project, kind }, now.today), project?.title].filter(Boolean).join(" · ")}
-      </p>
+      <div className="stands">
+        <SignButton card={card} kind={kind} />
+        <p className="hint">
+          {[turnOf({ card, project, kind }, now.today) ?? nameOf(kind, card), project?.title]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
       {card.asks && (
         <div className="ask">
           <AskSign kind={kind} />

@@ -1,6 +1,14 @@
 // What the person does with a thread from the phone. Nothing but a note can wait for the network: the card may have changed
 // by then.
-import type { Card, Decision, Destination, KeptClaim, Tickable } from "../../../src/card.ts";
+import type {
+  Card,
+  Decision,
+  Destination,
+  KeptClaim,
+  Priority,
+  Tickable,
+  Type,
+} from "../../../src/card.ts";
 import { countLeft, leftIn } from "../../../src/steps.ts";
 import type { Noted } from "../../../src/noted.ts";
 import type { Way } from "../../../src/steps.ts";
@@ -9,7 +17,7 @@ import type { Strings } from "../../../src/strings/index.ts";
 import { act, changeUnsent, note, prepare, putBackUnsent, reachNow, sendPrompt } from "./link.ts";
 import { goTo } from "./going.ts";
 import { say } from "./toast.ts";
-import type { Said } from "./toast.ts";
+import type { Sign } from "./toast.ts";
 import type { Draft, Unsent } from "./unsent.ts";
 
 export function doingIn({ phone, panel, web }: Strings) {
@@ -20,19 +28,21 @@ export function doingIn({ phone, panel, web }: Strings) {
     say({ sign: reach, text: reach === "offline" ? phone.offline : phone.expired });
     return false;
   }
-  // `done` is what is said once it is, null when it shows by itself.
-  async function ask(
-    path: string,
-    what: object,
-    done: Omit<Said, "undo"> | null,
-  ): Promise<boolean> {
+  // `done` is what is said once it is, null when it shows by itself. Without a text, it is what the server says.
+  type Done = { sign: Sign; text: string | null };
+  async function ask(path: string, what: object, done: Done | null): Promise<boolean> {
     if (!isReached()) return false;
     const reply = await act(path, what);
     if (!reply) isReached();
     else if (!reply.ok) say({ sign: "bad", text: reply.said });
     else {
       const { undo } = reply;
-      say(done && { ...done, ...(undo !== undefined && { undo: () => takeBack(undo) }) });
+      say(
+        done && {
+          ...{ sign: done.sign, text: done.text ?? reply.said },
+          ...(undo !== undefined && { undo: () => takeBack(undo) }),
+        },
+      );
     }
     return reply?.ok === true;
   }
@@ -81,6 +91,15 @@ export function doingIn({ phone, panel, web }: Strings) {
       const sign = status === "paused" ? "paused" : "done";
       void ask("status", { card: card.id, status }, { sign, text: panel.standing[status] });
     },
+    setType: (card: Card, type: Type | null): void =>
+      void ask(
+        "type",
+        { card: card.id, type },
+        { sign: type ?? "exploration", text: web.types[type ?? "exploration"] },
+      ),
+    // Which thread loses the place is only known there.
+    prioritize: (card: Card, place: Priority | null): void =>
+      void ask("priority", { card: card.id, place }, { sign: "priority", text: null }),
     move: (card: Card, to: Destination, name: string): void =>
       void ask(
         "move",

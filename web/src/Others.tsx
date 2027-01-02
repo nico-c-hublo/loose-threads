@@ -11,10 +11,11 @@ import {
   Separator,
   SubmenuTrigger,
 } from "react-aria-components";
-import { Check, ChevronRight, Ellipsis } from "lucide-react";
-import { PRIORITIES, isClosed, isPriority } from "../../src/card.ts";
-import type { Card, Decision, Priority } from "../../src/card.ts";
+import { Check, CheckCheck, ChevronRight, Ellipsis, Play } from "lucide-react";
+import { PRIORITIES, TYPES, isClosed, isPriority, isType } from "../../src/card.ts";
+import type { Card, Decision, Priority, Type } from "../../src/card.ts";
 import { placeOf, prioritiesOf } from "../../src/tree.ts";
+import { ICONS, TYPE_ICONS } from "./Knot.tsx";
 import { useWords } from "./words.ts";
 
 // The three places, each with the thread that has it: choosing one that is taken puts this thread there instead.
@@ -64,6 +65,46 @@ function PriorityMenu({ card, cards, prioritize }: Places) {
   );
 }
 
+// What the thread is for, each with the icon of its sign.
+export const EXPLORATION = "exploration"; // which a card says by having no type
+type Typed = { card: Card; setType: (type: Type | null) => void };
+function TypeMenu({ card, setType }: Typed) {
+  const { web } = useWords(),
+    now = card.type ?? EXPLORATION;
+  return (
+    <SubmenuTrigger>
+      <MenuItem textValue={`${web.type}, ${web.types[now]}`}>
+        {web.type}
+        <small>{web.types[now]}</small>
+        <ChevronRight aria-hidden="true" />
+      </MenuItem>
+      <Popover className="menu under" offset={2} crossOffset={-6}>
+        <Menu
+          aria-label={web.type}
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[now]}
+          onSelectionChange={(keys) => {
+            const [type] = keys === "all" ? [] : keys;
+            if (type !== undefined && type !== now) setType(isType(type) ? type : null);
+          }}
+        >
+          {([EXPLORATION, ...TYPES] as const).map((type) => {
+            const Icon = TYPE_ICONS[type];
+            return (
+              <MenuItem key={type} id={type} textValue={web.types[type]}>
+                <Icon aria-hidden="true" />
+                <span>{web.types[type]}</span>
+                {type === now && <Check aria-hidden="true" />}
+              </MenuItem>
+            );
+          })}
+        </Menu>
+      </Popover>
+    </SubmenuTrigger>
+  );
+}
+
 // What the person can say of where the thread stands. Two lines or fewer aren't worth a menu of their own.
 function StatusMenu({ card, children }: { card: Card; children: ReactNode[] }) {
   const { panel } = useWords(),
@@ -85,24 +126,24 @@ function StatusMenu({ card, children }: { card: Card; children: ReactNode[] }) {
 
 // Opens a window, which gives the keyboard back once it is closed.
 export type Asking = (back: () => void) => void;
-type Shown = Places & {
-  start: (() => void) | null; // null when it is beside the menu already
-  edit: () => void;
-  decisions: Decision[];
-  decide: (status: Decision, back: () => void) => void; // it may ask about what is left first
-  epic: boolean | null;
-  setEpic: (epic: boolean) => void;
-  sayDoneIn: Asking;
-  moveElsewhere: Asking;
-  noteUnder: Asking;
-};
+type Shown = Places &
+  Typed & {
+    start: (() => void) | null; // null when it is beside the menu already
+    edit: () => void;
+    decisions: Decision[];
+    decide: (status: Decision, back: () => void) => void; // it may ask about what is left first
+    canHaveType: boolean;
+    sayDoneIn: Asking;
+    moveElsewhere: Asking;
+    noteUnder: Asking;
+  };
 export function Others({
   start,
   edit,
   decisions,
   decide,
-  epic,
-  setEpic,
+  canHaveType,
+  setType,
   sayDoneIn,
   moveElsewhere,
   noteUnder,
@@ -117,18 +158,23 @@ export function Others({
     done: web.end,
     aside: web.setAside,
   };
-  const item = (one: Decision) => (
-    <MenuItem key={one} onAction={() => decide(one, back)}>
-      {names[one]}
-    </MenuItem>
-  );
+  const item = (one: Decision) => {
+    const Icon = one === "active" ? Play : ICONS[one];
+    return (
+      <MenuItem key={one} textValue={names[one]} onAction={() => decide(one, back)}>
+        <Icon aria-hidden="true" />
+        {names[one]}
+      </MenuItem>
+    );
+  };
   const standings = [
     ...decisions.filter((one) => one !== "aside").map(item),
     // One that is done already may have been done elsewhere: the person can say so later.
     ...(places.card.status === "aside"
       ? []
       : [
-          <MenuItem key="elsewhere" onAction={() => sayDoneIn(back)}>
+          <MenuItem key="elsewhere" textValue={web.doneElsewhere} onAction={() => sayDoneIn(back)}>
+            <CheckCheck aria-hidden="true" />
             {web.doneElsewhere}
           </MenuItem>,
         ]),
@@ -148,14 +194,12 @@ export function Others({
           <Separator />
           <MenuSection aria-label={panel.status}>
             <StatusMenu card={places.card}>{standings}</StatusMenu>
+            {canHaveType && <TypeMenu card={places.card} setType={setType} />}
             {!isClosed(places.card) && <PriorityMenu {...places} />}
           </MenuSection>
           <Separator />
           <MenuItem onAction={() => moveElsewhere(back)}>{web.move}</MenuItem>
           <MenuItem onAction={() => noteUnder(back)}>{web.noteUnder}</MenuItem>
-          {epic !== null && (
-            <MenuItem onAction={() => setEpic(epic)}>{epic ? web.makeEpic : web.noEpic}</MenuItem>
-          )}
         </Menu>
       </Popover>
     </MenuTrigger>

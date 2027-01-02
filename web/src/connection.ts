@@ -8,6 +8,7 @@ import type {
   TaskAt,
   TaskDestination,
   Tickable,
+  Type,
 } from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { News, Reply } from "../../src/snapshot.ts";
@@ -161,8 +162,8 @@ export const finishIn = (card: string, doneIn: string): Promise<Reply | null> =>
 export const moveThread = (card: string, to: Destination): Promise<Reply | null> =>
   ask("/api/move", { card, ...to });
 // Makes a thread an epic, or no longer one.
-export const setEpic = (card: string, epic: boolean): Promise<Reply | null> =>
-  ask("/api/epic", { card, epic });
+export const setType = (card: string, type: Type | null): Promise<Reply | null> =>
+  ask("/api/type", { card, type });
 export const noteIdea = (title: string, to: Destination): Promise<Reply | null> =>
   ask("/api/idea", { title: title.slice(0, LONGEST), ...to });
 // Puts a session that waits for the person on a card, or on a new one of its own.

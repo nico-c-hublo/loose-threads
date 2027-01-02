@@ -18,9 +18,9 @@ import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
 import { takes } from "./destinations.ts";
 import { Grip } from "./Grip.tsx";
-import { isClosedKind, isBuild, isYours, useKindName } from "./kind.ts";
+import { isClosedKind, isYours, shapeOf, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
-import { Knot } from "./Knot.tsx";
+import { Knot, TYPE_ICONS } from "./Knot.tsx";
 import { MiniWay } from "./MiniWay.tsx";
 import { useGlide } from "./motion.ts";
 import { cardsIn, foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
@@ -154,16 +154,23 @@ function Legend({ cards, kinds }: { cards: Card[]; kinds: Kinds }) {
   const kindIn = (card: Card): Kind => kinds.get(card.id) ?? card.status,
     seen = new Set(cards.map(kindIn)),
     named = NAMED.filter((kind) => seen.has(kind)),
-    hasBuild = cards.some((card) => isBuild(kindIn(card), card));
-  if (!hasBuild && !named.length) return null;
+    shapes = (["build", "bug"] as const).filter((shape) =>
+      cards.some((card) => shapeOf(kindIn(card), card) === shape),
+    );
+  if (!shapes.length && !named.length) return null;
   return (
     <ul className="legend">
-      {hasBuild && (
-        <li>
-          <i className="knot shape build" />
-          {web.types.build}
-        </li>
-      )}
+      {shapes.map((shape) => {
+        const Icon = TYPE_ICONS[shape];
+        return (
+          <li key={shape}>
+            <i className={`knot shape ${shape}`}>
+              <Icon strokeWidth={2.5} aria-hidden="true" />
+            </i>
+            {web.types[shape]}
+          </li>
+        );
+      })}
       {named.map((kind) => (
         <li key={kind}>
           <Knot kind={kind} />

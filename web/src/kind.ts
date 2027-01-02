@@ -1,5 +1,5 @@
 // What a thread is, for the one who looks at its tree: an epic, an idea, or where it stands. The page
-// gives each kind a sign and a color of its own, and the sign of a build another shape.
+// gives each kind a sign and a color of its own, and the sign of a build or of a bug another shape.
 import { isClosed, isDormant, standingOf } from "../../src/card.ts";
 import type { Card, Standing } from "../../src/card.ts";
 import { isBusy } from "../../src/snapshot.ts";
@@ -71,12 +71,13 @@ export function kindsOf(trees: Tree[], now: Now, ways: Ways): Kinds {
   return kinds;
 }
 
-// An epic is only there for the threads under it, whatever its type.
-export const isBuild = (kind: Kind, { type }: Pick<Card, "type">): boolean =>
-  type === "build" && kind !== "epic";
+// The shape of its sign: a square for a build, a diamond for a bug, and a circle, null, for the others. An epic is only there
+// for the threads under it, whatever its type.
+export const shapeOf = (kind: Kind, { type }: Pick<Card, "type">): "build" | "bug" | null =>
+  kind === "epic" || type === "epic" ? null : type;
 
-// A build says that it is one, and so does an epic whose sign says something else. The others are explorations, as most
-// threads are.
+// A build says that it is one, as a bug, and an epic whose sign says something else. The others are explorations, as most
+// threads are. Nobody has the idea of a bug: one that nothing was done about yet isn't started.
 export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string {
   const { web, panel } = useWords();
   return (kind, card) => {
@@ -88,7 +89,7 @@ export function useKindName(): (kind: Kind, card?: Pick<Card, "type">) => string
       kind === "claimed"
         ? web.kinds[kind]
         : panel.standing[kind];
-    if (card && isBuild(kind, card)) return `${web.types.build} · ${name}`;
-    return card?.type === "epic" && kind !== "epic" ? `${web.kinds.epic} · ${name}` : name;
+    if (!card?.type || kind === "epic") return name;
+    return `${web.types[card.type]} · ${card.type === "bug" && kind === "idea" ? web.unstarted : name}`;
   };
 }

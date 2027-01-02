@@ -54,7 +54,7 @@ test("a card says its project, its parent, what it needs and its priority", () =
   ]);
 });
 
-test("a card says that its thread is a build or an epic, and is an exploration otherwise", () => {
+test("a card says that its thread is a build, a bug or an epic, and is an exploration otherwise", () => {
   const { store } = notebookOf({ a: [], b: ["type: build"], c: ["type: epic"], d: ["type: x"] });
   const types = () =>
     Object.fromEntries(store.load().map((card): [string, Card["type"]] => [card.id, card.type]));
@@ -65,6 +65,8 @@ test("a card says that its thread is a build or an epic, and is an exploration o
   assert.deepEqual(types(), { a: "build", b: null, c: "epic", d: null });
   assert.equal(get(store, "a"), text("a", ["type: build"]));
   assert.equal(get(store, "b"), text("b", []));
+  store.setType("d", "bug");
+  assert.equal(types()["d"], "bug");
 });
 
 test("a card that still says task is a build, and is only written again when its type changes", () => {

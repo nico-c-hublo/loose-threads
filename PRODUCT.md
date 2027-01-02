@@ -57,7 +57,7 @@ and without having to remember what was in progress.
 
 - Today the page shows the notebook, goes to sessions and starts them, for the next step too, opens a card in the
   editor, puts the projects in order, ticks steps and tasks or sets them aside, moves tasks, makes a step a thread,
-  changes the status of a thread, says in which other it was done, makes it an epic, puts it in one of the three places,
+  changes the status of a thread, says in which other it was done, says what it is for, puts it in one of the three places,
   moves it under another or to another project, and notes ideas.
 - It asks what only the person can say: where a new session goes, whether what looks done is, what becomes of what is left
   over. It also holds the settings.
@@ -71,7 +71,7 @@ and without having to remember what was in progress.
 - The large page needs Rex, and brings it to the front in the macOS way. That of the phone needs it only
   to start a session, on the computer of the server.
 - The page of the phone shows what to pick up, the projects and the cards, takes notes, without a network too, lets them be written again, and changes what can
-  be told by a word or a tick. What takes more than that stays on the other page. It goes to the sessions that the app of Claude can show, and starts one if the notebook lets it.
+  be told by a word, an icon or a tick: where a thread stands, what it is for, its place. What takes more than that stays on the other page. It goes to the sessions that the app of Claude can show, and starts one if the notebook lets it.
 - A notebook is only reachable from outside when its `config.json` says so, behind a program that asks who is there.
 - Out of scope: sharing a notebook with a team.
 

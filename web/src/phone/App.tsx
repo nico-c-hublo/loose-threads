@@ -8,6 +8,7 @@ import {
   Clock,
   CloudOff,
   Ellipsis,
+  Flag,
   Folder,
   List,
   LogIn,
@@ -17,16 +18,14 @@ import {
   Search,
   TriangleAlert,
 } from "lucide-react";
-import type { Card, Decision } from "../../../src/card.ts";
+import type { Card } from "../../../src/card.ts";
 import { isJustNoted } from "../../../src/noted.ts";
 import { stringsFor } from "../../../src/strings/index.ts";
-import { spotOf } from "../../../src/tree.ts";
 import { unmarked } from "../blocks.ts";
-import { decisionsFor, movesOf } from "../moves.ts";
+import { TYPE_ICONS } from "../Knot.tsx";
 import { Words, langOfReader, useWords } from "../words.ts";
 import { CardPage } from "./CardPage.tsx";
 import { doingIn } from "./doing.ts";
-import type { Doing } from "./doing.ts";
 import { ProjectList, ResumeList, SearchList, ThreadList } from "./Lists.tsx";
 import { seenIn } from "./lists.ts";
 import type { Seen } from "./lists.ts";
@@ -35,13 +34,16 @@ import type { Reach } from "./reach.ts";
 import { NoteSheet } from "./NoteSheet.tsx";
 import type { Changing } from "./NoteSheet.tsx";
 import { NoteView } from "./NoteView.tsx";
+import { MenuOf } from "./menus.ts";
+import type { Menus } from "./menus.ts";
+import { MenuSheet } from "./MenuSheet.tsx";
 import { useNewer } from "./newer.ts";
 import { goBack, goTo, keepTop, topHere, usePlace } from "./going.ts";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
 import { startOf } from "./sessions.ts";
 import type { Start } from "./sessions.ts";
-import { PlaceSheet, Sheet } from "./Sheet.tsx";
+import { PlaceSheet } from "./Sheet.tsx";
 import { StartSheet } from "./StartSheet.tsx";
 import { say, useSaid } from "./toast.ts";
 import type { Sign } from "./toast.ts";
@@ -96,6 +98,8 @@ const SIGNS = {
   paused: Pause,
   folder: Folder,
   card: List,
+  priority: Flag,
+  ...TYPE_ICONS,
   newer: RefreshCw,
   offline: CloudOff,
   expired: LogIn,
@@ -224,70 +228,15 @@ function openSearch(): void {
   document.querySelector<HTMLInputElement>(".view .find")?.focus();
 }
 
-// What the person can decide of a thread, and where else it can go. A session starts from here when the card has something
-// else to offer first.
-type Chosen = {
-  card: Card;
-  seen: Seen;
-  doing: Doing;
-  start: Start | null;
-  begin: () => void;
-  move: () => void;
-  close: () => void;
-};
-function MoreSheet({ card, seen, doing, start, begin, move, close }: Chosen) {
-  const { web, phone } = useWords(),
-    { kinds, ways, trees, now } = seen,
-    kind = kinds.get(card.id) ?? card.status,
-    under = spotOf(trees, card.id)?.under ?? [],
-    // It goes to no session from here: none is the one to go to.
-    moves = movesOf(card, kind, ways, { main: {}, sessions: now.sessions }),
-    decisions = decisionsFor(card, under, moves);
-  const names = {
-    active: card.status === "idea" ? web.begin : web.goOn,
-    paused: web.pause,
-    done: web.end,
-    aside: web.setAside,
-  } satisfies Record<Decision, string>;
-  return (
-    <Sheet title={unmarked(card.title)} from="below" close={close}>
-      <ul>
-        {start && !start.isFirst && (
-          <li>
-            <button className="choice" aria-haspopup="dialog" onClick={begin}>
-              <span>{phone.startOn(start.on)}</span>
-            </button>
-          </li>
-        )}
-        {decisions.map((status) => (
-          <li key={status}>
-            <button
-              className="choice"
-              onClick={() => {
-                close();
-                doing.decide(card, status, ways.get(card.id) ?? null);
-              }}
-            >
-              <span>{names[status]}</span>
-            </button>
-          </li>
-        ))}
-        <li className="apart">
-          <button className="choice" aria-haspopup="dialog" onClick={move}>
-            <span>{web.move}</span>
-          </button>
-        </li>
-      </ul>
-    </Sheet>
-  );
-}
-
 // A note goes where the person is, unless they have begun one that goes elsewhere.
 function draftFrom(draft: Draft, place: Place, card: Card | undefined): Draft {
   if (draft.text.trim()) return draft;
   if (card && card.status !== "idea") return { text: "", to: { card: card.id } };
   return { text: "", to: place.at === "project" ? { project: place.project } : NOWHERE };
 }
+
+// What is over the page: the menu of a thread, where it goes, a session to start from it, or a note to write again.
+type Opened = { is: "menu" | "move" | "start"; card: string } | Changing;
 
 export function App() {
   const { news, reach, unsent, draft } = useLink(),
@@ -296,13 +245,21 @@ export function App() {
     strings = stringsFor(lang),
     doing = useMemo(() => doingIn(strings), [strings]),
     seen = useMemo(() => (news?.ok ? seenIn(news.snapshot) : null), [news]),
-    [sheet, openSheet] = useState<"more" | "move" | "start" | Changing | null>(null),
+    [sheet, openSheet] = useState<Opened | null>(null),
     view = useRef<HTMLElement>(null),
     field = useRef<HTMLTextAreaElement>(null),
     at = writePlace(place);
-  const card =
-      place.at === "card" ? seen?.now.cards.find(({ id }) => id === place.card) : undefined,
-    start = card && seen ? startOf(card, seen) : null;
+  const named = (id: string | null): Card | undefined =>
+      seen?.now.cards.find((one) => one.id === id),
+    card = place.at === "card" ? named(place.card) : undefined,
+    // The one that the window is about, which can be opened from a list.
+    about = sheet && sheet.is !== "unsent" ? named(sheet.card) : undefined,
+    startFrom = (from: Card | undefined): Start | null =>
+      from && seen ? startOf(from, seen) : null,
+    menus: Menus = {
+      of: sheet?.is === "menu" ? sheet.card : null,
+      open: (id) => openSheet({ is: "menu", card: id }),
+    };
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -316,14 +273,21 @@ export function App() {
     view.current?.scrollTo(0, topHere());
   }, [at]);
 
-  function open(tab: Tab): void {
-    if (tab !== "note") return goTo({ at: tab });
-    if (place.at !== "note") keepDraft(draftFrom(draft, place, card));
-    flushSync(() => goTo({ at: "note" }));
+  function write(what: Draft): void {
+    keepDraft(what);
+    flushSync(() => {
+      close();
+      goTo({ at: "note" });
+    });
     field.current?.focus();
   }
+  function open(tab: Tab): void {
+    if (tab !== "note") return goTo({ at: tab });
+    write(place.at === "note" ? draft : draftFrom(draft, place, card));
+  }
   const close = (): void => openSheet(null);
-  const begin = (): void => openSheet(doing.isReached() ? "start" : null);
+  const begin = (from: Card): void =>
+    openSheet(doing.isReached() ? { is: "start", card: from.id } : null);
   // One that is on a card can only be changed there: without the network, there is no use in writing it again.
   const change = (changing: Changing): void =>
     openSheet(changing.is === "unsent" || doing.isReached() ? changing : null);
@@ -355,31 +319,42 @@ export function App() {
         return card ? (
           <CardPage
             key={at}
-            {...{ card, seen, unsent, doing, start, begin, change }}
-            move={() => openSheet("move")}
+            {...{ card, seen, unsent, doing, change }}
+            start={startFrom(card)}
+            begin={() => begin(card)}
+            move={() => openSheet({ is: "move", card: card.id })}
           />
         ) : (
           <p className="hint">{strings.web.noCard}</p>
         );
     }
   }
+  const start = startFrom(about);
   return (
     <Words value={strings}>
-      <Top {...{ place, seen, card }} more={() => openSheet("more")} />
+      <Top {...{ place, seen, card }} more={() => card && menus.open(card.id)} />
       <Notice reach={reach} count={unsent.length} />
       <main
         ref={view}
         className="view"
         onScroll={({ currentTarget }) => keepTop(currentTarget.scrollTop)}
       >
-        {shown()}
+        <MenuOf value={menus}>{shown()}</MenuOf>
       </main>
       <Toast />
       <Menu place={place} yours={seen?.yours ?? 0} open={open} />
-      {seen && card && sheet === "more" && (
-        <MoreSheet {...{ card, seen, doing, start, begin, close }} move={() => openSheet("move")} />
+      {seen && about && sheet?.is === "menu" && (
+        <MenuSheet
+          key={about.id}
+          {...{ seen, doing, close }}
+          card={about}
+          start={startFrom(about)}
+          begin={() => begin(about)}
+          note={() => write({ ...draft, to: { card: about.id } })}
+          move={() => openSheet({ is: "move", card: about.id })}
+        />
       )}
-      {start && sheet === "start" && (
+      {start && sheet?.is === "start" && (
         <StartSheet
           {...{ start, doing, close }}
           done={() => {
@@ -388,16 +363,18 @@ export function App() {
           }}
         />
       )}
-      {typeof sheet === "object" && sheet && <NoteSheet changing={sheet} {...{ doing, close }} />}
-      {seen && card && sheet === "move" && (
+      {(sheet?.is === "unsent" || sheet?.is === "written") && (
+        <NoteSheet changing={sheet} {...{ doing, close }} />
+      )}
+      {seen && about && sheet?.is === "move" && (
         <PlaceSheet
           {...{ seen, close }}
-          moved={card}
+          moved={about}
           choose={(to, name) => {
             close();
-            if (!("card" in to)) doing.move(card, to, name);
-            else if (isJustNoted(card)) doing.attach(card, to.card, name);
-            else doing.move(card, { parent: to.card }, name);
+            if (!("card" in to)) doing.move(about, to, name);
+            else if (isJustNoted(about)) doing.attach(about, to.card, name);
+            else doing.move(about, { parent: to.card }, name);
           }}
         />
       )}

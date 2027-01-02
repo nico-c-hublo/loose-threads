@@ -1,6 +1,6 @@
 // What comes over the page of the phone, for the person to choose: where a note or a thread goes, and what to do with a
 // thread. The browser keeps the rest of the page out of reach, and closes it with its own gesture.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Folder, Lightbulb, List, X } from "lucide-react";
 import type { Card, NoteDestination } from "../../../src/card.ts";
@@ -9,11 +9,41 @@ import { useWords } from "../words.ts";
 import { placesFor } from "./lists.ts";
 import type { Seen } from "./lists.ts";
 
-type Framed = { title: string; from: "above" | "below"; close: () => void; children: ReactNode };
-export function Sheet({ title, from, close, children }: Framed) {
+// What closes it takes it away at once: its image leaves in its place, under the fingers of nobody.
+function leave(box: HTMLDialogElement): void {
+  const image = document.createElement("div");
+  image.className = `${box.className} leaving`;
+  image.inert = true;
+  image.append(...[...box.children].map((one) => one.cloneNode(true)));
+  document.body.append(image);
+  image.scrollTop = box.scrollTop;
+  image.addEventListener("animationend", ({ target }) => target === image && image.remove());
+  setTimeout(() => image.remove(), 400); // where nothing moves, or the page was hidden meanwhile
+}
+
+// `sign` and `said` are what the thread that it is about is at.
+type Framed = {
+  title: string;
+  from: "above" | "below";
+  close: () => void;
+  children: ReactNode;
+  sign?: ReactNode;
+  said?: string;
+};
+export function Sheet({ title, from, close, children, sign, said }: Framed) {
   const { panel } = useWords(),
     box = useRef<HTMLDialogElement>(null);
-  useEffect(() => box.current?.showModal(), []);
+  useEffect(() => {
+    // The window itself has the keyboard, and not its first button, which would look pressed.
+    box.current?.setAttribute("autofocus", "");
+    box.current?.showModal();
+  }, []);
+  useLayoutEffect(() => {
+    const dialog = box.current;
+    return () => {
+      if (dialog?.open) leave(dialog);
+    };
+  }, []);
   // Around it, which is the dialog itself: what it holds fills it.
   const onAround = ({ target, currentTarget }: MouseEvent): void => {
     if (target === currentTarget) close();
@@ -28,7 +58,11 @@ export function Sheet({ title, from, close, children }: Framed) {
     >
       <div>
         <header>
-          <h2>{title}</h2>
+          {sign}
+          <h2>
+            {title}
+            {said !== undefined && <small>{said}</small>}
+          </h2>
           <button className="icon" aria-label={panel.close} onClick={close}>
             <X />
           </button>

@@ -191,9 +191,12 @@ Depth is a lighter blue. Only a window and a menu have a shadow (`0 24px 70px #0
 ## Shapes
 
 - A line is 6px wide. It turns at 45 degrees, and only to become a branch.
-- A stop is round for an exploration and square for a build. The one that is chosen has a second
-  ring. An epic is round, and the only one filled with white: it is no stop, the threads under it are. Only a build
-  is square.
+- A stop is round for an exploration, square for a build and a square on its corner for a bug, in which the icon stays upright. The
+  one that is chosen has a second
+  ring. An epic is round, and the only one filled with white: it is no stop, the threads under it are.
+- A type has one icon, everywhere: a compass for an exploration, a hammer for a build, an insect for a bug, sheets for an epic. It is in
+  the sign of a thread in progress, which has nothing more urgent to say, in that of a bug that isn't started, and beside its name wherever it
+  is chosen.
 - Corners have three sizes. **Box** (4px) is for what is small: the box of a task, the sign of a build, what is behind a word.
   **Control** (8px) is for what can be pressed or typed in, and for a row that is lit. **Window** (14px) is for what is over the
   page: a window, a menu, a message. One inside another follows it: a menu leaves 6px around its rows, and 8 and 6 make 14.
@@ -267,7 +270,7 @@ idea, pale for what is dormant, paused, done or set aside. The titles of all tho
 stands out. The title of one that is set aside is struck through, as a
 task's is. A branch passes under the signs that it joins.
 
-Over the tree, the signs that don't say what they mean have their name: the yellow ones, the blue one, that of a build and that of an
+Over the tree, the signs that don't say what they mean have their name: the yellow ones, the blue one, that of a build, that of a bug and that of an
 epic. They stay under the tabs as the tree scrolls, on a screen of 45rem at least. A moon, a pause or a tick needs no name there: all of
 them took three lines, which left with the first threads.
 
@@ -388,7 +391,8 @@ ticked alone has the same note without the yellow: nobody waits.
   with the sign of an idea.
 - **Menu**: behind three dots, at the end of the row, what is rarer: where else to open the thread, then what the person
   decides about it, with a line between the two. What it can become is behind “Status”, which says what it is now, unless there are only
-  one or two choices. It offers only what makes sense for that thread, and nothing that the
+  one or two choices. What it is for is behind “Type”. Each status and each type has its icon there, and a tick follows the one that it has.
+  It offers only what makes sense for that thread, and nothing that the
   yellow button does already. Raised night over the page. What the pointer or the keyboard is on is lighter.
 - A message that says what was changed has a button to undo it, when what was changed is no longer in sight. It leaves
   after six seconds, but not while the pointer or the keyboard is on it. It is at the bottom of the card, for the list to stay in sight.
@@ -440,8 +444,13 @@ on the note.
 - **The steps** have the line of the card on the computer, from the same styles. The whole name is pressed, not the stop alone.
   The count of the tasks of a step that is done is at the end of its name. A tick is drawn, for 250ms, and the lines that
   follow slide.
+- **The menu of a thread**: its sign opens it, in 2.75rem, or its line once it is held for 400ms: a finger that moves by 9px scrolls
+  instead. The line stays lit under it. Its status, its type and its place are each a row of choices, with the icon of
+  each over its name, and the one that is so is on a lighter blue. What is pressed becomes that one, and the window leaves 140ms later.
+  Nothing there is yellow: no choice is likelier than another. Holding is a shortcut, never the only way.
 - **Sheets**: what chooses a place comes from the top, over the keyboard; the menu of a card comes from the bottom, near the thumb.
-  They fade in for 200ms, and so does a message. Nothing else moves but the lap.
+  They slide from their edge for 280ms, and back for 180ms. A message rises for 200ms. With less motion, they fade instead. Nothing
+  moves by itself but the lap.
 - **The session**: one yellow button under the title, which opens the session in the app of Claude, or the window that starts one.
   While Claude starts, a line has the place of that button, without its color, so that nothing jumps.
 - **The window that starts one**: the whole prompt, in a field that grows with it, the name of the folder under it, and “Send”. The

@@ -1,6 +1,6 @@
 // What can be done with a thread: a yellow button, and what else there is beside it.
 import type { RefObject } from "react";
-import type { Card, Decision, Priority, Session } from "../../src/card.ts";
+import type { Card, Decision, Priority, Session, Type } from "../../src/card.ts";
 import type { Snapshot } from "../../src/snapshot.ts";
 import { stepAt } from "../../src/steps.ts";
 import type { Left, Way } from "../../src/steps.ts";
@@ -22,8 +22,8 @@ export type Going = {
   left: Left[]; // what is left over in the thread
   settle: () => void; // opens the window for it
   prioritize: (place: Priority | null) => void;
-  epic: boolean | null; // whether the menu offers to make it an epic, or no longer one; null for neither
-  setEpic: (epic: boolean) => void;
+  canHaveType: boolean; // whether the menu offers to say what the thread is for
+  setType: (type: Type | null) => void;
   sayDoneIn: Asking;
   moveElsewhere: Asking;
   noteUnder: Asking;

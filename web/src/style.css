@@ -1374,6 +1374,12 @@ section p {
   margin-right: -0.375rem;
   color: var(--soft);
 }
+.menu.under [role="menuitemradio"] span {
+  flex: 1;
+}
+.menu.under [role^="menuitem"] > svg:first-child {
+  color: var(--soft);
+}
 .places {
   width: 24rem;
   max-width: calc(100vw - 2rem);

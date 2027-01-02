@@ -30,9 +30,9 @@ import { readPlace, writePlace } from "../web/src/place.ts";
 import type { Place } from "../web/src/place.ts";
 import { excerptOf } from "../web/src/excerpt.ts";
 import { askedIn, nextIn } from "../web/src/found.ts";
-import { KINDS, kindOf, kindsOf, turnOf } from "../web/src/kind.ts";
+import { KINDS, kindOf, kindsOf, shapeOf, turnOf } from "../web/src/kind.ts";
 import type { Kind } from "../web/src/kind.ts";
-import { askedBy, canBeEpic, decisionsFor, movesOf } from "../web/src/moves.ts";
+import { askedBy, canHaveType, decisionsFor, movesOf } from "../web/src/moves.ts";
 import { foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "../web/src/rows.ts";
 import type { Row } from "../web/src/rows.ts";
 import { longestWaitIn, resumeOf, toGoBackTo, waitingIn, yoursIn } from "../web/src/resume.ts";
@@ -461,17 +461,25 @@ test("the menu offers the statuses that make sense, and not what the yellow butt
   assert.deepEqual(decisionsFor(thread("active", []), below, [end]), ["aside"]);
 });
 
-test("a thread is made an epic whatever its sessions, and no longer is one when that changes something", () => {
+test("a thread says what it is for whatever its sessions, when that changes something", () => {
   const below = [card("b", under("a"))],
     thread = (front: string[], days: string[] = [TODAY]): Card => card("a", front, days);
-  assert.equal(canBeEpic(thread([]), []), true);
-  assert.equal(canBeEpic(thread(["type: build"]), below), true);
-  assert.equal(canBeEpic(thread(["type: epic"]), below), false);
-  assert.equal(canBeEpic(thread(["type: epic"], []), []), false);
+  assert.equal(canHaveType(thread([]), []), true);
+  assert.equal(canHaveType(thread(["type: build"]), below), true);
+  assert.equal(canHaveType(thread(["type: epic"]), below), true);
+  assert.equal(canHaveType(thread(["type: epic"], []), []), true);
   // With threads under it and no session of its own, it is an epic anyway.
-  assert.equal(canBeEpic(thread([], []), below), null);
-  assert.equal(canBeEpic(thread(["type: epic"], []), below), null);
-  assert.equal(canBeEpic(thread(["status: done"]), below), null);
+  assert.equal(canHaveType(thread([], []), below), false);
+  assert.equal(canHaveType(thread(["type: epic"], []), below), false);
+  assert.equal(canHaveType(thread(["status: done"]), below), false);
+});
+
+test("the sign of a build is a square, that of a bug a diamond, and an epic has neither", () => {
+  const shapes = (kind: Kind): unknown[] =>
+    (["build", "bug", "epic", null] as const).map((type) => shapeOf(kind, { type }));
+  for (const kind of ["active", "idea", "waiting", "done"] as const)
+    assert.deepEqual(shapes(kind), ["build", "bug", null, null], kind);
+  assert.deepEqual(shapes("epic"), [null, null, null, null]);
 });
 
 test("the next step starts in a session of its own, on the card of the thread that it became", () => {

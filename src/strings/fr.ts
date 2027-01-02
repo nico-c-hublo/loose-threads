@@ -148,7 +148,7 @@ loose-threads move FICHE --under FICHE         ranger une fiche sous une autre
 loose-threads move FICHE --project PROJET      ou à la racine d'un projet ; none pour aucun
 loose-threads needs FICHE FICHE...             tout ce qu'elle attend ; none pour rien
 loose-threads priority FICHE 1|2|3|none        la mettre en avant, ou l'en retirer
-loose-threads type FICHE build|epic|none       quelque chose à réaliser, un epic, ou quelque chose à trouver
+loose-threads type FICHE build|bug|epic|none   quelque chose à réaliser, à réparer, un epic, ou à trouver
 loose-threads sync                             échanger les fiches avec tes autres machines maintenant
 
 FICHE et PROJET : le nom du fichier, ou un morceau de ce nom ou du titre, s'il n'y en a qu'un.
@@ -184,7 +184,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
         : `« ${title} » est la priorité ${place}${before ? `, à la place de « ${before} »` : ""}.`,
     synced: "Le carnet est synchronisé.",
     typed: (title, type) =>
-      `« ${title} » est ${{ build: "un chantier", epic: "un epic", none: "une exploration" }[type ?? "none"]}.`,
+      `« ${title} » est ${{ build: "un chantier", bug: "un bug", epic: "un epic", none: "une exploration" }[type ?? "none"]}.`,
   },
   web: {
     started: (address) => `Le carnet est à l'adresse ${address}. Ctrl-C l'arrête.`,
@@ -240,7 +240,9 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
       complete: "Étapes finies",
       claimed: "À confirmer",
     },
-    types: { build: "Chantier", exploration: "Exploration" },
+    type: "Type",
+    types: { exploration: "Exploration", build: "Chantier", bug: "Bug", epic: "Epic" },
+    unstarted: "Pas commencé",
     toYou: (count) => `${count} à toi`,
     closed: (done, aside) =>
       [
@@ -371,8 +373,6 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     atRoot: "À la racine d'un projet",
     sameProject: "son projet",
     noteUnder: "Noter une idée dessous…",
-    makeEpic: "En faire un epic",
-    noEpic: "Ce n'est plus un epic",
     toReview: "À relire",
     whereToFile: "Où ranger cette session ?",
     goesOnWith: (isSure) => (isSure ? "C'est la suite de" : "C'est peut-être la suite de"),
@@ -522,6 +522,7 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     countUnsent: (count) => (count > 1 ? `${count} notes en attente` : `${count} note en attente`),
     sent: (count) => (count > 1 ? `${count} envoyées` : "Envoyée"),
     noted: "Noté",
+    noteHere: "Noter sur cette fiche",
     changeNote: "Modifier cette note",
     change: "Modifier",
     remove: "Supprimer",

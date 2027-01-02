@@ -1,14 +1,18 @@
 // What is said for a few seconds, over the page of the phone: what has just been done, and how to go back on it.
 import { useSyncExternalStore } from "react";
+import type { Type } from "../../../src/card.ts";
 
 const SHOWN = 6000; // ms
 
 export type Sign =
+  | Type
+  | "exploration"
   | "done"
   | "unsent"
   | "paused"
   | "folder"
   | "card"
+  | "priority"
   | "newer"
   | "offline"
   | "expired"

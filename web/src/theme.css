@@ -150,6 +150,15 @@ pre {
 .knot.build {
   border-radius: var(--box);
 }
+/* a square on its corner, as tall as the circle is, in which the icon stays upright */
+.knot.bug {
+  border-radius: var(--box);
+  rotate: 45deg;
+  scale: 0.84;
+}
+.knot.bug svg {
+  rotate: -45deg;
+}
 .knot.shape {
   border-color: var(--soft);
 }

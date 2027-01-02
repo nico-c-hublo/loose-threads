@@ -167,6 +167,8 @@ test("a command changes the card and says how it is now", () => {
     fieldsOf(fieldsOf(JSON.parse(run(book, "show", "ci", "--json").out))["card"])["type"],
     "build",
   );
+  assert.equal(run(book, "type", "ci", "bug").out, "“Slow CI” is a bug.");
+  assert.match(book.get("ci"), /^type: bug$/m);
   assert.equal(run(book, "type", "ci", "epic").out, "“Slow CI” is an epic.");
   assert.match(book.get("ci"), /^type: epic$/m);
   assert.equal(run(book, "type", "ci", "none").out, "“Slow CI” is an exploration.");

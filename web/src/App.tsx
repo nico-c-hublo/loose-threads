@@ -16,6 +16,7 @@ import type {
   Proposal,
   TaskAt,
   Tickable,
+  Type,
 } from "../../src/card.ts";
 import type { Settings } from "../../src/settings.ts";
 import type { News, Reply, Snapshot } from "../../src/snapshot.ts";
@@ -40,7 +41,7 @@ import {
   refuse,
   saveSettings,
   setAside,
-  setEpic,
+  setType,
   setPriority,
   setStatus,
   showSession,
@@ -53,7 +54,7 @@ import { askedIn, nextIn } from "./found.ts";
 import { kindsOf } from "./kind.ts";
 import { LeftWindow } from "./LeftWindow.tsx";
 import { noteOwnChange } from "./motion.ts";
-import { canBeEpic, decisionsFor, movesOf } from "./moves.ts";
+import { canHaveType, decisionsFor, movesOf } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { besideOf } from "./beside.ts";
 import { DaysView, ProjectsView } from "./ProjectsView.tsx";
@@ -377,10 +378,10 @@ function Notebook({ now, lang, propose }: Shown) {
           stay();
           void change(setPriority(shown.id, to));
         },
-        epic: canBeEpic(shown, spot.under),
-        setEpic: (epic: boolean) => {
+        canHaveType: canHaveType(shown, spot.under),
+        setType: (type: Type | null) => {
           stay();
-          void change(setEpic(shown.id, epic));
+          void change(setType(shown.id, type));
         },
         sayDoneIn: (back: () => void) => askDoneIn({ card: shown.id, back }),
         moveElsewhere: (back: () => void) => askWhere({ card: shown.id, back }),

@@ -157,7 +157,7 @@ Said of a thread that is done or set aside: nothing is left to do about it.
 _Avoid_: over, finished, archived
 
 **Type**:
-What a thread is for: an exploration, a build or an epic. A thread is an exploration unless its card says otherwise.
+What a thread is for: an exploration, a build, a bug or an epic. A thread is an exploration unless its card says otherwise.
 _Avoid_: kind, category
 
 **Exploration**:
@@ -167,6 +167,11 @@ _Avoid_: research, investigation
 **Build**:
 A thread that has something to make: what it must come to is known from the start.
 _Avoid_: task, which is a line on a card; job, project
+
+**Bug**:
+A thread about something that doesn't work as it should. As long as nothing was done about it, it isn't started: nobody had the
+idea of it, although its status is that of an idea.
+_Avoid_: issue, ticket, defect
 
 **Question**:
 What started the thread.

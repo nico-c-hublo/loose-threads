@@ -171,7 +171,6 @@ test(
       "order",
       "file",
       "idea",
-      "priority",
       "sync",
     ])
       assert.equal((await post(`/api/${what}`, doing)).status, 404, what);
@@ -317,6 +316,24 @@ test(
     await post("/api/attach", { card: "plant-a-tree", to: "ci" });
     assert.deepEqual(cards(), ["ci.md"]);
     assert.match(card("ci"), /· Plant a tree\n/);
+  },
+);
+
+test(
+  "a phone says what a thread is for and puts it first, and can take it back",
+  within,
+  async (context) => {
+    const { post, card } = await served(context),
+      ask = async (what: string, body: object) =>
+        fieldsOf(JSON.parse((await post(`/api/${what}`, body)).text)),
+      before = card("ci");
+    const typed = await ask("type", { card: "ci", type: "bug" });
+    assert.match(card("ci"), /^type: bug$/m);
+    await ask("undo", { change: typed["undo"] });
+    const placed = await ask("priority", { card: "ci", place: 1 });
+    assert.match(card("ci"), /^priority: 1$/m);
+    await ask("undo", { change: placed["undo"] });
+    assert.equal(card("ci"), before);
   },
 );
 

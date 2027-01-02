@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { createTabs, nothingOpening } from "./claude.ts";
 import type { Opening, Shown } from "./claude.ts";
-import { isClosed, isDecision, isPriority, keyOf, tickableIn } from "./card.ts";
+import { isClosed, isDecision, isPriority, isType, keyOf, tickableIn } from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -28,6 +28,7 @@ import type {
   TaskAt,
   TaskDestination,
   Tickable,
+  Type,
 } from "./card.ts";
 import { isDay, today } from "./dates.ts";
 import { codeOf, isMissing, messageOf } from "./errors.ts";
@@ -620,11 +621,11 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     }
   }
 
-  const setEpic = (id: string, epic: boolean): Reply =>
-    change(id, ({ title }) => {
-      const type = epic ? "epic" : null;
-      return { written: store.setType(id, type), said: strings.cli.typed(title, type) };
-    });
+  const setType = (id: string, type: Type | null): Reply =>
+    change(id, ({ title }) => ({
+      written: store.setType(id, type),
+      said: strings.cli.typed(title, type),
+    }));
 
   // The pages are told before the one that asked has its answer: a phone asks what there is right after.
   function told(reply: Reply): Reply {
@@ -813,12 +814,12 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       case "POST /api/priority": {
         const { card, place: to } = fieldsOf(await bodyOf(request));
         if (!isText(card) || !(to === null || isPriority(to))) return answer(response, 400);
-        return answer(response, 200, setPriority(card, to));
+        return answer(response, 200, told(setPriority(card, to)));
       }
-      case "POST /api/epic": {
-        const { card, epic } = fieldsOf(await bodyOf(request));
-        if (!isText(card) || typeof epic !== "boolean") return answer(response, 400);
-        return answer(response, 200, setEpic(card, epic));
+      case "POST /api/type": {
+        const { card, type } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !(type === null || isType(type))) return answer(response, 400);
+        return answer(response, 200, told(setType(card, type)));
       }
       case "POST /api/settings": {
         const changes = changesIn(await bodyOf(request));
