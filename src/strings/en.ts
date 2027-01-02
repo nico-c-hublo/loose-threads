@@ -583,6 +583,27 @@ Notebook: ${home}. It depends on the folder you are in.`,
     countDone: (count: number) => `${count} done`,
     changeThread: "Change this thread",
     menu: "Menu",
+    // The sessions that are open now. `minutes` is how long it has been so.
+    sessions: "Sessions",
+    groups: {
+      yours: "Waiting for your answer",
+      busy: "Claude is working",
+      rests: "Open, at rest",
+    },
+    forSome: (minutes: number) =>
+      minutes < 1
+        ? "just now"
+        : minutes < 60
+          ? `for ${minutes} min`
+          : minutes < 48 * 60
+            ? `for ${Math.round(minutes / 60)} h`
+            : `for ${Math.round(minutes / 1440)} days`,
+    onNoCard: "On no card",
+    withoutApp: "Without Remote Control",
+    unnamed: "A session without a name",
+    noSession: "No session is open.",
+    countBusy: (count: number) => `Claude is working in ${count}`,
+    openCard: "Open the card",
     nothingFound: (query: string) => `No thread has “${query}”.`,
     // A session that starts from the phone, and what Claude is sent.
     startOn: (machine: string) => `Start on ${machine}`,

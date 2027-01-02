@@ -191,16 +191,18 @@ export function script(file: AbsolutePath, text: string): void {
   chmodSync(write(file, `#!/bin/sh\n${text}\n`), 0o755);
 }
 // Claude Code's note of a session that is open in the process `pid`. With Remote Control, it has an id in the app of Claude.
+// `more` is what else the note says.
 export const writeOpen = (
   claudeDir: AbsolutePath,
   id: string,
   pid = process.pid,
   status = "idle",
   inApp?: string,
+  more: object = {},
 ): AbsolutePath =>
   write(
     inside(openSessionsOf(claudeDir), `${pid}.json`),
-    JSON.stringify({ pid, sessionId: id, status, bridgeSessionId: inApp }),
+    JSON.stringify({ pid, sessionId: id, status, bridgeSessionId: inApp, ...more }),
   );
 
 // A port of this computer that nobody has.

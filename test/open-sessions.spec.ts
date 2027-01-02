@@ -15,9 +15,9 @@ test("a session is open as long as its process runs", () => {
   writeOpen(claudeDir, uuid(2), ended);
   write(inside(openSessionsOf(claudeDir), "123.json"), '{"pid":'); // being written
   write(inside(openSessionsOf(claudeDir), "123.abc.key"), "x");
-  assert.deepEqual(openSessions(claudeDir), [
-    { id: uuid(1), pid: process.pid, busy: true, atRest: false, inApp: null },
-  ]);
+  const said = { id: uuid(1), pid: process.pid, busy: true, atRest: false, inApp: null },
+    unsaid = { asks: false, since: null, name: "", cwd: null, isAsked: true };
+  assert.deepEqual(openSessions(claudeDir), [{ ...said, ...unsaid }]);
 });
 
 test("a session is at rest when Claude neither works nor asks something", () => {
@@ -27,6 +27,19 @@ test("a session is at rest when Claude neither works nor asks something", () => 
       return openSessions(claudeDir)[0]?.atRest;
     };
   assert.deepEqual(["idle", "busy", "waiting", "other"].map(atRest), [true, false, false, false]);
+});
+
+test("a session says what it is about, since when it is so, and whether a program started it", () => {
+  const claudeDir = tempFolder(),
+    more = { name: "Look at it", cwd: "/tmp/app", statusUpdatedAt: 5 };
+  for (const entrypoint of ["cli", "sdk-cli"]) {
+    writeOpen(claudeDir, uuid(1), process.pid, "waiting", undefined, { ...more, entrypoint });
+    const [found] = openSessions(claudeDir);
+    assert.deepEqual(found, {
+      ...{ id: uuid(1), pid: process.pid, busy: false, asks: true, atRest: false, since: 5 },
+      ...{ inApp: null, name: "Look at it", cwd: "/tmp/app", isAsked: entrypoint === "cli" },
+    });
+  }
 });
 
 test("a session with Remote Control has an address in the app of Claude, and nothing else makes one", () => {

@@ -2,7 +2,7 @@
 // What is chosen shows at once, then the window leaves.
 import { useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { FolderInput, PenLine, Play, SquareTerminal } from "lucide-react";
+import { FolderInput, List, PenLine, Play, SquareTerminal } from "lucide-react";
 import { PRIORITIES, TYPES, isClosed } from "../../../src/card.ts";
 import type { Card, Decision } from "../../../src/card.ts";
 import { placeOf, spotOf } from "../../../src/tree.ts";
@@ -56,13 +56,14 @@ type Shown = {
   card: Card;
   seen: Seen;
   doing: Doing;
+  open: (() => void) | null; // null when its card shows already
   start: Start | null;
   begin: () => void;
   note: () => void;
   move: () => void;
   close: () => void;
 };
-export function MenuSheet({ card, seen, doing, start, begin, note, move, close }: Shown) {
+export function MenuSheet({ card, seen, doing, open, start, begin, note, move, close }: Shown) {
   const { web, phone, panel, cli } = useWords(),
     standOf = useStand(),
     { kinds, ways, trees, now } = seen,
@@ -147,6 +148,14 @@ export function MenuSheet({ card, seen, doing, start, begin, note, move, close }
         </Part>
       )}
       <ul className="apart">
+        {open && (
+          <li>
+            <button className="choice" onClick={open}>
+              <List aria-hidden="true" />
+              <span>{phone.openCard}</span>
+            </button>
+          </li>
+        )}
         {start && (
           <li>
             <button className="choice" aria-haspopup="dialog" onClick={begin}>

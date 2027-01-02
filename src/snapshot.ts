@@ -13,6 +13,18 @@ export type SessionState =
   | { is: "closed"; until: string | null }
   | { is: "lost"; why: "outside" | "elsewhere" | "deleted" };
 
+// A session that is open now, on this machine or on another one, whether it is on a card or not. `since` is when it began what
+// it does, in ms, and null when nobody knows.
+export type OpenNow = {
+  id: string;
+  name: string; // empty when Claude Code has given it none
+  folder: string | null; // the name of the one that it works in
+  on: string;
+  is: "busy" | "asks" | "rests" | "starting";
+  since: number | null;
+  inApp: string | null;
+};
+
 // The id that an open session has in the app of Claude, for who is elsewhere to go on with it: null without Remote Control.
 // It comes from Claude Code, or from another machine, and ends up in a link.
 export const inAppOf = (json: unknown): string | null =>
@@ -37,18 +49,19 @@ export type Snapshot = {
   claims: Record<string, KeptClaim[]>; // what looks done, by the id of the card, for those that have some
   tally: Tally;
   order: string[]; // the projects that the person put in place, by their ids
-  sessions: Record<string, SessionState>; // by the id of the session
+  sessions: Record<string, SessionState>; // by the id of the session, for those of the cards
+  running: OpenNow[]; // those that are open
   folders: Record<string, WrittenPath>; // where each session ran, those of the proposals too
   main: Record<string, string>; // the session to go to, by the id of the card
   drifts: Record<string, Checked>; // by the id of the card, for those that have something to say
   trouble: string | null;
 };
 // What the page of a phone is told: what it shows, and nothing of the computer. src/phone.ts says what that leaves out of
-// the cards. `startsOn` is the machine where it can start a session, null when it can't. `main` is only there when it can:
-// what a phone kept from before has none either.
+// the cards. `startsOn` is the machine where it can start a session, null when it can't. `main` is only there when it can.
+// What a phone kept from before has neither `main` nor `running`.
 type Told = "home" | "today" | "cards" | "projects" | "claims" | "order" | "sessions";
 export type PhoneSnapshot = Pick<Snapshot, Told> &
-  Partial<Pick<Snapshot, "main">> & { lang: Lang; startsOn: string | null };
+  Partial<Pick<Snapshot, "main" | "running">> & { lang: Lang; startsOn: string | null };
 export type News<Shown = Snapshot> = { ok: true; snapshot: Shown } | { ok: false; why: string };
 // What a page that asks from time to time is told, with which server it comes from.
 export type Heard<Shown = Snapshot> = { server: string; news: News<Shown> };

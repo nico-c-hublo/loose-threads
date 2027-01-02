@@ -424,7 +424,7 @@ are too long for the screen: they fade away over it, which says that there are m
 ### On a phone
 
 A page of its own, for one hand and a few seconds: the same night, signs and words, and one thing at a time. A list or a card fills the
-screen, and the menu stays under the thumb: Pick up, Note, Projects. It opens on the one of the two lists that was used last, never
+screen, and the menu stays under the thumb: Pick up, Sessions, Note, Projects. It opens on the list that was used last, never
 on the note.
 
 - **Letters**: the title of a list is 1.75rem and that of a card 1.875rem, a name is 1.25rem, the text 1.0625rem, and nothing is under
@@ -439,7 +439,11 @@ on the note.
   notes wait. Signed out, it is a link, in ink. It explains nothing: what was noted isn't lost, and the count says it. A newer page
   is said in the same place, as a button: nothing changes under the fingers of who is reading. The page that follows says once that it is new.
 - **The menu**: 3.25rem high, over the bar that the phone has there, in the room that the phone asks for: the words come
-  0.875rem lower than it says. How many there are is at the corner of an icon, so that no word moves.
+  0.875rem lower than it says. How many there are is at the corner of an icon, so that no word moves: in yellow for what is the
+  person's to move, in blue for the sessions in which Claude works, when none of them waits.
+- **The sessions**: one list in three parts, whose move it is first. A session has the sign of its thread, and its title. On no card, it has
+  its own name, in the circle of an exploration. An arrow that leaves its box, at the end of the line, says that the line leads to the app of Claude.
+  One that goes from a part to another slides there in 300ms, so that the eye can follow it.
 - **What is pressed** lights up at once, as wide as the screen, and fades in 250ms: a finger hides what it is on.
 - **The steps** have the line of the card on the computer, from the same styles. The whole name is pressed, not the stop alone.
   The count of the tasks of a step that is done is at the end of its name. A tick is drawn, for 250ms, and the lines that

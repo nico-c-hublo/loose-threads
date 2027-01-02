@@ -5,17 +5,23 @@ import type { AbsolutePath } from "./card.ts";
 import { openSessionsOf } from "./claude-files.ts";
 import { codeOf, isMissing } from "./errors.ts";
 import { fieldsOf, isText } from "./json.ts";
-import { inside } from "./paths.ts";
+import { expand, inside } from "./paths.ts";
 import { inAppOf } from "./snapshot.ts";
 
-// `busy` while Claude is working on a reply, `atRest` once it has nothing to do nor to ask, and `inApp` its id in the app
-// of Claude.
+// `busy` while Claude is working on a reply, `asks` while it waits for an answer before it goes on, as whether it may run a
+// command, and `atRest` once it has nothing to do nor to ask. It has been so since `since`, and `inApp` is its id in the app of
+// Claude. `isAsked` when a person started it, and not a program.
 export type OpenSession = {
   id: string;
   pid: number;
   busy: boolean;
+  asks: boolean;
   atRest: boolean;
+  since: number | null; // ms
   inApp: string | null;
+  name: string; // empty when it has none
+  cwd: AbsolutePath | null;
+  isAsked: boolean;
 };
 
 export function isAlive(pid: number): boolean {
@@ -34,11 +40,15 @@ function sessionIn(file: AbsolutePath): OpenSession | null {
     throw error;
   }
   try {
-    const { sessionId, pid, status, bridgeSessionId } = fieldsOf(JSON.parse(text));
+    const json = fieldsOf(JSON.parse(text)),
+      { sessionId, pid, status, statusUpdatedAt: since, name, cwd, entrypoint } = json;
     return isText(sessionId) && typeof pid === "number" && isAlive(pid)
       ? {
           ...{ id: sessionId, pid, busy: status === "busy", atRest: status === "idle" },
-          inApp: inAppOf(bridgeSessionId),
+          ...{ asks: status === "waiting", since: typeof since === "number" ? since : null },
+          ...{ name: isText(name) ? name : "", cwd: isText(cwd) ? expand(cwd) : null },
+          ...{ inApp: inAppOf(json["bridgeSessionId"]) },
+          isAsked: !(isText(entrypoint) && entrypoint.startsWith("sdk")),
         }
       : null;
   } catch {

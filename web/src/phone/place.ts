@@ -2,14 +2,17 @@
 
 // `project` is null for the threads that are in none.
 export type Place =
-  | { at: "resume" | "note" | "projects" | "search" }
+  | { at: "resume" | "sessions" | "note" | "projects" | "search" }
   | { at: "project"; project: string | null }
   | { at: "card"; card: string };
-// It opens on one of these two, the one that was used last.
-export type Home = "resume" | "projects";
+// It opens on one of these, the one that was used last.
+const HOMES = ["resume", "sessions", "projects"] as const;
+export type Home = (typeof HOMES)[number];
+export const isHome = (at: string | null): at is Home => HOMES.some((one) => one === at);
 
 export function readPlace(hash: string, home: Home): Place {
-  const [, at, given] = /^#(resume|note|projects|search|project|card)(?:=(.*))?$/.exec(hash) ?? [];
+  const [, at, given] =
+    /^#(resume|sessions|note|projects|search|project|card)(?:=(.*))?$/.exec(hash) ?? [];
   let id: string | null;
   try {
     id = given ? decodeURIComponent(given) : null;
@@ -18,6 +21,7 @@ export function readPlace(hash: string, home: Home): Place {
   }
   switch (at) {
     case "resume":
+    case "sessions":
     case "note":
     case "projects":
     case "search":

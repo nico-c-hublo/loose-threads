@@ -2,9 +2,10 @@
 // open.
 import { mkdirSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
+import { basename } from "node:path";
 import { branchCheck } from "./branch.ts";
 import { latestFirst } from "./card.ts";
-import type { AbsolutePath, Session } from "./card.ts";
+import type { AbsolutePath, Card, Session } from "./card.ts";
 import { openSessionsOf } from "./claude-files.ts";
 import type { Tabs } from "./claude.ts";
 import { dayOf, today } from "./dates.ts";
@@ -12,6 +13,7 @@ import { isMissing, messageOf } from "./errors.ts";
 import { changedAt } from "./files.ts";
 import { CONFIG, ICON } from "./notebook.ts";
 import type { Notebook } from "./notebook.ts";
+import { openThere } from "./machines.ts";
 import type { Others } from "./machines.ts";
 import { openSessions } from "./open-sessions.ts";
 import type { OpenSession } from "./open-sessions.ts";
@@ -19,7 +21,7 @@ import { inside, shorten } from "./paths.ts";
 import { ORDER } from "./projects.ts";
 import { settingsOf } from "./settings.ts";
 import type { Failing } from "./settings.ts";
-import type { News, SessionState, Snapshot } from "./snapshot.ts";
+import type { News, OpenNow, SessionState, Snapshot } from "./snapshot.ts";
 import type { Store } from "./store.ts";
 import { relayText, syncText } from "./strings/index.ts";
 import type { PanelStrings } from "./strings/index.ts";
@@ -32,13 +34,13 @@ export type Followed = {
   store: Store;
   tabs: Tabs;
   strings: PanelStrings;
-  others: Pick<Others, "find">;
+  others: Pick<Others, "find" | "words">;
   relayTrouble: Failing | null;
 };
 
 function stateOf(
   session: Session,
-  { store, tabs, others }: Pick<Followed, "store" | "tabs" | "others">,
+  { store, tabs, others }: Pick<Followed, "store" | "tabs"> & { others: Pick<Others, "find"> },
   open: OpenSession[],
 ): SessionState {
   const found = store.resumable(session),
@@ -53,6 +55,36 @@ function stateOf(
   if (there) return { is: "away", ...there };
   if (!found.ok) return { is: "lost", why: found.why };
   return { is: "closed", until: found.ok && found.until ? dayOf(found.until) : null };
+}
+
+// Those that are open, in the folders of the notebook: another one's are never shown. What a program asks of Claude isn't a
+// session to go back to, unless it is on a card.
+type Around = {
+  cards: Card[];
+  states: Snapshot["sessions"];
+  machine: string;
+  owns: Notebook["owns"];
+};
+function runningIn(open: OpenSession[], { cards, states, machine, owns }: Around): OpenNow[] {
+  const here = open.flatMap(({ id, name, cwd, busy, asks, since, inApp, isAsked }): OpenNow[] => {
+    const state = states[id]?.is,
+      isOnCard = state === "open" || state === "starting";
+    if (!isOnCard && !(cwd && owns(cwd) && isAsked && state === undefined)) return [];
+    return [
+      {
+        ...{ id, name, folder: cwd && basename(cwd), on: machine, since, inApp },
+        is: busy ? "busy" : asks ? "asks" : "rests",
+      },
+    ];
+  });
+  const starting = cards
+    .flatMap(({ sessions }) => sessions)
+    .filter(({ id }) => states[id]?.is === "starting" && !here.some((one) => one.id === id))
+    .map(({ id, title, cwd }): OpenNow => ({
+      ...{ id, name: title, folder: cwd && basename(cwd), on: machine },
+      ...{ is: "starting", since: null, inApp: null },
+    }));
+  return [...here, ...starting];
 }
 
 // `now` is what the pages are told, and `news` the same before it is written out.
@@ -72,7 +104,11 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       proposals = store.loadProposals(cards),
       { claims, tally } = store.loadClaims(cards),
       open = openSessions(notebook.claudeDir);
-    const drifts = cards.map((card) => [card.id, drifted(card)] as const);
+    const drifts = cards.map((card) => [card.id, drifted(card)] as const),
+      states = Object.fromEntries(
+        sessions.map((one) => [one.id, stateOf(one, { store, tabs, others }, open)]),
+      ),
+      { machine } = followed.notebook;
     return {
       home: shorten(notebook.home),
       host: followed.host,
@@ -87,9 +123,11 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       claims,
       tally,
       order: store.loadOrder(),
-      sessions: Object.fromEntries(
-        sessions.map((one) => [one.id, stateOf(one, { store, tabs, others }, open)]),
-      ),
+      sessions: states,
+      running: [
+        ...runningIn(open, { cards, states, machine, owns: notebook.owns }),
+        ...others.words().flatMap(openThere),
+      ],
       folders: Object.fromEntries(
         [...sessions, ...proposals.map(({ session }) => session)].flatMap(({ id, cwd }) =>
           cwd ? [[id, shorten(cwd)]] : [],

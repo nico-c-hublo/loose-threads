@@ -184,7 +184,7 @@ once it is on another card.
 ## On a phone
 
 At `/phone/`, after the address of a notebook, is a page made for a phone: try it at `http://work.localhost:4390/phone/`. It
-opens on what to pick up, or on the projects if that is where you last were, and its menu stays at the bottom.
+opens on what to pick up, or on the sessions or the projects if that is where you last were, and its menu stays at the bottom.
 
 - “Note” is there for what comes to your mind: a first line, and the details under it if there are any. It goes on a card, under
   “Notes” with its day, or is an idea, in a project or in none. Written from a card or a project, it goes there unless you choose
@@ -205,6 +205,11 @@ opens on what to pick up, or on the projects if that is where you last were, and
   at once, and “Undo” takes it back.
 - On a card, you can also tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.
+- “Sessions” has those that are open now in the folders of the notebook, on a card or not: first those that wait for your answer, as
+  to let Claude run a command, then those in which Claude is working, then the others. Each says since when it is so. Press one
+  to go on with it in the app of Claude. One that isn't there says “Without Remote Control”, and leads to its card. What a program
+  asks with `claude -p` isn't shown. The number beside “Sessions” is yellow when Claude can't go on without you, and blue for
+  those in which it is working.
 - “Open in Claude”, on the card of a thread, goes to its session that is open, in the app of Claude. The session needs
   [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card says where it is open and, if you let a
   phone start sessions, [puts it back in the app](#resume-a-session-from-there).
@@ -428,8 +433,8 @@ On each of the others, and not on that one:
 - The program in front has to let `/machines` through without signing in, that path only, to the letter: nobody is there to sign in. It
   takes away `Remote-User` and `X-Loose-Threads-Secret`, and leaves `Authorization` as it comes: that is where the secret is.
 - A machine opens that connection itself, so none but the relay has to be reached. It tells the name of the machine, which sessions
-  of its cards are open, in which of them Claude is working, their ids in the app of Claude, and the last commit that it knows the
-  repository to have. No card goes that way.
+  are open in the folders of the notebook, in which of them Claude is working or waits for you, and since when, their ids in the app of
+  Claude, the name of those that are on no card, and the last commit that it knows the repository to have. No card goes that way.
 - Whoever gets hold of that secret can read that, say that Claude is working where it isn't, and have the machines
   look at the repository. They can't read a card, change one, or open a session. To change it, remove the file on the relay, start its server again, and copy
   the new one.

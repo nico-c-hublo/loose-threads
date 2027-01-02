@@ -546,6 +546,26 @@ Carnet : ${home}. Il dépend du dossier où tu es.`,
     countDone: (count) => (count > 1 ? `${count} faites` : `${count} faite`),
     changeThread: "Changer ce fil",
     menu: "Menu",
+    sessions: "Sessions",
+    groups: {
+      yours: "Attendent ta réponse",
+      busy: "Claude travaille",
+      rests: "Ouvertes, au repos",
+    },
+    forSome: (minutes) =>
+      minutes < 1
+        ? "à l'instant"
+        : minutes < 60
+          ? `depuis ${minutes} min`
+          : minutes < 48 * 60
+            ? `depuis ${Math.round(minutes / 60)} h`
+            : `depuis ${Math.round(minutes / 1440)} j`,
+    onNoCard: "Sur aucune fiche",
+    withoutApp: "Sans Remote Control",
+    unnamed: "Une session sans nom",
+    noSession: "Aucune session n'est ouverte.",
+    countBusy: (count) => `Claude travaille dans ${count}`,
+    openCard: "Ouvrir la fiche",
     nothingFound: (query) => `Aucun fil ne contient « ${query} ».`,
     startOn: (machine) => `Démarrer sur ${machine}`,
     yourPrompt: "Ton message à Claude",

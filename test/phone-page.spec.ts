@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { Card } from "../src/card.ts";
 import { fieldsOf, isText, listOf } from "../src/json.ts";
 import { expand, shorten } from "../src/paths.ts";
-import type { PhoneSnapshot } from "../src/snapshot.ts";
+import type { OpenNow, PhoneSnapshot } from "../src/snapshot.ts";
 import { parse } from "../src/store.ts";
 import { HEADERS } from "../src/headers.ts";
 import { printOf } from "../web/phone/offline.ts";
@@ -14,7 +14,7 @@ import { hasChanged } from "../web/src/phone/newer.ts";
 import { answeredBy } from "../web/src/phone/reach.ts";
 import { readPlace, writePlace } from "../web/src/phone/place.ts";
 import type { Place } from "../web/src/phone/place.ts";
-import { openOf, resumedOf, startOf } from "../web/src/phone/sessions.ts";
+import { liveIn, openOf, resumedOf, startOf } from "../web/src/phone/sessions.ts";
 import {
   NO_DRAFT,
   asTried,
@@ -38,6 +38,7 @@ const ids = (cards: Card[]): string[] => cards.map(({ id }) => id);
 test("the address of the phone's page brings back what was shown, or the list that was used last", () => {
   const places: Place[] = [
     { at: "resume" },
+    { at: "sessions" },
     { at: "note" },
     { at: "projects" },
     { at: "search" },
@@ -131,6 +132,44 @@ test("the session to go to is the latest that the app of Claude can show", () =>
   assert.deepEqual(openOf(thread, { [id(3)]: { is: "starting" }, [id(2)]: shown }), {
     ...{ is: "starting", on: "Mac" },
   });
+});
+
+test("the sessions that are open are those that wait, those at work, then the others", () => {
+  const cards = [
+      card("asked", [], `## Claude asks\n\nWhich one?\n\n${runs(1, 2)}`),
+      card("plan", ["project: app"], runs(3)),
+    ],
+    open = (n: number, is: OpenNow["is"], since: number | null = n): OpenNow => ({
+      ...{ id: id(n), name: `S${n}`, folder: "app", on: "Mac", is, since, inApp: null },
+    });
+  const seen = seenIn({
+    ...nowWith(cards, ["app"]),
+    running: [
+      ...[open(1, "rests", 50), open(2, "rests"), open(3, "busy"), open(4, "asks", 60)],
+      ...[open(5, "starting", null), open(6, "rests")],
+    ],
+  });
+  const groups = Object.entries(liveIn(seen)).map(([name, all]) => [
+    name,
+    all.map(({ session, thread }) => [session.name, thread?.card.id ?? null]),
+  ]);
+  assert.deepEqual(Object.fromEntries(groups), {
+    // What the card asks was asked in its latest session only.
+    yours: [
+      ["S1", "asked"],
+      ["S4", null],
+    ],
+    busy: [
+      ["S3", "plan"],
+      ["S5", null],
+    ],
+    rests: [
+      ["S6", null],
+      ["S2", "asked"],
+    ],
+  });
+  // What the phone kept from an older version says nothing of them.
+  assert.deepEqual(liveIn(seenIn(nowWith(cards))), { yours: [], busy: [], rests: [] });
 });
 
 test("a session starts from a thread that goes on, or from the one that its step became", () => {

@@ -1,10 +1,13 @@
 // How the person goes from one place to another on the phone: going back, with a gesture or a button, is the browser's.
 import { useSyncExternalStore } from "react";
-import { readPlace, writePlace } from "./place.ts";
+import { isHome, readPlace, writePlace } from "./place.ts";
 import type { Home, Place } from "./place.ts";
 
 const KEPT = "loose-threads-phone-home";
-const homeKept = (): Home => (localStorage.getItem(KEPT) === "projects" ? "projects" : "resume");
+function homeKept(): Home {
+  const kept = localStorage.getItem(KEPT);
+  return isHome(kept) ? kept : "resume";
+}
 
 const listeners = new Set<() => void>(),
   gone: string[] = []; // where the person was before, since the page opened
@@ -24,7 +27,7 @@ export const usePlace = (): Place => readPlace(useSyncExternalStore(subscribe, h
 export function goTo(place: Place, isInstead = false): void {
   const from = hashNow(),
     to = writePlace(place);
-  if (place.at === "resume" || place.at === "projects") localStorage.setItem(KEPT, place.at);
+  if (isHome(place.at)) localStorage.setItem(KEPT, place.at);
   if (to === from) return;
   tops.delete(to);
   if (isInstead) history.replaceState(null, "", to);

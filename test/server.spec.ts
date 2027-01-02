@@ -1097,6 +1097,33 @@ test("a card, a project or a session that changes is told at once", within, asyn
   await told(ours, busyNow, () => writeOpen(claudeDir, uuid(1), process.pid, "busy"));
 });
 
+test(
+  "the sessions that are open are told, on a card or not, but for those of another notebook",
+  within,
+  async (context) => {
+    const { ours, notebook, claudeDir, cwd } = await served(context),
+      { machine } = notebook;
+    const open = (n: number, status: string, dir: string, entrypoint = "cli"): unknown =>
+      writeOpen(claudeDir, uuid(n), goingOn(context), status, undefined, {
+        ...{ name: `S${n}`, cwd: dir, entrypoint, statusUpdatedAt: n },
+      });
+    open(3, "waiting", cwd);
+    open(4, "busy", inside(notebook.home, "..", "..", "elsewhere"));
+    open(5, "busy", cwd, "sdk-cli"); // a program asked for it
+    open(6, "busy", cwd);
+    const { running } = await told(ours, (now) => now.running.length > 2),
+      here = { on: machine, inApp: null };
+    assert.deepEqual(
+      running.toSorted((a, b) => a.id.localeCompare(b.id)),
+      [
+        { ...here, id: uuid(1), name: "", folder: null, is: "rests", since: null }, // on its card
+        { ...here, id: uuid(3), name: "S3", folder: "app", is: "asks", since: 3 },
+        { ...here, id: uuid(6), name: "S6", folder: "app", is: "busy", since: 6 },
+      ],
+    );
+  },
+);
+
 test("a notebook that can't be read says why, and is back when it can", within, async (context) => {
   const { ours, notebook } = await served(context),
     inTheWay = inside(notebook.dir, "folder.md");

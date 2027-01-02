@@ -70,7 +70,7 @@ and without having to remember what was in progress.
 - React 19, React Aria, Lucide, plain CSS and Vite. Nothing from them runs outside the browser.
 - The large page needs Rex, and brings it to the front in the macOS way. That of the phone needs it only
   to start a session, on the computer of the server.
-- The page of the phone shows what to pick up, the projects and the cards, takes notes, without a network too, lets them be written again, and changes what can
+- The page of the phone shows what to pick up, the sessions that are open, the projects and the cards, takes notes, without a network too, lets them be written again, and changes what can
   be told by a word, an icon or a tick: where a thread stands, what it is for, its place. What takes more than that stays on the other page. It goes to the sessions that the app of Claude can show, and starts one if the notebook lets it.
 - A notebook is only reachable from outside when its `config.json` says so, behind a program that asks who is there.
 - Out of scope: sharing a notebook with a team.

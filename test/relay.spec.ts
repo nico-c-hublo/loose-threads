@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { createServer, request } from "node:http";
 import { copyFileSync, readFileSync, rmSync } from "node:fs";
 import type { AbsolutePath } from "../src/card.ts";
+import { openSessionsOf } from "../src/claude-files.ts";
 import { fieldsOf } from "../src/json.ts";
 import { openOthers, wordIn } from "../src/machines.ts";
 import type { Word } from "../src/machines.ts";
@@ -17,10 +18,11 @@ import { openServer } from "../src/server.ts";
 import type { Served } from "../src/served.ts";
 import { configIn } from "../src/settings.ts";
 import { isHeard } from "../src/snapshot.ts";
-import type { SessionState } from "../src/snapshot.ts";
+import type { SessionState, Snapshot } from "../src/snapshot.ts";
 import {
   folder,
   freePort,
+  goingOn,
   listenTo,
   tempHome,
   twoMachines,
@@ -34,7 +36,8 @@ const HOME = tempHome(),
   within = { timeout: 5000 };
 const COMMIT = "a".repeat(40);
 const word = (machine: string, busy = true, n = 1): Word => ({
-  ...{ machine, at: null, open: [{ id: uuid(n), busy, inApp: null }] },
+  ...{ machine, at: null },
+  open: [{ id: uuid(n), busy, asks: false, since: null, inApp: null, name: "" }],
 });
 
 type Sent = { method?: string; body?: unknown; headers?: Record<string, string> };
@@ -280,9 +283,14 @@ test("what a machine said is forgotten when it stops saying it", () => {
 test("what a machine says is checked", () => {
   const right = {
     ...{ machine: "Mac", at: COMMIT },
-    open: [{ id: uuid(1), busy: true, inApp: "session_01Ab" }],
+    open: [
+      { id: uuid(1), busy: true, asks: false, since: 1, inApp: "session_01Ab", name: "Look at it" },
+    ],
   };
   assert.deepEqual(wordIn(right), right);
+  // One that has an older version says less.
+  const older = { ...right, open: [{ id: uuid(1), busy: true, inApp: null, since: "1" }] };
+  assert.deepEqual(wordIn(older)?.open, word("Mac").open);
   const odd = { ...right, open: [{ id: "../x", busy: true }, { id: uuid(2) }, 3, ...right.open] };
   assert.deepEqual(wordIn(odd), right);
   // It makes a link of it: nothing but an id goes through.
@@ -355,15 +363,18 @@ test(
     const macSecret = relaySecretPath({ HOME: mac, XDG_CONFIG_HOME: inside(mac, ".config") });
     write(macSecret, "");
     copyFileSync(secret, macSecret);
+    folder(openSessionsOf(inside(mac, ".claude"))); // as long as it isn't there, it isn't watched
     const macPort = await start(context, mac, { relay: address });
 
-    const stateAt = async (port: number, name: string): Promise<SessionState | undefined> => {
+    const snapshotAt = async (port: number, name: string): Promise<Snapshot> => {
       const headers = { host: `${name}.localhost:${port}` },
         { text } = await ask(port, "/api/news", { headers }),
         heard: unknown = JSON.parse(text);
       assert.ok(isHeard(heard) && heard.news.ok, text);
-      return heard.news.snapshot.sessions[uuid(1)];
+      return heard.news.snapshot;
     };
+    const stateAt = async (port: number, name: string): Promise<SessionState | undefined> =>
+      (await snapshotAt(port, name)).sessions[uuid(1)];
     assert.deepEqual(await stateAt(farPort, "far"), { is: "lost", why: "elsewhere" });
     const inApp = "session_01Ab";
     writeOpen(inside(mac, ".claude"), uuid(1), process.pid, "busy", inApp);
@@ -372,6 +383,20 @@ test(
       ...{ is: "away", on: "mac", busy: true, inApp },
     });
     assert.deepEqual(await stateAt(macPort, "mac"), { is: "open", busy: true, inApp });
+
+    // One that is on no card is told too, by its name: nothing else says what it is about.
+    writeOpen(inside(mac, ".claude"), uuid(2), goingOn(context), "waiting", undefined, {
+      ...{ name: "Look at it", cwd: inside(mac, "app"), statusUpdatedAt: 5 },
+    });
+    await until(context, async () => (await snapshotAt(farPort, "far")).running.length === 2);
+    const told = { on: "mac", folder: null };
+    assert.deepEqual(
+      (await snapshotAt(farPort, "far")).running.toSorted((a, b) => a.id.localeCompare(b.id)),
+      [
+        { ...told, id: uuid(1), name: "", is: "busy", since: null, inApp },
+        { ...told, id: uuid(2), name: "Look at it", is: "asks", since: 5, inApp: null },
+      ],
+    );
 
     // Without that, each would only look again after a minute.
     const at = (home: AbsolutePath): AbsolutePath =>

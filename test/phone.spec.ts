@@ -282,6 +282,7 @@ test("a phone is told nothing of the computer", within, async (context) => {
     "lang",
     "order",
     "projects",
+    "running",
     "sessions",
     "startsOn",
     "today",

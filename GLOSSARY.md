@@ -57,8 +57,8 @@ One conversation with Claude Code, on one card at most.
 _Avoid_: conversation, chat
 
 **Open**:
-Said of a session that Claude Code is running now, in a pane of Rex or in another terminal. It is busy while
-Claude works on a reply.
+Said of a session that Claude Code is running now, in a pane of Rex or in another terminal, whether it is on a card or not. It is
+busy while Claude works on a reply, it asks while Claude can't go on without an answer, and it is at rest otherwise.
 _Avoid_: live, running, active
 
 **Away**:

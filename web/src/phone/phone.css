@@ -88,7 +88,7 @@ em.yours {
 :is(.choice, .stop, .whole, .task button::after) {
   transition: background-color 250ms;
 }
-:is(.choice, .stop, .whole):active,
+:is(.choice, button.stop, a.stop, .whole):active,
 .task button:active::after {
   background: var(--light);
   transition-duration: 0s;
@@ -267,7 +267,7 @@ summary::after {
   margin: 0 calc(-1 * var(--edge-in));
   padding: 0.625rem var(--edge-in);
 }
-.stop > span:last-child {
+.stop > span {
   flex: 1;
 }
 /* The sign is a button of its own, over the line: a finger has 44px there. */
@@ -328,6 +328,30 @@ summary::after {
 .unsent svg {
   width: 1.1rem;
   height: 1.1rem;
+}
+/* the sessions, with the name of each group between them */
+.stops {
+  position: relative;
+}
+.stops .group h2 {
+  margin-top: 1.375rem;
+}
+.stops .group:first-child h2 {
+  margin-top: 0.5rem;
+}
+a.stop {
+  color: inherit;
+  text-decoration: none;
+}
+.stop > svg {
+  margin-top: 0.1rem;
+  color: var(--edge);
+}
+.stops .link {
+  margin: -0.5rem 0 0.25rem calc(var(--knot) + 0.875rem);
+}
+.stops .signed:not(button) {
+  pointer-events: none;
 }
 /* a line that is only a name: a project, or a place to put something */
 .choice {
@@ -705,6 +729,9 @@ h2 > span {
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-align: center;
+}
+.tabs em.busy {
+  background: var(--claude);
 }
 .tabs [aria-current] {
   color: var(--ink);

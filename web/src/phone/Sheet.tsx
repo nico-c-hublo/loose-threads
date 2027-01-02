@@ -35,8 +35,8 @@ export function Sheet({ title, from, close, children, sign, said }: Framed) {
     box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     // The window itself has the keyboard, and not its first button, which would look pressed.
-    box.current?.setAttribute("autofocus", "");
     box.current?.showModal();
+    box.current?.focus();
   }, []);
   useLayoutEffect(() => {
     const dialog = box.current;
@@ -51,6 +51,7 @@ export function Sheet({ title, from, close, children, sign, said }: Framed) {
   return (
     <dialog
       ref={box}
+      tabIndex={-1}
       className={`sheet ${from}`}
       aria-label={title}
       onClose={close}

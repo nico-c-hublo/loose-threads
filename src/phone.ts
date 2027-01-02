@@ -45,7 +45,7 @@ export const isForPhone = (
 // `starts` when it can start one here.
 export function forPhone(news: News, starts: boolean): News<PhoneSnapshot> {
   if (!news.ok) return news;
-  const { home, today, settings, projects, claims, order, main } = news.snapshot,
+  const { home, today, settings, projects, claims, order, main, running } = news.snapshot,
     isOpen = Object.entries(news.snapshot.sessions).filter(
       ([, { is }]) => is === "open" || is === "away" || is === "starting",
     );
@@ -60,6 +60,7 @@ export function forPhone(news: News, starts: boolean): News<PhoneSnapshot> {
       ...{ home, today, lang: settings.lang, cards, claims, order },
       projects: projects.map((project) => ({ ...project, dirs: [] })),
       sessions: Object.fromEntries(isOpen),
+      running,
       startsOn: starts ? settings.machine : null,
       ...(starts && { main }),
     },

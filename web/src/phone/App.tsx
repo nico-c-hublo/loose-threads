@@ -16,6 +16,7 @@ import {
   PenLine,
   RefreshCw,
   Search,
+  SquareTerminal,
   TriangleAlert,
 } from "lucide-react";
 import type { Card } from "../../../src/card.ts";
@@ -41,7 +42,8 @@ import { useNewer } from "./newer.ts";
 import { goBack, goTo, keepTop, topHere, usePlace } from "./going.ts";
 import { writePlace } from "./place.ts";
 import type { Place } from "./place.ts";
-import { startOf } from "./sessions.ts";
+import { SessionList } from "./SessionList.tsx";
+import { liveIn, startOf } from "./sessions.ts";
 import type { Start } from "./sessions.ts";
 import { PlaceSheet } from "./Sheet.tsx";
 import { StartSheet } from "./StartSheet.tsx";
@@ -134,13 +136,20 @@ function Toast() {
 
 const MENU = [
   ["resume", List],
+  ["sessions", SquareTerminal],
   ["note", PenLine],
   ["projects", Folder],
 ] as const;
 type Tab = (typeof MENU)[number][0];
-function Menu({ place, yours, open }: { place: Place; yours: number; open: (tab: Tab) => void }) {
+// How many there are of something, whose move it is, and how it is said to those who listen to the page.
+type Count = { is: "yours" | "busy"; count: number; said: string };
+type Tabs = { place: Place; counts: Partial<Record<Tab, Count>>; open: (tab: Tab) => void };
+function Menu({ place, counts, open }: Tabs) {
   const { web, phone } = useWords(),
-    names = { resume: web.resume, note: phone.note, projects: web.projects };
+    names = {
+      ...{ resume: web.resume, sessions: phone.sessions },
+      ...{ note: phone.note, projects: web.projects },
+    };
   return (
     <nav className="tabs" aria-label={phone.menu}>
       {MENU.map(([tab, Icon]) => (
@@ -153,15 +162,22 @@ function Menu({ place, yours, open }: { place: Place; yours: number; open: (tab:
         >
           <span className="sign">
             <Icon aria-hidden="true" />
-            {tab === "resume" && yours > 0 && <em aria-hidden="true">{yours}</em>}
+            <Counted {...counts[tab]} />
           </span>
           <span>{names[tab]}</span>
-          {tab === "resume" && yours > 0 && <span className="unseen">, {web.toYou(yours)}</span>}
+          {counts[tab] && <span className="unseen">, {counts[tab].said}</span>}
         </button>
       ))}
     </nav>
   );
 }
+
+const Counted = ({ is, count = 0 }: Partial<Count>) =>
+  count > 0 && (
+    <em key={is} className={is} aria-hidden="true">
+      {count}
+    </em>
+  );
 
 function Top({
   place,
@@ -196,6 +212,7 @@ function Top({
     );
   const names = {
     resume: web.resume,
+    sessions: phone.sessions,
     note: phone.note,
     projects: web.projects,
     search: web.search,
@@ -302,6 +319,8 @@ export function App() {
     switch (place.at) {
       case "resume":
         return <ResumeList {...{ seen, unsent }} change={changeUnsent} />;
+      case "sessions":
+        return <SessionList {...{ seen, doing }} />;
       case "projects":
         return <ProjectList seen={seen} />;
       case "project":
@@ -329,7 +348,19 @@ export function App() {
         );
     }
   }
-  const start = startFrom(about);
+  const start = startFrom(about),
+    yours = seen?.yours ?? 0,
+    live = useMemo(() => (seen ? liveIn(seen) : null), [seen]),
+    // One that can't go on without the person comes before those that do.
+    asking = live?.yours.filter(({ session }) => session.is === "asks").length ?? 0,
+    busy = live?.busy.length ?? 0;
+  const counts: Tabs["counts"] = {
+    ...(yours > 0 && { resume: { is: "yours", count: yours, said: strings.web.toYou(yours) } }),
+    ...(busy > 0 && { sessions: { is: "busy", count: busy, said: strings.phone.countBusy(busy) } }),
+    ...(asking > 0 && {
+      sessions: { is: "yours", count: asking, said: strings.web.toYou(asking) },
+    }),
+  };
   return (
     <Words value={strings}>
       <Top {...{ place, seen, card }} more={() => card && menus.open(card.id)} />
@@ -342,12 +373,13 @@ export function App() {
         <MenuOf value={menus}>{shown()}</MenuOf>
       </main>
       <Toast />
-      <Menu place={place} yours={seen?.yours ?? 0} open={open} />
+      <Menu {...{ place, counts, open }} />
       {seen && about && sheet?.is === "menu" && (
         <MenuSheet
           key={about.id}
           {...{ seen, doing, close }}
           card={about}
+          open={about === card ? null : () => goTo({ at: "card", card: about.id })}
           start={startFrom(about)}
           begin={() => begin(about)}
           note={() => write({ ...draft, to: { card: about.id } })}

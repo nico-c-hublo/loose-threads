@@ -2,19 +2,34 @@
 // commit that it knows the repository to have. None of it is written down, and what a machine said is forgotten soon after
 // it stops saying it: one that is asleep has nobody working on it.
 import { fieldsOf, isText, listOf } from "./json.ts";
-import { machineIn } from "./settings.ts";
-import { inAppOf } from "./snapshot.ts";
-import type { News } from "./snapshot.ts";
+import { machineIn, oneLineOf } from "./settings.ts";
+import { LONGEST, inAppOf } from "./snapshot.ts";
+import type { News, OpenNow } from "./snapshot.ts";
 
-export type Running = { id: string; busy: boolean; inApp: string | null };
+// `name` is only told for one that is on no card: the card says what the others are about.
+export type Running = {
+  id: string;
+  busy: boolean;
+  asks: boolean;
+  since: number | null; // ms
+  inApp: string | null;
+  name: string;
+};
 // `at` is that commit, null when it knows of none.
 export type Word = { machine: string; at: string | null; open: Running[] };
 
 const MOST = 200; // sessions of a machine
+// One that has an older version says less.
 function runningIn(json: unknown): Running[] {
-  const { id, busy, inApp } = fieldsOf(json);
+  const { id, busy, asks, since, inApp, name } = fieldsOf(json);
   return isText(id) && /^[\w-]{1,64}$/.test(id) && typeof busy === "boolean"
-    ? [{ id, busy, inApp: inAppOf(inApp) }]
+    ? [
+        {
+          ...{ id, busy, asks: asks === true, inApp: inAppOf(inApp) },
+          since: typeof since === "number" && since > 0 ? since : null,
+          name: isText(name) ? oneLineOf(name, LONGEST) : "",
+        },
+      ]
     : [];
 }
 // null when it isn't one. The commit is given to git.
@@ -30,13 +45,27 @@ export function wordIn(json: unknown): Word | null {
   };
 }
 
-// The sessions that are open here, of those that are on a card: the others are nobody else's business.
-export const openHere = (news: News): Running[] =>
-  news.ok
-    ? Object.entries(news.snapshot.sessions).flatMap(([id, state]) =>
-        state.is === "open" ? [{ id, busy: state.busy, inApp: state.inApp }] : [],
-      )
-    : [];
+// The sessions that are open here, in the folders of the notebook.
+export function openHere(news: News): Running[] {
+  if (!news.ok) return [];
+  const { running, settings, sessions } = news.snapshot;
+  return running.flatMap(({ id, name, on, is, since, inApp }) =>
+    on === settings.machine && is !== "starting"
+      ? [
+          {
+            ...{ id, busy: is === "busy", asks: is === "asks", since, inApp },
+            name: sessions[id] ? "" : name,
+          },
+        ]
+      : [],
+  );
+}
+// The same, of another machine, as the pages are told.
+export const openThere = ({ machine, open }: Word): OpenNow[] =>
+  open.map(({ id, name, busy, asks, since, inApp }) => ({
+    ...{ id, name, folder: null, on: machine, since, inApp },
+    is: busy ? "busy" : asks ? "asks" : "rests",
+  }));
 
 const KEPT = 2 * 60_000, // ms
   MANY = 16; // machines

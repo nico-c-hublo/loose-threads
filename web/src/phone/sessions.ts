@@ -3,8 +3,10 @@
 // This module draws nothing.
 import type { Card } from "../../../src/card.ts";
 import { addressInApp } from "../../../src/snapshot.ts";
-import type { PhoneSnapshot } from "../../../src/snapshot.ts";
+import type { OpenNow, PhoneSnapshot } from "../../../src/snapshot.ts";
+import { spotOf } from "../../../src/tree.ts";
 import { isClosedKind } from "../kind.ts";
+import type { Placed } from "../resume.ts";
 import { movesOf } from "../moves.ts";
 import type { Seen } from "./lists.ts";
 
@@ -67,4 +69,33 @@ export function startOf(card: Card, seen: Seen): Start | null {
       (open === null || open.is === "not in app") &&
       !resumedOf(card, seen)?.isFirst,
   };
+}
+
+// The sessions that are open now, each with its thread, null when it is on no card. Those that wait for the person come first:
+// Claude asks something before it goes on, or has asked it at the end of its reply, as the card says. Then those in which Claude
+// works, and the others.
+export type Live = { session: OpenNow; thread: Placed | null };
+export type Group = "yours" | "busy" | "rests";
+export const GROUPS: readonly Group[] = ["yours", "busy", "rests"];
+export function liveIn({ now, kinds, trees }: Seen): Record<Group, Live[]> {
+  const running = now.running ?? [],
+    groups: Record<Group, Live[]> = { yours: [], busy: [], rests: [] };
+  const byTime = (a: OpenNow, b: OpenNow): number => (a.since ?? Infinity) - (b.since ?? Infinity);
+  for (const session of running.toSorted(byTime)) {
+    const card = now.cards.find(({ sessions }) => sessions.some(({ id }) => id === session.id)),
+      kind = card && (kinds.get(card.id) ?? card.status),
+      // What the card asks was asked in the latest one.
+      latest = card?.sessions.find(({ id }) => running.some((one) => one.id === id)),
+      isAsked = session.is === "rests" && kind === "waiting" && latest?.id === session.id;
+    groups[
+      session.is === "asks" || isAsked ? "yours" : session.is === "rests" ? "rests" : "busy"
+    ].push({
+      session,
+      thread:
+        card && kind ? { card, kind, project: spotOf(trees, card.id)?.project ?? null } : null,
+    });
+  }
+  // Those that wait come the oldest first. At rest, the last one that was left is the likeliest to be looked for.
+  groups.rests.reverse();
+  return groups;
 }
