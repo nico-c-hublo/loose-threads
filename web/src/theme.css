@@ -319,3 +319,40 @@ pre {
     }
   }
 }
+
+/* The lines of a tree. `--from` is where the first one is, `--step` how far the next one is from it, and `--half` how far the sign of a
+   thread is from the top of its row. */
+.rail,
+.branch {
+  --x: calc(var(--from) + var(--n) * var(--step));
+  position: absolute;
+  pointer-events: none;
+}
+.rail {
+  top: 0;
+  bottom: -1px; /* a little over the next one: no gap shows between them while they slide */
+  left: calc(var(--x) - 3px);
+  width: 6px;
+  background: var(--track);
+}
+.rail.up {
+  bottom: auto;
+  height: var(--half);
+}
+.rail.down {
+  top: var(--half);
+}
+.rail.stem {
+  top: var(--half);
+  bottom: calc(var(--step) - var(--half));
+}
+.branch {
+  top: calc(var(--half) - var(--step) - 3px);
+  left: var(--x);
+  width: calc(var(--step) * 1.41422);
+  height: 6px;
+  border-radius: var(--ends);
+  background: var(--track);
+  transform: rotate(45deg);
+  transform-origin: 0 50%;
+}

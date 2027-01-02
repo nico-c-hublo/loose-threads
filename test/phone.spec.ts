@@ -285,6 +285,7 @@ test("a phone is told nothing of the computer", within, async (context) => {
     "running",
     "sessions",
     "startsOn",
+    "threadOrder",
     "today",
   ]);
   assert.equal(fieldsOf(snapshot)["startsOn"], null); // it has to be asked for

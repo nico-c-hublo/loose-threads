@@ -33,6 +33,8 @@ import {
   finishIn,
   leaveOut,
   makeThread,
+  attachNote,
+  linkThread,
   moveThread,
   noteIdea,
   placeProject,
@@ -64,6 +66,8 @@ import { DoneInWindow } from "./DoneInWindow.tsx";
 import { EmptyView } from "./EmptyView.tsx";
 import { IdeaWindow } from "./IdeaWindow.tsx";
 import { JoinWindow } from "./JoinWindow.tsx";
+import type { Link } from "./links.ts";
+import { LinkWindow } from "./LinkWindow.tsx";
 import { MoveWindow } from "./MoveWindow.tsx";
 import { ProposalView } from "./ProposalView.tsx";
 import { ProjectView } from "./ProjectView.tsx";
@@ -108,6 +112,7 @@ function Notebook({ now, lang, propose }: Shown) {
     [density, keepDensity] = useDensity(),
     // The first time, that comes first. The window stays the one that it was once the settings are there.
     [setting, set] = useState<"first" | "any" | null>(now.isSetUp ? null : "first"),
+    [linking, askLink] = useState<{ card: string; other: string; back?: () => void } | null>(null),
     [moving, askWhere] = useState<{ card: string; back: () => void } | null>(null), // the thread to put elsewhere
     [finishing, askDoneIn] = useState<{ card: string; back: () => void } | null>(null), // the one done in another
     [dragged, drag] = useState<TaskAt | null>(null), // the task of the card on show that is on its way elsewhere
@@ -122,7 +127,7 @@ function Notebook({ now, lang, propose }: Shown) {
     [placed, setPlaced] = useState<{ after: Snapshot; order: string[] } | null>(null),
     order = placed?.after === now ? placed.order : now.order;
   const trees = useMemo(
-      () => inOrder(treeOf(now.cards, now.projects), order, now.today),
+      () => inOrder(treeOf(now.cards, now.projects, now.threadOrder), order, now.today),
       [now, order],
     ),
     timeline = useMemo(() => timelineOf(trees, now.today), [trees, now.today]),
@@ -153,6 +158,8 @@ function Notebook({ now, lang, propose }: Shown) {
     spot = card === null ? null : spotOf(trees, card),
     shown = now.cards.find(({ id }) => id === card),
     moved = now.cards.find(({ id }) => id === moving?.card),
+    linked = now.cards.find(({ id }) => id === linking?.card),
+    linkedTo = now.cards.find(({ id }) => id === linking?.other),
     finished = now.cards.find(({ id }) => id === finishing?.card),
     ended = now.cards.find(({ id }) => id === ending?.card);
 
@@ -294,9 +301,19 @@ function Notebook({ now, lang, propose }: Shown) {
       open = [to.parent, ...above.map((one) => one.id)];
     fold((before) => new Map([...before, ...open.map((one) => [one, false] as const)]));
   }
-  function move(id: string, to: Destination): void {
+  function move(id: string, to: Destination, before?: string | null): void {
     uncover(to);
-    void change(moveThread(id, to));
+    void change(moveThread(id, to, before));
+  }
+  // What a thread is to another, as the person has just said.
+  function link(id: string, other: string, as: Link, back?: () => void): void {
+    if (as === "part") return move(id, { parent: other });
+    if (as === "same") return sayDone(id, other, back);
+    const parent = spotOf(trees, other)?.above.at(-1)?.id;
+    uncover(parent === undefined ? { project: null } : { parent });
+    if (as !== "note") return void change(linkThread(id, other, as));
+    if (card === id) select(other); // its own card leaves
+    void change(attachNote(id, other));
   }
   async function note(title: string, to: Destination): Promise<Reply> {
     const answer = (await noteIdea(title, to)) ?? noAnswer;
@@ -415,6 +432,8 @@ function Notebook({ now, lang, propose }: Shown) {
       isAsked={asked !== null}
       isBeside={isBeside}
       {...{ tree, kinds, ways, select, goOn, folds, fold, move }}
+      link={(id, other) => askLink({ card: id, other })}
+      all={now.cards}
       isGiving={dragged !== null}
       give={(to) => {
         if (card !== null && dragged) sortOn(card).put(dragged, { card: to });
@@ -614,8 +633,19 @@ function Notebook({ now, lang, propose }: Shown) {
           cards={now.cards}
           {...{ trees, kinds }}
           move={(to) => move(moved.id, to)}
+          link={(other) => askLink({ card: moved.id, other, back: moving.back })}
           close={() => askWhere(null)}
           back={moving.back}
+        />
+      )}
+      {linking && linked && linkedTo && (
+        <LinkWindow
+          card={linked}
+          other={linkedTo}
+          cards={now.cards}
+          choose={(as) => link(linked.id, linkedTo.id, as, linking.back)}
+          close={() => askLink(null)}
+          {...(linking.back && { back: linking.back })}
         />
       )}
       {finishing && finished && (

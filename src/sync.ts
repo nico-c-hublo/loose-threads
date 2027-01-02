@@ -19,6 +19,7 @@ import type { Served } from "./served.ts";
 import { isAlive } from "./open-sessions.ts";
 import { inside } from "./paths.ts";
 import { ORDER } from "./projects.ts";
+import { THREAD_ORDER } from "./store.ts";
 import { run } from "./run.ts";
 import type { Failing, SyncTrouble } from "./settings.ts";
 
@@ -31,9 +32,11 @@ const SHARED = [
   ":(glob)proposals/*.md",
   ":(glob)claims/*.json",
   ORDER,
+  THREAD_ORDER,
 ];
 const isShared = (path: string): boolean =>
   path === ORDER ||
+  path === THREAD_ORDER ||
   /^(?:(?:threads|projects|proposals)\/[^./][^/]*\.md|claims\/[^./][^/]*\.json)$/.test(path);
 
 type Place = Pick<Notebook, "home" | "machine">;

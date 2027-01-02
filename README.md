@@ -100,9 +100,14 @@ a session starts there when nothing on its card says where, so write another fol
   keeps its sessions, and Claude still keeps its card up to date. A thread that has
   others under it and no session of its own is one already, whatever you choose: “Type” isn't there.
 - “Move elsewhere…”, there too, asks where to put the thread: at the root of a project or, once you type a part of a
-  title, under another thread. Those that are under it follow.
-- In a project, you can also drag a thread onto the one it goes under, or onto the name of the project for its root. With
-  the keyboard, go to its handle with `→`, then `⏎`, the arrows or `Tab`, and `⏎` again.
+  title, with another thread. Those that are under it follow.
+- In a project, you can also drag a thread. Between two others, it takes that place: the order is yours, and a new thread comes
+  first. On the name of the project, it goes to its root. With the keyboard, go to its handle with `→`, then `⏎`, the arrows or
+  `Tab`, and `⏎` again.
+- Dropped on another thread, or moved with one, a window asks what link there is between them: it is a part of the other, and goes
+  under it; it comes after it, or before it, and one then waits until the other is done; it is the same work, which the other thread
+  goes on with; or, for an idea that is only a note, it goes on the card of the other. Only those that make sense are there. A thread
+  that waits for another says “After” and its title, in the tree, until that one is done.
 - Note an idea where it belongs: under a thread from its three dots, or at the root of a project from the link under its
   tree. It only takes a title, and the page stays on the thread you were on. From the search, when nothing fits, `⏎`
   notes what you typed, in the project you are in.
@@ -175,8 +180,8 @@ program, a function or an alias, 40 letters long at most: letters, digits, `.`, 
 argument, nor anything else that a shell would read. The page also names steps and tasks: such a name only says which
 one of the card is meant, and does nothing when the card has none.
 
-What the page changes in the notebook is the order of the projects, what you tick, set aside or put back, what you say of what looks done, the status of a thread, in
-which other it was done, whether it is an epic, the three places, where a thread is in the tree, where a task is, the
+What the page changes in the notebook is the order of the projects and of the threads, what you tick, set aside or put back, what you say of what looks done, the status of a thread, in
+which other it was done, whether it is an epic, the three places, where a thread is in the tree, which one it waits for, where a task is, the
 steps that become threads, the ideas and the notes that you write, change or remove, the card of a session to review, and the settings. The only card it
 can delete is one that it has just made, when you undo it and nothing was written on it since, or an idea that is only a note,
 once it is on another card.
@@ -203,6 +208,10 @@ opens on what to pick up, or on the sessions or the projects if that is where yo
 - Press the sign of a thread, or hold its line for a moment, and its menu opens, in any list: its status, its type, the three
   places, a note on its card, or another place for it. The sign on its card and the three dots open the same one. What you choose shows
   at once, and “Undo” takes it back.
+- A project has the same tree as on the computer, in the same order. Hold a thread, then move your finger: it comes along, and a
+  white line says where it would go. At the end of a branch, move to the left to leave that branch. Near the top or the bottom of the
+  screen, the list scrolls. Let go on another thread, and a window asks for the link between them. “Move up” and “Move down”, in
+  the menu of the thread, do the same without dragging. The arrow at the end of a line folds its branch, for as long as the page is open.
 - On a card, you can also tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.
 - “Sessions” has those that are open now in the folders of the notebook, on a card or not: first those that wait for your answer, as
@@ -392,7 +401,7 @@ On another one, before you use the notebook there:
 
 Then choose “Synchronize with your other machines” in the settings of each, or write `"sync": "on"` in its `config.json`.
 
-- The cards, the projects and their order, the sessions to review and what looks done go from one machine to the others. The settings
+- The cards, the projects, the order of both, the sessions to review and what looks done go from one machine to the others. The settings
   don't, as each machine has its own, nor do the transcripts: a session is resumed on the machine where it ran, which its
   card names.
 - It is done every minute by the server of the web interface, and by the mod as a session starts, after each reply and once the
@@ -520,6 +529,9 @@ called as the card has it.
 first one first. Those it leaves out come next, those with the most sessions in the last six weeks first. The web
 interface and `loose-threads tree` follow it.
 
+`thread-order`, beside it, does the same for the threads that are under the same parent, or at the root of the same project: one name
+of a card on each line. Those it leaves out come first, the latest at the top: nobody has put them in their place yet.
+
 ## Kept up to date by Claude Code
 
 This folder is also a Claude Code mod. After each reply in a session that is on a card, it brings the card
@@ -608,7 +620,7 @@ too. Their text only changes where a later session went on.
 what a card holds and which statuses there are, `src/store.ts` reads and writes the cards, with `src/written.ts` for how
 they are written, `src/files.ts` for their files and `src/front.ts` for the lines at their top, `src/projects.ts` does the same for the projects,
 `src/tree.ts` puts the cards under one another, `src/steps.ts` says how far a thread is in its plan, `src/order.ts`
-puts the projects in order, `src/timeline.ts` counts their sessions by day, `src/search.ts` finds them,
+keeps the order of the projects and of the threads, `src/timeline.ts` counts their sessions by day, `src/search.ts` finds them,
 `src/claude.ts` goes to a session or starts one, with `src/open-sessions.ts` for those that are open and `src/rex.ts`
 to talk to Rex, `src/ui.ts` holds the state of the panel, `src/view.ts` draws it, `src/app.ts` handles the keys,
 `src/field.ts` edits the text fields, `src/cli.ts` answers the commands, `src/web.ts` starts the web interface:

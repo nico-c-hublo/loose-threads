@@ -50,11 +50,16 @@ export function allUnder(cards: Card[], id: string): Card[] {
 const unwritten = (id: string): Project => ({ id, title: id, dirs: [], description: "" });
 
 // Every project with its threads, in the order given, those without a file next, then what is in none. A card
-// under another is in that one's project, whatever its own `project` says.
-export function treeOf(cards: Card[], projects: Project[]): Tree[] {
-  const known = byId(cards);
-  const children = Map.groupBy(cards, ({ id, parent }) =>
-    parent !== null && known.has(parent) && !reached(known, "parent", id).has(id) ? parent : null,
+// under another is in that one's project, whatever its own `project` says. `order` has the threads that the person put in
+// place: beside one another, they come after those that they didn't, which are new there.
+export function treeOf(cards: Card[], projects: Project[], order: string[] = []): Tree[] {
+  const known = byId(cards),
+    ranks = new Map(order.map((id, n) => [id, n])),
+    rank = ({ id }: Card): number => ranks.get(id) ?? -1;
+  const children = Map.groupBy(
+    cards.toSorted((a, b) => rank(a) - rank(b)),
+    ({ id, parent }) =>
+      parent !== null && known.has(parent) && !reached(known, "parent", id).has(id) ? parent : null,
   );
   const grow = (card: Card): TreeNode => ({ card, under: (children.get(card.id) ?? []).map(grow) });
   const roots = Map.groupBy(children.get(null) ?? [], (card) => card.project);
@@ -71,14 +76,16 @@ export function treeOf(cards: Card[], projects: Project[]): Tree[] {
   ];
 }
 
-// Where a card is: its project, the cards above it from the root down, and those right under it.
-export type Spot = { project: Project | null; above: Card[]; under: Card[] };
+// Where a card is: its project, the cards above it from the root down, those right under it, and those that have the same parent, with
+// itself among them.
+export type Spot = { project: Project | null; above: Card[]; under: Card[]; beside: Card[] };
+const cardsOf = (nodes: TreeNode[]): Card[] => nodes.map(({ card }) => card);
 export function spotOf(trees: Tree[], id: string): Spot | null {
   const look = (nodes: TreeNode[], above: Card[]): Omit<Spot, "project"> | null => {
     for (const { card, under } of nodes) {
       const found =
         card.id === id
-          ? { above, under: under.map((node) => node.card) }
+          ? { above, under: cardsOf(under), beside: cardsOf(nodes) }
           : look(under, [...above, card]);
       if (found) return found;
     }

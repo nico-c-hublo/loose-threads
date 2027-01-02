@@ -159,8 +159,20 @@ export const setStatus = (card: string, status: Decision): Promise<Reply | null>
 export const finishIn = (card: string, doneIn: string): Promise<Reply | null> =>
   ask("/api/status", { card, status: "done", doneIn });
 // Puts a thread, with those under it, under another or at the root of a project.
-export const moveThread = (card: string, to: Destination): Promise<Reply | null> =>
-  ask("/api/move", { card, ...to });
+// Without `before`, it is a new one where it goes. With null, it is the last.
+export const moveThread = (
+  card: string,
+  to: Destination,
+  before?: string | null,
+): Promise<Reply | null> => ask("/api/move", { card, ...to, before });
+// An idea that is only a note goes on the card of another thread, and its own leaves.
+export const attachNote = (card: string, to: string): Promise<Reply | null> =>
+  ask("/api/attach", { card, to });
+export const linkThread = (
+  card: string,
+  to: string,
+  as: "after" | "before",
+): Promise<Reply | null> => ask("/api/link", { card, to, as });
 // Makes a thread an epic, or no longer one.
 export const setType = (card: string, type: Type | null): Promise<Reply | null> =>
   ask("/api/type", { card, type });

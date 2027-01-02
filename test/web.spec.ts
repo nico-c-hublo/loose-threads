@@ -13,6 +13,8 @@ import { stringsFor } from "../src/strings/index.ts";
 import { timelineOf } from "../src/timeline.ts";
 import { isEpic, treeOf } from "../src/tree.ts";
 import { besideOf } from "../web/src/beside.ts";
+import { gapAt, linesOf, movedWith, nextTo, nudged } from "../web/src/gaps.ts";
+import { linksFor, waitedBy } from "../web/src/links.ts";
 import { blocksOf, spansOf, unmarked } from "../web/src/blocks.ts";
 import { newlyYours } from "../web/src/calls.ts";
 import { isAgain } from "../web/src/once.ts";
@@ -1151,4 +1153,76 @@ test("a page that the server has refused asks it again by itself", async (contex
     assert.equal(asked.length, count);
     context.mock.timers.tick(5000);
   }
+});
+
+test("a thread is put between two others, and where a branch ends, at the depth that is wanted", () => {
+  // a(b(c) d-closed) e
+  const cards = [
+      card("a"),
+      card("b", ["parent: a"]),
+      card("c", ["parent: b"]),
+      card("d", ["parent: a", "status: done"]),
+      card("e"),
+      card("x"),
+    ],
+    roots = treeOf(cards, [])[0]?.roots ?? [],
+    lines = linesOf(rowsOf(unfinished(roots)), () => false).filter(({ id }) => id !== "x");
+  assert.deepEqual(
+    lines.map(({ id, depth }) => `${id}${depth}`),
+    ["a0", "b1", "c2", "e0"],
+  );
+  const at = (n: number, wanted: number): unknown => {
+    const gap = gapAt(lines, n, wanted, roots, "x");
+    return gap && [gap.parent, gap.before, gap.depth];
+  };
+  assert.deepEqual(at(0, 3), [null, "a", 0]);
+  assert.deepEqual(at(1, 0), ["a", "b", 1]); // under the one that is open
+  // After c: in its branch, in that of b, before the one that doesn't show, or at the root.
+  assert.deepEqual(
+    [9, 2, 1, 0].map((wanted) => at(3, wanted)),
+    [
+      ["b", null, 2],
+      ["b", null, 2],
+      ["a", "d", 1],
+      [null, "e", 0],
+    ],
+  );
+  assert.equal(at(4, 0), null); // it is there already: the last of the root
+  const whole = linesOf(rowsOf(roots), (id) => id === "a").map(({ id }) => id);
+  assert.deepEqual(whole, ["a", "e", "x"]); // folded
+  assert.deepEqual([...movedWith(roots, "a")], ["a", "b", "c", "d"]);
+  assert.deepEqual(nextTo(roots, "b", "after", "x"), { parent: "a", before: "d" });
+  assert.deepEqual(nextTo(roots, "a", "before", "x"), { parent: null, before: "a" });
+  assert.deepEqual(nextTo(roots, "a", "after", "e"), { parent: null, before: "x" });
+});
+
+test("a thread goes one place up or down among those that show", () => {
+  const beside = [card("a"), card("b", ["status: done"]), card("c"), card("d")],
+    moved = (id: string): unknown[] => [nudged(beside, id, "up"), nudged(beside, id, "down")];
+  assert.deepEqual(moved("a"), [undefined, "d"]);
+  assert.deepEqual(moved("c"), ["a", null]);
+  assert.deepEqual(moved("d"), ["c", undefined]);
+});
+
+test("the links that are offered between two threads are those that make sense", () => {
+  const cards = [
+    card("a"),
+    card("b", ["parent: a", "needs: c"]),
+    card("c"),
+    card("idea", ["status: idea"]),
+    card("over", ["status: done"]),
+  ];
+  const links = (id: string, other: string): string => linksFor(cards, id, other).join(" ");
+  assert.equal(links("a", "c"), "part after before same");
+  assert.equal(links("b", "a"), "after before same"); // it is under it already
+  assert.equal(links("a", "b"), "same"); // the other is under it
+  assert.equal(links("b", "c"), "part same"); // it waits for it already
+  assert.equal(links("c", "b"), "part same");
+  assert.equal(links("idea", "a"), "part after before note");
+  assert.equal(links("a", "over"), "");
+  assert.equal(links("a", "a"), "");
+  assert.deepEqual(
+    cards.map((one) => waitedBy(cards, one).map(({ id }) => id)),
+    [[], ["c"], [], [], []],
+  );
 });

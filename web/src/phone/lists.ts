@@ -30,7 +30,7 @@ export type Seen = {
 };
 const WEIGHT = { yours: 0, busy: 1, none: 2 };
 export function seenIn(now: PhoneSnapshot): Seen {
-  const trees = inOrder(treeOf(now.cards, now.projects), now.order, now.today),
+  const trees = inOrder(treeOf(now.cards, now.projects, now.threadOrder), now.order, now.today),
     ways = waysOf(now.cards),
     kinds = kindsOf(trees, now, ways),
     weigh = ({ kind }: Placed): number =>
@@ -90,12 +90,12 @@ export function placesFor(
 ): Places {
   const words = wordsIn(query),
     isNote = moved === null || isJustNoted(moved);
-  // A note can go on the card that it is under, where a thread is already.
+  // A note can go on the card that it is under, where a thread is already, but not on an idea, which has no card to add to yet.
   const canTake = isNote
-    ? (card: Card): boolean => !isClosed(card) && card.id !== moved?.id
+    ? (card: Card): boolean => !isClosed(card) && card.status !== "idea" && card.id !== moved?.id
     : takes(now.cards, moved.id);
   const cards = now.cards
-    .filter((card) => canTake(card) && card.status !== "idea" && holds(card.title, words))
+    .filter((card) => canTake(card) && holds(card.title, words))
     .toSorted(latestFirst);
   const projects = trees.map(({ project }) => project);
   return {

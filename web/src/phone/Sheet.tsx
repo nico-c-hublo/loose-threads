@@ -2,9 +2,14 @@
 // thread. The browser keeps the rest of the page out of reach, and closes it with its own gesture.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { Folder, Lightbulb, List, X } from "lucide-react";
+import { Folder, Lightbulb, X } from "lucide-react";
 import type { Card, NoteDestination } from "../../../src/card.ts";
 import { isJustNoted } from "../../../src/noted.ts";
+import { unmarked } from "../blocks.ts";
+import { Knot } from "../Knot.tsx";
+import { LinkChoices } from "../LinkChoices.tsx";
+import { linksFor } from "../links.ts";
+import type { Link } from "../links.ts";
 import { useWords } from "../words.ts";
 import { placesFor } from "./lists.ts";
 import type { Seen } from "./lists.ts";
@@ -74,6 +79,28 @@ export function Sheet({ title, from, close, children, sign, said }: Framed) {
   );
 }
 
+// What a thread is to the one that it was let go on, or that was chosen for it.
+type Linked = {
+  seen: Seen;
+  card: Card;
+  other: Card;
+  choose: (link: Link) => void;
+  close: () => void;
+};
+export function LinkSheet({ seen, card, other, choose, close }: Linked) {
+  const { web } = useWords();
+  return (
+    <Sheet
+      title={web.whichLink}
+      said={web.linking(unmarked(card.title), unmarked(other.title))}
+      from="below"
+      close={close}
+    >
+      <LinkChoices links={linksFor(seen.now.cards, card.id, other.id)} choose={choose} />
+    </Sheet>
+  );
+}
+
 // A note goes on a card or is an idea in a project; a thread goes under another or at the root of a project. `moved` is
 // the card that goes there, null for a note that is being written.
 type Asked = {
@@ -99,13 +126,13 @@ export function PlaceSheet({ seen, moved, choose, close }: Asked) {
         value={query}
         onChange={({ target }) => setQuery(target.value)}
       />
-      {cards.length > 0 && <h3>{isNote ? phone.onCard : web.underThread}</h3>}
+      {cards.length > 0 && <h3>{isNote ? phone.onCard : web.withThread}</h3>}
       <ul>
-        {cards.map(({ id, title }) => (
-          <li key={id}>
-            <button className="choice" onClick={() => choose({ card: id }, title)}>
-              <List aria-hidden="true" />
-              <span>{title}</span>
+        {cards.map((card) => (
+          <li key={card.id}>
+            <button className="choice" onClick={() => choose({ card: card.id }, card.title)}>
+              <Knot kind={seen?.kinds.get(card.id) ?? card.status} card={card} />
+              <span>{unmarked(card.title)}</span>
             </button>
           </li>
         ))}

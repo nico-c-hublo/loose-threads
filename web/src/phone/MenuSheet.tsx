@@ -2,7 +2,7 @@
 // What is chosen shows at once, then the window leaves.
 import { useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { FolderInput, List, PenLine, Play, SquareTerminal } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderInput, List, PenLine, Play, SquareTerminal } from "lucide-react";
 import { PRIORITIES, TYPES, isClosed } from "../../../src/card.ts";
 import type { Card, Decision } from "../../../src/card.ts";
 import { placeOf, spotOf } from "../../../src/tree.ts";
@@ -61,9 +61,22 @@ type Shown = {
   begin: () => void;
   note: () => void;
   move: () => void;
+  // One place up or down among those that are beside it, null where they aren't seen in their order.
+  nudge: Record<"up" | "down", (() => void) | undefined> | null;
   close: () => void;
 };
-export function MenuSheet({ card, seen, doing, open, start, begin, note, move, close }: Shown) {
+export function MenuSheet({
+  card,
+  seen,
+  doing,
+  open,
+  start,
+  begin,
+  note,
+  move,
+  nudge,
+  close,
+}: Shown) {
   const { web, phone, panel, cli } = useWords(),
     standOf = useStand(),
     { kinds, ways, trees, now } = seen,
@@ -179,6 +192,22 @@ export function MenuSheet({ card, seen, doing, open, start, begin, note, move, c
             <span>{web.move}</span>
           </button>
         </li>
+        {(
+          [
+            ["up", ArrowUp],
+            ["down", ArrowDown],
+          ] as const
+        ).map(
+          ([by, Icon]) =>
+            nudge?.[by] && (
+              <li key={by}>
+                <button className="choice" onClick={nudge[by]}>
+                  <Icon aria-hidden="true" />
+                  <span>{phone.nudge[by]}</span>
+                </button>
+              </li>
+            ),
+        )}
       </ul>
     </Sheet>
   );

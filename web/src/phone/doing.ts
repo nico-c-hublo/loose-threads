@@ -14,6 +14,8 @@ import type { Noted } from "../../../src/noted.ts";
 import type { Way } from "../../../src/steps.ts";
 import type { Prepared } from "../../../src/snapshot.ts";
 import type { Strings } from "../../../src/strings/index.ts";
+import { unmarked } from "../blocks.ts";
+import type { Link } from "../links.ts";
 import { act, changeUnsent, note, prepare, putBackUnsent, reachNow, sendPrompt } from "./link.ts";
 import { goTo } from "./going.ts";
 import { say } from "./toast.ts";
@@ -106,6 +108,26 @@ export function doingIn({ phone, panel, web }: Strings) {
         { card: card.id, ...to },
         { sign: "parent" in to ? "card" : "folder", text: name },
       ),
+    // Among the threads that are beside it there, before the one named, or last with null.
+    place: (card: Card, to: Destination, before: string | null): Promise<boolean> =>
+      ask("move", { card: card.id, ...to, before }, { sign: "moved", text: null }),
+    // What it is to another thread. `way` is its own: nothing is done with something left over.
+    link(card: Card, other: Card, link: Link, way: Way | null): void {
+      const name = unmarked(other.title),
+        done = { sign: "moved", text: null } as const,
+        left = leftIn(card, way);
+      if (link === "part") void ask("move", { card: card.id, parent: other.id }, done);
+      else if (link === "note") this.attach(card, other.id, name);
+      else if (link !== "same") void ask("link", { card: card.id, to: other.id, as: link }, done);
+      else if (left.length)
+        say({ sign: "bad", text: web.stillLeft(panel.left(...countLeft(left))) });
+      else
+        void ask(
+          "status",
+          { card: card.id, status: "done", doneIn: other.id },
+          { sign: "done", text: null },
+        );
+    },
     // It leaves its own card: the page goes to the other one.
     attach(card: Card, to: string, name: string): void {
       void ask("attach", { card: card.id, to }, { sign: "card", text: name }).then(

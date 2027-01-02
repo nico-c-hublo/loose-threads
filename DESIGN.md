@@ -284,17 +284,23 @@ its arrow: yellow and bold when one of them waits for the person, soft ink other
 
 A thread that has steps shows its way under its title: a small line, 3px wide, with a stop for each step, a white
 marker on the one it is at, and the name of that one, cut when it is too long. The stops get closer when there are many. It is
-the one thing that a row holds besides a title, and few rows have it. A count such as 4/9 would pass for the number of
+the one thing that a row holds besides a title and what it comes after, and few rows have it. A count such as 4/9 would pass for the number of
 threads in a folded branch.
 
 A row has no button but its arrow, with one exception: the handle to drag it, in the margin, on the row that the
 pointer or the keyboard is on and on no other. The whole row can be dragged; the handle is there for the keyboard, and to
 say that it can.
 
-While a thread is dragged, the row that would take it is raised to pale night with a white edge. Its whole height means
-“under this one”: the order comes from the dates, so nothing can be dropped between two rows. The name of the project
-stays in sight, with an edge, for the root. The thread and those that go with it are dimmed, never their lines, and
+While a thread is dragged, a line of ink between two rows says where it would go, and starts at the line of the branch that would
+have it. The row that it is on is raised to pale night with a white edge: the two would be linked. The name of the project
+stays in sight, with an edge, for the root. The thread and those that go with it are dimmed, and
 nothing else moves until the drop.
+
+A drop on a row never decides alone: a window asks for the link between the two, one line for each that makes sense, with its sign,
+its name and what it does under it. The sign is an arrow that goes to the side for a part, down for what comes after, up for what comes before,
+two equal lines for the same work, and the sheet of a note. Nothing there is yellow: no link is likelier than another.
+
+A thread that waits for another says so under its title, in soft ink: “After” and the title of that one. It leaves once that one is done.
 
 ### The projects
 
@@ -452,6 +458,10 @@ on the note.
   instead. The line stays lit under it. Its status, its type and its place are each a row of choices, with the icon of
   each over its name, and the one that is so is on a lighter blue. What is pressed becomes that one, and the window leaves 140ms later.
   Nothing there is yellow: no choice is likelier than another. Holding is a shortcut, never the only way.
+- **The tree of a project**: the lines and the signs of the computer, from the same styles, with 1.5rem for each branch and a word under each title. Once
+  held, a thread follows the finger when it moves by 9px: its sign and its title, in a box of pale night over the finger, while
+  its line is dimmed. The line of ink and the white edge say where it would go, as on the computer. Let go, it is in its
+  new place, and the message that follows can take it back. What a drag does, the menu of the thread does too.
 - **Sheets**: what chooses a place comes from the top, over the keyboard; the menu of a card comes from the bottom, near the thumb.
   They slide from their edge for 280ms, and back for 180ms. A message rises for 200ms. With less motion, they fade instead. Nothing
   moves by itself but the lap.
@@ -473,7 +483,8 @@ on the note.
 
 ### Don't:
 
-- **Don't** put a question, a date or a button on a row of the tree. A thread's way is all that it can have.
+- **Don't** put a question, a date or a button on a row of the tree. A thread's way, and the thread it comes after, are all that it
+  can have.
 - **Don't** show a choice that is made once: it goes in the settings.
 - **Don't** add a second theme, or a color for a project.
 - **Don't** use yellow for a heading, a link or a chart.

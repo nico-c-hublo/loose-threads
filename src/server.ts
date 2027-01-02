@@ -61,7 +61,7 @@ import { stringsFor } from "./strings/index.ts";
 import type { Strings } from "./strings/index.ts";
 import { asideOf, stepOf, wayOf } from "./steps.ts";
 import { hasRepository, keepSynced, lacks, sharedAt, syncNow, watchShared } from "./sync.ts";
-import { allUnder, prioritiesOf, treeOf } from "./tree.ts";
+import { allUnder, prioritiesOf, spotOf, treeOf } from "./tree.ts";
 
 export const ADDRESS = "127.0.0.1";
 const LARGEST = 16_384; // of a request: a note, or an id, a step and two tasks, whose names can be long, are less
@@ -200,8 +200,8 @@ const isRelayed = ({ relay, phone }: Notebook): boolean =>
 // What goes to the other machines through the repository.
 function sharedIn(news: News): string | null {
   if (!news.ok) return null;
-  const { cards, projects, proposals, claims, order } = news.snapshot;
-  return JSON.stringify([cards, projects, proposals, claims, order]);
+  const { cards, projects, proposals, claims, order, threadOrder } = news.snapshot;
+  return JSON.stringify([cards, projects, proposals, claims, order, threadOrder]);
 }
 const SOON = 1_500; // ms: what the person does next goes along
 
@@ -407,14 +407,20 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
 
   // What the page changes on a card, only on one of the notebook: what is ticked, and the lines at its top, which can
   // be taken back.
-  type Done = { said: string; written?: Written[] };
+  // `putBack` takes back what isn't on a card, when it was there too: it fails when it can't, and nothing is taken back then.
+  type Done = { said: string; written?: Written[]; putBack?: () => void };
   function change(id: string, act: (card: Card, cards: Card[]) => Done): Reply {
     try {
       const cards = store.load(),
         card = cards.find((one) => one.id === id);
       if (!card) return { ok: false, said: strings.web.noCard };
-      const { said, written } = act(card, cards);
-      return { ok: true, said, ...(written && { undo: keep(() => store.undo(written)) }) };
+      const { said, written, putBack } = act(card, cards);
+      if (!written) return { ok: true, said };
+      const takeBack = (): void => {
+        putBack?.();
+        store.undo(written);
+      };
+      return { ok: true, said, undo: keep(takeBack) };
     } catch (error) {
       return { ok: false, said: strings.web.notChanged(messageOf(error)) };
     }
@@ -497,15 +503,33 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
       return store.load().find((card) => card.id === to.parent)?.title ?? to.parent;
     return store.loadProjects().find((one) => one.id === to.project)?.title ?? to.project;
   }
-  const move = (id: string, to: Destination): Reply =>
-    change(id, ({ title }) => {
-      const written = store.move(id, to),
+  // Among those that are there, `before` is the one that it goes before, null for the last place, and undefined to be a new one.
+  const move = (id: string, to: Destination, before?: string | null): Reply =>
+    change(id, ({ title }, cards) => {
+      const spot = spotOf(treeOf(cards, store.loadProjects()), id),
+        parent = spot?.above.at(-1)?.id;
+      const isThere =
+        "parent" in to
+          ? parent === to.parent
+          : parent === undefined && (spot?.project?.id ?? null) === to.project;
+      // Nothing is written on the card of one that only changes place.
+      const written = isThere ? [] : store.move(id, to),
+        putBack = store.arrange(id, before === undefined ? null : { before }),
         name = nameOf(to);
+      if (isThere) return { written, putBack, said: strings.web.reordered(title) };
       const said =
         "parent" in to
           ? strings.web.movedUnder(title, name ?? to.parent)
           : strings.web.movedToRoot(title, name);
-      return { written, said };
+      return { written, putBack, said };
+    });
+  // It goes beside the other one, which it waits for, or which waits for it.
+  const linkTo = (id: string, other: string, as: "after" | "before"): Reply =>
+    change(id, ({ title }, cards) => {
+      const written = store.link(id, other, as),
+        putBack = store.arrange(id, as === "after" ? { after: other } : { before: other }),
+        name = cards.find((card) => card.id === other)?.title ?? other;
+      return { written, putBack, said: strings.web.linked[as](title, name) };
     });
   function noteIdea(title: string, to: Destination): Reply {
     try {
@@ -553,7 +577,10 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
     }
   }
   const attach = (id: string, other: string): Reply =>
-    change(id, () => ({ written: store.attach(id, other), said: "" }));
+    change(id, ({ title }, cards) => ({
+      written: store.attach(id, other),
+      said: strings.web.attached(title, cards.find((card) => card.id === other)?.title ?? other),
+    }));
 
   // What the person says of a session that a model wasn't sure of. The page only names it: what is written is what was
   // proposed.
@@ -764,13 +791,21 @@ function serve(opened: Notebook, { served, page, beat }: Serves): Serving {
         if (!isText(card) || !isDecision(status)) return answer(response, 400);
         if (doneIn === undefined) return answer(response, 200, told(setStatus(card, status)));
         if (!isText(doneIn) || status !== "done") return answer(response, 400);
-        return answer(response, 200, finishIn(card, doneIn));
+        return answer(response, 200, told(finishIn(card, doneIn)));
       }
       case "POST /api/move": {
-        const { card, ...where } = fieldsOf(await bodyOf(request)),
+        const { card, before, ...where } = fieldsOf(await bodyOf(request)),
           to = destinationIn(where);
         if (!isText(card) || !to) return answer(response, 400);
-        return answer(response, 200, told(move(card, to)));
+        if (!(before === undefined || before === null || isText(before)))
+          return answer(response, 400);
+        return answer(response, 200, told(move(card, to, before)));
+      }
+      case "POST /api/link": {
+        const { card, to, as } = fieldsOf(await bodyOf(request));
+        if (!isText(card) || !isText(to) || (as !== "after" && as !== "before"))
+          return answer(response, 400);
+        return answer(response, 200, told(linkTo(card, to, as)));
       }
       case "POST /api/note": {
         // the note, and what it said each time that it was sent before without an answer

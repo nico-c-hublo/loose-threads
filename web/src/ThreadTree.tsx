@@ -1,9 +1,10 @@
 // The threads of a project, each under its parent, as the stops of a line and of its branches.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import {
   Button,
   Collection,
+  DropIndicator,
   Tree,
   TreeItem,
   TreeItemContent,
@@ -16,37 +17,19 @@ import type { Way, Ways } from "../../src/steps.ts";
 import { allUnder } from "../../src/tree.ts";
 import type { TreeNode } from "../../src/tree.ts";
 import { useCalls } from "./calls.ts";
-import { takes } from "./destinations.ts";
+import { linesOf, nextTo } from "./gaps.ts";
 import { Grip } from "./Grip.tsx";
 import { isClosedKind, isYours, shapeOf, useKindName } from "./kind.ts";
 import type { Kind, Kinds } from "./kind.ts";
 import { Knot, TYPE_ICONS } from "./Knot.tsx";
+import { Lines } from "./Lines.tsx";
+import { linksFor, waitedBy } from "./links.ts";
 import { MiniWay } from "./MiniWay.tsx";
 import { useGlide } from "./motion.ts";
 import { cardsIn, foldedAtFirst, idsIn, parentsIn, rowsOf, unfinished } from "./rows.ts";
 import type { Row } from "./rows.ts";
 import { useWayName } from "./way.ts";
 import { useWords } from "./words.ts";
-
-// The lines that pass on their way down, then this thread's own: from the one before it on the same line, or
-// from its parent when it is the first, and down to the next.
-function Lines({ row: { first, goesOn }, holds }: { row: Row; holds: boolean }) {
-  const depth = goesOn.length - 1;
-  return (
-    <>
-      {goesOn.map((passes, n) => {
-        const kind = n < depth ? " past" : first ? " down" : passes ? "" : " up";
-        return (
-          (passes || (n === depth && !first)) && (
-            <i key={n} className={`rail${kind}`} style={{ "--n": n }} />
-          )
-        );
-      })}
-      {first && depth > 0 && <i className="branch" style={{ "--n": depth - 1 }} />}
-      {holds && <i className="rail stem" style={{ "--n": depth }} />}
-    </>
-  );
-}
 
 // What the page is brought to: the thread that the person chose, or the one that shows by itself as they arrive.
 type Reaching = {
@@ -58,11 +41,12 @@ type ThreadShown = Reaching & {
   row: Row;
   kind: Kind;
   way: Way | null;
+  first: Card[]; // those that must be done before it
   isChosen: boolean;
   isOpen: boolean; // whether those under it show
   under: { count: number; yours: string[]; said: string };
 };
-function Thread({ row, kind, way, isChosen, isOpen, under, ...reaching }: ThreadShown) {
+function Thread({ row, kind, way, first, isChosen, isOpen, under, ...reaching }: ThreadShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     calls = useCalls(),
@@ -90,6 +74,7 @@ function Thread({ row, kind, way, isChosen, isOpen, under, ...reaching }: Thread
       <span className="says">
         <b>{card.title}</b>
         {way && <MiniWay way={way} />}
+        {first.length > 0 && <small>{web.isAfter(first.map(({ title }) => title))}</small>}
       </span>
       {under.count > 0 && !isOpen && (
         <small className={`below ${yours}`} title={under.said}>
@@ -105,8 +90,14 @@ function Thread({ row, kind, way, isChosen, isOpen, under, ...reaching }: Thread
   );
 }
 
-type RowShown = Reaching & { row: Row; kinds: Kinds; ways: Ways; moved: Set<string> };
-function ThreadRow({ row, moved, kinds, ways, isAsked, isBeside, hasArrived }: RowShown) {
+type RowShown = Reaching & {
+  row: Row;
+  kinds: Kinds;
+  ways: Ways;
+  moved: Set<string>;
+  waits: (card: Card) => Card[];
+};
+function ThreadRow({ row, moved, kinds, ways, waits, isAsked, isBeside, hasArrived }: RowShown) {
   const { web } = useWords(),
     nameOf = useKindName(),
     wayName = useWayName(),
@@ -132,6 +123,7 @@ function ThreadRow({ row, moved, kinds, ways, isAsked, isBeside, hasArrived }: R
         {({ isExpanded, isSelected }) => (
           <Thread
             {...{ row, kind, way, under }}
+            first={waits(card)}
             {...reaching}
             isChosen={isSelected}
             isOpen={isExpanded}
@@ -139,7 +131,7 @@ function ThreadRow({ row, moved, kinds, ways, isAsked, isBeside, hasArrived }: R
         )}
       </TreeItemContent>
       <Collection items={row.under}>
-        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways }} {...reaching} />}
+        {(one) => <ThreadRow row={one} {...{ moved, kinds, ways, waits }} {...reaching} />}
       </Collection>
     </TreeItem>
   );
@@ -215,14 +207,17 @@ type Shown = {
   fold: (folds: Folds) => void;
   dragged: string | null; // the thread that is on its way elsewhere
   drag: (card: string | null) => void;
-  move: (card: string, to: Destination) => void;
+  project: string | null; // whose threads they are
+  all: Card[]; // those of the other projects too
+  move: (card: string, to: Destination, before: string | null) => void;
+  link: (card: string, other: string) => void; // asks what one is to the other
   isGiving: boolean; // a task of the thread that is chosen is on its way
   give: (card: string) => void;
   children: ReactNode; // what comes under it, beside the closed ones
 };
 export function ThreadTree({ children, ...shown }: Shown) {
   const { label, roots, kinds, ways, today, selected, isAsked, isBeside, select, goOn } = shown,
-    { folds, fold, dragged, drag, move, isGiving, give } = shown,
+    { folds, fold, dragged, drag, project, all, move, link, isGiving, give } = shown,
     { web } = useWords(),
     list = useRef<HTMLDivElement>(null),
     hasArrived = useRef(false);
@@ -237,16 +232,20 @@ export function ThreadTree({ children, ...shown }: Shown) {
     [whole, showClosed] = useState(false),
     nodes = whole ? roots : left;
   const rows = useMemo(() => rowsOf(nodes), [nodes]),
-    parents = useMemo(() => parentsIn(nodes), [nodes]);
+    parents = useMemo(() => parentsIn(nodes), [nodes]),
+    depths = useMemo(
+      () => new Map(linesOf(rows, () => false).map(({ id, depth }) => [id, depth])),
+      [rows],
+    );
   const [atFirst] = useState(() => ({
     left: new Set(foldedAtFirst(left, kinds, today)),
     whole: new Set(foldedAtFirst(roots, kinds, today)),
   }));
   const isFolded = (id: string): boolean =>
     folds.get(id) ?? (whole ? atFirst.whole : atFirst.left).has(id);
-  // Threads are in the order of their dates: dropped between two of them, one would not stay there. It is always under
-  // the one it is dropped on.
+  // Between two threads, one goes there. On one, a window asks what it is to it.
   const cards = useMemo(() => cardsIn(roots), [roots]),
+    waits = useCallback((card: Card) => waitedBy(all, card), [all]),
     moved = useMemo(
       () =>
         new Set(dragged === null ? [] : [dragged, ...allUnder(cards, dragged).map(({ id }) => id)]),
@@ -260,20 +259,33 @@ export function ThreadTree({ children, ...shown }: Shown) {
     onDragStart: ({ keys: [key] }) => drag(String(key)),
     onDragEnd: () => drag(null),
     getDropOperation(target) {
-      const over =
-        target.type === "item" && target.dropPosition === "on"
-          ? cards.find(({ id }) => id === target.key)
-          : undefined;
+      if (target.type !== "item") return "cancel";
+      const over = cards.find(({ id }) => id === target.key),
+        isOn = target.dropPosition === "on";
       if (!over) return "cancel";
       const canTake = isGiving
-        ? over.id !== selected && !isClosed(over)
-        : dragged !== null && takes(cards, dragged)(over);
+        ? isOn && over.id !== selected && !isClosed(over)
+        : dragged !== null &&
+          !moved.has(over.id) &&
+          (!isOn || linksFor(cards, dragged, over.id).length > 0);
       return canTake ? "move" : "cancel";
     },
     onItemDrop({ target, isInternal }) {
       if (!isInternal && isGiving) give(String(target.key));
     },
-    onMove: ({ keys: [key], target }) => move(String(key), { parent: String(target.key) }),
+    onMove({ keys: [key], target }) {
+      const id = String(key),
+        other = String(target.key);
+      if (target.dropPosition === "on") return link(id, other);
+      const { parent, before } = nextTo(roots, other, target.dropPosition, id);
+      move(id, parent === null ? { project } : { parent }, before);
+    },
+    renderDropIndicator: (target) => (
+      <DropIndicator
+        target={target}
+        style={{ "--n": target.type === "item" ? (depths.get(String(target.key)) ?? 0) : 0 }}
+      />
+    ),
     renderDragPreview: ([item]) => <Held {...{ cards, kinds }} id={item?.[CARD]} />,
   });
   // Enter goes on to the button, from the row of the thread that is chosen only: on its handle, it starts a drag, and during one,
@@ -293,7 +305,7 @@ export function ThreadTree({ children, ...shown }: Shown) {
         aria-label={label}
         className="tree"
         items={rows}
-        dependencies={[moved, kinds, ways, isAsked]}
+        dependencies={[moved, kinds, ways, waits, isAsked]}
         dragAndDropHooks={dragAndDropHooks}
         selectionMode="single"
         selectionBehavior="replace"
@@ -310,7 +322,9 @@ export function ThreadTree({ children, ...shown }: Shown) {
           fold(new Map([...folds, ...changed.map((id) => [id, !keys.has(id)] as const)]));
         }}
       >
-        {(row) => <ThreadRow {...{ row, moved, kinds, ways, isAsked, isBeside, hasArrived }} />}
+        {(row) => (
+          <ThreadRow {...{ row, moved, kinds, ways, waits, isAsked, isBeside, hasArrived }} />
+        )}
       </Tree>
       <div className="after">
         {hidden.done + hidden.aside > 0 && (

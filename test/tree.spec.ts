@@ -32,6 +32,7 @@ const treeIn = (store: Store): string[] =>
   treeOf(
     store.load().toSorted((a, b) => a.id.localeCompare(b.id)),
     store.loadProjects(),
+    store.loadThreadOrder(),
   ).map(({ project, roots }) => `${project?.title ?? "-"}: ${roots.map(drawn).join(" ")}`.trim());
 
 test("a card says its project, its parent, what it needs and its priority", () => {
@@ -143,6 +144,55 @@ test("a card that was moved can go back to where it was", () => {
   assert.deepEqual(treeIn(store), ["p: a b(c)"]);
   for (const written of moves) store.undo(written);
   assert.deepEqual([get(store, "b"), get(store, "c")], before);
+});
+
+test("the threads that are beside one another stay in the order of the person, the new ones first", () => {
+  const { store, root } = notebookOf({
+      a: ["date: 2026-12-05"],
+      b: ["date: 2026-12-04"],
+      c: ["date: 2026-12-03"],
+      d: ["parent: b", "date: 2026-12-03"],
+      e: ["parent: b", "date: 2026-12-02"],
+    }),
+    file = inside(root, ".loose-threads", "thread-order");
+  assert.equal(existsSync(file), false);
+  // All are written down as they were seen: the latest first.
+  const first = store.arrange("c", { before: "b" });
+  assert.equal(readFileSync(file, "utf8"), "a\nc\nb\n");
+  assert.deepEqual(treeIn(store), ["-: a c b(d e)"]);
+  const second = store.arrange("d", { after: "e" });
+  assert.deepEqual(treeIn(store), ["-: a c b(e d)"]);
+  assert.throws(first, /has changed since/);
+  second();
+  assert.deepEqual(treeIn(store), ["-: a c b(d e)"]);
+  store.arrange("a", { before: null });
+  write(store.pathOf("new"), text("new", []));
+  assert.deepEqual(treeIn(store), ["-: new c b(d e) a"]);
+  // Where it goes, one that is given no place is a new one.
+  store.move("a", { parent: "b" });
+  store.arrange("a", null);
+  assert.deepEqual(treeIn(store), ["-: new c b(a d e)"]);
+  for (const at of [{ before: "d" }, { after: "gone" }])
+    assert.throws(() => store.arrange("c", at), /isn't beside/);
+});
+
+test("a thread comes after another: it goes beside it, and needs it", () => {
+  const { store } = notebookOf({
+    a: ["project: p"],
+    b: ["parent: a"],
+    c: ["project: q", "needs: a"],
+    d: [],
+  });
+  const written = store.link("c", "b", "after");
+  assert.equal(get(store, "c"), text("c", ["needs: a, b", "parent: a"]));
+  store.link("d", "b", "before");
+  assert.equal(get(store, "d"), text("d", ["parent: a"]));
+  assert.equal(get(store, "b"), text("b", ["parent: a", "needs: d"]));
+  // Each would wait for the other.
+  assert.throws(() => store.link("c", "d", "before"), /wait for each other/);
+  assert.throws(() => store.link("a", "b", "after"), /under itself/);
+  store.undo(written);
+  assert.equal(get(store, "c"), text("c", ["project: q", "needs: a"]));
 });
 
 test("a move that makes no sense is refused, and writes nothing", () => {

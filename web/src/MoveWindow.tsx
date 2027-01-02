@@ -18,10 +18,11 @@ type Shown = {
   trees: Tree[];
   kinds: Kinds;
   move: (to: Destination) => void;
+  link: (other: string) => void; // asks what it is to that thread
   close: () => void;
   back: () => void;
 };
-export function MoveWindow({ card, cards, trees, kinds, move, close, back }: Shown) {
+export function MoveWindow({ card, cards, trees, kinds, move, link, close, back }: Shown) {
   const { web, cli } = useWords(),
     [query, type] = useState(""),
     spot = spotOf(trees, card.id),
@@ -44,13 +45,16 @@ export function MoveWindow({ card, cards, trees, kinds, move, close, back }: Sho
     >
       {threads.length > 0 && (
         <ListBoxSection>
-          <Header>{web.underThread}</Header>
+          <Header>{web.withThread}</Header>
           {threads.map((one) => (
             <ThreadOption
               key={one.card.id}
               {...one}
               {...{ kinds, words }}
-              choose={(parent) => choose({ parent })}
+              choose={(other) => {
+                close();
+                link(other);
+              }}
             />
           ))}
         </ListBoxSection>

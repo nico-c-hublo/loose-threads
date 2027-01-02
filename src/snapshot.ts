@@ -49,6 +49,7 @@ export type Snapshot = {
   claims: Record<string, KeptClaim[]>; // what looks done, by the id of the card, for those that have some
   tally: Tally;
   order: string[]; // the projects that the person put in place, by their ids
+  threadOrder: string[]; // the threads that the person put in place among those that are beside them, by their ids
   sessions: Record<string, SessionState>; // by the id of the session, for those of the cards
   running: OpenNow[]; // those that are open
   folders: Record<string, WrittenPath>; // where each session ran, those of the proposals too
@@ -58,10 +59,13 @@ export type Snapshot = {
 };
 // What the page of a phone is told: what it shows, and nothing of the computer. src/phone.ts says what that leaves out of
 // the cards. `startsOn` is the machine where it can start a session, null when it can't. `main` is only there when it can.
-// What a phone kept from before has neither `main` nor `running`.
+// What a phone kept from before has neither `main`, `running` nor `threadOrder`.
 type Told = "home" | "today" | "cards" | "projects" | "claims" | "order" | "sessions";
 export type PhoneSnapshot = Pick<Snapshot, Told> &
-  Partial<Pick<Snapshot, "main" | "running">> & { lang: Lang; startsOn: string | null };
+  Partial<Pick<Snapshot, "main" | "running" | "threadOrder">> & {
+    lang: Lang;
+    startsOn: string | null;
+  };
 export type News<Shown = Snapshot> = { ok: true; snapshot: Shown } | { ok: false; why: string };
 // What a page that asks from time to time is told, with which server it comes from.
 export type Heard<Shown = Snapshot> = { server: string; news: News<Shown> };

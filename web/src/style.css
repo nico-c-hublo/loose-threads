@@ -560,6 +560,20 @@ main {
   box-shadow: inset 0 0 0 3px var(--ink);
   content: "";
 }
+.tree .react-aria-DropIndicator[data-drop-target] {
+  position: relative;
+  z-index: 1;
+  outline: 0;
+}
+/* From the sign that it will be level with. */
+.tree .react-aria-DropIndicator[data-drop-target]::after {
+  position: absolute;
+  inset: -1.5px 0 auto calc(var(--from) + var(--n) * var(--step) - var(--knot) / 2);
+  height: 3px;
+  border-radius: var(--ends);
+  background: var(--ink);
+  content: "";
+}
 .dragging .row:hover b {
   text-decoration: none;
 }
@@ -618,6 +632,7 @@ main {
   --knot: 1.25rem;
 }
 .tree {
+  --from: 1.75rem;
   --half: calc(var(--stop) / 2);
   position: relative;
 }
@@ -631,7 +646,7 @@ main {
   cursor: pointer;
 }
 .thread {
-  --x: calc(1.75rem + var(--n) * var(--step));
+  --x: calc(var(--from) + var(--n) * var(--step));
   position: relative;
   display: flex;
   gap: 0.5rem;
@@ -649,40 +664,6 @@ main {
   font-size: var(--name);
   font-weight: 400;
   line-height: 1.2;
-}
-.rail,
-.thread > .branch {
-  --x: calc(1.75rem + var(--n) * var(--step));
-  position: absolute;
-  pointer-events: none;
-}
-.rail {
-  top: 0;
-  bottom: -1px; /* a little over the next one: no gap shows between them while they slide */
-  left: calc(var(--x) - 3px);
-  width: 6px;
-  background: var(--track);
-}
-.rail.up {
-  bottom: auto;
-  height: var(--half);
-}
-.rail.down {
-  top: var(--half);
-}
-.rail.stem {
-  top: var(--half);
-  bottom: calc(var(--step) - var(--half));
-}
-.thread > .branch {
-  top: calc(var(--half) - var(--step) - 3px);
-  left: var(--x);
-  width: calc(var(--step) * 1.41422);
-  height: 6px;
-  border-radius: var(--ends);
-  background: var(--track);
-  transform: rotate(45deg);
-  transform-origin: 0 50%;
 }
 .at {
   position: absolute;
@@ -1007,6 +988,44 @@ main {
 .offered .knot {
   --knot: 1.375rem;
   --deep: var(--raised);
+}
+.window.linking {
+  width: 30rem;
+  padding: 2rem 2.25rem 1.5rem;
+}
+.linking h2 {
+  margin-bottom: 0.25rem;
+  padding-right: 3rem;
+  font-size: var(--name);
+}
+.links {
+  margin: 0.75rem -0.875rem 0;
+}
+.links button {
+  border: 0;
+  background: none;
+  text-align: start;
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--corner);
+}
+.links button:hover {
+  background: var(--faint);
+}
+.links button:active {
+  background: var(--light);
+}
+.links svg {
+  flex: none;
+  color: var(--soft);
+}
+.links small {
+  display: block;
+  color: var(--soft);
 }
 .window.settings {
   width: 35rem;

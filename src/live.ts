@@ -123,6 +123,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
       claims,
       tally,
       order: store.loadOrder(),
+      threadOrder: store.loadThreadOrder(),
       sessions: states,
       running: [
         ...runningIn(open, { cards, states, machine, owns: notebook.owns }),
@@ -190,7 +191,7 @@ export function follow(current: () => Followed, tell: (news: string) => void): L
     ...watched(notebook.projectsDir, ".md"),
     ...watched(notebook.proposalsDir, ".md"),
     ...watched(notebook.claimsDir, ".json"),
-    ...watched(notebook.home, ORDER),
+    ...watched(notebook.home, ORDER), // that of the threads too, whose name ends the same
     ...watched(notebook.home, CONFIG),
     ...watched(notebook.home, ICON),
     ...watched(openSessionsOf(notebook.claudeDir), ".json"),

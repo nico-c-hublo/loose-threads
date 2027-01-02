@@ -123,9 +123,18 @@ Where a thread is put: under a parent, or at the root of a project, or of none. 
 none of them, or another thread.
 _Avoid_: place, which is for the three priorities; target
 
+**Order**:
+In which the person wants the threads that are side by side, as the projects. One that they never moved is before the others.
+_Avoid_: priority, which is one of three places; rank
+
 **Needs**:
-The threads that must be done before this one can go on.
+The threads that must be done before this one can go on. On the page, this one comes after them.
 _Avoid_: waits, dependency
+
+**Link**:
+What the person says that two threads are to each other when they put one on the other: a part of it, after it, before it, the same
+work, or a note about it.
+_Avoid_: relation, related; link for a parent alone
 
 **Done in**:
 The other thread in which the work of this one was done. Only a done thread has one: put back in progress, it is no

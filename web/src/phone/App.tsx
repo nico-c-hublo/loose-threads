@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
+  ArrowUpDown,
   Check,
   ChevronLeft,
   Clock,
@@ -20,10 +21,11 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { Card } from "../../../src/card.ts";
-import { isJustNoted } from "../../../src/noted.ts";
+import { spotOf } from "../../../src/tree.ts";
 import { stringsFor } from "../../../src/strings/index.ts";
 import { unmarked } from "../blocks.ts";
 import { TYPE_ICONS } from "../Knot.tsx";
+import { nudged } from "../gaps.ts";
 import { Words, langOfReader, useWords } from "../words.ts";
 import { CardPage } from "./CardPage.tsx";
 import { doingIn } from "./doing.ts";
@@ -45,7 +47,7 @@ import type { Place } from "./place.ts";
 import { SessionList } from "./SessionList.tsx";
 import { liveIn, startOf } from "./sessions.ts";
 import type { Start } from "./sessions.ts";
-import { PlaceSheet } from "./Sheet.tsx";
+import { LinkSheet, PlaceSheet } from "./Sheet.tsx";
 import { StartSheet } from "./StartSheet.tsx";
 import { say, useSaid } from "./toast.ts";
 import type { Sign } from "./toast.ts";
@@ -100,6 +102,7 @@ const SIGNS = {
   paused: Pause,
   folder: Folder,
   card: List,
+  moved: ArrowUpDown,
   priority: Flag,
   ...TYPE_ICONS,
   newer: RefreshCw,
@@ -253,7 +256,11 @@ function draftFrom(draft: Draft, place: Place, card: Card | undefined): Draft {
 }
 
 // What is over the page: the menu of a thread, where it goes, a session to start from it, or a note to write again.
-type Opened = { is: "menu" | "move" | "start"; card: string } | Changing;
+// Or what a thread is to another.
+type Opened =
+  | { is: "menu" | "move" | "start"; card: string }
+  | { is: "link"; card: string; to: string }
+  | Changing;
 
 export function App() {
   const { news, reach, unsent, draft } = useLink(),
@@ -327,7 +334,8 @@ export function App() {
         return (
           <ThreadList
             key={at}
-            {...{ seen, unsent }}
+            {...{ seen, unsent, doing }}
+            link={(card, to) => openSheet({ is: "link", card, to })}
             project={place.project}
             change={changeUnsent}
           />
@@ -347,6 +355,22 @@ export function App() {
           <p className="hint">{strings.web.noCard}</p>
         );
     }
+  }
+  const other = sheet?.is === "link" ? named(sheet.to) : undefined;
+  // One place up or down, for those who would rather not drag it there.
+  function nudgesOf(one: Card): Record<"up" | "down", (() => void) | undefined> {
+    const spot = seen && spotOf(seen.trees, one.id),
+      parent = spot?.above.at(-1),
+      to = parent ? { parent: parent.id } : { project: spot?.project?.id ?? null };
+    const by = (way: "up" | "down"): (() => void) | undefined => {
+      const before = nudged(spot?.beside ?? [], one.id, way);
+      if (before === undefined) return undefined;
+      return () => {
+        close();
+        void doing.place(one, to, before);
+      };
+    };
+    return { up: by("up"), down: by("down") };
   }
   const start = startFrom(about),
     yours = seen?.yours ?? 0,
@@ -384,6 +408,17 @@ export function App() {
           begin={() => begin(about)}
           note={() => write({ ...draft, to: { card: about.id } })}
           move={() => openSheet({ is: "move", card: about.id })}
+          nudge={place.at === "project" ? nudgesOf(about) : null}
+        />
+      )}
+      {seen && about && other && sheet?.is === "link" && (
+        <LinkSheet
+          {...{ seen, close, other }}
+          card={about}
+          choose={(link) => {
+            close();
+            doing.link(about, other, link, seen.ways.get(about.id) ?? null);
+          }}
         />
       )}
       {start && sheet?.is === "start" && (
@@ -403,10 +438,9 @@ export function App() {
           {...{ seen, close }}
           moved={about}
           choose={(to, name) => {
+            if ("card" in to) return openSheet({ is: "link", card: about.id, to: to.card });
             close();
-            if (!("card" in to)) doing.move(about, to, name);
-            else if (isJustNoted(about)) doing.attach(about, to.card, name);
-            else doing.move(about, { parent: to.card }, name);
+            doing.move(about, to, name);
           }}
         />
       )}

@@ -25,7 +25,7 @@ const ASKED = new Set([
   "GET /",
   "GET /phone",
   ...["note", "rewrite", "attach", "tick", "refuse", "aside"].map((what) => `POST /api/${what}`),
-  ...["status", "type", "priority", "move", "undo"].map((what) => `POST /api/${what}`),
+  ...["status", "type", "priority", "move", "link", "undo"].map((what) => `POST /api/${what}`),
 ]);
 // These are for a phone alone: on this computer, what is for Claude is sent from its own tab.
 export const STARTS: ReadonlySet<string> = new Set(
@@ -45,7 +45,8 @@ export const isForPhone = (
 // `starts` when it can start one here.
 export function forPhone(news: News, starts: boolean): News<PhoneSnapshot> {
   if (!news.ok) return news;
-  const { home, today, settings, projects, claims, order, main, running } = news.snapshot,
+  const { home, today, settings, projects, claims, order, main, running, threadOrder } =
+      news.snapshot,
     isOpen = Object.entries(news.snapshot.sessions).filter(
       ([, { is }]) => is === "open" || is === "away" || is === "starting",
     );
@@ -61,6 +62,7 @@ export function forPhone(news: News, starts: boolean): News<PhoneSnapshot> {
       projects: projects.map((project) => ({ ...project, dirs: [] })),
       sessions: Object.fromEntries(isOpen),
       running,
+      threadOrder,
       startsOn: starts ? settings.machine : null,
       ...(starts && { main }),
     },

@@ -27,6 +27,22 @@ function statOf(path: AbsolutePath): Stats | null {
 }
 export const isFolder = (path: AbsolutePath): boolean => statOf(path)?.isDirectory() ?? false;
 export const isFile = (path: AbsolutePath): boolean => statOf(path)?.isFile() ?? false;
+// A list that the person put in order, in a file of the folder `home`: one id on each line, the first one first. Those that are
+// gone stay there: they may come back. No file is an empty list.
+export function openList(home: AbsolutePath, name: string) {
+  const load = (): string[] => {
+    try {
+      const lines = readFileSync(inside(home, name), "utf8").split("\n");
+      return lines.map((line) => line.trim()).filter(Boolean);
+    } catch (error) {
+      if (isMissing(error)) return [];
+      throw error;
+    } // nothing was put in place yet
+  };
+  const save = (ids: string[]): void =>
+    replaceFile(home, name, ids.map((id) => `${id}\n`).join(""));
+  return { load, save };
+}
 // When a file last changed, in ms. null when there is none.
 export function changedAt(path: AbsolutePath): number | null {
   const found = statOf(path);

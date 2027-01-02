@@ -298,6 +298,13 @@ test("the order of the projects has those that both put in place", () => {
   assert.deepEqual(text.split("\n"), ["shop", "cad", "app", ""]);
 });
 
+test("the order of the threads has those that each put in place", () => {
+  const text = merge("thread-order", {
+    ...{ base: "a\nb\nc\n", ours: "b\na\nc\n", theirs: "a\nb\nc\nd\n", latest: "ours" },
+  });
+  assert.deepEqual(text?.split("\n"), ["b", "a", "c", "d", ""]);
+});
+
 test("what a model said on each machine is kept, with what the person answered", () => {
   const claim = (task: string, ruling: object | null, quote = "Done.") => ({
     ...{ what: { task, of: null }, is: "done", quote, isSure: true, missing: "" },

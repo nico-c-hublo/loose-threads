@@ -8,8 +8,8 @@ export type Menus = { of: string | null; open: (card: string) => void };
 export const MenuOf = createContext<Menus>({ of: null, open: () => {} });
 export const useMenus = (): Menus => useContext(MenuOf);
 
-const LONG = 400; // ms
-const NEAR = 9; // px: beyond, the finger scrolls
+export const LONG = 400; // ms
+export const NEAR = 9; // px: beyond, the finger scrolls
 export function useHold(onHold: () => void) {
   const held = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null),
     isDone = useRef(false);

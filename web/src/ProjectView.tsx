@@ -2,7 +2,7 @@
 // and to the root of the project when it is dropped on its name, which stays in sight.
 import { useState } from "react";
 import { DropZone } from "react-aria-components";
-import type { Destination, Project } from "../../src/card.ts";
+import type { Card, Destination, Project } from "../../src/card.ts";
 import type { Ways } from "../../src/steps.ts";
 import type { Tree } from "../../src/tree.ts";
 import type { Kinds } from "./kind.ts";
@@ -22,7 +22,9 @@ type Shown = {
   goOn: () => void;
   folds: Folds;
   fold: (folds: Folds) => void;
-  move: (card: string, to: Destination) => void;
+  move: (card: string, to: Destination, before?: string | null) => void;
+  link: (card: string, other: string) => void;
+  all: Card[];
   isGiving: boolean;
   give: (card: string) => void;
   note: () => void; // asks for an idea, for the root of the project
@@ -44,7 +46,12 @@ export function ProjectView({ tree: { project, roots }, move, note, ...tree }: S
         drop={canGoToRoot ? () => move(dragged, { project: project?.id ?? null }) : null}
       />
       {roots.length ? (
-        <ThreadTree label={web.threadsOf(title)} {...{ roots, dragged, drag, move }} {...tree}>
+        <ThreadTree
+          label={web.threadsOf(title)}
+          {...{ roots, dragged, drag, move }}
+          project={project?.id ?? null}
+          {...tree}
+        >
           {noteOne}
         </ThreadTree>
       ) : (

@@ -139,12 +139,13 @@ test("what each machine did on a card is on both, once each has met the other", 
 test("a file made, or removed, on a machine is so on the other", async () => {
   const { mac, far } = twoMachines(),
     idea = openStore(far.notebook).addIdea("Buy a runner");
-  write(inside(far.notebook.home, "order"), "app\n");
+  for (const name of ["order", "thread-order"]) write(inside(far.notebook.home, name), "app\n");
   rmSync(far.card);
   await far.sync();
   await mac.sync();
   assert.deepEqual(readdirSync(mac.notebook.dir), [`${idea}.md`]);
-  assert.equal(readFileSync(inside(mac.notebook.home, "order"), "utf8"), "app\n");
+  for (const name of ["order", "thread-order"])
+    assert.equal(readFileSync(inside(mac.notebook.home, name), "utf8"), "app\n");
 });
 
 test("a card removed on a machine stays when the other has changed it meanwhile", async () => {

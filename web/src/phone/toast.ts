@@ -12,6 +12,7 @@ export type Sign =
   | "paused"
   | "folder"
   | "card"
+  | "moved"
   | "priority"
   | "newer"
   | "offline"

@@ -3,11 +3,13 @@ import { useState } from "react";
 import { search } from "../../../src/search.ts";
 import { turnOf } from "../kind.ts";
 import type { Placed } from "../resume.ts";
+import { idsIn, unfinished } from "../rows.ts";
 import { useStand } from "../Stop.tsx";
 import { useWords } from "../words.ts";
 import type { Seen } from "./lists.ts";
 import { goTo } from "./going.ts";
 import { Stop, Stops, UnsentStop } from "./Stop.tsx";
+import { TreeList } from "./TreeList.tsx";
 import type { Unsent } from "./unsent.ts";
 
 // The notes that will be ideas in this project, or in none.
@@ -87,23 +89,29 @@ export function ProjectList({ seen: { rows } }: Pick<Shown, "seen">) {
   );
 }
 
-export function ThreadList({ seen, unsent, change, project }: Shown & { project: string | null }) {
-  const { web } = useWords(),
+type Arranged = Omit<Parameters<typeof TreeList>[0], "tree"> & { project: string | null };
+export function ThreadList({ seen, unsent, change, project, doing, link }: Shown & Arranged) {
+  const { web, phone } = useWords(),
+    tree = seen.trees.find((one) => (one.project?.id ?? null) === project),
     row = seen.rows.find((one) => (one.project?.id ?? null) === project),
     ideas = ideasIn(unsent, project),
     { today } = seen.now;
-  const { open, closed } = row ?? { open: [], closed: [] },
+  // One that is closed stays in the tree as long as something goes on under it.
+  const shown = new Set(idsIn(unfinished(tree?.roots ?? []))),
+    open = row?.open ?? [],
+    closed = (row?.closed ?? []).filter(({ card }) => !shown.has(card.id)),
     done = closed.filter(({ kind }) => kind === "done").length;
   return (
     <>
-      <Stops isLoose={ideas.length > 0}>
-        {ideas.map((note) => (
-          <UnsentStop key={note.at} {...{ note, change }} />
-        ))}
-        {open.map((thread) => (
-          <Stop key={thread.card.id} {...{ thread, today }} />
-        ))}
-      </Stops>
+      {ideas.length > 0 && (
+        <Stops isLoose>
+          {ideas.map((note) => (
+            <UnsentStop key={note.at} {...{ note, change }} />
+          ))}
+        </Stops>
+      )}
+      {tree && shown.size > 0 && <TreeList {...{ tree, seen, doing, link }} />}
+      {open.length > 1 && <p className="hint">{phone.howToArrange}</p>}
       {!open.length && !ideas.length && <p className="hint">{web.emptyProject}</p>}
       {closed.length > 0 && (
         <details>

@@ -1,7 +1,17 @@
 // The cards: one Markdown file per thread. A change reads the file again and touches only the lines
 // concerned, so what was written by hand stays as it was.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { PRIORITIES, isClosed, isSame, isStatus, isWritten, keyOf, typeNamed } from "./card.ts";
+import { isDeepStrictEqual } from "node:util";
+import {
+  PRIORITIES,
+  isClosed,
+  isSame,
+  isStatus,
+  isWritten,
+  keyOf,
+  latestFirst,
+  typeNamed,
+} from "./card.ts";
 import type {
   AbsolutePath,
   Card,
@@ -28,7 +38,7 @@ import { openClaims, standing, stateOf, tallyOf, withRuling } from "./claims.ts"
 import { transcriptOf } from "./claude-files.ts";
 import { DAY, daysBetween, isDay, today } from "./dates.ts";
 import { isMissing, isOutOfReach, messageOf } from "./errors.ts";
-import { openFolder } from "./files.ts";
+import { openFolder, openList } from "./files.ts";
 import { eolOf, frontOf, listed, readFront, setFront, valuesIn } from "./front.ts";
 import { fieldsOf } from "./json.ts";
 import type { Notebook } from "./notebook.ts";
@@ -44,14 +54,14 @@ import {
   spanOf,
 } from "./noted.ts";
 import type { Noted } from "./noted.ts";
-import { inOrder, putBefore } from "./order.ts";
+import { inOrder, putBefore, withPlaced } from "./order.ts";
 import { expand, inside, shorten } from "./paths.ts";
 import { plain } from "./plain.ts";
 import { openProjects } from "./projects.ts";
 import { openProposals } from "./proposals.ts";
 import type { Tally } from "./snapshot.ts";
 import { leftIn, wayOf } from "./steps.ts";
-import { treeOf, wouldLoop } from "./tree.ts";
+import { spotOf, treeOf, wouldLoop } from "./tree.ts";
 import type { Work } from "./worktree.ts";
 import {
   HEADINGS,
@@ -661,6 +671,9 @@ function whole(text: string, longest: number): string {
 }
 
 export type Store = ReturnType<typeof openStore>;
+// The order that the person gave the threads, in the folder of the notebook.
+export const THREAD_ORDER = "thread-order";
+
 export function openStore(notebook: Notebook) {
   const { dir, claudeDir, machine, owns } = notebook;
   mkdirSync(dir, { recursive: true });
@@ -672,7 +685,8 @@ export function openStore(notebook: Notebook) {
       "idea",
       edit(`---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\ndate: ${today()}\n---\n`),
     );
-  const projects = openProjects(notebook);
+  const projects = openProjects(notebook),
+    threads = openList(notebook.home, THREAD_ORDER);
   // A card about a folder that belongs to another notebook isn't shown here.
   const load = (): Card[] =>
     readAll()
@@ -718,13 +732,12 @@ export function openStore(notebook: Notebook) {
       throw new Error(`no such project: ${project}`);
     return (text) => setFront(setFront(text, "parent", null), "project", project);
   }
-  function move(id: string, to: Destination): Written[] {
-    const cards = load(),
-      place = placing(cards, to);
+  function goingTo(cards: Card[], id: string, to: Destination): (text: string) => string {
     if ("parent" in to && wouldLoop(cards, "parent", id, to.parent))
       throw new Error(`"${id}" can't go under "${to.parent}": that would be under itself`);
-    return [rewrite(id, place)];
+    return placing(cards, to);
   }
+  const move = (id: string, to: Destination): Written[] => [rewrite(id, goingTo(load(), id, to))];
   const made = (id: string): Written => ({ id, before: null, after: read(id) ?? "" });
   const noteIdea = (title: string, to: Destination): Written[] => [
     made(newCard(title, "idea", placing(load(), to))),
@@ -1023,16 +1036,55 @@ export function openStore(notebook: Notebook) {
     return [made(thread), rewrite(id, (now) => withThread(now, name, thread, isApart))];
   }
   // What the card needs already isn't checked again: it may have gone since, or make a loop written by hand.
-  function setNeeds(id: string, needs: string[]): void {
-    const cards = load(),
-      already = cards.find((card) => card.id === id)?.needs ?? [];
+  function needing(cards: Card[], id: string, needs: string[]): (text: string) => string {
+    const already = cards.find((card) => card.id === id)?.needs ?? [];
     for (const need of needs.filter((name) => !already.includes(name))) {
       mustHave(cards, need);
       if (wouldLoop(cards, "needs", id, need))
         throw new Error(`"${id}" can't need "${need}": they would wait for each other`);
     }
     const line = needs.length ? listed([...new Set(needs)]) : null;
-    change(id, (text) => setFront(text, "needs", line));
+    return (text) => setFront(text, "needs", line);
+  }
+  const setNeeds = (id: string, needs: string[]): void => change(id, needing(load(), id, needs));
+  // One of two threads comes after the other, and needs it. The one that is named first goes beside the other.
+  function link(id: string, other: string, as: "after" | "before"): Written[] {
+    const cards = load(),
+      [later, first] = as === "after" ? [id, other] : [other, id],
+      needs = cards.find((card) => card.id === later)?.needs ?? [];
+    mustHave(cards, other);
+    const beside = spotOf(treeOf(cards, projects.load()), other),
+      parent = beside?.above.at(-1),
+      place = goingTo(
+        cards,
+        id,
+        parent ? { parent: parent.id } : { project: beside?.project?.id ?? null },
+      ),
+      need = needing(cards, later, [...needs, first]);
+    return as === "after"
+      ? [rewrite(id, (text) => need(place(text)))]
+      : [rewrite(id, place), rewrite(other, need)];
+  }
+  // Puts a thread in order among those that are beside it, or leaves it where a new one goes, with null. They are all written
+  // down from then on, so that they stay where they were seen. Gives what takes it back.
+  function arrange(
+    id: string,
+    at: { before: string | null } | { after: string } | null,
+  ): () => void {
+    const order = threads.load(),
+      spot = spotOf(treeOf(load().toSorted(latestFirst), projects.load(), order), id);
+    if (!spot) throw new Error(`no such card: ${id}`);
+    const others = spot.beside.map((card) => card.id).filter((one) => one !== id),
+      mark = at && ("after" in at ? at.after : at.before);
+    if (mark !== null && !others.includes(mark)) throw new Error(`"${mark}" isn't beside "${id}"`);
+    const next = at && "after" in at ? (others[others.indexOf(at.after) + 1] ?? null) : mark,
+      now = at ? withPlaced(order, putBefore(others, id, next)) : order.filter((one) => one !== id);
+    if (isDeepStrictEqual(now, order)) return () => {};
+    threads.save(now);
+    return () => {
+      if (!isDeepStrictEqual(threads.load(), now)) throw new Error("the order has changed since");
+      threads.save(order);
+    };
   }
   function setStatus(id: string, status: Status, doneIn: string | null = null): Written[] {
     const cards = load();
@@ -1079,7 +1131,10 @@ export function openStore(notebook: Notebook) {
     loadOrder: projects.loadOrder,
     placeProject,
     addProject: projects.add,
+    loadThreadOrder: threads.load,
     move,
+    link,
+    arrange,
     setNeeds,
     setPriority,
     setType: (id: string, type: Type | null): Written[] => [

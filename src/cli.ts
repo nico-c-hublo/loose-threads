@@ -98,7 +98,7 @@ type BriefTree = ReturnType<typeof briefOf> & { under: BriefTree[] };
 const pathTo = ({ project, above }: Spot, words: CliStrings): string =>
   [project?.title ?? words.noProject, ...above.map(({ title }) => title)].join(" › ");
 const spotIn = (store: Store, id: string): Spot | null =>
-  spotOf(treeOf(store.load(), store.loadProjects()), id);
+  spotOf(treeOf(store.load(), store.loadProjects(), store.loadThreadOrder()), id);
 
 const COMMANDS: Record<string, Command> = {
   tree: {
@@ -160,7 +160,7 @@ const COMMANDS: Record<string, Command> = {
       if (name === undefined || others.length) return null;
       const card = pick(cards, name, words),
         path = shorten(store.pathOf(card.id)),
-        spot = spotOf(trees, card.id) ?? { project: null, above: [], under: [] },
+        spot = spotOf(trees, card.id) ?? { project: null, above: [], under: [], beside: [] },
         needs = cards.filter(({ id }) => card.needs.includes(id)),
         neededBy = cards.filter((other) => other.needs.includes(card.id)),
         doneIn = cards.filter(({ id }) => id === card.doneIn),
@@ -227,6 +227,8 @@ const COMMANDS: Record<string, Command> = {
       if (name === undefined || others.length || (under === undefined) === (project === undefined))
         return null;
       const { id, title } = pick(cards, name, words);
+      // Where it goes, it is a new one.
+      store.arrange(id, null);
       if (under !== undefined) store.move(id, { parent: pick(cards, under, words).id });
       else if (project !== undefined)
         store.move(id, {
@@ -328,7 +330,11 @@ export async function runCli(args: string[]): Promise<void> {
       notebook,
       store,
       cards,
-      trees: inOrder(treeOf(cards, store.loadProjects()), store.loadOrder(), today()),
+      trees: inOrder(
+        treeOf(cards, store.loadProjects(), store.loadThreadOrder()),
+        store.loadOrder(),
+        today(),
+      ),
       words: strings.cli,
       standing: strings.panel.standing,
       noMatch: strings.panel.noMatch,

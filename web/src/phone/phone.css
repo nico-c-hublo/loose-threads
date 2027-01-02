@@ -241,7 +241,7 @@ summary::after {
 .stops li.busy {
   --c: var(--claude);
 }
-.stops:not(.loose) li:not(:only-child)::before {
+.stops:not(.loose, .tree) li:not(:only-child)::before {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -353,6 +353,107 @@ a.stop {
 .stops .signed:not(button) {
   pointer-events: none;
 }
+/* the threads of a project, each under its parent */
+.stops.tree {
+  --step: 1.5rem;
+  --from: calc(var(--knot) / 2);
+  --half: calc(0.625rem - 1px + var(--knot) / 2);
+}
+.tree > li {
+  --in: calc(var(--n) * var(--step));
+  transition: opacity 180ms;
+}
+.stops.tree > li:has(> .signed) .stop {
+  padding-left: calc(var(--edge-in) + var(--in) + var(--knot) + 0.875rem);
+}
+.stops.tree .signed {
+  left: calc(var(--in) + (var(--knot) - 2.75rem) / 2);
+}
+.stops.tree > li:has(> .fold) .stop {
+  padding-right: calc(var(--edge-in) + 3rem);
+}
+.tree > li:is(.done, .aside, .dormant, .paused, .idea) b {
+  color: var(--soft);
+}
+.tree .fold {
+  position: absolute;
+  top: calc(var(--half) - 1.375rem);
+  right: -0.75rem;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding-right: 0.75rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+/* One that is held can be moved: it is raised, then a picture of it is under the finger. Where it goes is a line between two threads,
+   from the sign that it will be level with, or the thread that it is on. */
+.tree .signed .knot {
+  background-clip: padding-box;
+}
+.tree .held .signed .knot {
+  scale: 1.18;
+}
+.tree > li.gone {
+  opacity: 0.35;
+}
+.tree > li.over .stop {
+  border-radius: var(--pane);
+  background: var(--light);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.tree > .gap {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: calc(var(--in) - 2px);
+  height: 4px;
+  margin-top: -2px;
+  border-radius: var(--ends);
+  background: var(--ink);
+  pointer-events: none;
+}
+.tree + .hint {
+  margin-top: 1rem;
+}
+.carried {
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.625rem 1rem 0.625rem 0.75rem;
+  border-radius: var(--pane);
+  background: var(--raised);
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+.carried b {
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carried.gone {
+  opacity: 0;
+}
+.links small {
+  display: block;
+  margin-top: 1px;
+  font-size: 1rem;
+  color: var(--soft);
+}
+.links .choice {
+  padding-block: 0.5rem;
+}
+
 /* a line that is only a name: a project, or a place to put something */
 .choice {
   display: flex;
@@ -365,10 +466,10 @@ a.stop {
   font-size: var(--name);
   line-height: 1.25;
 }
-.choice span {
+.choice > span:not(.knot) {
   flex: 1;
 }
-.choice svg {
+.choice > svg {
   color: var(--soft);
 }
 .choice em {
@@ -856,9 +957,9 @@ h2 > span {
   color: var(--ink);
   font-weight: 700;
 }
-/* Four words no longer fit: in two rows. */
-@media (max-width: 22em) {
-  .choices {
+/* Four words no longer fit: in two rows. Figures do. */
+@media (max-width: 24em) {
+  .choices:has(svg) {
     grid-template-columns: 1fr 1fr;
     grid-auto-flow: row;
   }

@@ -58,7 +58,7 @@ and without having to remember what was in progress.
 - Today the page shows the notebook, goes to sessions and starts them, for the next step too, opens a card in the
   editor, puts the projects in order, ticks steps and tasks or sets them aside, moves tasks, makes a step a thread,
   changes the status of a thread, says in which other it was done, says what it is for, puts it in one of the three places,
-  moves it under another or to another project, and notes ideas.
+  moves it under another or to another project, puts it in order, links it to another, and notes ideas.
 - It asks what only the person can say: where a new session goes, whether what looks done is, what becomes of what is left
   over. It also holds the settings.
 - No field to reply to Claude: since what is written there wouldn't be sent, the person has to go to the session anyway,

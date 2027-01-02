@@ -652,6 +652,48 @@ test("a thread is put elsewhere from the page, and comes back", within, async (c
   );
 });
 
+test("a thread is put in order, or after another, and comes back", within, async (context) => {
+  const { card, notebook, post } = await served(context),
+    order = inside(notebook.home, "thread-order"),
+    made = (name: string, lines: string): AbsolutePath =>
+      write(inside(notebook.dir, `${name}.md`), `---\ntitle: ${name}\n${lines}---\n`);
+  const ask = async (path: string, what: unknown) =>
+    fieldsOf(JSON.parse((await post(path, what)).text));
+  write(card, "---\ntitle: CI\ndate: 2026-12-05\n---\n");
+  const costs = made("costs", "date: 2026-12-04\n"),
+    cache = made("cache", "parent: costs\n"),
+    before = [card, costs, cache].map((file) => readFileSync(file, "utf8"));
+  const placed = await ask("/api/move", { card: "ci", project: null, before: null });
+  assert.equal(placed["said"], "“CI” has its new place.");
+  assert.equal(readFileSync(order, "utf8"), "costs\nci\n");
+  assert.equal((await ask("/api/undo", { change: placed["undo"] }))["ok"], true);
+  assert.equal(readFileSync(order, "utf8"), "");
+  const moved = await ask("/api/move", { card: "ci", parent: "costs", before: "cache" });
+  assert.equal(moved["said"], "“CI” is now under “costs”.");
+  assert.equal(readFileSync(order, "utf8"), "ci\ncache\n");
+  await ask("/api/undo", { change: moved["undo"] });
+  const linked = await ask("/api/link", { card: "ci", to: "cache", as: "after" });
+  assert.equal(linked["said"], "“CI” now comes after “cache”.");
+  assert.equal(readFileSync(order, "utf8"), "cache\nci\n");
+  assert.match(
+    readFileSync(card, "utf8"),
+    /\nneeds: cache\nparent: costs\n|\nparent: costs\nneeds: cache\n/,
+  );
+  await ask("/api/undo", { change: linked["undo"] });
+  assert.deepEqual(
+    [card, costs, cache].map((file) => readFileSync(file, "utf8")),
+    before,
+  );
+  for (const what of [
+    { card: "costs", to: "cache", as: "after" },
+    { card: "ci", to: "gone", as: "before" },
+  ])
+    assert.equal((await ask("/api/link", what))["ok"], false);
+  for (const what of [{}, { card: "ci", to: "cache" }, { card: "ci", to: "cache", as: "part" }])
+    assert.equal((await post("/api/link", what)).status, 400);
+  assert.equal((await post("/api/move", { card: "ci", project: null, before: 1 })).status, 400);
+});
+
 test(
   "an idea is noted from the page, in its place, and can be taken back",
   within,
