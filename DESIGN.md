@@ -432,7 +432,14 @@ on the note.
 - **A note written again**: the whole note is pressed, with a pen at its right that says so. Its window has the field, “Remove”
   underlined on the left and the yellow “Save” on the right. Nothing is asked first: the message that follows can undo it.
 - **The reach**: one line at the top, when there is something to say and only then: an icon and a single word, then a clock with how many
-  notes wait. Signed out, it is a link, in ink. It explains nothing: what was noted isn't lost, and the count says it.
+  notes wait. Signed out, it is a link, in ink. It explains nothing: what was noted isn't lost, and the count says it. A newer page
+  is said in the same place, as a button: nothing changes under the fingers of who is reading. The page that follows says once that it is new.
+- **The menu**: 3.25rem high, over the bar that the phone has there, in the room that the phone asks for: the words come
+  0.875rem lower than it says. How many there are is at the corner of an icon, so that no word moves.
+- **What is pressed** lights up at once, as wide as the screen, and fades in 250ms: a finger hides what it is on.
+- **The steps** have the line of the card on the computer, from the same styles. The whole name is pressed, not the stop alone.
+  The count of the tasks of a step that is done is at the end of its name. A tick is drawn, for 250ms, and the lines that
+  follow slide.
 - **Sheets**: what chooses a place comes from the top, over the keyboard; the menu of a card comes from the bottom, near the thumb.
   They fade in for 200ms, and so does a message. Nothing else moves but the lap.
 - **The session**: one yellow button under the title, which opens the session in the app of Claude, or the window that starts one.

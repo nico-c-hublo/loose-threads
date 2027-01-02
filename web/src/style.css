@@ -1767,7 +1767,6 @@ button:is(.box, .tick):hover {
   color: var(--soft);
 }
 
-/* the steps of a thread, as the stops of a line that goes down. The one it is at is the largest */
 h3:has(> span) {
   display: flex;
   gap: 1rem;
@@ -1779,85 +1778,11 @@ h3 > span {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.steps {
-  position: relative;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.steps > li {
-  --tick: 18px;
-  position: relative;
-  padding: 0 0 var(--rows) 2.125rem;
-  line-height: 1.35;
-}
-.steps > li:last-child {
-  padding-bottom: 0;
-}
-.steps > li:not(:last-child)::before {
-  position: absolute;
-  top: 0.675em;
-  bottom: -0.675em;
-  left: 9px;
-  width: 4px;
-  background: var(--track);
-  content: "";
-}
-.steps > li.past::before {
-  background: var(--soft);
-}
-.tick {
-  padding: 0;
-  position: absolute;
-  z-index: 1;
-  top: calc(0.675em - var(--tick) / 2);
-  left: calc(11px - var(--tick) / 2);
-  display: grid;
-  place-items: center;
-  width: var(--tick);
-  height: var(--tick);
-  border: 2.5px solid var(--edge);
-  border-radius: 50%;
-  background: var(--behind);
-  color: var(--behind);
-}
-:is(.tick, .box) svg {
-  width: 12px;
-  height: 12px;
-}
 /* What is left in it comes first: no ring, which would look like a box to tick. */
 .still {
   --tick: 10px;
   border: 0;
   background: var(--edge);
-}
-.steps .past {
-  color: var(--soft);
-}
-.past .tick {
-  border-color: var(--soft);
-  background: var(--soft);
-}
-.steps .here {
-  --tick: 22px;
-  font-weight: 700;
-}
-.here .tick {
-  border: 5px solid var(--ink);
-}
-.steps .end {
-  --tick: 22px;
-}
-.end .tick {
-  color: var(--on);
-}
-.steps .yours {
-  color: var(--yours);
-  font-weight: 700;
-}
-.yours .tick {
-  border-color: var(--yours);
-  background: var(--yours);
 }
 /* What unfolds the tasks of a step that is done is after its name. */
 .steps .fold {

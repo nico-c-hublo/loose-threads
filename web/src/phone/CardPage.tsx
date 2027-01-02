@@ -1,132 +1,30 @@
 // A card on the phone: what it takes to know where the thread is, to tick what is done, and to answer what a model says of
 // it. What is only to be read is folded.
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
-import { Check, PenLine } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { isClosed, keyOf } from "../../../src/card.ts";
-import type { Card, Tickable } from "../../../src/card.ts";
+import type { Card } from "../../../src/card.ts";
 import { isDay } from "../../../src/dates.ts";
 import { canChange, isNotes, notedIn, origin } from "../../../src/noted.ts";
-import { countLeft } from "../../../src/steps.ts";
-import type { Stage } from "../../../src/steps.ts";
+import { countLeft, leftIn } from "../../../src/steps.ts";
 import { spotOf } from "../../../src/tree.ts";
 import { unmarked } from "../blocks.ts";
-import { ClaimNote } from "../ClaimNote.tsx";
-import { claimOf } from "../claims.ts";
 import type { Claims } from "../claims.ts";
-import { AskSign, NamedKnot } from "../Knot.tsx";
+import { AskSign } from "../Knot.tsx";
 import { Facts, Lines, Said } from "../Said.tsx";
+import { StepCount } from "../Steps.tsx";
 import { useStand } from "../Stop.tsx";
 import { useDay, useWords } from "../words.ts";
 import { openOf, resumedOf } from "./sessions.ts";
 import type { OpenOne, Start } from "./sessions.ts";
 import type { Doing } from "./doing.ts";
 import type { Seen } from "./lists.ts";
-import { goTo } from "./going.ts";
+import { Steps, TaskLines } from "./Plan.tsx";
+import type { Ticked } from "./Plan.tsx";
 import type { Changing } from "./NoteSheet.tsx";
 import { Waiting } from "./Stop.tsx";
 import { say } from "./toast.ts";
 import type { Unsent } from "./unsent.ts";
-
-type Ticked = (what: Tickable, done: boolean) => Promise<boolean>;
-type Line = { text: string; what: Tickable; done: boolean; claims: Claims; tick: Ticked };
-// The whole line is the box: a finger is large. A link in it can be pressed all the same.
-function TickLine({ text, what, done, claims, tick }: Line) {
-  const [asked, ask] = useState<boolean | null>(null); // shown before it is written: the network takes its time
-  return (
-    <li>
-      <div className="task">
-        <button
-          role="checkbox"
-          aria-checked={asked ?? done}
-          aria-label={unmarked(text)}
-          onClick={() => {
-            if (asked !== null) return;
-            ask(!done);
-            void tick(what, !done).finally(() => ask(null));
-          }}
-        >
-          <Check aria-hidden="true" strokeWidth={3} />
-        </button>
-        <span>
-          <Said text={text} />
-        </span>
-      </div>
-      <ClaimNote claim={claimOf(claims, what, done)} {...claims} />
-    </li>
-  );
-}
-
-type Listed = { todo: string[]; done: string[]; of: string | null; claims: Claims; tick: Ticked };
-function TaskLines({ todo, done, of, claims, tick }: Listed) {
-  const { phone } = useWords();
-  const lines = (tasks: string[], isDone: boolean): ReactNode =>
-    tasks.length > 0 && (
-      <ul>
-        {tasks.map((task) => (
-          <TickLine
-            key={task}
-            text={task}
-            what={{ task, of }}
-            done={isDone}
-            {...{ claims, tick }}
-          />
-        ))}
-      </ul>
-    );
-  return (
-    <>
-      {lines(todo, false)}
-      {done.length > 0 && (
-        <details>
-          <summary>{phone.countDone(done.length)}</summary>
-          {lines(done, true)}
-        </details>
-      )}
-    </>
-  );
-}
-
-type Plan = { steps: Stage[]; kinds: Seen["kinds"]; claims: Claims; tick: Ticked };
-function StepLines({ steps, kinds, claims, tick }: Plan) {
-  return (
-    <ul className="plan">
-      {steps.map((step) => {
-        const key = keyOf(step),
-          { card } = step;
-        return card ? (
-          <li key={key}>
-            <button className="stop" onClick={() => goTo({ at: "card", card: card.id })}>
-              <NamedKnot kind={kinds.get(card.id) ?? card.status} card={card} />
-              <span>{unmarked(step.name || card.title)}</span>
-            </button>
-          </li>
-        ) : (
-          <li key={key}>
-            <ul>
-              <TickLine
-                text={step.name}
-                what={{ step: key }}
-                done={step.done}
-                {...{ claims, tick }}
-              />
-            </ul>
-            {!step.done && (
-              <div className="in-step">
-                {step.detail && (
-                  <p className="hint">
-                    <Said text={step.detail} />
-                  </p>
-                )}
-                <TaskLines {...step.tasks} of={key} {...{ claims, tick }} />
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 const Part = ({ title, said }: { title: string; said: string }) =>
   said && (
@@ -279,7 +177,8 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
     open = openOf(card, now.sessions),
     resumed = resumedOf(card, seen),
     idea = origin(card),
-    latest = card.sessions[0];
+    latest = card.sessions[0],
+    left = leftIn(card, way);
   const claims: Claims = {
     all: now.claims[card.id] ?? [],
     accept: (claim) => doing.accept(card, claim),
@@ -348,8 +247,15 @@ export function CardPage({ card, seen, unsent, doing, move, start, begin, change
       <Notes {...{ card, unsent, change }} />
       {way && (
         <section>
-          <h2>{panel.steps}</h2>
-          <StepLines steps={way.steps} {...{ kinds, claims, tick }} />
+          <h2>
+            {panel.steps}
+            <StepCount way={way} />
+          </h2>
+          <Steps
+            {...{ way, claims, tick }}
+            isOver={kind === "complete"}
+            rest={left.length && !isClosed(card) ? panel.left(...countLeft(left)) : null}
+          />
         </section>
       )}
       {card.todo.length + card.done.length > 0 && (

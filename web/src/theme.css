@@ -1,5 +1,5 @@
-/* What the page and that of the phone have in common: the colors, the corners, the signs, and the arc around the sign of what
-   Claude works on. */
+/* What the page and that of the phone have in common: the colors, the corners, the signs, the arc around the sign of what Claude
+   works on, and the line of the steps. */
 /* The color of a stop and of its line, which goes from the person's to Claude's: named so that it can fade. */
 @property --c {
   syntax: "<color>";
@@ -152,6 +152,102 @@ pre {
 }
 .knot.shape {
   border-color: var(--soft);
+}
+/* the steps of a thread, as the stops of a line that goes down. The one it is at is the largest. A page says how far they are
+   from one another, --rows, and what is behind them, --behind. */
+.steps {
+  --mid: 11px; /* where the line is, from the edge */
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps > li {
+  --tick: 18px;
+  position: relative;
+  padding: 0 0 var(--rows) 2.125rem;
+  line-height: 1.35;
+}
+.steps > li:last-child {
+  padding-bottom: 0;
+}
+.steps > li:not(:last-child)::before {
+  position: absolute;
+  top: 0.675em;
+  bottom: -0.675em;
+  left: calc(var(--mid) - 2px);
+  width: 4px;
+  background: var(--track);
+  content: "";
+  transition: background-color 300ms;
+}
+.steps > li.past::before {
+  background: var(--soft);
+}
+.tick {
+  padding: 0;
+  position: absolute;
+  z-index: 1;
+  top: calc(0.675em - var(--tick) / 2);
+  left: calc(var(--mid) - var(--tick) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--tick);
+  height: var(--tick);
+  border: 2.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--behind);
+  color: var(--behind);
+  transition:
+    color 300ms,
+    background-color 300ms,
+    border-color 300ms;
+}
+:is(.tick, .box) svg {
+  width: 12px;
+  height: 12px;
+}
+.steps .past {
+  color: var(--soft);
+}
+.past .tick {
+  border-color: var(--soft);
+  background: var(--soft);
+}
+.steps .here {
+  --tick: 22px;
+  font-weight: 700;
+}
+.here .tick {
+  border: 5px solid var(--ink);
+}
+.steps .end {
+  --tick: 22px;
+}
+.end .tick {
+  color: var(--on);
+}
+.steps .yours {
+  color: var(--yours);
+  font-weight: 700;
+}
+.yours .tick {
+  border-color: var(--yours);
+  background: var(--yours);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* When a step ends, its stop is filled and the next one grows, as the marker goes from one to the other. */
+  .tick {
+    transition:
+      color 300ms,
+      background-color 300ms,
+      border 300ms,
+      width 300ms,
+      height 300ms,
+      top 300ms,
+      left 300ms;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   /* An arc goes around the sign of what Claude works on, for as long as it does. The sign is hollow then: moving and

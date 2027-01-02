@@ -195,7 +195,9 @@ opens on what to pick up, or on the projects if that is where you last were, and
   kept on the phone, and goes once the network is back and the page is open: until then, you can still change it, and it is
   there once even if it had arrived without the phone hearing of it. The rest waits
   for the network: a card may have changed by then.
-- On a card, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
+- On a card, the steps are on the same line as on the computer. Press the name of a step to tick it, or to go to the thread that
+  it became. The tasks of a step that is done are behind their count, at the end of its name.
+- There too, you can tick steps and tasks, answer what looks done, pause the thread, finish it, set it aside or move it. What is
   left over, the sessions to review and the settings are for the other page.
 - “Open in Claude”, on the card of a thread, goes to its session that is open, in the app of Claude. The session needs
   [Remote Control](https://code.claude.com/docs/en/remote-control): without it, the card says where it is open and, if you let a
