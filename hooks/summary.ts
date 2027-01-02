@@ -33,8 +33,11 @@ const UPDATE =
   "says is there, not merely started, planned or almost there.\n" +
   "- aside: the numbers in brackets of the open tasks that the exchange shows no longer matter: given up, or replaced by something " +
   "else. Not those that merely wait. In doubt, leave them.\n" +
-  'In where, asks and blocked, write "=" to leave the card as it is: do so for where when the exchange changes nothing ' +
+  'In where and blocked, write "=" to leave the card as it is: do so for where when the exchange changes nothing ' +
   "about the thread (thanks, small talk, an aside).\n" +
+  'Never write "=" in asks. What the card asks no longer stands once the developer has answered it, whatever they said, or ' +
+  "once the agent has done it or asks something else: write what the agent asks now, or leave it empty. While it still stands, " +
+  "as when the developer only asked something about it, or spoke of something else, write it again, word for word.\n" +
   RULES;
 
 // Asked apart, without the agent's final reply: what it proposes there hasn't been answered, and was taken for decided.
@@ -85,8 +88,11 @@ const OPENED = shape({
   same: { type: "integer" },
 });
 
-// What Haiku wrote for a field, undefined when it leaves the card as it is.
-const textIn = (json: unknown) => (isText(json) && json.trim() !== "=" ? json : undefined);
+// What Haiku wrote for a field, undefined when it leaves the card as it is. For an empty one, it may write the quotes.
+function textIn(json: unknown): string | undefined {
+  if (!isText(json) || json.trim() === "=") return undefined;
+  return /^["“”«»\s]*$/.test(json) ? "" : json;
+}
 function changeIn({ where, asks, blocked, add }: Record<string, unknown>): Change {
   return {
     where: textIn(where),

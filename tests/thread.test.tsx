@@ -340,6 +340,15 @@ test("a reply updates the card the session is on", async ($, on) => {
   expect(world.tail).toBe("Thread: CAD");
 });
 
+test("a question that is settled leaves the card, even when Haiku writes the quotes of an empty text", async ($, on) => {
+  const world = setUp(on, { haiku: { ...SAID, asks: '""', blocked: "« »" } }),
+    clock = mock.clock(on);
+  await $.prompt.submit(typed("The small one"));
+  await $.turn.complete(ended("Printed on the small one."));
+  await clock.settle();
+  expect(last(world, "update")).toMatchObject({ what: { asks: "", blocked: "" } });
+});
+
 test("what a reply shows done is told with its words, once a second reading found nothing missing", async ($, on) => {
   const world = setUp(on, {
       haiku: { ...SAID, aside: [3, 1] },
