@@ -4,6 +4,8 @@ import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer as createHttpServer, request } from "node:http";
+import type { IncomingMessage } from "node:http";
+import { json, text as textOf } from "node:stream/consumers";
 import { chmodSync, existsSync, readFileSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import type { AbsolutePath, Claim } from "../src/card.ts";
 import { today } from "../src/dates.ts";
@@ -22,12 +24,12 @@ import { runWeb } from "../src/web.ts";
 import {
   NEW_PANE,
   SHOWN,
+  fakeOpen,
   fakeRex,
   folder,
   freePort,
   git,
   goingOn,
-  script,
   tempHome,
   uuid,
   write,
@@ -37,6 +39,7 @@ import {
 
 const HOME = tempHome(),
   usualPath = process.env["PATH"];
+process.env["DISPLAY"] = ":0"; // Linux opens no page without a screen, as on a server
 let made = 0;
 
 const servedAs = (notebook: Notebook): Served => ({ home: notebook.home, ok: true, notebook });
@@ -133,12 +136,20 @@ async function servedTogether(context: TestContext, ...names: string[]) {
 }
 const titlesIn = ({ cards }: Snapshot): string[] => cards.map(({ title }) => title);
 
+// What answers at the address `ours`, as it comes. Not every system knows that a name in .localhost is this computer: the
+// server is reached by its number, and told the name, which `fetch` would replace.
+const reach = (ours: string, path: string, headers: Record<string, string> = {}) =>
+  new Promise<IncomingMessage>((resolve, reject) => {
+    const { port } = new URL(`http://${ours}`),
+      how = { port, path, host: "127.0.0.1", headers: { host: ours, ...headers }, agent: false };
+    request(how, resolve).on("error", reject).end();
+  });
 // Each thing that the server tells, until the one that is looked for. `then` is done after the first.
 async function news(ours: string, until: (now: News) => boolean, then = (): void => {}) {
-  const { body } = await fetch(`http://${ours}/api/events`);
+  const answer = await reach(ours, "/api/events");
   let text = "",
     first = true;
-  for await (const chunk of body?.pipeThrough(new TextDecoderStream()) ?? []) {
+  for await (const chunk of answer.setEncoding("utf8")) {
     text += chunk;
     for (let end = text.indexOf("\n\n"); end >= 0; end = text.indexOf("\n\n")) {
       const now: unknown = JSON.parse(text.slice(text.indexOf("data: ") + "data: ".length, end));
@@ -158,9 +169,9 @@ async function told(ours: string, until: (now: Snapshot) => boolean, then?: () =
 const within = { timeout: 5000 };
 // Which server it says it is, before the first thing that it tells.
 async function idOf(ours: string): Promise<string | undefined> {
-  const { body } = await fetch(`http://${ours}/api/events`);
+  const answer = await reach(ours, "/api/events");
   let text = "";
-  for await (const chunk of body?.pipeThrough(new TextDecoderStream()) ?? []) {
+  for await (const chunk of answer.setEncoding("utf8")) {
     text += chunk;
     if (text.includes("\ndata: ")) break;
   }
@@ -181,20 +192,19 @@ test(
   within,
   async (context) => {
     const { ours, card } = await served(context),
-      look = (known = "") =>
-        fetch(`http://${ours}/api/news`, { headers: { "if-none-match": known } });
+      look = (known = "") => reach(ours, "/api/news", { "if-none-match": known });
     const first = await look(),
-      said: unknown = await first.json(),
-      etag = first.headers.get("etag") ?? assert.fail("it doesn't say which news it is");
+      said: unknown = await json(first),
+      etag = first.headers.etag ?? assert.fail("it doesn't say which news it is");
     assert.ok(isHeard(said) && said.news.ok);
     assert.equal(said.server, await idOf(ours));
     const same = await look(etag);
-    assert.deepEqual([same.status, await same.text()], [304, ""]);
+    assert.deepEqual([same.statusCode, await textOf(same)], [304, ""]);
     const change = (): void => void write(card, "---\ntitle: Fast CI\n---\n");
     await told(ours, ({ cards }) => cards[0]?.title === "Fast CI", change);
     const next = await look(etag);
-    assert.equal(next.status, 200);
-    assert.match(await next.text(), /Fast CI/);
+    assert.equal(next.statusCode, 200);
+    assert.match(await textOf(next), /Fast CI/);
   },
 );
 
@@ -1511,7 +1521,7 @@ test("web says at once that the page can't reach Rex", within, async (context) =
   const { notebook, page } = await served(context),
     bin = folder(HOME, "without-rex"),
     said: string[] = [];
-  script(inside(bin, "open"), ":"); // or else the browser of who runs the tests
+  fakeOpen(bin, ":"); // or else the browser of who runs the tests
   process.env["PATH"] = `${bin}:/usr/bin:/bin`;
   context.after(() => void (process.env["PATH"] = usualPath));
   context.mock.method(console, "log", () => {});

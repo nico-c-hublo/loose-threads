@@ -424,8 +424,7 @@ test(
     const { port, book } = await served(context),
       headers = { host: `${hostOf(book)}:${port}` };
     for (const path of ["/api/news", "/phone/news"]) {
-      const response = await fetch(`http://${headers.host}${path}`),
-        etag = response.headers.get("etag") ?? "";
+      const { etag = "" } = await ask(port, path, { headers });
       for (const known of [etag, `W/${etag}`]) {
         const again = await ask(port, path, { headers: { ...headers, "if-none-match": known } });
         assert.deepEqual([again.status, again.text], [304, ""]);

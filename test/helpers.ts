@@ -161,11 +161,15 @@ capture*) echo "❯ ";;
 *) echo "rex $*" >> "${log}"; ${refuses ? 'case "$1" in -C) echo "Remote Control is off" >&2; exit 1;; esac' : ":"};;
 esac`,
   );
-  script(inside(bin, "open"), `echo "open $*" >> "${log}"`);
+  fakeOpen(bin, `echo "open $*" >> "${log}"`);
   return {
     asked: (): string[] => readFileSync(log, "utf8").split("\n").filter(Boolean),
     closeTab: (): void => void write(closed, ""),
   };
+}
+// What opens an address, on macOS and on Linux.
+export function fakeOpen(bin: AbsolutePath, text: string): void {
+  for (const name of ["open", "xdg-open"]) script(inside(bin, name), text);
 }
 // What is asked of Rex for its app to show the tab of a pane.
 export const SHOWN = "rex -C client:mac do session.select session_id=session:1 window_id=window:1";
